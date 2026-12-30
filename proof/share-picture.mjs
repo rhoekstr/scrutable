@@ -9,7 +9,7 @@ await page.goto(`${address}/playground/`);
 await page.waitForFunction(() => "board" in window);
 await page.addStyleTag({ content: `
   body { max-width: none; height: 630px; padding: 2rem 2rem 0; overflow: hidden; }
-  header p, .skip, .top, #said, main > section, #add, footer { display: none; }
+  header p, .home, .skip, .top, #said, main > section, #add, footer { display: none; }
   h1 { font-size: 2.5rem; margin: 0 0 .5rem; }` });
 await page.locator("h1").evaluate(h => { h.textContent = "Scrutable: accessible charts that filter each other"; });
 await page.waitForTimeout(500); // Lets the charts settle into the new width.

@@ -28,4 +28,7 @@ button { cursor: pointer; } select { max-width: 100%; } input[type=color] { widt
 #charts > p { padding: 1rem; margin: 0; }
 #results { margin-top: 1rem; } #results h3 { margin: 1rem 0 .25rem; font-size: 1rem; } .soft { color: var(--soft); font-size: .875rem; }
 pre { margin: 0; padding: 1rem; overflow: auto; background: var(--back); border-radius: .5rem; font: .875rem/1.5 ui-monospace, monospace; }
-footer { border-top: 1px solid var(--rule); color: var(--soft); } a { color: inherit; }
+/* The same way back to awrylabs.com that the other web apps have. */
+.brand { display: flex; flex-wrap: wrap; gap: .25rem 1rem; align-items: baseline; justify-content: space-between; }
+.home { padding-block: .25rem; color: var(--soft); font-size: .875rem; text-decoration: none; white-space: nowrap; } .home strong { font-weight: 700; } .home:is(:hover, :focus-visible) { color: var(--ink); text-decoration: underline; }
+footer { border-top: 1px solid var(--rule); color: var(--soft); } a:not(.home) { color: inherit; }

@@ -150,3 +150,17 @@ test("a palette brings its own accent, and shows in the settings", async () => {
   assert.deepEqual(complaints, []);
   await page.close();
 });
+
+test("the header leads back to awrylabs.com", async () => {
+  for (const width of [1280, 320]) {
+    const { page } = await browser.open("/playground/", { viewport: { width, height: 800 } });
+    const home = page.locator("header").getByRole("link", { name: "by awryLabs", exact: true });
+    assert.equal(await home.getAttribute("href"), "https://awrylabs.com/");
+    const box = (await home.boundingBox())!;
+    assert.ok(box.height >= 24 && box.x >= 0 && box.x + box.width <= width);
+    await page.keyboard.press("Tab"); // The skip link comes first.
+    await page.keyboard.press("Tab");
+    assert.ok(await home.evaluate(a => a === document.activeElement));
+    await page.close();
+  }
+});
