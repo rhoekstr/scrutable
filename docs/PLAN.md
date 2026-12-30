@@ -177,7 +177,7 @@ Robert's list from December 30, in the order to build it. Each stage ends with s
 - **A zoom test** in the 508 checker and in the browser tests.
 
 ### Built: A. Read and compare what's there now
-- **One color for each name.** A name has the same color, marks and pattern in every chart that's split by the same column. An app can choose the color. One that's hard to see, or hard to tell from another, is adjusted, and the console says so. If there are more names than colors, a color can be used again with another pattern, but never for two names that one chart tells apart by color.
+- **One color for each name.** A name has the same color, marks and pattern in every chart that's split by the same column. An app can choose the color. One that's hard to see, or hard to tell from another, is adjusted, and the console says so. If there are more names than colors, a color can be used again with another pattern, but never for two names in one chart, apart from the sixth name in a Sankey column.
 - **Patterns always tilt.** Lines straight across or down look odd on a bar.
 - **Color palettes.** A few built in, adapted from a set of card themes Robert uses, such as blue-green, landscape, seasons, navy and gray. An app can also send its own. Each color is adjusted until it passes, in light and dark, and lines keep their marks.
 - **Lines are solid, with their pattern inside.** Dashes and dots looked like missing data. Now a line breaks only where a number is missing or hidden.
@@ -206,7 +206,7 @@ Robert's list from December 30, in the order to build it. Each stage ends with s
   - One number can have a plan and the year before together. The year before is a small triangle on a gauge and a level, and a line on bars, where many triangles would crowd it.
 
 ### Built: D. Flows
-- **A Sankey chart,** from one category to the next, for two to four columns. Each column shows up to 6 names, and the smallest are grouped as "All others".
+- **A Sankey chart,** from one category to the next, for two to four columns. Each column shows up to 6 names, and the smallest are grouped as "All others". Names in the columns between the first and last are in a box of their color.
 - **Choosing a name follows it across.** The darker part of each band is what the filters keep, so people see where one group goes, beside everyone else.
 - **Names and numbers are always in the same place,** beside their bars. On a phone, each pair of columns gets its own picture.
 - **Not built:** a list of links with a "from" and a "to", which could go in circles or skip a column. The table is one row for each thing, and this chart reads it across.
@@ -222,7 +222,7 @@ Robert's list from December 30, in the order to build it. Each stage ends with s
 - **Tiles** in hexagons, circles or squares. They start from where places are on the map, or go in sorted order when the data isn't about places.
 
 ### Rules for all of them
-- **Everything a tooltip says can be reached by keyboard and by touch,** and is in the table. Escape closes it, and the pointer can move onto it. For the sliding kind, an ordinary slider does the same job.
+- **Everything a tooltip says can be reached by keyboard and by touch,** and is in the table. A distribution's middle and percentiles are in Info instead. Escape closes it, and the pointer can move onto it. For the sliding kind, an ordinary slider does the same job.
 - **A description shows only when every row behind the mark has the same one.** Otherwise there's no honest way to pick.
 - **Change in a rate is in points,** not percent. When the earlier number is zero or below, the chart gives the difference and no percent.
 - **Linear or logarithmic is picked once for each column,** from all of its data. It doesn't change with a filter, or the same color would mean two things. Two columns can have different scales. Info says when it's logarithmic, and an app can choose. Zero or below rules out logarithmic.

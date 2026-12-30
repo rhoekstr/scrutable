@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { contrast, nudge, readHex } from "../src/look/color.ts";
+import { contrast, mix, nudge, readHex } from "../src/look/color.ts";
 import { PALETTES, type PaletteName } from "../src/look/palettes.ts";
 import { HIGH, makeTheme, SHAPE, TEXT } from "../src/look/theme.ts";
 import { random } from "./made-up.ts";
@@ -36,6 +36,8 @@ test("every color passes in light, dark and high contrast, and a pale accent is 
       const under = name.startsWith("on-") ? [name.slice(3)] : /^(ink|accent|series.*)$/.test(name) ? chosen : surfaces; // Some text is drawn on top of a color.
       for (const surface of under) assert.ok(ratio(color, colors[surface]!) >= (isHigh ? HIGH : isText ? TEXT : SHAPE), `${mode} ${contrast} ${name} on ${surface}`);
     }
+    // A name between two columns of a Sankey chart is on a light tint of its color.
+    for (const name of [...Object.keys(colors).filter(c => c.startsWith("series")), "others"]) for (const text of ["ink", "soft"]) assert.ok(ratio(colors[text]!, mix(colors[name]!, colors.background!, 0.12)) >= (isHigh ? HIGH : TEXT), `${mode} ${contrast} ${text} on a tint of ${name}`);
     // Only these two are drawn on the darker shading, and a pale accent mustn't disappear there either.
     for (const accent of [undefined, "#ffe680", "#808080"]) {
       const { colors } = makeTheme({ contrast, palette, accent }, mode);

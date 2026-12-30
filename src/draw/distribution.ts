@@ -16,6 +16,8 @@ import { lower, nameItem } from "./words.ts";
 const SPACE = { top: 0.75, bottom: 1.625, side: 0.5, height: 15, box: 1.25, over: 0.75, end: 1.5, stem: 0.625 };
 /** The least of the width that the curves get, before the bars past the ends lose their words. */
 const CURVES = 0.5;
+/** The most of the height that a bar past an end gets. The rest is for the number over it. */
+const TALLEST = 0.87;
 /** A curve this smooth needs no more points than this. */
 const POINTS = 160;
 
@@ -23,8 +25,10 @@ export function distribution({ title, boxplot }: { title: string; boxplot?: bool
   const { element, picture, lines, slider, cover, beside } = plotFor(`Ranges: ${title}`), key = keyList(), startMoving = partsThatMove();
   type Curve = /** NaN past its ends. */ ((step: number) => number) | undefined;
   /** Where one range is, in the order of the table. A bar past an end of the scale has no steps. */
-  type Place = { from: number; to: number; step?: number; /** Where each name's own bar is. */ bars?: number[] };
+  type Place = { id: number | "below" | "above"; from: number; to: number; step?: number; /** Where each name's own bar is. */ bars?: number[] };
   let plot: { shown: Shown; places: Place[]; curves: Curve[]; boxes: number[]; look: LineLook[]; wide: number; top: number; bottom: number } | undefined, slot: SVGElement | undefined;
+  /** How the ends were last written, and the most room each has had, so a filter doesn't move the scale. */
+  let held = { size: "", way: 0, rooms: [] as { room: number; gap: number }[] };
 
   return {
     element: html("div", {}, element, key.list),
@@ -54,13 +58,13 @@ export function distribution({ title, boxplot }: { title: string; boxplot?: bool
     },
     draw(shown, moves) {
       const { answer, format, step, kept, counted } = shown, { items, values } = answer, { axis, steps, starts, below, above, lowest, highest } = answer.spread!, many = stepsIn(axis), isAlone = items.length === 1 && !nameItem(items[0]!);
-      const look = looksOf(shown), middles = middlesOf(answer, format), isEven = answer.spread!.isEven;
+      const look = looksOf(shown), shares = readShares(answer, format, boxplot), middles = shares.map(s => s.middle), isEven = answer.spread!.isEven;
       lines.hidden = isAlone;
       if (!isAlone) beside(shown, look, k => middles[k]!.text);
       const mark = svg("line", { class: "middle", x1: 0, x2: 0, y1: -6, y2: 6 }), icon = svg("svg", { "aria-hidden": "true", viewBox: "-7 -7 14 14" }, mark);
       mark.style.stroke = isAlone ? look[0]!.color : "var(--others)";
       // A line would say exactly where the middle is, and so would a box.
-      const hasMiddles = !isEven && middles.some(m => m.step >= 0), parts = boxplot && hasMiddles ? items.map((_, k) => sharesOf(answer, k, format)) : [];
+      const hasMiddles = !isEven && middles.some(m => m.step >= 0), parts = boxplot && hasMiddles ? shares : [];
       const boxIcon = (d: string) => { const shape = svg("path", { class: "outline", "data-decoration": true, d }); shape.style.stroke = mark.style.stroke; return svg("svg", { "aria-hidden": "true", viewBox: "-9 -7 18 14" }, shape); }, [only] = parts;
       key.draw(!hasMiddles ? [] : [{ words: isAlone ? `Middle: ${middles[0]!.text}` : "The middle of each", icon }, ...!only ? [] : [
         { words: isAlone ? `Middle half: ${only.low.text} to ${only.high.text}` : "The middle half", icon: boxIcon("M-7 -5H7V5H-7Z") },
@@ -73,12 +77,22 @@ export function distribution({ title, boxplot }: { title: string; boxplot?: bool
       const endsFor = (say: (text: string, word: string) => string) => ([[below, () => farthest(lowest, Math.min), "from"], [above, () => farthest(highest, Math.max), "to"]] as const).map(([counts, find, word], isAbove) => {
         if (isEven || !axis.isCut[isAbove]) return;
         // Without any there now, it keeps about as much room, so a filter doesn't move the rest.
-        const many = total(counts), last = format.short(axis.edges.at(isAbove ? -1 : 0)!), words = say(many > 0 ? format.short(find()) : last, word), long = width(words, size), most = counted!.format.short(many), room = Math.max(SPACE.end * rem, items.length * SPACE.stem * rem, long, width(most, size));
+        const many = total(counts), last = format.short(axis.edges.at(isAbove ? -1 : 0)!), words = say(many > 0 ? format.short(outward(find(), format, !!isAbove)) : last, word), long = width(words, size), most = counted!.format.short(many), room = Math.max(SPACE.end * rem, items.length * SPACE.stem * rem, long, width(most, size));
         // Its words stay clear of the scale's last number.
         return { counts, text: many > 0 ? words : "", most, room, gap: Math.max(0.75 * rem, words ? width(last, size) / 2 + 0.5 * rem - (room - long) / 2 : 0) };
       });
-      const tries = [(text: string, word: string) => `${word} ${text}`, (text: string) => text, () => ""].map(endsFor), isWide = (all: typeof tries[0]) => wide - 2 * side - all.reduce((sum, end) => sum + (end ? end.room + end.gap : 0), 0) >= CURVES * wide;
-      const ends = tries.find(isWide) ?? tries.at(-1)!, [before, after] = ends, left = side + (before ? before.room + before.gap : 0), right = wide - side - (after ? after.room + after.gap : 0), x = (step: number) => left + step / many * (right - left), ticks = ticksFor(axis, format, text => width(text, size) + rem, right - left);
+      const tries = [(text: string, word: string) => `${word} ${text}`, (text: string) => text, () => ""], scale = [wide, size, ...axis.edges].join(" "), most = (1 - CURVES) * wide - 2 * side;
+      if (held.size !== scale) held = { size: scale, way: 0, rooms: [] };
+      let ends: ReturnType<typeof endsFor>, taken: number;
+      for (;; held = { size: scale, way: held.way + 1, rooms: [] }) {
+        ends = endsFor(tries[held.way]!).map((end, i) => end && { ...end, room: Math.max(end.room, held.rooms[i]?.room ?? 0), gap: Math.max(end.gap, held.rooms[i]?.gap ?? 0) });
+        taken = ends.reduce((sum, end) => sum + (end ? end.room + end.gap : 0), 0);
+        if (taken <= most || held.way === tries.length - 1) break;
+      }
+      held.rooms = ends.map(end => ({ room: end?.room ?? 0, gap: end?.gap ?? 0 }));
+      // On a very narrow screen even bare bars can want more than their half. They get thinner then, and lose a number that no longer fits.
+      if (taken > most) ends = ends.map(end => { if (!end) return; const room = end.room * most / taken; return { ...end, room, gap: end.gap * most / taken, most: width(end.most, size) > room ? "" : end.most }; });
+      const stem = Math.min(SPACE.stem * rem, ...ends.flatMap(end => end ? [end.room / items.length] : [])), [before, after] = ends, left = side + (before ? before.room + before.gap : 0), right = wide - side - (after ? after.room + after.gap : 0), x = (step: number) => left + step / many * (right - left), ticks = ticksFor(axis, format, text => width(text, size) + rem, right - left);
       // Numbers that only come in certain sizes, such as whole years of age, would turn into a row of spikes. So would ranges that stand for many.
       const oneStep = Math.abs(valueAt(axis, many / 2 + 1) - valueAt(axis, many / 2)), least = Math.max(2, 0.7 * step / oneStep, starts.length - 1 < axis.parts.length ? Math.max(...starts.slice(1).map((s, i) => s - starts[i]!)) / 3 : 0);
       const every = Math.max(1, Math.floor(many / POINTS));
@@ -94,17 +108,20 @@ export function distribution({ title, boxplot }: { title: string; boxplot?: bool
       const bars = ends.map((end, isAbove) => {
         if (!end) return;
         // With more than one name, each is a stem as thick as its line.
-        const from = isAbove ? right + end.gap : side, thick = isAlone ? Math.min(1.75 * rem, end.room) : 4.5, first = from + end.room / 2 - (items.length - 1) / 2 * SPACE.stem * rem;
-        return { ...end, from, to: from + end.room, thick, all: end.counts.map((n, k) => ({ share: values[k]! > 0 ? n / values[k]! / (thick / (right - left) * many) : 0, at: first + k * SPACE.stem * rem })) };
+        const from = isAbove ? right + end.gap : side, thick = isAlone ? Math.min(1.75 * rem, end.room) : 4.5, first = from + end.room / 2 - (items.length - 1) / 2 * stem;
+        return { ...end, from, to: from + end.room, thick, all: end.counts.map((n, k) => ({ share: values[k]! > 0 ? n / values[k]! / (thick / (right - left) * many) : 0, at: first + k * stem })) };
       });
-      const high = Math.max(...heights.flatMap(h => h ? [h.shares.reduce((a, b) => Math.max(a, b))] : []), ...bars.flatMap(b => b ? b.all.map(({ share }) => share * 1.15) : []), 1e-12), y = (share: number) => floor - share / high * (floor - TOP);
+      // The curves set the height, because a lot past an end would flatten them. A bar that needs more is cut short, with a gap to show it. The number over it still says how many.
+      const tops = heights.flatMap(h => h ? [h.shares.reduce((a, b) => Math.max(a, b))] : []), high = Math.max(...tops.length ? tops : bars.flatMap(b => b ? b.all.map(({ share }) => share / TALLEST) : []), 1e-12), barTop = (share: number) => y(Math.min(share, high * TALLEST)), y = (share: number) => floor - share / high * (floor - TOP);
       const curves = heights.map((h): Curve => h && (step => step < h.first || step > h.last + 1 ? NaN : y(h.shares[Math.min(Math.floor(step), h.last) - h.first]!)));
       picture.setAttribute("viewBox", `0 0 ${wide} ${HEIGHT}`);
-      const placeOf = (bar: (typeof bars)[number]): Place[] => bar && total(bar.counts) > 0 ? [{ from: bar.from, to: bar.to, bars: bar.all.map(b => b.at) }] : [];
-      const places = [...placeOf(bars[0]), ...starts.slice(0, -1).map((s, i): Place => ({ from: x(s), to: x(starts[i + 1]!), step: (s + starts[i + 1]!) / 2 })), ...placeOf(bars[1])];
-      const isNew = plot?.places.length !== places.length || plot.shown.answer.spread!.starts.join() !== starts.join();
+      const placeOf = (bar: (typeof bars)[number], id: "below" | "above"): Place[] => bar && total(bar.counts) > 0 ? [{ id, from: bar.from, to: bar.to, bars: bar.all.map(b => b.at) }] : [];
+      const places = [...placeOf(bars[0], "below"), ...starts.slice(0, -1).map((s, i): Place => ({ id: s, from: x(s), to: x(starts[i + 1]!), step: (s + starts[i + 1]!) / 2 })), ...placeOf(bars[1], "above")];
+      // The slider stays on the same range, wherever that is now. It starts at the middle, and goes back there when its range is gone.
+      const old = Number(slider.value), same = plot ? places.findIndex(p => p.id === plot!.places[old]?.id) : -1, isWhole = !!plot && old === WHOLE && parts.length > 0;
       slider.min = String(parts.length ? WHOLE : 0);
-      if (isNew) { slider.max = String(places.length - 1); slider.value = String(Math.max(0, places.findLastIndex(p => p.from <= x(middles[0]?.step || 0)))); }
+      slider.max = String(places.length - 1);
+      slider.value = String(isWhole ? WHOLE : same >= 0 ? same : Math.max(0, places.findLastIndex(p => p.from <= x(middles[0]?.step || 0))));
       cover(before ? 0 : left, after ? wide : right, floor);
       const boxes = parts.map((_, k) => (SPACE.top / 2 + (k + 0.5) * SPACE.box) * rem);
       plot = { shown, places, curves, boxes, look, wide, top: TOP, bottom: floor };
@@ -113,31 +130,34 @@ export function distribution({ title, boxplot }: { title: string; boxplot?: bool
       const shapes = items.map((_, k) => k).reverse().flatMap(k => {
         const h = heights[k], name = nameItem(items[k]!), quiet = kept.size > 0 && !kept.has(name);
         if (!h) return [];
-        const { first, last, shares } = h, at = [first, ...Array.from({ length: Math.ceil((last - first) / every) }, (_, i) => first + i * every), last], { step } = middles[k]!;
+        const { first, last, shares } = h, at = [first, ...Array.from({ length: Math.ceil((last - first) / every) }, (_, i) => first + i * every), last], { step, isOff } = middles[k]!;
         // Its ends are at the edges of their steps, so it reaches as far as they do.
         const line = at.map((s, i) => `${x(!i ? s : i === at.length - 1 ? s + 1 : s + 0.5).toFixed(1)} ${y(shares[s - first]!).toFixed(1)}`).join("L");
         const drawn = [...(isAlone ? [named("area", shade("area", `M${x(first).toFixed(1)} ${floor}L${line}L${x(last + 1).toFixed(1)} ${floor}Z`))] : []), ...lineOf(look[k]!, `M${line}`, kindOf(isAlone, quiet)).map((part, i) => named(`line ${i} ${name}`, part)),
           // Off the scale, there's no place to mark it. A box plot marks it already.
-          ...(!isEven && !parts.length && step > 0 && step < many ? lineOf(look[k]!, `M${x(step).toFixed(1)} ${floor}L${x(step).toFixed(1)} ${curves[k]!(step).toFixed(1)}`, quiet ? "middle quiet" : "middle").map((part, i) => named(`middle ${i} ${name}`, part)) : [])];
+          ...(!isEven && !parts.length && step >= 0 && !isOff ? lineOf(look[k]!, `M${x(step).toFixed(1)} ${floor}L${x(step).toFixed(1)} ${curves[k]!(step).toFixed(1)}`, quiet ? "middle quiet" : "middle").map((part, i) => named(`middle ${i} ${name}`, part)) : [])];
         return drawn;
       });
       const tails = bars.flatMap((bar, i) => bar ? bar.all.map((b, k) => ({ ...b, k, i, half: bar.thick / 2 })).filter(b => bar.counts[b.k]! > 0) : []).flatMap(({ share, at, half, k, i }) => {
-        const top = Math.min(y(share), floor - 3).toFixed(1), d = isAlone ? `M${(at - half).toFixed(1)} ${floor}V${top}H${(at + half).toFixed(1)}V${floor}` : `M${at.toFixed(1)} ${floor}V${top}`, name = nameItem(items[k]!);
-        return [...(isAlone ? [named(`end area ${i}`, shade("area", `${d}Z`))] : []), ...lineOf(look[k]!, d, kindOf(isAlone, kept.size > 0 && !kept.has(name))).map((part, j) => named(`end ${i} ${j} ${name}`, part))];
+        const height = Math.min(barTop(share), floor - 3), top = height.toFixed(1), d = isAlone ? `M${(at - half).toFixed(1)} ${floor}V${top}H${(at + half).toFixed(1)}V${floor}` : `M${at.toFixed(1)} ${floor}V${top}`, name = nameItem(items[k]!);
+        return [...(isAlone ? [named(`end area ${i}`, shade("area", `${d}Z`))] : []), ...lineOf(look[k]!, d, kindOf(isAlone, kept.size > 0 && !kept.has(name))).map((part, j) => named(`end ${i} ${j} ${name}`, part)),
+          ...(share > high * TALLEST ? [named(`cut ${i} ${name}`, svg("path", { class: "cut", d: `M${(at - half - 3).toFixed(1)} ${(height + 0.9 * rem).toFixed(1)}L${(at + half + 3).toFixed(1)} ${(height + 0.6 * rem).toFixed(1)}` }))] : [])];
       });
       const plots = parts.flatMap(({ first, low, middle, high, last }, k) => {
         if (!(middle.step >= 0)) return [];
-        const at = boxes[k]!, half = 0.36 * rem, name = nameItem(items[k]!), n = (step: number) => x(step).toFixed(1), row = (by: number) => (at + by).toFixed(1), cap = (step: number) => step > 0 && step < many ? `M${n(step)} ${row(-half / 2)}V${row(half / 2)}` : "";
+        const at = boxes[k]!, half = 0.36 * rem, name = nameItem(items[k]!), n = (step: number) => x(step).toFixed(1), row = (by: number) => (at + by).toFixed(1), cap = ({ step, isOff }: Point) => !isOff ? `M${n(step)} ${row(-half / 2)}V${row(half / 2)}` : "";
         const draw = (what: string, d: string, kind: string) => lineOf(look[k]!, d, kind).map((part, i) => named(`${what} ${i} ${name}`, part));
-        return [...draw("reach", `M${n(first.step)} ${row(0)}H${n(low.step)}M${n(high.step)} ${row(0)}H${n(last.step)}${cap(first.step)}${cap(last.step)}`, "outline"),
-          named(`box ${name}`, shade("area", `M${n(low.step)} ${row(-half)}H${n(high.step)}V${row(half)}H${n(low.step)}Z`)), ...draw("edge", `M${n(low.step)} ${row(-half)}H${n(high.step)}V${row(half)}H${n(low.step)}Z`, "outline"),
-          ...draw("half", `M${n(middle.step)} ${row(-half)}V${row(half)}`, "path only")];
+        // A side that's off the scale stays open.
+        const [near, far] = low.isOff ? [high, low] : [low, high], edge = `M${n(far.step)} ${row(-half)}H${n(near.step)}${near.isOff ? "M" + n(near.step) + " " : "V"}${row(half)}H${n(far.step)}${far.isOff ? "" : "Z"}`;
+        return [...draw("reach", `M${n(first.step)} ${row(0)}H${n(low.step)}M${n(high.step)} ${row(0)}H${n(last.step)}${cap(first)}${cap(last)}`, "outline"),
+          named(`box ${name}`, shade("area", `M${n(low.step)} ${row(-half)}H${n(high.step)}V${row(half)}H${n(low.step)}Z`)), ...draw("edge", edge, "outline"),
+          ...(!middle.isOff ? draw("half", `M${n(middle.step)} ${row(-half)}V${row(half)}`, "path only") : [])];
       });
       const curvesDrawn = svg("g", { "data-grow": "across" }, ...shapes, ...plots), beyond = svg("g", { "data-grow": "up" }, ...tails);
       picture.replaceChildren(...ticks.map(({ step }) => svg("line", { class: "grid", "data-decoration": true, x1: x(step), x2: x(step), y1: TOP, y2: floor })), curvesDrawn, beyond,
         svg("line", { class: "base", "data-decoration": true, x1: left, x2: right, y1: floor, y2: floor }),
         ...bars.flatMap(bar => bar ? [svg("line", { class: "base", "data-decoration": true, x1: bar.from, x2: bar.to, y1: floor, y2: floor }),
-          svg("text", { x: (bar.from + bar.to) / 2, y: Math.min(...bar.all.map(b => y(b.share)), floor - 2) - 0.375 * rem, "text-anchor": "middle" }, bar.most),
+          svg("text", { x: (bar.from + bar.to) / 2, y: Math.min(...bar.all.map(b => barTop(b.share)), floor - 2) - 0.375 * rem, "text-anchor": "middle" }, bar.most),
           svg("text", { x: (bar.from + bar.to) / 2, y: HEIGHT - 0.375 * rem, "text-anchor": "middle" }, bar.text)] : []),
         ...ticks.map(({ step, text }) => { const half = width(text, size) / 2; return svg("text", { x: Math.max(half, Math.min(wide - half, x(step))), y: HEIGHT - 0.375 * rem, "text-anchor": "middle" }, text); }));
       go(curvesDrawn, beyond);
@@ -156,14 +176,14 @@ export function distribution({ title, boxplot }: { title: string; boxplot?: bool
       return [status.includes(STATUS.hidden) && "Some names are hidden.", spread!.hasMissing && "Some have no number, so they're left out."].filter(Boolean).join(" ");
     },
     own: {
-      about: ({ counted, answer: { items, spread } }) => `The curve is higher where there are more${counted!.isNamed ? ` ${lower(counted!.label)}` : ""}.${items.length > 1 ? " Every name's curve takes up the same space, however many it has." : ""}${!spread!.isEven && spread!.axis.isCut.some(Boolean) ? " A bar past the end of the scale holds the ones too far from the rest." : ""}${spread!.axis.isLog ? " Each mark on the scale is several times the one before." : ""}`,
+      about: ({ counted, answer: { items, spread } }) => `The curve is higher where there are more${counted!.isNamed ? ` ${lower(counted!.label)}` : ""}.${items.length > 1 ? " Every name's curve takes up the same space, however many it has." : ""}${!spread!.isEven && spread!.axis.isCut.some(Boolean) ? " A bar past an end of the scale stands for everything beyond it. One with a gap near its top is cut short, and would be higher." : ""}${spread!.axis.isLog ? " Each mark on the scale is several times the one before." : ""}${boxplot && !spread!.isEven ? " In the box plot, the box is the middle half, the line in it is the middle, and the lines on each side reach to the ends of the middle 90%." : ""}`,
       made: ({ counted, label }) => `Each row's ${lower(label)} is put in its place on the scale${counted!.isNamed ? `, and counts once for each of its ${lower(counted!.label)}` : ""}. The curve is smoothed. The table has the counts.`,
-      many: ({ answer }) => rangesOf(answer).length,
+      many: ({ answer, format }) => rangesOf(answer, format).length,
       rows(shown, isFile, most) {
         const { answer, label, counted, format } = shown, { items, status } = answer, isAlone = items.length === 1 && !nameItem(items[0]!), cell = (n: number, k: number): Cell => status[k] === STATUS.hidden ? "Hidden" : isFile ? Number(n.toPrecision(15)) : counted!.format.short(n);
         const share = (n: number, k: number): Cell => status[k] === STATUS.hidden ? "Hidden" : isFile ? answer.values[k]! > 0 ? Number((n / answer.values[k]!).toPrecision(6)) : "" : readShare(n / answer.values[k]!), names = items.map(nameItem);
         return [[label, ...isAlone ? [counted!.label, "Share"] : [...names, ...isFile ? names.map(n => `${n}: share`) : []]],
-          ...rangesOf(answer).slice(0, most).map(({ from, to, counts, isLast }) => [readRangeOf(from, to, isLast, format.short), ...counts.map(cell), ...isAlone || isFile ? counts.map(share) : []])];
+          ...rangesOf(answer, format).slice(0, most).map(({ text, counts }) => [text, ...counts.map(cell), ...isAlone || isFile ? counts.map(share) : []])];
       },
       read({ answer, format, label, counted }, { d, k }) {
         const { items, status } = answer, name = k === undefined ? "" : nameItem(items[k]!), say = (n: number, k: number) => status[k] === STATUS.hidden ? "Hidden" : `${counted!.format.short(n)} (${readShare(n / answer.values[k]!)})`;
@@ -172,7 +192,7 @@ export function distribution({ title, boxplot }: { title: string; boxplot?: bool
           if (!isOne) return { title: "The middle, and the middle half", more: [], lines: items.map((item, k) => { const { middle, low, high } = sharesOf(answer, k, format); return { k, name: nameItem(item), value: middle.step >= 0 ? `${middle.text} (${low.text} to ${high.text})` : middle.text }; }) };
           return { title: name || label, lines: [{ name: "Middle", value: middle.text, k: only }], more: status[only] === STATUS.hidden ? [] : [...(isEven ? [] : [["Middle half", `${low.text} to ${high.text}`], ...(boxplot ? [["Middle 90%", `${first.text} to ${last.text}`]] : [])] as [string, string][]), [counted!.label, counted!.format.short(answer.values[only]!)]] };
         }
-        const { from, to, counts, isLast } = rangesOf(answer)[d]!, about = readRangeOf(from, to, isLast, format.short);
+        const { text: about, counts } = rangesOf(answer, format)[d]!;
         return { title: name || about, ...(name && { about }), more: [], lines: (k === undefined ? items.map((_, i) => i) : [k]).map(i => ({ k: i, name: k === undefined && nameItem(items[i]!) || counted!.label, value: say(counts[i]!, i) })) };
       },
     },
@@ -181,45 +201,45 @@ export function distribution({ title, boxplot }: { title: string; boxplot?: bool
 /** Stands for everything on the scale, in place of one range. */
 const WHOLE = -1;
 
-type Range = { /** Without one, it goes on forever. */ from?: number | undefined; to?: number | undefined; counts: number[]; /** It keeps its own end. */ isLast: boolean | "past" };
 /** Every range with its counts, and one at each end for anything off the scale. */
-function rangesOf({ items, spread }: Answer): Range[] {
+function rangesOf({ items, spread }: Answer, format: Format): { text: string; counts: number[] }[] {
   const { axis, steps, starts, below, above, lowest, highest, isOpen } = spread!, many = stepsIn(axis);
   const some = (list: number[]) => list.some(n => n > 0), known = (list: number[]) => list.filter(n => !Number.isNaN(n));
   return [
-    ...(some(below) ? [{ from: Math.min(...known(lowest)), to: axis.edges[0]!, counts: below, isLast: false }] : []),
-    ...rangesFrom(axis, starts, isOpen).map((range, i): Range => ({ ...range,
+    ...(some(below) ? [{ text: readRangeOf(outward(Math.min(...known(lowest)), format, false), axis.edges[0]!, false, format.short), counts: below }] : []),
+    ...rangesFrom(axis, starts, isOpen).map(({ from, to, isLast }, i) => ({ text: readRangeOf(from, to, isLast, format.short),
       // Hidden ranges are spread out evenly, which leaves a little rounding.
       counts: items.map((_, k) => Number(steps.subarray(k * many + starts[i]!, k * many + starts[i + 1]!).reduce((a, b) => a + b, 0).toPrecision(12))),
     })),
-    ...(some(above) ? [{ from: axis.edges.at(-1)!, to: Math.max(...known(highest)), counts: above, isLast: "past" as const }] : []),
+    ...(some(above) ? [{ text: `Over ${format.short(axis.edges.at(-1)!)}, up to ${format.short(outward(Math.max(...known(highest)), format, true))}`, counts: above }] : []),
   ];
 }
-export function readRangeOf(from: number | undefined, to: number | undefined, isLast: boolean | "past", read: (n: number) => string) {
+/** A number past an end of the scale, rounded away from it. Rounded the other way, 100.3 would be "over 100, up to 100". */
+const outward = (n: number, { step }: Format, isAbove: boolean) => { const steps = Number((n / step).toPrecision(12)); return Number(((isAbove ? Math.ceil(steps) : Math.floor(steps)) * step).toPrecision(15)); };
+export function readRangeOf(from: number | undefined, to: number | undefined, isLast: boolean, read: (n: number) => string) {
   if (from === undefined) return to === undefined ? "All" : `Under ${read(to)}`;
   // The end of the scale is in its last range.
-  if (isLast === "past") return `Over ${read(from)}, up to ${read(to!)}`;
   return to === undefined ? `${read(from)} or more` : `${read(from)} to ${isLast ? "" : "under "}${read(to)}`;
 }
 const readShare = (share: number) => Number.isNaN(share) ? "No data" : readGrowth(share);
 
-type Point = { /** NaN when there's nothing to find the middle of. */ step: number; text: string };
-/** Every name's middle, all written the same way, and as short as they can be. */
-function middlesOf(answer: Answer, format: Format) {
-  const find = (format: Format) => answer.items.map((_, k) => sharesOf(answer, k, format).middle), usual = find(format), { axis, isEven } = answer.spread!, known = usual.filter(m => m.step >= 0);
+type Point = { /** NaN when there's nothing to find the middle of. */ step: number; text: string; /** It's past an end of the scale. */ isOff?: boolean };
+/** Every name's middle, all written the same way, and as short as they can be. With `isAll`, the rest of a box plot's numbers are written that way too. */
+function readShares(answer: Answer, format: Format, isAll = false) {
+  const find = (format: Format) => answer.items.map((_, k) => sharesOf(answer, k, format)), usual = find(format), { axis, isEven } = answer.spread!, known = usual.flatMap(s => isAll ? Object.values(s) : [s.middle]).filter(m => m.step >= 0);
   if (!known.length) return usual;
   const short = exactly(format, isEven ? axis.edges : [...known.map(m => roundStep(axis, m.step, format)), axis.edges[0]!, axis.edges.at(-1)!]);
   return short === format ? usual : find(short);
 }
 /** The middle, and the ends of the middle half and the middle 90%. They're found on the scale's steps, so they're rounded to what a step can tell apart. With small counts hidden, only the range they're in is known. */
 function sharesOf({ status, spread }: Answer, k: number, format: Format, isSpoken = false): Record<"first" | "low" | "middle" | "high" | "last", Point> {
-  const { axis, steps, below, above, starts, isOpen, isEven } = spread!, many = stepsIn(axis), mine = steps.subarray(k * many, (k + 1) * many), write = isSpoken ? format.spoken : format.short;
+  const { axis, steps, below, above, starts, isOpen, isEven } = spread!, many = stepsIn(axis), mine = steps.subarray(k * many, (k + 1) * many), write = isSpoken ? format.spoken : format.short, before = below[k]!, after = above[k]!, all = before + mine.reduce((a, b) => a + b, 0) + after;
   const find = (share: number): Point => {
     const step = status[k] === STATUS.hidden ? NaN : stepOf(mine, share, below[k], above[k]);
     if (Number.isNaN(step)) return { step, text: status[k] === STATUS.hidden ? "Hidden" : "No data" };
     if (isEven) { const { from, to } = rangesFrom(axis, starts, isOpen)[starts.findLastIndex(s => s < step)]!; return { step, text: readBetween(from, to, write) }; }
-    if (step <= 0 && below[k]!) return { step: 0, text: `below ${write(axis.edges[0]!)}` };
-    if (step >= many && above[k]!) return { step: many, text: `above ${write(axis.edges.at(-1)!)}` };
+    if (before && all * share <= before) return { step: 0, isOff: true, text: `below ${write(axis.edges[0]!)}` };
+    if (after && all * share > all - after) return { step: many, isOff: true, text: `above ${write(axis.edges.at(-1)!)}` };
     return { step, text: readStep(axis, step, format, isSpoken) };
   };
   return { first: find(0.05), low: find(0.25), middle: find(0.5), high: find(0.75), last: find(0.95) };

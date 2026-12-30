@@ -81,7 +81,7 @@ test("a few far-off numbers don't squeeze the rest, unless every number has to b
 
 test("the scale stops about 3 deviations from the average, and only when that leaves out a long stretch", () => {
   const many = 5000, list = (make: (i: number) => number) => Array.from({ length: many }, (_, i) => make(i)), topOf = (values: number[]) => axisFor(values, whole).edges.at(-1)!;
-  const crowd = list(() => 50 + bell() * 10), isAt = (top: number) => assert.ok(top >= 60 && top <= 110, `${top}`);
+  const crowd = list(() => 50 + bell() * 10), isAt = (top: number) => assert.ok(top >= 66 && top <= 74, `${top}`);
   isAt(topOf(crowd));
   // Three huge ones would stretch a plain deviation so far that they'd hardly be cut off.
   isAt(topOf([...crowd, 5000, 5000, 5000]));
@@ -91,7 +91,10 @@ test("the scale stops about 3 deviations from the average, and only when that le
   assert.equal(axisFor(list(i => i % 250 ? 1 + next() * 20 : 4000), whole).isLog, false);
   // Nearly all the same number, so most deviations are zero.
   const same = axisFor(list(i => i % 500 ? 5 : 5 + next() * 100), whole);
-  assert.ok(same.edges[0]! <= 5 && same.edges.at(-1)! > 5);
+  assert.ok(same.edges.at(-1)! >= 8 && same.edges.at(-1)! < 20, `${same.edges}`);
+  // From 0 to 100, 3 deviations and some room end near 143, so a sixth of the scale starts near 172.
+  const isCut = (far: number) => axisFor([...list(i => i / many * 100), far], whole).isCut[1];
+  assert.deepEqual([165, 180].map(isCut), [false, true]);
 });
 
 test("every number is counted in the range it's in, even right on a line", () => {
@@ -128,7 +131,7 @@ test("small ranges join until none is too small", () => {
 });
 
 const day = "2026-10", people = 6000, areas = ["East", "North", "South", "West", "Tiny"];
-const who = Array.from({ length: people }, () => ({ date: next() < 0.5 ? "2026-09" : day, area: areas[next() < 0.002 ? 4 : Math.floor(next() ** 2 * 4)]!, kind: next() < 0.3 ? "Part time" : "Full time", age: next() < 0.02 ? null : Math.round(18 + next() * 25 + next() * 25), pay: 40_000 + next() * 50_000 + (next() < 0.001 ? 1e6 : 0), staff: 1 + Math.floor(next() * 5) }));
+const who = Array.from({ length: people }, () => ({ date: next() < 0.5 ? "2026-09" : day, area: areas[next() < 0.002 ? 4 : Math.floor(next() ** 2 * 4)]!, kind: next() < 0.3 ? "Part time" : "Full time", age: next() < 0.02 ? null : Math.round(18 + next() * 25 + next() * 25), pay: 40_000 + next() * 50_000 + (next() < 0.001 ? 1e6 : 0), staff: next() < 0.2 ? 0 : 1 + Math.floor(next() * 5) }));
 const make = (list: typeof who, hide?: { below: number; count?: string }) => {
   const column = <K extends keyof (typeof who)[0]>(name: K) => list.map(p => p[name]);
   return table({
@@ -148,7 +151,7 @@ const rangesOf = ({ items, spread }: Answer) => {
 test("a distribution counts the same rows as a slow version, whatever the filters are", () => {
   const questions: Question[] = [{ value: "age", shape: {} }, { value: "age", by: "area", most: 5, shape: {} }, { value: "pay", by: "kind", shape: { count: "staff" } }, { value: "each", shape: { scale: { from: 0, to: 60_000 } } }];
   const answers = new Answers(make(who), questions, ["kind"]);
-  const read = [(p: (typeof who)[0]) => p.age, (p: (typeof who)[0]) => p.age, (p: (typeof who)[0]) => p.pay, (p: (typeof who)[0]) => p.pay / p.staff];
+  const read = [(p: (typeof who)[0]) => p.age, (p: (typeof who)[0]) => p.age, (p: (typeof who)[0]) => p.pay, (p: (typeof who)[0]) => p.staff ? p.pay / p.staff : null];
   const check = (all: (Answer | null)[], passes: (p: (typeof who)[0], own: string) => boolean) => all.forEach((answer, i) => {
     if (!answer) return;
     const q = questions[i]!, { axis, below, above } = answer.spread!, isStaff = q.shape!.count === "staff", isNow = i >= 2; // Staff are counted at a moment, so only the last month is.
@@ -192,7 +195,7 @@ test("with small counts hidden, no range has too few, and neither does what's le
 });
 
 test("a density field counts the same rows as a slow version, and its dots are real rows in thin places", () => {
-  const list = who.map(p => ({ ...p, pay: p.pay * p.staff })), shape = { along: { value: "age" } };
+  const list = who.filter(p => p.staff).map(p => ({ ...p, pay: p.pay * p.staff })), shape = { along: { value: "age" } };
   const questions: Question[] = [{ value: "each", shape }, { value: "each", by: "area", most: 3, shape: { ...shape, count: "staff" } }], answers = new Answers(make(list), questions, ["kind"]);
   const check = (all: (Answer | null)[], passes: (p: (typeof who)[0], own: string) => boolean) => all.forEach((answer, i) => {
     if (!answer) return;

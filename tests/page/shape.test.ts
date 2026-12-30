@@ -143,6 +143,70 @@ test("a box plot has the middle, the middle half and the middle 90%, and words f
   await page.close();
 });
 
+test("a bar past an end is as large for each number as the curve is, and a box plot stays open where the scale ends", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 1100, height: 900 } }), size = Array.from({ length: 1000 }, (_, i) => i < 20 ? 400 : 30 + i % 40);
+  await draw(page, [{ ...curve, scale: { from: 0, to: 100 } }], { size }, { format: ",.0f" });
+  const areas = await view(page, "Curve").locator(".trend > svg .area").evaluateAll(all => all.map(p => { const at = [...p.getAttribute("d")!.matchAll(/([MLHVZ])([\d.-]*)(?: ([\d.-]+))?/g)], points: number[][] = []; for (const [, how, a, b] of at) { const [x, y] = points.at(-1) ?? [0, 0]; if (how !== "Z") points.push(how === "H" ? [Number(a), y!] : how === "V" ? [x!, Number(a)] : [Number(a), Number(b)]); } return Math.abs(points.reduce((sum, [x, y], i) => { const [u, v] = points[(i + 1) % points.length]!; return sum + x! * v! - u! * y!; }, 0) / 2); }));
+  assert.ok(Math.abs(areas[1]! / 20 / (areas[0]! / 980) - 1) < 0.03, `${areas}`);
+  const lines = () => view(page, "Curve").locator(".trend > svg .path.only").count();
+  await draw(page, [{ ...curve, boxplot: true, scale: { from: 0, to: 100 } }], { size }, { format: ",.0f" });
+  assert.equal(await lines(), 3, "the curve, the bar past the end and the box's middle");
+  await draw(page, [{ ...curve, boxplot: true, scale: { from: 0, to: 40 } }], { size }, { format: ",.0f" });
+  assert.equal(await lines(), 2, "the middle is off the scale");
+  assert.match((await view(page, "Curve").textContent())!, /Middle: above 40/);
+  await draw(page, [{ ...curve, by: "team", boxplot: true }], { size, team: size.map((_, i) => i % 2 ? "One" : "Two") }, { format: ",.0f" });
+  assert.match((await view(page, "Curve").locator("[data-summary]").textContent())!, /One: the middle half run from \d+ to \d+, and the middle 90% from \d+ to \d+/);
+  await page.close();
+});
+
+test("many past the ends never squeeze the curves out, however narrow it is", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 1100, height: 900 } }), many = 1000, team = Array.from({ length: many }, (_, i) => ["One", "Two", "Three", "Four", "Five"][i % 5]!);
+  const highest = () => view(page, "Curve").locator("[data-grow=across]").evaluate(g => (g as SVGGElement).getBBox().height);
+  await draw(page, [{ ...curve, scale: { from: 0, to: 100 } }], { size: team.map((_, i) => i % 10 < 3 ? i % 97 : 500) }, { format: ",.0f" });
+  assert.ok(await highest() > 180, `${await highest()}`);
+  assert.equal(await view(page, "Curve").locator(".cut").count(), 1, "the bar is cut short");
+  const size = team.map((_, i) => i < 10 ? -900 - i : i < 20 ? 9000 + i : 400 + i % 200);
+  for (const [width, text] of [[320, "200%"], [390, "200%"], [320, "100%"]] as const) {
+    await page.setViewportSize({ width, height: 900 }); await page.evaluate(t => { document.documentElement.style.fontSize = t; }, text);
+    await draw(page, [{ ...curve, by: "team", boxplot: true }], { size, team }, { format: ",.0f" });
+    const { wide, bases } = await view(page, "Curve").locator(".trend > svg").evaluate(s => ({ wide: (s as SVGSVGElement).viewBox.baseVal.width, bases: [...s.querySelectorAll(".base")].map(b => [Number(b.getAttribute("x1")), Number(b.getAttribute("x2"))] as const).sort((a, b) => a[0] - b[0]) }));
+    assert.equal(bases.length, 3);
+    for (const [i, [from, to]] of bases.entries()) assert.ok(to > from && (!i || from >= bases[i - 1]![1]), `${width} px at ${text}: ${bases}`);
+    assert.ok(bases[1]![1] - bases[1]![0] >= wide * 0.45, `${width} px at ${text}: ${bases}`);
+  }
+  await page.close();
+});
+
+test("a filter leaves the scale where it was, and the slider on the same range", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 390, height: 900 } }), team = Array.from({ length: 900 }, (_, i) => i < 10 ? "Low" : i < 20 ? "High" : "Most");
+  await draw(page, [curve], { team, size: team.map((t, i) => t === "Low" ? -22_900 - i : t === "High" ? 32_800 + i : 400 + i % 200) }, { format: ",.0f", filters: ["team"] });
+  const chart = view(page, "Curve"), slider = chart.locator(".slide"), said = () => slider.getAttribute("aria-valuetext"), base = () => chart.locator(".trend > svg .base").evaluateAll(all => all.map(b => [b.getAttribute("x1"), b.getAttribute("x2")].join()).sort().join(" "));
+  const keep = (names: string[]) => page.evaluate(names => window.board.filter("team", names), names), all = await base();
+  for (const names of [["Most", "Low"], ["Most", "High"], ["Most"], []]) { await keep(names); assert.equal(await base(), all, `${names}`); }
+  await slider.focus(); await page.keyboard.press("End");
+  assert.match((await said())!, /^Over .+, up to 32,819/);
+  await keep(["High"]);
+  assert.match((await said())!, /^Over .+, up to 32,819/);
+  await keep([]);
+  assert.match((await said())!, /^Over .+, up to 32,819/);
+  await page.keyboard.press("ArrowLeft");
+  const range = (await said())!.split(".")[0];
+  await keep(["Low"]);
+  assert.equal((await said())!.split(".")[0], range);
+  await page.close();
+});
+
+test("numbers past the ends are rounded away from the scale, and one exactly on its end isn't past it", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 1100, height: 900 } }), chart = view(page, "Curve"), spec = { ...curve, scale: { from: 0, to: 100 }, boxplot: true }, slider = chart.locator(".slide");
+  await draw(page, [spec], { size: Array.from({ length: 500 }, (_, i) => i < 5 ? -0.3 : i < 10 ? 100.3 : i % 100) }, { format: ",.0f" });
+  await slider.focus(); await page.keyboard.press("End");
+  assert.match((await slider.getAttribute("aria-valuetext"))!, /^Over 100, up to 101/);
+  assert.match((await chart.textContent())!, /from −1/);
+  await draw(page, [spec], { size: Array.from({ length: 100 }, (_, i) => i < 95 ? 100 : 500) }, { format: ",.0f" });
+  assert.match((await chart.textContent())!, /Middle 90%: 100 to 100/);
+  await page.close();
+});
+
 test("very few rows are still drawn, and settings that can't work are refused in plain words", async () => {
   const { page } = await browser.open("/try");
   assert.equal(await show(page, VIEWS, { tiny: true }), "");
@@ -173,9 +237,9 @@ test("a picture of each one can be downloaded, and nothing in it is missing", as
 });
 
 /** A dashboard of any rows, for numbers the others don't have. */
-const draw = (page: Page, views: object[], columns: Record<string, unknown[]>, more: { hide?: object; format?: string; label?: string } = {}) => page.evaluate(async ({ views, columns, hide, format = "$,.0f", label = "Size" }) => {
+const draw = (page: Page, views: object[], columns: Record<string, unknown[]>, more: { hide?: object; format?: string; label?: string; filters?: string[] } = {}) => page.evaluate(async ({ views, columns, hide, filters, format = "$,.0f", label = "Size" }) => {
   const { table, dashboard } = window.scrutable, number = { type: "number", across: "none", overTime: "all" } as const;
-  window.board = await dashboard(document.getElementById("charts")!, { title: "Any", views: views as DashboardSpec["views"], look: { motion: "reduced" },
+  window.board = await dashboard(document.getElementById("charts")!, { title: "Any", views: views as DashboardSpec["views"], ...(filters && { filters }), look: { motion: "reduced" },
     table: table({ source: "Test", asOf: "2026-12-31", date: "day", ...(hide && { hide: hide as never }), columns: { day: { type: "date", label: "Day" }, team: { type: "category", label: "Team" }, size: { ...number, label, format }, age: { ...number, label: `${label} beside it`, format: ",.0f" }, staff: { type: "number", label: "Staff", format: ",.0f", across: "sum", overTime: "sum" }, plan: { type: "number", label: "Plan", format: "$,.0f", across: "sum", overTime: "sum" }, spent: { type: "number", label: "Spent", format: "$,.0f", across: "sum", overTime: "sum" } } },
       { day: columns.size!.map(() => "2026-12"), team: columns.size!.map(() => "One"), age: columns.size!.map((_, i) => i % 40), staff: columns.size!.map(() => 1), plan: columns.size!.map(() => 0), spent: columns.size!.map(() => 0), ...columns } as never) });
   await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));

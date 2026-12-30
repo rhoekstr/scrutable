@@ -268,6 +268,20 @@ test("lines nobody chose are thinner", async () => {
   await page.close();
 });
 
+test("a Sankey chart's kept part is never more than the whole, and says when some is missing", async () => {
+  const { page } = await browser.open("/try"), flow = { kind: "sankey", title: "Flow", value: "n", stages: ["c", "r", "g"] } satisfies DashboardSpec["views"][number], rest = { c: ["A", "A", "B", "B"], r: ["X", "X", "X", "Y"], g: [["P"], ["Q"], ["Q"], ["P"]] };
+  await show(page, { data: { ...rest, n: [10, -4, 6, 6] }, views: [flow] });
+  assert.ok(await page.locator("#charts .flow").count() > 0);
+  await page.evaluate(() => window.board.filter("g", ["P only"]));
+  assert.equal(await page.locator("#charts .flow").count(), 0, "10 of 6 can't be drawn");
+  assert.match((await page.locator("#charts [data-summary]").textContent())!, /below zero/);
+  await show(page, { data: { ...rest, r: ["X", "Y", "X", "Y"], n: [5, null, 3, 2] }, views: [flow] });
+  await page.evaluate(() => window.board.filter("c", ["A"]));
+  await page.locator("#charts .stage-name", { hasText: "A" }).first().hover();
+  assert.match((await page.locator("#charts .tip:not([hidden])").textContent())!, /Kept by the filters5 \(some missing\)/);
+  await page.close();
+});
+
 test("high contrast reaches the lines, and fixes come back after a resize", async () => {
   const { page } = await browser.open("/try", { forcedColors: "active", colorScheme: "dark" });
   await show(page, { data: { month: ["2026-01", "2026-02"], c: ["A", "A"], n: [10, 20] }, views: [{ ...trend, by: "c", target: { min: 5 } }], look: { mode: "light" } });

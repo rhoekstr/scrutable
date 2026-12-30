@@ -4,7 +4,7 @@ import { format as formatOf } from "../data/format.ts";
 import { px as n } from "./dial.ts";
 import { arrange, choice, html, linesOf, measure, newId, remOf, svg, tick } from "./dom.ts";
 import type { Cell } from "./export.ts";
-import { OTHERS, type Ink } from "./inks.ts";
+import { OTHERS } from "./inks.ts";
 import { GROW, moveFrom, REVEAL, SHIFT } from "./motion.ts";
 import { textured } from "./texture.ts";
 import { spotFor, type Words } from "./tip.ts";
@@ -17,7 +17,7 @@ const SIZE = { band: 11, bar: 0.5, gap: 0.375, between: 0.5, flow: 3, text: 0.87
 const BANDS = 0.45;
 const PERCENT = formatOf(".1%");
 /** A column in one row of the picture. */
-type Column = { stage: number; left: number; width: number; /** Where its bars start. A column in the middle has one on each side. */ bars: number[]; places: { middle: number; top: number; tall: number; room: number }[]; top: number };
+type Column = { stage: number; left: number; width: number; /** Where its bars start. A column in the middle has one on each side. */ bars: number[]; places: { middle: number; top: number; tall: number; room: number; high: number }[]; top: number };
 
 export function sankey({ title, tooltip }: { title: string; tooltip?: "one" | "all" | "none" }): Chart {
   const under = svg("g"), over = svg("g"), bars = svg("g"), all = svg("g", { "data-grow": "across" }, under, over, bars), rings = svg("g"), picture = svg("svg", { "aria-hidden": "true" }, all, rings);
@@ -78,7 +78,7 @@ export function sankey({ title, tooltip }: { title: string; tooltip?: "one" | "a
           let at = top + spare / 2;
           left += (isStart ? 0 : side) + needs[i]! + side + flows;
           return { stage, left: start + (isStart ? 0 : side), width: needs[i]!, top: y, bars: [...(isStart ? [] : [start]), ...(isEnd ? [] : [start + (isStart ? 0 : side) + needs[i]! + size("gap")])],
-            places: slots[i]!.map(({ room, tall, high }) => { const place = { middle: at + high / 2, top: at + (high - tall) / 2, tall, room }; at += high + size("between") + spare; return place; }) };
+            places: slots[i]!.map(({ room, tall, high }) => { const place = { middle: at + high / 2, top: at + (high - tall) / 2, tall, room, high }; at += high + size("between") + spare; return place; }) };
         });
         columns.slice(1).forEach((to, i) => {
           const from = columns[i]!, x1 = from.bars.at(-1)! + size("bar"), x2 = to.bars[0]!, down = from.places.map(p => p.top), up = to.places.map(p => p.top);
@@ -88,7 +88,7 @@ export function sankey({ title, tooltip }: { title: string; tooltip?: "one" | "a
             if (!canDraw || !(link.value > 0)) { const middle = (from.places[link.from]!.middle + to.places[link.to]!.middle) / 2; bands.set(place, { d: "", x: (x1 + x2) / 2, top: middle, bottom: middle }); return; }
             const tall = link.value * scale, y1 = down[link.from]!, y2 = up[link.to]!, key = `${r} ${link.stage} ${JSON.stringify([link.from, link.to].map((k, end) => keyOf(flow.stages[link.stage + end]!.items[k]!)))}`, d = ribbon(x1, y1, x2, y2, tall), data = { "data-link": place };
             down[link.from]! += tall; up[link.to]! += tall;
-            const start = looks[link.stage]![link.from]!, { color } = start === PLAIN ? looks[link.stage + 1]![link.to]! : start, part = isKept?.(link) ?? 0;
+            const start = looks[link.stage]![link.from]!, { color } = !splits[link.stage]!.isColored() ? looks[link.stage + 1]![link.to]! : start, part = isKept?.(link) ?? 0;
             bands.set(place, { d, x: (x1 + x2) / 2, top: Math.min(y1, y2), bottom: Math.max(y1, y2) + tall });
             drawn.under.push(shapeFor(key, d, isKept ? "flow quiet" : "flow", color, data));
             if (part > 0) drawn.over.push(shapeFor(`${key} part`, ribbon(x1, y1, x2, y2, Math.min(tall, part * scale)), "flow part", color, data));
@@ -96,7 +96,11 @@ export function sankey({ title, tooltip }: { title: string; tooltip?: "one" | "a
         });
         columns.forEach(({ stage, left, width, top, bars: starts, places }, i) => {
           const { items } = flow.stages[stage]!, { label, kept, pick } = splits[stage]!, before = flow.stages.slice(0, stage).reduce((many, s) => many + s.items.length, 0), headId = `${stage} ${r && !i ? "again" : "first"}`;
-          places.forEach(({ top, tall }, k) => {
+          places.forEach(({ middle, top, tall, high }, k) => {
+            if (!canDraw) return;
+            // In between, bands touch both sides of a name. A box in its color holds the name and both bars together.
+            const [start, end] = starts;
+            if (end !== undefined) drawn.bars.push(shapeFor(`box ${stage} ${JSON.stringify(keyOf(items[k]!))}`, block(start!, middle - high / 2, end + size("bar") - start!, high), "between", looks[stage]![k]!.color, { "data-name": before + k }));
             if (!(tall > 0)) return;
             const { color, texture, isReused } = looks[stage]![k]!;
             for (const [i, x] of starts.entries()) {
@@ -112,6 +116,7 @@ export function sankey({ title, tooltip }: { title: string; tooltip?: "one" | "a
             const was = parseFloat(box.style.top);
             box.firstElementChild!.replaceChildren(tick(), name); box.querySelector("strong")!.textContent = read(stage, k);
             box.style.top = `${at}px`; box.style.height = `${n(room)}px`; box.dataset.name = String(before + k);
+            box.classList.toggle("between", canDraw && starts.length > 1);
             if (canPick) box.setAttribute("aria-pressed", String(kept.has(name)));
             if (!isNew && was !== at) moves?.add(() => () => moveFrom(box, { transform: `translateY(${n(was - at)}px)` }, SHIFT));
             return box;
@@ -212,9 +217,8 @@ function keptIn({ answer: { flow }, splits }: Shown): ((link: Link) => number) |
   const isIn = (stage: number, k: number) => splits[stage]!.kept.has(keyOf(flow!.stages[stage]!.items[k]!));
   return link => link.part ? link.part.value : (on.every(stage => stage === link.stage ? isIn(stage, link.from) : stage === link.stage + 1 && isIn(stage, link.to)) ? link.value : 0);
 }
-/** For names in a column without colors, or two columns would seem to share names. It's a copy, because "All others" in a column with colors keeps its own gray bands. */
-const PLAIN: Ink = { ...OTHERS };
-const looksIn = ({ answer: { flow }, splits }: Shown) => flow!.stages.map(({ items }, stage) => items.map(item => splits[stage]!.isColored() ? splits[stage]!.ink(item) : PLAIN));
+/** The names in a column without colors are gray, or two columns would seem to share names. */
+const looksIn = ({ answer: { flow }, splits }: Shown) => flow!.stages.map(({ items }, stage) => items.map(item => splits[stage]!.isColored() ? splits[stage]!.ink(item) : OTHERS));
 
 /** A band as tall at both ends, with a bend on the way. */
 function ribbon(x1: number, y1: number, x2: number, y2: number, tall: number) {

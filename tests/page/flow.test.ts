@@ -149,6 +149,23 @@ test("on a narrow screen, three columns become two pictures, and no name is cut"
   await page.close();
 });
 
+test("a name between two columns is in a box of its own color, with both of its bars, and the first and last aren't", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 1300, height: 900 } });
+  await show(page);
+  assert.equal(await view(page, "First steps").locator("path.between").count(), 0);
+  const chart = view(page, "All the way"), boxes = await chart.locator("path.between").evaluateAll(all => all.map(box => {
+    const root = box.closest(".view")!, { name } = (box as SVGElement).dataset, holds = (e: Element) => { const [a, b] = [box, e].map(x => x.getBoundingClientRect()) as [DOMRect, DOMRect]; return b.left >= a.left - 2 && b.right <= a.right + 2 && b.top >= a.top - 2 && b.bottom <= a.bottom + 2; };
+    const bars = [...root.querySelectorAll<SVGElement>(`.stop[data-name="${name}"]`)];
+    return [bars.length, bars.every(b => holds(b) && b.style.fill === (box as SVGElement).style.fill), holds(root.querySelector(`.stage-name[data-name="${name}"]`)!)];
+  }));
+  assert.ok(boxes.length > 1);
+  for (const box of boxes) assert.deepEqual(box, [2, true, true]);
+  // The buttons have their own borders in high contrast mode, and a second box inside the first looks like a mistake.
+  await page.emulateMedia({ forcedColors: "active" });
+  assert.deepEqual(new Set(await chart.locator(".stage-name.between").evaluateAll(all => all.map(b => getComputedStyle(b).borderTopStyle))), new Set(["none"]));
+  await page.close();
+});
+
 test("bands move from where they were, and are done within a second", async () => {
   const { page } = await browser.open("/try", { reducedMotion: "no-preference" }), running = () => page.evaluate(() => document.querySelector("#charts")!.shadowRoot!.getAnimations().filter(a => a.id === "scrutable").map(a => { const { target, getKeyframes } = a.effect as KeyframeEffect; return [target!.getAttribute("class") ?? target!.tagName, Object.keys(getKeyframes.call(a.effect)[0]!).find(k => ["d", "clipPath", "transform", "opacity"].includes(k)), Number(a.effect!.getComputedTiming().endTime)] as const; }));
   await show(page, [THREE], { motion: "auto" });

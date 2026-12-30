@@ -109,6 +109,33 @@ test("hidden flows aren't given away by several names together", () => {
   assert.ok(isHidden("B", "Y") && [["A", "Z"], ["B", "Z"], ["C", "W"], ["D", "X"]].some(([from, to]) => isHidden(from!, to!)));
 });
 
+test("whatever the counts are, the totals and flows that show never leave one small count", () => {
+  let hidden = 0, all = 0;
+  for (let t = 0; t < 300; t++) {
+    const many = Array.from({ length: 16 }, () => next() < 0.3 ? 1 + pick(4) : 5 + pick(30));
+    const list = many.flatMap((n, i) => Array.from({ length: n }, (): Row => ({ month: "2026-12", from: `F${Math.floor(i / 4)}`, step: `S${i % 4}`, tags: [], people: 1, hires: 1 })));
+    const answers = new Answers(make(list, { below: 5 }), [{ value: "hires", stages: ["from", "step"], most: 6 }, { value: "hires", by: "from", most: 12 }]);
+    for (const { flow } of [answers.all()[0]!, ...t % 2 ? [answers.filter({ kind: "keep", column: "from", names: ["F1"] })[0]!] : []]) {
+      const { stages, links } = flow!, real = links.map(l => { const [from, to] = [l.from, l.to].map((k, s) => (stages[s]!.items[k] as { name: string }).name); return list.filter(r => r.from === from && r.step === to).length; }), gone = links.flatMap((l, i) => l.status === STATUS.hidden ? [i] : []);
+      hidden += gone.length; all += links.length;
+      // Each name's total is an equation about its hidden flows. The totals that are hidden are known together.
+      const sums = stages.flatMap((s, stage) => { const has = (k: number) => gone.map(i => Number(links[i]![stage ? "to" : "from"] === k)), lost = [...s.status.keys()].filter(k => s.status[k] === STATUS.hidden); return [...[...s.items.keys()].filter(k => !lost.includes(k)).map(has), gone.map((_, g) => lost.reduce((n, k) => n + has(k)[g]!, 0))]; });
+      // Solve them. A row with one flow left in it gives that flow away.
+      let top = 0;
+      for (let g = 0; g < gone.length; g++) {
+        const at = sums.findIndex((row, r) => r >= top && Math.abs(row[g]!) > 1e-9);
+        if (at < 0) continue;
+        [sums[top], sums[at]] = [sums[at]!, sums[top]!];
+        const lead = sums[top]!.map(v => v / sums[top]![g]!); sums[top] = lead;
+        sums.forEach((row, r) => { if (r !== top) sums[r] = row.map((v, i) => v - row[g]! * lead[i]!); });
+        top++;
+      }
+      for (const row of sums) { const left = gone.filter((_, g) => Math.abs(row[g]!) > 1e-9); if (left.length === 1) assert.ok(real[left[0]!]! >= 5, `${many}: ${real[left[0]!]} can be worked out`); }
+    }
+  }
+  assert.ok(hidden / all < 0.75, `${(hidden / all).toFixed(2)} of the flows are hidden`);
+});
+
 test("names that would need too much room are refused before it's taken", () => {
   const many = 6000, list = Array.from({ length: many }, (_, i): Row => ({ month: "2026-12", from: `F${i}`, step: `S${i}`, tags: [], people: 1, hires: 1 })), before = process.memoryUsage().arrayBuffers;
   assert.throws(() => new Answers(make(list), [{ value: "hires", stages: ["from", "step"], most: 6 }]).all(), /too many names to follow/);

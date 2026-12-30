@@ -193,17 +193,19 @@ export class Answers {
         for (let r = 0; r < both.length; r++) { const a = hold(xs.places[r]!, xs.steps), b = hold(ys.places[r]!, ys.steps); both[r] = a !== a || b !== b ? many - 1 : a < 0 || b < 0 ? many - 2 : a * ys.steps + b; }
         places = both;
         if (!this.floor) { exact[q.value] = y.values; exact[along!.value] = x.values; }
-      } else if (!this.floor && y.axis.isCut.some(Boolean)) {
-        const steps = stepsIn(y.axis), isOff = (r: number) => places[r]! >= steps && places[r] !== steps + MISSING;
-        let n = 0;
-        for (let r = 0; r < places.length; r++) if (isOff(r)) n++;
-        const rows = off[key] = new Uint32Array(n), values = new Float64Array(n);
-        for (let r = 0, i = 0; r < places.length; r++) if (isOff(r)) { rows[i] = r; values[i++] = y.values[r]!; }
-        this.off.set(key, values);
       }
       made.set(key, { axis: y.axis, across: x?.axis, many }); coded[key] = { codes: places, names: Array.from({ length: many }, () => "") };
     }
+    // With small counts hidden, nothing says what's off a scale. The rest needs each row on its own, before any merge, because one that counts for nobody can't be the farthest.
+    if (!this.floor) for (const q of questions) if (q.shape && !q.shape.along && !off[offKey(q)] && made.get(scaleKey(q))!.axis.isCut.some(Boolean)) {
+      const { codes } = coded[scaleKey(q)]!, steps = stepsIn(made.get(scaleKey(q))!.axis), weights = counts[weightOf(q)] ?? table.numbers[weightOf(q)]!, isOff = (r: number) => codes[r]! >= steps && codes[r] !== steps + MISSING && weights[r]! > 0;
+      let n = 0;
+      for (let r = 0; r < codes.length; r++) if (isOff(r)) n++;
+      const rows = off[offKey(q)] = new Uint32Array(n);
+      for (let r = 0, i = 0; r < codes.length; r++) if (isOff(r)) rows[i++] = r;
+    }
     this.small = shrink({ ...table, coded, numbers: { ...table.numbers, ...counts } }, [...categories, ...made.keys()], [...added, ...Object.keys(counts)], exact, off);
+    for (const q of questions) if (q.shape && off[offKey(q)]) { const values = eachRow(table, q.value); this.off.set(offKey(q), { rows: this.small.watched[offKey(q)]!, values: Float64Array.from(off[offKey(q)]!, r => values[r]!) }); }
     this.placed = questions.map(q => {
       if (!q.shape) return;
       const own = made.get(scaleKey(q))!, { many } = own, places = this.small.coded[scaleKey(q)]!.codes, split = q.by ? this.small.coded[q.by] : undefined, width = many * (split?.names.length ?? 1);
@@ -429,17 +431,17 @@ export class Answers {
     return { ...answer, spread };
   }
 
-  /** The numbers off each question's scale. `small.watched` has the row each one went into. */
-  private off = new Map<string, Float64Array>();
+  /** The numbers off each question's scale, and the merged row each one went into. */
+  private off = new Map<string, { rows: Uint32Array; values: Float64Array }>();
   /** The ends of what's off a scale, for each name, among the rows the filters keep. */
   private farthest(q: Question, index: number): Pick<Spread, "lowest" | "highest"> {
-    const { codes: groups } = this.sorted[index]!, lowest = groups.map(() => NaN), highest = groups.map(() => NaN), key = scaleKey(q), values = this.off.get(key);
-    if (!values) return { lowest, highest };
-    const { codes, many, axis } = this.placed[index]!, { fails, small: { starts, numbers, watched } } = this, rows = watched[key]!, heeds = this.heeds(q), weights = numbers[weightOf(q)]!.values, from = starts[this.firstOf(q)]!, end = starts[this.to + 1]!, first = axis.edges[0]!;
+    const { codes: groups } = this.sorted[index]!, lowest = groups.map(() => NaN), highest = groups.map(() => NaN), off = this.off.get(offKey(q));
+    if (!off) return { lowest, highest };
+    const { codes, many, axis } = this.placed[index]!, { rows, values } = off, { fails, small: { starts } } = this, heeds = this.heeds(q), from = starts[this.firstOf(q)]!, end = starts[this.to + 1]!, first = axis.edges[0]!;
     const itemOf = new Map(groups.flatMap((group, k) => group.map(code => [code, k] as const)));
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i]!, v = values[i]!;
-      if (r < from || r >= end || fails[r]! & heeds || !(weights[r]! > 0)) continue;
+      if (r < from || r >= end || fails[r]! & heeds) continue;
       const k = itemOf.get(Math.floor(codes[r]! / many));
       if (k === undefined) continue;
       if (v < first) { if (!(v >= lowest[k]!)) lowest[k] = v; } else if (!(v <= highest[k]!)) highest[k] = v;
@@ -535,6 +537,8 @@ export class Answers {
     for (let cell = 0; cell < hidden.length; cell++) if (bases[Math.floor(cell / width)]! >= 0 && !(count(cell) >= below) && hasRows(cell)) hidden[cell] = 1;
     /** A missing number can't cover for another one, because the total leaves it out too. */
     const hasNumber = (cell: number) => { const base = bases[Math.floor(cell / width)]!; return base >= 0 && parts.every(({ marks }) => marks[base + cell % width]! & HAS_NUMBER); };
+    /** The dates and names where something was hidden since they were last checked. Checking the rest again would be slow. */
+    const dates = new Uint8Array(bases.length).fill(1), codes = new Uint8Array(width).fill(1);
     /** Hides more of these until the hidden ones can't be told apart. */
     const cover = (first: number, step: number, end: number, only?: number) => {
       const isIn = (cell: number) => only === undefined || side[cell % width] === only;
@@ -545,21 +549,21 @@ export class Answers {
       const rest: number[] = [];
       for (let cell = first; cell < end; cell += step) if (!hidden[cell] && hasNumber(cell) && isIn(cell)) rest.push(cell);
       rest.sort((a, b) => count(a) - count(b) || a - b);
-      for (const cell of rest) { hidden[cell] = 1; behind += count(cell); some++; if (isEnough()) break; }
+      for (const cell of rest) { hidden[cell] = 1; dates[Math.floor(cell / width)] = codes[cell % width] = 1; behind += count(cell); some++; if (isEnough()) break; }
       return rest.length > 0;
     };
     for (let isDone = false; !isDone;) {
       isDone = true;
-      for (let at = 0; at < hidden.length; at += width) for (const only of sides) if (cover(at, 1, at + width, only) && (acrossDates || sides.length > 2)) isDone = false;
-      if (acrossDates) for (let code = 0; code < width; code++) if (cover(code, width, hidden.length)) isDone = false;
+      for (let d = 0; d < dates.length; d++) if (dates[d]) { dates[d] = 0; for (const only of sides) if (cover(d * width, 1, (d + 1) * width, only) && (acrossDates || sides.includes(undefined))) isDone = false; }
+      if (acrossDates) for (let code = 0; code < width; code++) if (codes[code]) { codes[code] = 0; if (cover(code, width, hidden.length)) isDone = false; }
     }
     // A 2 is hidden, but has no number to give away or to cover for another.
     for (let cell = 0; cell < hidden.length; cell++) if (hidden[cell] && !hasNumber(cell)) hidden[cell] = 2;
     return hidden;
   }
-  /** For each name, 1 if someone chose it. */
   /** The chosen names, the rest, and both together when a Sankey chart shows everyone's total. */
   private sidesFor(q: Question) { return this.questions.some(o => o.stages?.includes(q.by!)) ? [0, 1, undefined] : [0, 1]; }
+  /** For each name, 1 if someone chose it. */
   private sidesOf(q: Question, width: number) { const chosen = q.by && this.chosen.get(q.by); return Uint8Array.from(chosen ? keeps(this.small.coded[q.by!]!, chosen) : new Uint8Array(width), Number); }
   /** Whether another view adds up the dates this one shows, as its own number or as a target or comparison. */
   private addsDates(q: Question) {
@@ -745,6 +749,8 @@ const scaleOf = (value: string, scale: Scale = {}) => `\0${JSON.stringify([value
 const scaleKey = ({ value, shape }: Question) => scaleOf(value, shape!.scale) + (shape!.along ? scaleOf(shape!.along.value, shape!.along.scale) : "");
 /** The column that says how many each row stands for. */
 const weightOf = ({ shape }: Question) => shape!.count ?? ROWS;
+/** What's off a scale depends on what counts, too. */
+const offKey = (q: Question) => scaleKey(q) + weightOf(q);
 /** A column or a rate, by its name. */
 export const specOf = ({ columns, rates = {} }: TableSpec, name: string) => (Object.hasOwn(rates, name) ? rates[name]! : columns[name]!) as RateSpec | NumberSpec;
 /** A value for every row sent. A rate is worked out for each one. */
