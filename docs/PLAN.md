@@ -11,6 +11,8 @@ Updated December 29, 2026, with Robert's answers. [PRD.md](PRD.md) is where the 
 - **Keyboard use, not arrow keys.** Everything can be reached and used by keyboard, with ordinary controls.
 - **The donut is a design concept.** None of its colors are fixed.
 - **A dedicated 508 checker is built in, and it fixes what it can.** When something misses the standard, Scrutable nudges it until it passes, without asking anyone to step in.
+- **Every chart has an info button for provenance:** where the numbers come from and how they were made.
+- **Every chart has a menu,** with exports and a 508 check that anyone can run on that chart.
 - **Testing with a daily screen reader user comes in a later version.** Until then, nothing may claim it was done.
 - **Private for now.** He plans to make it public once there's a solid draft, and he decides when. The history goes with it, so nothing private goes into a commit.
 
@@ -52,6 +54,31 @@ Can it be fast enough on a slower computer, and can linked charts be clear and u
 | **Security** | It runs under strict security rules, with nothing blocked |
 | **Jupyter** | It works in a notebook, with or without the worker |
 | **Numbers** | Every total matches DuckDB |
+
+## Next: an info button and a menu on every chart
+
+Both are ordinary buttons, reached and closed by keyboard. Focus returns to the button on closing.
+
+**The info button says,** in plain words:
+- The source, and the date the data describes.
+- What the number is and how it was made, such as "added up across departments, using the latest month" or "total pay divided by employees".
+- The dates and filters in use now.
+- Whether anything is missing.
+
+**The menu offers:**
+- Download as PNG, SVG or CSV, and copy the table. Each one carries the title, dates, source and active filters.
+- Check 508. It runs the checker on that chart and shows what passed, what was fixed, and what needs a person.
+
+## Next: a stronger 508 checker
+
+The first version covers only part of WCAG 2.2 AA. The step 1 review found these gaps, and closing them is our work, not the app's:
+
+- **Keep a record of every fix,** including the ones made while the page loads. Today those show up later as "passed".
+- **Measure again after each fix,** and report anything still wrong as failed.
+- **Check what filters add.** Today it runs on load, on a light or dark change, and when asked.
+- **Test keyboard use for real:** reach every control, see its focus, and notice when focus is lost. Today it only looks for obvious signs.
+- **Notice charts it can't measure,** instead of passing them.
+- **Cover more of WCAG 2.2 AA,** and list what it doesn't cover.
 
 ## Step 2: The table
 
