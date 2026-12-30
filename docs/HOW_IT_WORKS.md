@@ -97,6 +97,9 @@ A chart refuses settings it can't show, and says which kinds can.
 
 ### Show one number against its target
 
+- **Choose a gauge** when the number has a natural top, such as a percent. It's also called a gauge chart or a KPI gauge.
+- **Choose a level** when being over or under matters more than the size. It shows how far one number is from its target (the variance from target), like the bubble in a builder's level. It can do some of the work of a bullet chart.
+
 ```js
 { kind: "gauge", title: "Buses on time now", value: "punctual", target: { min: 0.9 }, earlier: true }
 { kind: "level", title: "Riders, against the plan", value: "riders", compare: "plan" }

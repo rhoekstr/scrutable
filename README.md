@@ -12,7 +12,7 @@ Every chart can say where its numbers came from, and can be saved as a picture o
 
 ## What it does
 
-- **Charts:** a trend (line chart), bars across or upright (column chart), single numbers, a gauge, a builder's level that shows how far a number is from its target, and an overlap donut, which works like a Venn diagram with numbers.
+- **Charts:** a trend (line chart), bars across or upright (column chart), single numbers, a gauge chart (or KPI gauge), a level, and an overlap donut, which works like a Venn diagram with numbers. The level shows how far one number is from its target, like the bubble in a builder's level. It can do some of the work of a bullet chart.
 - **Linked filters:** choosing a name in one chart filters the others.
 - **Comparisons:** targets, plans, the same dates a year earlier (year-over-year), and projections with confidence ranges.
 - **Tooltips** that work with a mouse, touch or the keyboard.
