@@ -13,14 +13,18 @@ const GAP = 0.5, PAD = 0.5, SMALL = 0.875;
 /** How many lines a name can take under an upright bar. */
 const LINES = 3;
 
-/** `wantsUpright` asks for bars that stand up. They lie down whenever their names or numbers wouldn't fit. */
+/** `wantsUpright` asks for bars that stand up. They take the whole row when their names or numbers need it, and lie down when even that isn't enough. */
 export function bars({ upright: wantsUpright }: { upright?: boolean } = {}): Chart {
   const element = html("ul", { class: "bars" }), rows = new Map<string, Row>();
   let wasUpright = false;
   /** Whether every name and number has room under its own upright bar. */
   const hasRoom = (names: string[], amounts: string[], width: ReturnType<typeof measure>, rem: number) => {
-    const room = (element.clientWidth + GAP * rem) / names.length - (GAP + PAD) * rem, wide = (text: string, size: number) => width(text, size * rem, 600);
-    return amounts.every(a => wide(a, 1) <= room) && names.every(name => name.split(" ").every(word => wide(word, SMALL) <= room) && wide(name, SMALL) <= room * (LINES - 0.5));
+    // With wider letters, a name can break anywhere and stay readable. A number can't.
+    const plain = measure(element, false), wide = (text: string) => plain(text, SMALL * rem, 600);
+    const amount = Math.max(...amounts.map(a => width(a, rem, 600))), word = Math.max(...names.flatMap(n => n.split(" ")).map(wide)), name = Math.max(...names.map(wide));
+    const fits = () => { const room = (element.clientWidth + GAP * rem) / names.length - (GAP + PAD) * rem; return amount <= room && word <= room && name <= room * (LINES - 0.5); };
+    const view = element.closest(".view")!;
+    return [false, true].some(isWhole => { view.classList.toggle("whole", isWhole); return fits(); }) || (view.classList.remove("whole"), false);
   };
   return {
     element,

@@ -28,8 +28,8 @@ const gauge = { kind: "gauge", title: "Gauge" }, level = { kind: "level", title:
 
 /** How far around the ring its end is, from 0 to 1, and what the two ends say. */
 const ring = (page: Page) => page.locator("#charts .gauge > svg").evaluate(svg => {
-  const [, , ax, ay, , , , , , bx, by] = getComputedStyle(svg.querySelector(".value")!).getPropertyValue("d").match(/-?[\d.]+(e-?\d+)?/g)!.map(Number) as number[], share = (x: number, y: number) => 1 - Math.abs(Math.atan2(y, x)) / Math.PI;
-  return { from: share(ax!, ay!), to: share(bx!, by!), ends: [...svg.querySelectorAll("text")].map(t => t.textContent) };
+  const n = getComputedStyle(svg.querySelector(".value")!).getPropertyValue("d").match(/-?[\d.]+(e-?\d+)?/g)!.map(Number), share = (x: number, y: number) => 1 - Math.abs(Math.atan2(y, x)) / Math.PI;
+  return { from: share(n[0]!, n[1]!), to: share(n[19]!, n[20]!), ends: [...svg.querySelectorAll("text")].map(t => t.textContent) };
 });
 const bubble = (page: Page) => page.locator("#charts .level > svg").evaluate(svg => {
   const box = (e: Element) => e.getBoundingClientRect(), { left, right } = box(svg.querySelector(".value")!), lines = [...svg.querySelectorAll(".limit")].map(l => box(l).left + box(l).width / 2), tube = box(svg.querySelector(".tube")!);
@@ -138,6 +138,21 @@ for (const [name, screen] of SCREENS) test(`both checkers pass a gauge and a lev
     assert.deepEqual(await axe(page), []);
   }
   assert.deepEqual(complaints, []);
+  await page.close();
+});
+
+test("a change too small to write doesn't say above when it's down", async () => {
+  const { page } = await browser.open("/try");
+  await page.evaluate(async () => {
+    const { table, dashboard } = window.scrutable, number = (label: string) => ({ type: "number", label, format: ",.0f", across: "sum", overTime: "last" }) as const;
+    window.board = await dashboard(document.getElementById("charts")!, {
+      title: "Small", views: [{ kind: "number", title: "Rate", value: "rate", earlier: true }],
+      table: table({ source: "Test", asOf: "2026-12-31", date: "month", columns: { month: { type: "date", label: "Month" }, part: number("Part"), whole: number("Whole") }, rates: { rate: { label: "Rate", format: ".1%", divide: ["part", "whole"] } } }, { month: ["2025-12", "2026-12"], part: [50001, 50000], whole: [100000, 100000] }),
+    });
+    window.board.dates("2026-12", "2026-12");
+  });
+  await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelector(".change")?.textContent);
+  assert.equal(await page.locator("#charts .change").textContent(), "▼ less than 0.1 points");
   await page.close();
 });
 

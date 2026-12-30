@@ -22,6 +22,7 @@ button { cursor: pointer; text-align: start; } button:hover { background: var(--
 :focus-visible, .panel:focus { outline: 3px solid var(--focus); outline-offset: 2px; }
 .views { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(min(100%, 24rem), 40%), 1fr)); gap: 1.5rem; }
 /* Cards in a row match, until one opens. Then the others keep their own height. */
+.view.whole { grid-column: 1 / -1; }
 .views:has(.panel:not([hidden]), .scroll:not([hidden])) { align-items: start; }
 .view { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 1rem min(1.125rem, 4%); background: var(--background); border: 1px solid var(--line); border-radius: .875rem; } .view > * + *:not(.panels, .tip) { margin-top: .375rem; }
 .head { display: flex; flex-wrap: wrap; gap: .25rem .75rem; align-items: center; } .head .name { flex: 1 1 10rem; }

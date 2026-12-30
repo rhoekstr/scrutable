@@ -56,20 +56,20 @@ test("anyone can add a chart, check it all and start over, by keyboard", async (
   assert.match((await page.locator("#code").textContent())!, /\{ kind: "trend", title: "Average pay over time by area", value: "averagePay", by: "area" \}/);
   await page.getByRole("button", { name: "Check 508", exact: true }).focus();
   await page.keyboard.press("Enter");
-  assert.match((await page.locator("#results h3").allTextContents()).join(), /For a person to test \(3\)/);
+  assert.match((await page.locator("#results h3").allTextContents()).join(), /For a person to test \(4\)/);
   assert.doesNotMatch((await page.locator("#results").textContent())!, /Failed/);
   await page.locator("#kind").selectOption("overlap");
   await page.getByRole("button", { name: "Add it" }).click();
   await page.waitForFunction(() => /needs by: "...", a groups column/.test(document.querySelector("#said")!.textContent!));
-  assert.equal(await page.locator("#charts .view").count(), 5, "a chart that's refused leaves the others alone");
+  assert.equal(await page.locator("#charts .view").count(), 8, "a chart that's refused leaves the others alone");
   await page.locator("#by").selectOption({ label: "Courses" });
   await page.locator("#value").selectOption({ label: "Employees" });
   await page.getByRole("button", { name: "Add it" }).click();
-  await page.locator("#charts .overlap").waitFor();
+  await page.locator("#charts .overlap").nth(1).waitFor();
   await page.getByRole("button", { name: "Start over" }).click();
-  await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelectorAll(".view").length === 4);
-  for (let i = 0; i < 6; i++) { await page.getByRole("button", { name: "Add it" }).click(); await page.waitForTimeout(100); }
-  assert.match((await page.locator("#said").textContent())!, /8 charts, which is plenty/);
+  await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelectorAll(".view").length === 7);
+  for (let i = 0; i < 10; i++) { await page.getByRole("button", { name: "Add it" }).click(); await page.waitForTimeout(100); }
+  assert.match((await page.locator("#said").textContent())!, /16 charts, which is plenty/);
   assert.deepEqual(complaints, []);
   await page.close();
 });

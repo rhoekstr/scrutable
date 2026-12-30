@@ -12,6 +12,8 @@ await page.addStyleTag({ content: `
   header p, .home, .skip, .top, #said, main > section, #add, footer { display: none; }
   h1 { font-size: 2.5rem; margin: 0 0 .5rem; }` });
 await page.locator("h1").evaluate(h => { h.textContent = "Scrutable: accessible charts that filter each other"; });
+// Starts with the gauge and the trend, which say more in a small picture than one number does.
+await page.locator("#charts .view").evaluateAll(views => { for (const v of views) if (["number", "level"].includes(v.dataset.view)) v.style.display = "none"; });
 await page.waitForTimeout(500); // Lets the charts settle into the new width.
 await page.screenshot({ path: "playground/share.png" });
 await browser.close(); server.close();

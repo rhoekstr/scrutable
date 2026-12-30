@@ -178,7 +178,7 @@ Robert's list from December 30, in the order to build it. Each stage ends with s
   - **One thing:** its name, a description from a text column, the number, and its target or difference.
   - **Everything at one point:** slide along the axis, and every line's number changes together.
 - **Five lines at most on a trend,** counting "All others". Beyond that, they're too hard to follow.
-- **Bars across or upright.** Upright bars suit short names, and lie down when there isn't room. A bar for each date isn't built, because a trend does that job so far.
+- **Bars across or upright.** Upright bars suit short names. They take the whole row when they need it, and lie down when even that isn't enough. A bar for each date isn't built, because a trend does that job so far.
 
 ### Built: B. One number and its target
 - **One list of what each kind of chart can do,** in `src/draw/kinds.ts`. A new kind has to fill it in, and settings it can't show are refused.

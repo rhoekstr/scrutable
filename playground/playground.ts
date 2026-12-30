@@ -2,7 +2,7 @@
 import { dashboard, PALETTES, SpecError, table, type Dashboard, type DashboardSpec, type Look, type Result, type Table } from "scrutable";
 import { SAMPLES, type Sample } from "./samples.ts";
 
-const MOST_CHARTS = 8, PALE = "#ffe680";
+const MOST_CHARTS = 16, PALE = "#ffe680";
 const get = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
 const make = <T extends keyof HTMLElementTagNameMap>(tag: T, props: { className?: string; value?: string; type?: string; name?: string } = {}, ...children: (Node | string)[]) => { const e = document.createElement(tag); Object.assign(e, props); e.append(...children); return e; };
 const form = get<HTMLFormElement>("setup"), adding = get<HTMLFormElement>("add"), accent = get<HTMLInputElement>("accent"), said = get("said"), results = get("results");
@@ -40,7 +40,7 @@ ${views.map(v => `    ${write(v)},`).join("\n")}
 
 /** The newest charts asked for. They become `views` once they're on the page, and the ones a refusal leaves out never do. */
 let wanted = views, turn = 0;
-async function draw(next: typeof views, message: string) {
+async function draw(next: typeof views, message: string | (() => string)) {
   const mine = ++turn, before = wanted;
   wanted = next;
   results.hidden = true; // They were about the old charts.
@@ -53,7 +53,7 @@ async function draw(next: typeof views, message: string) {
   views = next;
   Object.assign(window, { board }); // To try from the browser's console.
   showCode();
-  if (turn === mine) said.textContent = message;
+  if (turn === mine) said.textContent = typeof message === "string" ? message : message();
 }
 
 /** Fills the menus with what this sample has. */
@@ -106,7 +106,7 @@ adding.addEventListener("submit", event => {
   const split = { trend: `${plain} over time by ${name(by).toLowerCase()}`, bars: `${plain} by ${name(by).toLowerCase()}`, upright: `${plain} by ${name(by).toLowerCase()}`, number: plain, gauge: plain, level: `${plain} against the year before`, overlap: `How ${name(by).toLowerCase()} overlap, by ${plain.toLowerCase()}` };
   const chosen = kind.value as keyof typeof split;
   const chart = { kind: chosen === "upright" ? "bars" : chosen, title: split[chosen], value: value.value, ...(!ONE.includes(chosen) && { by: by.value }), ...(chosen === "upright" && { upright: true }), ...(chosen === "level" && { earlier: true }) } as DashboardSpec["views"][number];
-  void draw([...wanted, chart], `Added ${split[chosen]}, at the end. The filters are off again.${chosen === "level" ? " If it has nothing to compare with, choose a later From date." : ""}`);
+  void draw([...wanted, chart], () => `Added ${split[chosen]}, at the end. The filters are off again.${chosen === "level" ? " If it has nothing to compare with, choose a later From date." : ""}${chosen === "upright" && !get("charts").shadowRoot!.querySelector(".view:last-child .upright") ? " There isn't room here for every name under its own bar, so the bars lie across. Try a wider window, or split by something with fewer or shorter names." : ""}`);
 });
 get("reset").addEventListener("click", () => { void draw([...sample.views], "The sample is back to how it started."); });
 

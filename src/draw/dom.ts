@@ -31,11 +31,11 @@ export const choice = (name: string, act: (() => void) | undefined, ...children:
 export const tick = () => html("span", { class: "tick", "aria-hidden": "true" }, "✓ ");
 
 /** Says how wide text will be, in pixels. It leaves room for people who space letters and words wider, as WCAG 1.4.12 lets them. */
-export function measure(like: Element) {
+export function measure(like: Element, isSpaced = true) {
   const pen = document.createElement("canvas").getContext("2d")!, font = getComputedStyle(like).fontFamily || "sans-serif";
   return (text: string, size: number, weight = 400) => {
     pen.font = `${weight} ${size}px ${font}`;
-    return pen.measureText(text).width + size * (0.12 * text.length + 0.16 * (text.split(" ").length - 1));
+    return pen.measureText(text).width + (isSpaced ? size * (0.12 * text.length + 0.16 * (text.split(" ").length - 1)) : 0);
   };
 }
 

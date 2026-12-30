@@ -158,7 +158,7 @@ export function sayChange(value: number, at: number, { before }: Extras, format:
 export function showChange(value: number, { before }: Extras, format: Format, isRate: boolean): string {
   const then = before?.at(0) ?? NaN, difference = gap(value, then), share = isRate ? NaN : growth(value, then);
   if (Number.isNaN(difference)) return "";
-  return difference ? `${difference > 0 ? "▲" : "▼"} ${Number.isNaN(share) ? format.gap(Math.abs(difference)).replace("+", "") : readGrowth(share)}` : "No change";
+  return difference ? `${difference > 0 ? "▲" : "▼"} ${Number.isNaN(share) ? format.gap(Math.abs(difference)).replace(/^(\+|Above by )/, "") : readGrowth(share)}` : "No change";
 }
 
 /** Such as "3 of 4 dates": how many are on target, or above what they're compared with, of the ones that can be judged. */

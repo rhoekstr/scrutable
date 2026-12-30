@@ -60,17 +60,33 @@ function buses(): Input {
   };
 }
 
+/** The city's jobs, with how many are funded and what was set aside for pay. */
+function jobs(): Input {
+  const next = random(3), input = madeUp(200_000, { missing: 0 }), { employees, pay, month } = input as unknown as { employees: Float64Array; pay: Float64Array; month: { codes: Uint16Array } };
+  // Fewer jobs are empty each month.
+  return { ...input, funded: employees.map((n, i) => n + Math.floor(next() * n * (0.6 - month.codes[i]! * 0.0075))), budget: pay.map(n => n * (0.93 + next() * 0.11)) };
+}
+
 const month = { type: "date", label: "Month" } as const, sums = { type: "number", across: "sum", overTime: "sum" } as const;
 export const SAMPLES: Sample[] = [
   {
-    name: "City jobs", title: "Who works for the city", spec: { ...city, hide: { below: 5, count: "employees" } }, data: () => madeUp(200_000, { missing: 0 }), filters: ["job", "courses"],
+    name: "City jobs", title: "Who works for the city", data: jobs, filters: ["job", "courses"],
+    spec: {
+      ...city, hide: { below: 5, count: "employees" },
+      columns: { ...city.columns, funded: { type: "number", across: "sum", overTime: "last", label: "Funded jobs", format: ",.0f" }, budget: { type: "number", across: "sum", overTime: "last", label: "Pay budget", format: "$,.1f millions" } },
+      rates: { ...city.rates, filled: { label: "Jobs filled", format: ".1%", divide: ["employees", "funded"] } },
+    },
+    // One of each kind, so everything can be seen at once.
     views: [
-      { kind: "number", title: "Employees now", value: "employees", earlier: true },
       { kind: "number", title: "Average pay now", value: "averagePay", earlier: true },
+      { kind: "level", title: "Pay, against the budget", value: "pay", compare: "budget" },
+      { kind: "gauge", title: "Jobs filled now", value: "filled", target: { min: 0.9 }, earlier: true },
       { kind: "trend", title: "Employees over time", value: "employees", by: "department" },
       { kind: "bars", title: "Largest departments", value: "employees", by: "department", earlier: true },
+      { kind: "bars", title: "Employees by area", value: "employees", by: "area", upright: true },
+      { kind: "overlap", title: "Courses people took", value: "employees", by: "courses" },
     ],
-    ideas: ["Choose a department in either chart. The other one marks it, and both numbers change.", "Choose a second department to compare them, then choose it again to let it go.",
+    ideas: ["Choose a department in any chart that lists them. Every other chart changes to match.", "Choose a second department to compare them, then choose it again to let it go.",
       "Open Info, the i beside Average pay now, to see how it was worked out, and what it's compared with."],
   },
   {

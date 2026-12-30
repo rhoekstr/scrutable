@@ -223,6 +223,21 @@ test("upright bars line up, are as tall as their numbers, and lie down when ther
   await page.close();
 });
 
+test("upright bars take the whole row before they lie down", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 1280, height: 900 } }), names = Array.from({ length: 10 }, (_, i) => `Office ${"ABCDEFGHIJ"[i]}`);
+  const upright = page.locator("#charts .view").nth(1), wide = () => upright.evaluate(v => Math.round(100 * v.clientWidth / v.parentElement!.clientWidth));
+  await show(page, [BARS, { ...BARS, upright: true }, BARS], { names });
+  assert.equal(await upright.locator(".upright").count(), 1);
+  assert.ok(await wide() > 95);
+  await show(page, [BARS, { ...BARS, upright: true }, BARS], { names: names.slice(0, 3) });
+  assert.equal(await upright.locator(".upright").count(), 1);
+  assert.ok(await wide() < 55, "it shares the row when there's room");
+  await page.setViewportSize({ width: 390, height: 800 });
+  await show(page, [BARS, { ...BARS, upright: true }, BARS], { names });
+  assert.equal(await page.locator("#charts .upright, #charts .whole").count(), 0);
+  await page.close();
+});
+
 test("after a new width, bars grow and shrink but don't slide in from their old places", async () => {
   const { page } = await browser.open("/try", { reducedMotion: "no-preference", viewport: { width: 1200, height: 800 } });
   for (const [upright, width] of [[true, 700], [false, 320]] as const) {
@@ -258,6 +273,7 @@ test("a tooltip that's open doesn't get in the way when the page hides the chart
 test("a tooltip follows what's under the pointer when a filter draws it again", async () => {
   const { page } = await browser.open("/playground/", { hasTouch: true });
   await page.getByRole("radio", { name: "Trail repairs" }).check();
+  await page.locator("#charts h3", { hasText: "Why repairs are open" }).waitFor();
   const piece = page.locator("#charts .piece").first();
   await piece.waitFor();
   await piece.scrollIntoViewIfNeeded();

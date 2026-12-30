@@ -85,7 +85,7 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 | View | Needs | Shows |
 | --- | --- | --- |
 | `trend` | `title`, `value`, and `by` for a line for each name | Up to 5 lines. With more names than that, the 4 largest and "All others" |
-| `bars` | `title`, `value`, `by`. `upright: true` stands them up | Up to 12 bars. With more names than that, the 11 largest and "All others" |
+| `bars` | `title`, `value`, `by`. `upright: true` stands them up. They take the whole row when their names need it, and lie down when even that isn't enough | Up to 12 bars. With more names than that, the 11 largest and "All others" |
 | `overlap` | `title`, `value`, and `by`, a groups column with 2 or 3 groups. `value` can't be a rate, because the pieces of a rate don't add up | A donut with a piece for each group alone and each overlap. Rows in no group aren't drawn, but they have a button and are in the summary. If any number is below zero, there's no donut, only the buttons and the table |
 | `number` | `title`, `value` | One number |
 | `gauge` | `title`, `value`. `scale: { from, to }` sets its ends | One number, as half a ring that fills up to it |
