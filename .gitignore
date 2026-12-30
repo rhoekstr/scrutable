@@ -5,3 +5,8 @@
 .claude/settings.local.json
 .claude/worktrees/
 node_modules/
+dist/
+test-results/
+.ipynb_checkpoints/
+anaconda_projects/
+.virtual_documents/

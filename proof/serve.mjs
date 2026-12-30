@@ -1,0 +1,21 @@
+// Serves the proof pages under strict security rules, on this computer only.
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
+
+const FILES = {
+  "/": ["proof/charts.html", "text/html"], "/speed": ["proof/speed.html", "text/html"], "/page.css": ["proof/page.css", "text/css"],
+  ...Object.fromEntries(["scrutable", "scrutable-worker", "charts", "speed"].map(n => [`/${n}.js`, [`dist/${n}.js`, "text/javascript"]])),
+};
+const RULES = "default-src 'none'; script-src 'self'; style-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types scrutable-worker";
+
+export function serve(port = 0, rules = RULES) {
+  const server = createServer(async (request, response) => {
+    const file = FILES[new URL(request.url, "http://localhost").pathname];
+    if (!file) return response.writeHead(404).end();
+    response.writeHead(200, { "content-type": `${file[1]}; charset=utf-8`, "content-security-policy": rules, "x-content-type-options": "nosniff", "cache-control": "no-store" });
+    response.end(await readFile(new URL(`../${file[0]}`, import.meta.url)));
+  });
+  return new Promise(done => server.listen(port, "127.0.0.1", () => done({ server, address: `http://127.0.0.1:${server.address().port}` })));
+}
+if (import.meta.url === pathToFileURL(process.argv[1]).href) console.log(`Open ${(await serve(8010)).address} for the charts, or add /speed for the speed test.`);

@@ -1,0 +1,6 @@
+/* The page around Scrutable. The button rule is a trap: it must not reach the charts. */
+body { margin: 0 auto; max-width: 75rem; padding: 1rem; font: 1rem/1.5 system-ui, sans-serif; background: #fff; color: #1a1a1a; }
+button { color: #ccc; font-size: 6px; }
+main button { color: #1a1a1a; font-size: 1rem; min-height: 2.25rem; }
+table { border-collapse: collapse; } td, th { text-align: start; padding: .25rem 1rem .25rem 0; vertical-align: top; }
+@media (prefers-color-scheme: dark) { body { background: #191919; color: #efefef; } main button { color: #efefef; background: #191919; } }

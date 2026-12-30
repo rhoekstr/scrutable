@@ -1,0 +1,27 @@
+{
+  "name": "scrutable",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Accessible charts that work together, and that anyone can read in five seconds.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "node proof/build.mjs",
+    "types": "tsc --noEmit",
+    "test": "node --test tests/*.test.ts",
+    "test:page": "npm run build && node --test tests/page/*.test.ts",
+    "proof": "npm run build && node proof/serve.mjs",
+    "speed": "npm run build && node proof/speed-run.mjs",
+    "notebook": "npm run build && node proof/notebook-run.mjs"
+  },
+  "devDependencies": {
+    "@duckdb/node-api": "^2.0.1-r.2",
+    "@types/node": "^26.6.12",
+    "axe-core": "^4.14.1",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2"
+  }
+}
