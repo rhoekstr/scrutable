@@ -285,7 +285,8 @@ const count = (n: number, thing: string) => `${n} ${thing}${n === 1 ? "" : "s"}`
 const some = (items: string[]) => `${items.slice(0, 5).join(". ")}${items.length > 5 ? `. And ${items.length - 5} more` : ""}.`;
 const describe = (e: Element) => {
   const words = (e.getAttribute("aria-label") ?? (e.querySelector(":scope > .head .name") ?? e).textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40);
-  return `<${e.tagName.toLowerCase()}>${words ? ` "${words}"` : ""}`;
+  // A chart's own name is enough. Anything smaller needs its tag, to be found.
+  return e.matches(".view") && words ? `"${words}"` : `<${e.tagName.toLowerCase()}>${words ? ` "${words}"` : ""}`;
 };
 
 /** Lines in one chart that differ only by color. */

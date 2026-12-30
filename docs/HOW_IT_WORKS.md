@@ -130,8 +130,9 @@ A total or an average can hide a lot. These two charts look at each row's own nu
 { kind: "density", title: "Pay and years worked", value: "averagePay", along: "years", by: "department" }
 ```
 
-- **A distribution** (a density curve, and an alternative to a histogram) shows where most of the numbers are, and the middle one, or median. Every curve holds the same area, so a small group's shape is as easy to see as a large one's. The table has the counts.
-- **A density field** (a density plot, in place of a scatter plot) shows how two numbers go together. The darker the shading, the more rows are there. The lightest part holds about 97% or more of the rows on the scale, and the outline holds about half, where they're closest together. The rows farthest outside the shading are dots, up to 40 for each name. When two of them are in the same place, one dot stands for both, and its tooltip says how many there are.
+- **Choose a distribution** for one number about each person or thing, and **a density field** for two numbers about each, when there are too many to draw.
+- **A distribution** (a density plot, or KDE, and an alternative to a histogram) shows where most of the numbers are, and the middle one, or median. Every curve holds the same area, so a small group's shape is as easy to see as a large one's. The table has the counts.
+- **A density field** (a 2D density plot or density contour plot, in place of a crowded scatter plot) shows how two numbers go together. The darker the shading, the more rows are there. The lightest part holds about 97% or more of the rows on the scale, and the outline holds about half, where they're closest together. The rows farthest outside the shading are dots, up to 40 for each name. When two of them are in the same place, one dot stands for both, and its tooltip says how many there are. Shading the crowd and keeping the outliers as dots is an idea close to [Splatterplots](https://doi.org/10.1109/TVCG.2013.65), by Adrian Mayorga and Michael Gleicher (2013).
 
 | Setting | What it does |
 | --- | --- |
