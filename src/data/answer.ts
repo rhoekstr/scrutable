@@ -286,7 +286,7 @@ export class Answers {
 
   /** Adds up everything the needed views ask for, a date at a time. Views that heed the same filters share one list of the rows that pass. */
   private count(needed: boolean[]) {
-    const { starts, numbers, coded } = this.small, lists = new Map<number, { rows: Uint32Array; length: number }>();
+    const { starts, numbers, coded } = this.small, lists = new Map<number, { rows: Uint32Array; length: number }>(), made = new Map<string, Totals>();
     let cells = 0;
     const jobs = this.questions.flatMap((q, index) => {
       if (!needed[index]) return [];
@@ -301,16 +301,19 @@ export class Answers {
       lists.set(heeds, list);
       const kept: Kept = this.totals[index] = { now: new Map(), before: new Map(), span }, own = partsOf(this.spec, q.value)!;
       const job = (part: string, into: Map<string, Totals>, size: number, start: number, first: number, last: number) => {
-        const { values, marks } = numbers[part]!, totals = { sum: new Float64Array(size), marks: new Uint8Array(size) };
-        into.set(part, totals);
-        return { list, codes: split?.codes, values, marks, totals, step: q.eachDate ? width : 0, start, first, last, add: marks ? split ? addMarkedSplit : addMarkedAll : split ? addSplit : addAll };
+        const { values, marks } = numbers[part]!, key = JSON.stringify([heeds, q.by, part, !!q.eachDate, size, start, first, last]), same = made.get(key);
+        // Views often share a number, such as a target or the count behind it, so it's added up once.
+        if (same) { into.set(part, same); return []; }
+        const totals = { sum: new Float64Array(size), marks: new Uint8Array(size) };
+        into.set(part, totals); made.set(key, totals);
+        return [{ list, codes: split?.codes, values, marks, totals, step: q.eachDate ? width : 0, start, first, last, add: marks ? split ? addMarkedSplit : addMarkedAll : split ? addSplit : addAll }];
       };
       // The count behind a number covers the fewest dates that any part of the number does.
       const fewest = (first: (part: string) => number) => Math.max(...own.map(first), ...(this.floor && this.floor !== ROWS ? [first(this.floor)] : []));
       const firstNow = (part: string) => part === this.floor && !own.includes(part) ? fewest(p => this.firstDate(p, q)) : real.has(part) || !q.ahead ? this.firstDate(part, q) : Math.max(this.from, later);
       return [
-        ...parts.map(part => job(part, kept.now, size, this.from, firstNow(part), last)),
-        ...(span ? [...new Set([...own, ...(this.floor ? [this.floor] : [])])].map(part => job(part, kept.before, tall * width, span.start, own.includes(part) ? span.first(part) : fewest(span.first), span.last)) : []),
+        ...parts.flatMap(part => job(part, kept.now, size, this.from, firstNow(part), last)),
+        ...(span ? [...new Set([...own, ...(this.floor ? [this.floor] : [])])].flatMap(part => job(part, kept.before, tall * width, span.start, own.includes(part) ? span.first(part) : fewest(span.first), span.last)) : []),
       ];
     });
     addUp(starts, this.fails, lists, jobs);

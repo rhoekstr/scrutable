@@ -64,13 +64,16 @@ Can it be fast enough on a slower computer, and can linked charts be clear and u
 
 | Rows | 95 of 100 within | Loads in |
 | --- | --- | --- |
-| 100,000 | 5 ms | Under 0.1 s |
-| 1 million | 13 ms | 0.1 s |
-| 5 million, much of it adds up | 19 ms | 0.2 s |
-| 5 million, nothing adds up | 54 ms | 0.3 s |
-| 5 million, nothing adds up, 1 number in 10 missing | 61 ms | 0.4 s |
-| 5 million, nothing adds up, 8 bar charts with targets from a column | 114 ms | 0.4 s |
-| 5 million, nothing adds up, with targets, comparisons, and a projection with 2 ranges | 98 ms | 0.5 s |
+| 100,000 | 9 ms | Under 0.1 s |
+| 1 million | 15 ms | 0.1 s |
+| 5 million, much of it adds up | 21 ms | 0.2 s |
+| 5 million, nothing adds up | 57 ms | 0.3 s |
+| 5 million, nothing adds up, 1 number in 10 missing | 62 ms | 0.4 s |
+| 5 million, nothing adds up, 8 bar charts with targets from a column | 77 ms | 0.4 s |
+| The same, with small counts hidden | 112 ms | Not noted |
+| 5 million, nothing adds up, with targets, comparisons, and a projection with 2 ranges | 100 ms | 0.5 s |
+
+Those 8 bar charts split by 5 columns, so some share their totals. With 8 different columns and small counts hidden, it would probably miss 150 ms.
 
 Not measured: a real laptop, Safari or Firefox. If a real laptop misses 300 ms, splitting the dates across several workers cut the counting to about a quarter in a trial, but it adds a lot of code.
 
@@ -178,10 +181,12 @@ Robert's list from December 30, in the order to build it. Each stage ends with s
 - **Bars across or upright.** Upright bars suit short names, and lie down when there isn't room. A bar for each date isn't built, because a trend does that job so far.
 
 ### B. One number and its target
+- **First,** put what each kind of chart can do in one typed list, in `src/draw/view.ts`. Today a new kind quietly gets defaults, and could be accepted with settings it can't show.
 - **A gauge,** with its target, the earlier period, or both.
 - **A builder's level,** with a bubble that shows how far a number is from its target.
 
 ### C. The shape of the data
+- **First,** let a tooltip point at something other than a date and a name, such as a cell, a dot or a flow.
 - **A distribution:** a real curve of how values spread. It isn't bars with another name.
 - **A field:** where two numbers meet, drawn as shaded density for up to three categories. Only outliers are single dots. The goal is the trend and the outliers, and not every dot.
 

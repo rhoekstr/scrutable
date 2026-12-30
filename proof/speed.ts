@@ -18,8 +18,8 @@ const spec: TableSpec = {
 
 /** "spread" gives every row its own mix, so nothing can be added up. "typical" repeats mixes, as real records do. "missing" is spread, with 1 number in 10 left out. */
 type Kind = "spread" | "typical" | "missing";
-/** "bars" is eight bar charts with a target from a column. "extras" has targets, a comparison, and projections with two ranges for the last 12 months. */
-type Charts = "linked" | "bars" | "extras";
+/** "bars" is eight bar charts with a target from a column, and "hidden" also hides small counts. "extras" has targets, a comparison, and projections with two ranges for the last 12 months. */
+type Charts = "linked" | "bars" | "hidden" | "extras";
 function make(rows: number, kind: Kind, charts: Charts) {
   const next = random(11), dates = 250, column = <T>(make: () => T, into: { [i: number]: T }) => { for (let i = 0; i < rows; i++) into[i] = make(); };
   const pick = (n: number) => () => Math.floor(next() * n), few = kind === "typical";
@@ -36,7 +36,7 @@ function make(rows: number, kind: Kind, charts: Charts) {
     for (const [name, part] of [["guess", 1], ["low80", 0.9], ["high80", 1.1], ["low95", 0.8], ["high95", 1.2]] as const) more[name]![i] = isAhead ? people[i]! * part : NaN;
     if (isAhead) people[i] = hires[i] = pay[i] = NaN;
   }
-  return table(charts === "extras" ? { ...spec, asOf: `${months(dates)[dates - 13]}-28` } : spec, {
+  return table(charts === "extras" ? { ...spec, asOf: `${months(dates)[dates - 13]}-28` } : charts === "hidden" ? { ...spec, hide: { below: 5 } } : spec, {
     month: { codes: month, names: months(dates) }, department: { codes: department, names: DEPARTMENTS }, job: { codes: job, names: JOBS }, place: { codes: place, names: STATES },
     age: { codes: age, names: AGES }, courses: { codes: courses, names: COURSES }, people, hires, pay, ...more,
   });
@@ -52,13 +52,15 @@ const VIEWS: Record<Charts, DashboardSpec["views"]> = {
     { kind: "bars", title: "Hires by job", value: "hires", by: "job" }, { kind: "bars", title: "Hires by age", value: "hires", by: "age" },
     { kind: "bars", title: "Hires by courses", value: "hires", by: "courses" }, { kind: "number", title: "People", value: "people" },
   ],
-  bars: ["department", "place", "job", "age", "courses", "department", "place", "job"].map(by => bar("hires", by)),
+  bars: ["department", "place", "job", "age", "courses", "department", "place", "job"].map(by => bar("hires", by)), hidden: [],
   extras: [
     { kind: "trend", title: "Against the goal", value: "hires", compare: "goal" },
     { kind: "trend", title: "Expected", value: "people", projection: { value: "guess", ranges: [{ level: 80, low: "low80", high: "high80" }, { level: 95, low: "low95", high: "high95" }] } },
     ...["department", "place", "job", "age", "courses"].map(by => bar("hires", by)), { kind: "number", title: "Hires", value: "hires", compare: "goal" },
   ],
 };
+
+VIEWS.hidden = VIEWS.bars;
 
 async function measure(rows: number, kind: Kind, charts: Charts) {
   const few = kind === "typical", jobs = JOBS.slice(0, few ? 12 : 400), ages = AGES.slice(0, few ? 5 : 10);
@@ -86,7 +88,7 @@ async function measure(rows: number, kind: Kind, charts: Charts) {
   return { rows, kind, charts, kept: board.rows.kept, load, middle: at(ms, 0.5), most: at(ms, 0.95), best: Math.max(...steps.map(([w]) => Math.min(...times.filter(t => t.what === w).map(t => t.ms)))), slowest };
 }
 
-export async function run(tests: [number, Kind, Charts?][] = [[1e5, "spread"], [1e6, "spread"], [5e6, "typical"], [5e6, "spread"], [5e6, "missing"], [5e6, "spread", "bars"], [5e6, "spread", "extras"]]) {
+export async function run(tests: [number, Kind, Charts?][] = [[1e5, "spread"], [1e6, "spread"], [5e6, "typical"], [5e6, "spread"], [5e6, "missing"], [5e6, "spread", "bars"], [5e6, "spread", "hidden"], [5e6, "spread", "extras"]]) {
   const results = [];
   for (const [rows, kind, charts = "linked"] of tests) {
     const r = await measure(rows, kind, charts); results.push(r);

@@ -183,7 +183,7 @@ Each chart is a rounded card on a tinted background, two across where there's ro
 
 Any one of the three is enough, and none can turn off what another asked for. The charts change as soon as an attribute or the device does, and keep their filters.
 
-**Charts move when they load and when their numbers change.** At first, bars grow, lines run across from left to right, and a donut opens. After that, each part shifts from where it was to where it's going. Nothing repeats, and it all stops in under a second. With less movement, the finished chart is simply there, and pictures that move are left out of the Menu.
+**Charts move when they load and when their numbers change.** At first, bars grow, lines run across from left to right, and a donut opens. After that, each part shifts from where it was to where it's going. A trend with more than 5,000 points changes shape at once, because moving that many would stutter. Nothing repeats, and it all stops in under a second. With less movement, the finished chart is simply there, and pictures that move are left out of the Menu.
 
 The page has the finished numbers, words and table from the start, so motion never delays a screen reader, a copy or the 508 checker. Nothing moves in a single number. Safari can't change a line's shape this way, so there the lines should go straight to their new places. That hasn't been tested.
 

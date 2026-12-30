@@ -13,6 +13,8 @@ import { isHidden, keyOf, lower, nameItem, readValue } from "./words.ts";
 const SPACE = { top: 0.75, bottom: 1.625, height: 15 }, LETTER = 0.56;
 /** With this many dates or fewer, a line on its own gets a dot at each one. */
 const FEW = 12;
+/** Past this many points, lines go straight to their new shape. Moving that many makes the page drop frames. */
+const MANY = 5_000;
 
 /** Uncovers something from left to right. The edges leave room for thick lines. Browsers can't blend this with having no edges, so it needs both ends. */
 const REVEAL = [{ clipPath: "inset(-9px 100% -9px -9px)" }, { clipPath: "inset(-9px)" }];
@@ -110,7 +112,8 @@ export function trend({ title }: { title: string }): Chart {
       const ends: [number, string][] = span ? [...(isTight ? [] : [[0, "start"] as [number, string]]), [final, "end"]] : [[0, "middle"]];
       picture.setAttribute("viewBox", `0 0 ${wide} ${HEIGHT}`);
       // New dates start the slider at the newest real one.
-      if (plot?.answer.dates.join() !== dates.join()) { slider.max = String(final); slider.value = String(last); }
+      const isNew = plot?.answer.dates.join() !== dates.join(), isMany = values.length > MANY;
+      if (isNew) { slider.max = String(final); slider.value = String(last); }
       slider.hidden = !final;
       slider.style.marginInlineStart = `${left}px`; slider.style.width = `${right - left}px`; slider.style.height = `${HEIGHT - BOTTOM}px`;
       plot = { answer, x, y, look, wide, top: TOP, bottom: HEIGHT - BOTTOM };
@@ -130,7 +133,7 @@ export function trend({ title }: { title: string }): Chart {
       const goals = [min, max, compare?.at].flatMap(limit => limit ? [svg("path", { class: "goal", d: across(points(0, () => 0, d => limit(at(d))), y) })] : []);
       const drawnBefore = groups, place = (part: SVGElement, name: string) => moves?.midway(part, name) || (name === "d" ? `path("${part.getAttribute("d")}")` : `${part.getAttribute(name)}px`);
       // What was halfway somewhere starts from there, and it has to be asked before the old parts go.
-      const was = new Map([...moves ? parts : []].map(([name, part]) => [name, Object.fromEntries((part.tagName === "path" ? ["d"] : ["cx", "cy"]).map(p => [p, place(part, p)]))]));
+      const was = new Map([...moves && !isMany ? parts : []].map(([name, part]) => [name, Object.fromEntries((part.tagName === "path" ? ["d"] : ["cx", "cy"]).map(p => [p, place(part, p)]))]));
       parts = new Map();
       const named = <E extends SVGElement>(name: string, part: E) => { parts.set(name, part); return part; };
       const under = svg("g", { "data-grow": "across" },
@@ -164,7 +167,7 @@ export function trend({ title }: { title: string }): Chart {
         ...(projected < dates.length && !isAlone ? [svg("text", { class: "note", x: right - 4, y: HEIGHT - BOTTOM - 0.375 * rem, "text-anchor": "end" }, "Projected")] : []));
       groups = [under, over];
 
-      if (!moves) { drawnBefore.forEach((old, i) => carryOn(old, groups[i]!)); return; }
+      if (!moves || isMany && !isNew) { drawnBefore.forEach((old, i) => carryOn(old, groups[i]!)); return; }
       // The same dates and names shift to their new places. Anything else is a new picture, so it's drawn from left to right.
       const isSame = was.size > 0 && was.size === parts.size && [...parts].every(([name, part]) => { const old = was.get(name); return old && (!old.d || canTurnInto(old.d, place(part, "d"))); });
       if (!isSame) moves.add(() => () => { for (const group of groups) moveFrom(group, REVEAL, GROW); });

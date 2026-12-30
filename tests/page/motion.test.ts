@@ -180,3 +180,20 @@ for (const [sample, view] of [["Library visits", "trend"], ["Library visits", "b
   assert.deepEqual(complaints, []);
   await page.close(); await other.close();
 });
+
+test("a line with thousands of points runs across at first, and then changes at once", async () => {
+  const { page } = await browser.open("/try", MOVING);
+  const moving = () => page.locator("#charts").evaluate(charts => charts.shadowRoot!.getAnimations().length);
+  await page.evaluate(async () => {
+    const { table, dashboard } = window.scrutable, days = Array.from({ length: 1100 }, (_, i) => new Date(Date.UTC(2023, 0, 1 + i)).toISOString().slice(0, 10)), rows = days.flatMap((day, d) => ["A", "B", "C", "D", "E"].flatMap((area, a) => ["x", "y"].map(side => [day, area, side, a * 10 + d % 7 + 1] as const)));
+    window.board = await dashboard(document.getElementById("charts")!, { title: "Long", filters: ["side"], views: [{ kind: "trend", title: "Days", value: "n", by: "area" }],
+      table: table({ source: "Test", asOf: days.at(-1)!, date: "day", columns: { day: { type: "date", label: "Day" }, area: { type: "category", label: "Area" }, side: { type: "category", label: "Side" }, n: { type: "number", label: "Visits", across: "sum", overTime: "sum", format: ",.0f" } } }, { day: rows.map(r => r[0]), area: rows.map(r => r[1]), side: rows.map(r => r[2]), n: rows.map(r => r[3]) }) });
+  });
+  assert.ok(await moving() > 0);
+  await finish(page);
+  await act(page, `window.board.filter("side", ["x"])`);
+  assert.equal(await moving(), 0);
+  await act(page, `window.board.dates("2023-01-01", "2025-12-01")`);
+  assert.ok(await moving() > 0, "new dates are a new picture");
+  await page.close();
+});

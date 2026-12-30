@@ -56,6 +56,8 @@ const PERSON: [Rule, string][] = [
   ["The rest of the page", "This covers only the charts, and not the page around them. Zoom the whole page to 200% and 400%, and check that nothing is cut off."],
 ];
 
+type Squeeze = "zoomed" | "doubled" | "narrow" | "spaced";
+
 export class Checker {
   private root: ShadowRoot;
   /** Everything Scrutable changed to meet the standard, for as long as the dashboard is on the page. */
@@ -163,16 +165,17 @@ export class Checker {
       report("Announcements", places === 1 ? [] : [`There are ${places} places for announcements, and there should be 1`], "Changes are announced from one place.");
       // Twice the text in less room than this is more than 400% zoom, which the next check covers.
       const hasRoom = (root.host as HTMLElement).clientWidth >= 40 * remOf();
-      report("Larger text", [...new Set([...this.squeeze("zoomed"), ...(hasRoom ? this.squeeze("doubled") : [])])], `Zoomed to 200%${hasRoom ? ", and with only the text at twice the size" : ""}, nothing is cut off.`);
-      report("Fits a narrow screen", this.squeeze("narrow"), "At 320 pixels wide, which is a 1,280-pixel window zoomed to 400%, nothing needs sideways scrolling.");
-      report("Room for wider text", this.squeeze("spaced"), "With wider spacing, no text is cut off.");
+      const cut = this.squeeze(["zoomed", ...(hasRoom ? ["doubled" as const] : []), "narrow", "spaced"]);
+      report("Larger text", [...new Set([...cut.zoomed!, ...cut.doubled ?? []])], `Zoomed to 200%${hasRoom ? ", and with only the text at twice the size" : ""}, nothing is cut off.`);
+      report("Fits a narrow screen", cut.narrow!, "At 320 pixels wide, which is a 1,280-pixel window zoomed to 400%, nothing needs sideways scrolling.");
+      report("Room for wider text", cut.spaced!, "With wider spacing, no text is cut off.");
     }
     for (const [rule, detail] of PERSON) add("person", rule, detail);
     return results;
   }
 
   /** What's showing. A closed table is skipped without looking at every cell. */
-  private shown(scope: ParentNode, which = "*") { return [...scope.querySelectorAll<HTMLElement>(`${which}:not(.scroll[hidden] *)`)].filter(isShown); }
+  private shown(scope: ParentNode, which = "*") { return [...scope.querySelectorAll<HTMLElement>(`${which}:not(.scroll[hidden] *, option)`)].filter(isShown); }
 
   /** Moves focus through every control and back, all at once, so it shouldn't be seen. Not tested with a screen reader. */
   private tryFocus(controls: HTMLElement[]) {
@@ -194,35 +197,39 @@ export class Checker {
     return { stuck, faded, tested };
   }
 
-  /** Tries less room or more text for an instant, looks for anything cut off, and puts it back. */
-  private squeeze(how: "zoomed" | "doubled" | "narrow" | "spaced"): string[] {
+  /** Tries less room or more text for an instant, looks for anything cut off, and puts it back once at the end. */
+  private squeeze(ways: Squeeze[]): Partial<Record<Squeeze, string[]>> {
     const { root } = this, host = root.host as HTMLElement, sheets = [...root.adoptedStyleSheets], extra = new CSSStyleSheet(), larger = new CSSStyleSheet(), before = [...document.adoptedStyleSheets];
-    // Zoom gives the page half the room, and never less than 320 pixels, which has its own check.
-    const width = how === "narrow" ? 320 : how === "zoomed" ? Math.max(320, Math.floor(host.clientWidth / 2)) : 0;
-    // Tables are meant to scroll, so they don't count. Hiding them saves laying out every cell.
-    extra.replaceSync(".scroll > * { display: none !important; }" + (width ? `:host { width: ${width}px !important; min-width: 0 !important; max-width: none !important; }`
-      : how === "spaced" ? "* { letter-spacing: .12em !important; word-spacing: .16em !important; line-height: 1.5 !important; }" : ""));
-    if (how === "doubled") larger.replaceSync(`html { font-size: ${2 * remOf()}px !important; }`);
+    const half = Math.max(320, Math.floor(host.clientWidth / 2)), rem = remOf(), found: Partial<Record<Squeeze, string[]>> = {};
     // A new size can move the page and anything else that scrolls.
-    const scrolled = [...root.querySelectorAll("*:not(.scroll *)")];
+    const scrolled = [...root.querySelectorAll("*:not(.scroll *, option)")];
     for (let e: Element | null = host; e; e = parentOf(e)) scrolled.push(e);
     const places = scrolled.filter(e => e.scrollLeft || e.scrollTop).map(e => ({ e, left: e.scrollLeft, top: e.scrollTop }));
     root.adoptedStyleSheets = [...sheets, extra];
     document.adoptedStyleSheets = [...before, larger];
     try {
-      this.redraw();
-      const wide = host.scrollWidth - host.clientWidth, edge = host.getBoundingClientRect().right;
-      const cut = this.shown(root).filter(e => {
-        if (e.getBoundingClientRect().right > edge + 1) return true;
-        const holdsText = e.matches("button, summary, p, h1, h2, h3, h4, h5, h6, .label, .amount") && getComputedStyle(e).display !== "inline";
-        return holdsText && e.scrollWidth > e.clientWidth + 1;
-      });
-      return [...(wide > 1 ? [`It's ${wide} pixels too wide`] : []), ...cut.map(e => `${describe(e)} doesn't fit`), ...this.crowded()];
+      for (const how of ways) {
+        // Zoom gives the page half the room, and never less than 320 pixels, which has its own check.
+        const width = how === "narrow" ? 320 : how === "zoomed" ? half : 0;
+        // Tables are meant to scroll, so they don't count. Hiding them saves laying out every cell.
+        extra.replaceSync(".scroll > * { display: none !important; }" + (width ? `:host { width: ${width}px !important; min-width: 0 !important; max-width: none !important; }`
+          : how === "spaced" ? "* { letter-spacing: .12em !important; word-spacing: .16em !important; line-height: 1.5 !important; }" : ""));
+        larger.replaceSync(how === "doubled" ? `html { font-size: ${2 * rem}px !important; }` : "");
+        this.redraw();
+        const wide = host.scrollWidth - host.clientWidth, edge = host.getBoundingClientRect().right;
+        const cut = this.shown(root).filter(e => {
+          if (e.getBoundingClientRect().right > edge + 1) return true;
+          const holdsText = e.matches("button, summary, p, h1, h2, h3, h4, h5, h6, .label, .amount") && getComputedStyle(e).display !== "inline";
+          return holdsText && e.scrollWidth > e.clientWidth + 1;
+        });
+        found[how] = [...(wide > 1 ? [`It's ${wide} pixels too wide`] : []), ...cut.map(e => `${describe(e)} doesn't fit`), ...this.crowded()];
+      }
     } finally {
       root.adoptedStyleSheets = sheets; document.adoptedStyleSheets = before;
       this.redraw(); this.repair();
       for (const { e, left, top } of places) e.scrollTo({ left, top, behavior: "instant" });
     }
+    return found;
   }
 
   /** Words in a picture that leave their chart, or cover each other. */
