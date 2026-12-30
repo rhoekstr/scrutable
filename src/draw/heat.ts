@@ -90,7 +90,8 @@ export function heat({ title, scale: asked, across }: AnyView): Chart {
       const { answer: { grid, items: all }, format, kept, pick, splits, most = Infinity, tall } = now, { columns, values } = grid!, items = all.slice(0, most), names = columns.map(nameOf), side = across === undefined ? undefined : splits.at(-1)!;
       const read = items.map((_, k) => rowOf(now, k)), amounts = read.map(row => names.map((_, a) => row.say(a)));
       shading = shade(now, values);
-      const rem = remOf(), least = widthsFor(element, names, amounts, ROOM.small).map(wide => Math.max(wide, 2 * rem) + (side ? 1.5 * rem : 0)), wide = element.clientWidth, room = roomFor(element, items.map(nameItem), 5), nameWide = Math.max(room, 0.22 * wide), isStacked = wide > 0 && wide < nameWide + sum(least) + names.length * ROOM.gap * rem;
+      // Only a name that filters needs room for a checkmark.
+      const rem = remOf(), heading = widthsFor(element, names, []), least = widthsFor(element, names.map(() => ""), amounts, ROOM.small).map((wide, a) => Math.max(wide, 2 * rem, heading[a]! + (side ? 1.5 * rem : 0))), wide = element.clientWidth, room = roomFor(element, items.map(nameItem), 5), nameWide = Math.max(room, 0.22 * wide), isStacked = wide > 0 && wide < nameWide + sum(least) + names.length * ROOM.gap * rem;
       element.classList.toggle("stacked", isStacked);
       element.style.setProperty("--name", `${room}px`); element.style.setProperty("--least", `${Math.max(0, ...least).toFixed(1)}px`); element.style.setProperty("--tall", String(tall));
 
