@@ -20,12 +20,12 @@ button { cursor: pointer; text-align: start; } button:hover { background: var(--
 :focus-visible, .panel:focus { outline: 3px solid var(--focus); outline-offset: 2px; }
 .views { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(min(100%, 24rem), 40%), 1fr)); gap: 1.5rem; }
 /* Cards in a row match, until one opens. Then the others keep their own height. */
-.views:has(details[open], .panel:not([hidden])) { align-items: start; }
+.views:has(.panel:not([hidden]), .scroll:not([hidden])) { align-items: start; }
 .view { display: flex; flex-direction: column; min-width: 0; padding: 1rem min(1.125rem, 4%); background: var(--background); border: 1px solid var(--line); border-radius: .875rem; } .view > * + *:not(.panels) { margin-top: .375rem; }
 .head { display: flex; flex-wrap: wrap; gap: .25rem .75rem; align-items: center; } .head .name { flex: 1 1 10rem; }
 .tools { position: relative; display: flex; gap: .375rem; align-items: center; margin-inline-start: auto; }
 .icon { display: grid; place-items: center; width: 2.25rem; padding: 0; color: var(--soft); background: none; border-color: transparent; } .icon svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; }
-.icon line { stroke-width: 3; } .icon[aria-expanded=true] { color: var(--accent); background: var(--wash); }
+.icon line { stroke-width: 3; } .icon:is([aria-expanded=true], [aria-pressed=true]) { color: var(--accent); background: var(--wash); }
 .small { font-size: .875rem; min-height: max(24px, 1.75rem); padding: .0625rem .5rem; }
 .menu { position: absolute; z-index: 1; inset: calc(100% + .25rem) 0 auto auto; width: max-content; max-width: 16rem; padding: .25rem; background: var(--background); border: 1px solid var(--edge); border-radius: .5rem; box-shadow: 0 .25rem 1rem rgb(0 0 0 / .2); }
 .menu button { width: 100%; border-color: transparent; }
@@ -51,10 +51,11 @@ button { cursor: pointer; text-align: start; } button:hover { background: var(--
 .lines { display: grid; gap: .25rem; max-width: 13rem; } .line-name { display: flex; gap: .5rem; align-items: center; width: 100%; font-size: .875rem; min-height: max(24px, 1.875rem); padding: .125rem .5rem; }
 button.line-name:not(:hover, [aria-pressed=true]) { background: var(--ground); } button.line-name:not([aria-pressed=true]) { border-color: transparent; }
 .line-name svg { width: 1.75rem; height: .75rem; flex: none; }
-.view > details:not(.panels) { margin-top: auto; padding-top: .375rem; }
-details summary { cursor: pointer; font-size: .875rem; min-height: max(24px, 1.75rem); padding: .25rem 0; width: fit-content; }
-.scroll { max-height: 20rem; overflow: auto; }
-table { border-collapse: collapse; font-size: .875rem; font-variant-numeric: tabular-nums; } caption { text-align: start; color: var(--soft); padding-bottom: .25rem; }
+.panel summary { cursor: pointer; font-size: .875rem; min-height: max(24px, 1.75rem); padding: .25rem 0; width: fit-content; }
+.scroll { position: relative; max-height: 20rem; overflow: auto; }
+table { width: 100%; border-collapse: collapse; font-size: .875rem; font-variant-numeric: tabular-nums; } 
+/* It repeats the name and dates above it, so only screen readers get it. */
+caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 th, td { padding: .25rem .75rem .25rem 0; border-bottom: 1px solid var(--line); text-align: end; } tr > :first-child { text-align: start; } th { font-weight: 500; } thead th { color: var(--soft); }
 .foot { margin-top: 1.25rem; }
 @container (max-width: 34rem) { .trend, .overlap { grid-template-columns: 1fr; } .trend .lines, .overlap .lines { max-width: none; } .bar { grid-template-columns: 1fr auto; } .bar .track { grid-area: 2 / 1 / 3 / 3; } }

@@ -1,10 +1,11 @@
-// The Info button and the Menu on every chart.
+// The table switch, the Info button and the Menu on every chart.
 import type { Result } from "../check/check508.ts";
 import { button, html, newId, svg } from "./dom.ts";
 
 const line = (x1: number, y1: number, x2 = x1, y2 = y1) => svg("line", { x1, y1, x2, y2 });
 const icon = (...parts: SVGElement[]) => svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, ...parts);
-/** An i in a circle, and three dots. */
+/** A grid, an i in a circle, and three dots. */
+const GRID = () => icon(svg("rect", { x: 3.5, y: 5, width: 17, height: 14, rx: 2 }), svg("path", { d: "M3.5 10h17M3.5 14.5h17M9.5 10v9" }));
 const INFO = () => icon(svg("circle", { cx: 12, cy: 12, r: 9 }), line(12, 11, 12, 16.5), line(12, 7.75)), DOTS = () => icon(line(5, 12), line(12, 12), line(19, 12));
 
 export type Needs = {
@@ -13,6 +14,8 @@ export type Needs = {
   info(): [string, string][];
   /** Menu choices. Each one returns what happened, in words. */
   actions: [name: string, act: () => string | Promise<string>][];
+  /** Shows the table in place of the chart, or the chart again. */
+  showTable(on: boolean): void;
   check(): Result[];
   /** Says something in the dashboard's one status line. */
   say(text: string): void;
@@ -43,7 +46,13 @@ export class Tools {
     const opens = (word: string, picture: Element, id: string, act: () => void) => button(act, { class: "icon", title: word, "aria-label": `${word}: ${title}`, "aria-expanded": "false", "aria-controls": id }, picture);
     this.infoButton = opens("Info", INFO(), ids[0], () => this.open(this.info.hidden ? this.info : undefined));
     this.menuButton = opens("Menu", DOTS(), ids[1], () => this.open(this.menu.hidden ? this.menu : undefined));
-    this.bar = html("div", { class: "tools" }, this.done, this.infoButton, this.menuButton, this.menu);
+    const table: HTMLButtonElement = button(() => {
+      const on = table.getAttribute("aria-pressed") !== "true";
+      table.setAttribute("aria-pressed", String(on));
+      table.title = on ? "Show as a chart" : "Show as a table";
+      needs.showTable(on);
+    }, { class: "icon", title: "Show as a table", "aria-label": `Table: ${title}`, "aria-pressed": "false" }, GRID());
+    this.bar = html("div", { class: "tools" }, this.done, table, this.infoButton, this.menuButton, this.menu);
     this.panels = html("div", { class: "panels" }, this.info, this.results);
 
     for (const part of [this.bar, this.panels]) part.addEventListener("keydown", event => {

@@ -5,11 +5,12 @@ import { build } from "esbuild";
 // The same source always gets the same stamp.
 const stamp = createHash("sha256");
 for (const file of (await readdir("src", { recursive: true })).filter(f => f.endsWith(".ts")).sort()) stamp.update(await readFile(`src/${file}`));
-const shared = { bundle: true, format: "esm", target: "es2023", minify: true, logLevel: "warning", metafile: true, define: { SCRUTABLE_BUILD: JSON.stringify(stamp.digest("hex").slice(0, 12)) } };
+const shared = { bundle: true, format: "esm", target: "es2023", minify: true, logLevel: "warning", metafile: true, loader: { ".woff2": "base64" }, define: { SCRUTABLE_BUILD: JSON.stringify(stamp.digest("hex").slice(0, 12)) } };
 const made = await build({ ...shared, outdir: "dist", entryPoints: {
   scrutable: "src/index.ts", "scrutable-worker": "src/data/worker.ts", charts: "proof/charts.ts", speed: "proof/speed.ts", try: "proof/try.ts", notebook: "proof/notebook.ts",
 } });
+await copyFile("node_modules/@fontsource-variable/inter/LICENSE", "dist/inter-license.txt");
 // The playground imports the built file, just as an app would.
 await build({ ...shared, outdir: "dist/playground", entryPoints: ["playground/playground.ts"], alias: { scrutable: "./scrutable.js" }, external: ["./scrutable.js"] });
-for (const [from, to] of [["playground/index.html", "index.html"], ["playground/page.css", "page.css"], ["dist/scrutable.js", "scrutable.js"], ["dist/scrutable-worker.js", "scrutable-worker.js"]]) await copyFile(from, `dist/playground/${to}`);
+for (const [from, to] of [["playground/index.html", "index.html"], ["playground/page.css", "page.css"], ["dist/scrutable.js", "scrutable.js"], ["dist/scrutable-worker.js", "scrutable-worker.js"], ["dist/inter-license.txt", "inter-license.txt"]]) await copyFile(from, `dist/playground/${to}`);
 for (const [file, { bytes }] of Object.entries(made.metafile.outputs)) console.log(`${file}  ${(bytes / 1024).toFixed(1)} KB`);

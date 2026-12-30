@@ -19,7 +19,9 @@ for (const [name, options] of Object.entries({
   await page.evaluate(() => window.board.filter("department", ["Parks"]));
   const results = await check(page);
   assert.deepEqual(results.filter(r => r.result === "failed"), []);
-  await page.evaluate(() => document.querySelector("#charts")!.shadowRoot!.querySelectorAll("details").forEach(d => { d.open = true; }));
+  assert.deepEqual(await axe(page), []);
+  await page.evaluate(() => document.querySelector("#charts")!.shadowRoot!.querySelectorAll<HTMLElement>(".tools button[aria-pressed]").forEach(b => b.click()));
+  assert.deepEqual((await check(page)).filter(r => r.result === "failed"), [], "with every table showing");
   assert.deepEqual(await axe(page), []);
   assert.deepEqual(complaints, [], "nothing is blocked or logged");
   await page.close();

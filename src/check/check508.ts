@@ -161,7 +161,7 @@ export class Checker {
   }
 
   /** What's showing. A closed table is skipped without looking at every cell. */
-  private shown(scope: ParentNode, which = "*") { return [...scope.querySelectorAll<HTMLElement>(`${which}:not(details:not([open]) > .scroll *)`)].filter(isShown); }
+  private shown(scope: ParentNode, which = "*") { return [...scope.querySelectorAll<HTMLElement>(`${which}:not(.scroll[hidden] *)`)].filter(isShown); }
 
   /** Moves focus through every control and back, all at once, so it shouldn't be seen. Not tested with a screen reader. */
   private tryFocus(controls: HTMLElement[]) {
@@ -251,7 +251,7 @@ const describe = (e: Element) => {
 /** Lines in one chart that differ only by color. */
 function sameDashes(chart: Element) {
   const seen = new Map<string, string>(), bad: string[] = [];
-  for (const line of chart.querySelectorAll("path")) {
+  for (const line of chart.querySelectorAll("path:not(.tools *)")) {
     const { stroke, strokeDasharray, fill } = getComputedStyle(line);
     if (stroke === "none" || fill !== "none" && readColor(fill)?.alpha !== 0) continue; // A filled shape isn't a line.
     if (seen.has(strokeDasharray) && seen.get(strokeDasharray) !== stroke) bad.push(`${describe(chart)} has two lines with the same dashes`);

@@ -59,7 +59,7 @@ function showSample() {
   const all = Object.entries(columns);
   value.replaceChildren(...[...all.filter(([, c]) => c.type === "number"), ...Object.entries(rates)].map(option));
   by.replaceChildren(...all.filter(([, c]) => c.type === "category" || c.type === "groups").map(option));
-  get("ideas").replaceChildren(...[...sample.ideas, "Put the mouse away. Tab moves, Space and Enter choose, and Escape closes a menu."].map(idea => make("li", {}, idea)));
+  get("ideas").replaceChildren(...[...sample.ideas, "Choose the grid at the top of a chart to see its table, then again for the chart.", "Put the mouse away. Tab moves, Space and Enter choose, and Escape closes a menu."].map(idea => make("li", {}, idea)));
 }
 
 get("samples").append(...SAMPLES.map((s, i) => {

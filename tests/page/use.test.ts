@@ -42,7 +42,7 @@ test("filter, combine, remove and read the table by keyboard alone", async () =>
   assert.equal(await page.locator("#charts .number").first().textContent(), all);
   assert.equal((await focused(page)).inCharts, true, "focus isn't lost when the button goes away");
 
-  await tabTo(page, /^Show as a table/);
+  await tabTo(page, /^Table: /);
   await page.keyboard.press("Enter");
   assert.equal(await page.locator("#charts table").first().locator("tbody td").first().textContent().then(t => t!.startsWith(all!)), true);
   assert.deepEqual(complaints, []);

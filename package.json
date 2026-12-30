@@ -18,6 +18,7 @@
   },
   "devDependencies": {
     "@duckdb/node-api": "^2.0.1-r.2",
+    "@fontsource-variable/inter": "6.0.1",
     "@types/node": "^26.6.12",
     "axe-core": "^4.14.1",
     "esbuild": "^0.28.2",

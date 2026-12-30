@@ -108,7 +108,10 @@ Robert asked for Scrutable to look closer to a design he had already drafted. Th
 **Where it differs from the draft, on purpose:**
 - **Stronger borders** on menus and buttons, because the draft's faint ones miss a contrast of 3 to 1.
 - **Text stays in sentence case, and nearly all of it is 13 pixels or more.** The draft has small capitals and more small text.
-- **The font is the reader's own.** The draft uses Inter, which would have to be sent with the library.
+
+**Added after that, both asked for by Robert:**
+- **Inter is built in.** It roughly doubles the library, from 75 KB to 140 KB (30 to 82 KB compressed). Building it in means nothing extra to host or allow, and the charts never change font after they're drawn.
+- **A switch for the table,** beside Info. It took the place of a "Show as a table" line at the bottom of every chart.
 
 ## To decide: lines through incomplete totals
 

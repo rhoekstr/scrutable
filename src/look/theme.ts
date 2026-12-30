@@ -6,7 +6,7 @@ export type Mode = "light" | "dark";
 export type Look = {
   /** One accent color, written like #185FA5. It's adjusted if it would be hard to see. */
   accent?: string;
-  /** A font already on the page. */
+  /** A font already on the page, in place of Inter. */
   font?: string;
   mode?: Mode | "auto";
 };
@@ -14,6 +14,8 @@ export type Look = {
 export type Fix = { rule: string; detail: string; /** The chart it's in. Left out when it's the whole dashboard. */ view?: Element };
 
 export const TEXT = 4.5, SHAPE = 3;
+/** The name Scrutable gives its own copy of Inter, so it never mixes with one the page has. */
+export const INTER = "Scrutable Inter";
 
 /** `ground` is behind the cards, `background` is the cards themselves, and `track` is behind each bar. */
 const BASE = {
@@ -39,5 +41,5 @@ export function makeTheme(look: Look | undefined = {}, mode: Mode) {
   };
   lines.forEach((color, i) => { colors[`series-${i + 1}`] = color; });
   for (const name of [...lines.map((_, i) => `series-${i + 1}`), "others"]) colors[`on-${name}`] = onTop(readHex(colors[name]!));
-  return { colors, fixes, font: font ? `${font}, system-ui, sans-serif` : "system-ui, sans-serif" };
+  return { colors, fixes, font: `${font || `"${INTER}"`}, system-ui, sans-serif` };
 }

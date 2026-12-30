@@ -53,7 +53,7 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 | --- | --- |
 | `title`, `table`, `views` | Required |
 | `filters` | Category or groups columns that get their own menu |
-| `look` | `accent`, a color such as `#185FA5`. Without one it's purple, a little lighter in dark mode. `font`, one already on the page. `mode`: `light`, `dark` or `auto`, which follows the system. `auto` unless you say otherwise |
+| `look` | `accent`, a color such as `#185FA5`. Without one it's purple, a little lighter in dark mode. `font`, one already on the page, in place of Inter. `mode`: `light`, `dark` or `auto`, which follows the system. `auto` unless you say otherwise |
 | `worker` | The address of `scrutable-worker.js`, which `npm run build` puts in `dist`. It has to be on the page's own site. Without it, counting runs in the page, which is fine for small tables |
 | `level` | The heading level of the title, from 1 to 5. 2 unless you say otherwise. Chart titles are one level below it |
 
@@ -74,19 +74,21 @@ One dashboard can split and filter by up to 8 columns. Making a second dashboard
 
 ## How it looks
 
+**The font is Inter,** and it's built in, so nothing is fetched and it works offline. It covers Latin letters. Other alphabets use the reader's own font, and so does everything if Inter can't load. It adds about 65 KB to the library, or 51 KB compressed. Inter's license lets anyone include it, as long as the license goes along, so publish `dist/inter-license.txt` beside `scrutable.js`.
+
 Each chart is a rounded card on a tinted background, two across where there's room. The dashboard paints that background itself, so it looks the same on any page. A line on its own is shaded down to zero, and has a dot at each date when there are 12 or fewer. Every color has to pass on every surface it can appear on: the background, a card, the track behind a bar, and the tint behind anything chosen.
 
-## Info and Menu
+## Table, Info and Menu
 
-Info is the i beside a chart's title, and Menu is the three dots.
+Every chart has three buttons beside its title: a grid for the table, an i for Info, and three dots for Menu. They're ordinary buttons. Escape closes Info and Menu.
 
-Every chart has both. They're ordinary buttons, and Escape closes what they open.
+**Table** puts the chart's numbers in its place, and the same button brings the chart back. Filters keep working either way.
 
 **Info** says where the numbers come from, how they were made, which dates and filters are in use, and whether anything is missing.
 
 | Menu choice | What you get |
 | --- | --- |
-| Download picture (PNG or SVG) | The chart as it looks now, light or dark |
+| Download picture (PNG or SVG) | The chart as it looks now, light or dark. It's always the chart, even when the table is showing |
 | Download numbers (CSV) | Full numbers, not shortened ones. A missing number is empty |
 | Copy table | A real table for documents and email |
 | Check 508 | The checker's results for that chart |

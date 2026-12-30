@@ -76,6 +76,8 @@ export type Around = {
   pick?: (name: string) => void;
   check(view: View): Result[];
   say(text: string): void;
+  /** Called when the chart and its table trade places. */
+  changed(): void;
 };
 
 export class View {
@@ -85,7 +87,8 @@ export class View {
   private about = html("p", { class: "soft" });
   private summary = html("p", { "data-summary": true });
   private table = html("table");
-  private details: HTMLDetailsElement;
+  /** Takes the place of the chart when people ask for it. */
+  private tableBox: HTMLElement;
   private tableIsOld = true;
   private shown!: Shown;
   private source: TableSpec;
@@ -96,20 +99,18 @@ export class View {
   /** The filters that are on, in words. */
   private filters: string[] = [];
 
-  constructor(spec: ViewSpec, table: TableSpec, { level, groups, pick, check, say }: Around) {
+  constructor(spec: ViewSpec, table: TableSpec, { level, groups, pick, check, say, changed }: Around) {
     this.spec = spec; this.source = table; this.pick = pick;
     const { label, format: code } = Object.hasOwn(table.rates ?? {}, spec.value) ? table.rates![spec.value]! : table.columns[spec.value] as NumberSpec;
     this.meaning = { label, format: format(code) };
     this.chart = KINDS[spec.kind].make(groups);
 
     const id = newId();
-    this.details = html("details", {}, html("summary", {}, "Show as a table"),
-      html("div", { class: "scroll", tabindex: 0, role: "region", "aria-label": `Table: ${spec.title}` }, this.table));
-    this.details.addEventListener("toggle", () => this.fillTable());
+    this.tableBox = html("div", { class: "scroll", tabindex: 0, role: "region", "aria-label": `Table: ${spec.title}`, hidden: true }, this.table);
     this.title = html(`h${level}` as "h3", { class: "name", id }, spec.title);
     const save = (file: Blob, ending: string) => { download(file, spec.title, table.asOf, ending); return `The ${ending.toUpperCase()} file is ready`; };
     this.tools = new Tools({
-      title: spec.title, say, info: () => this.info(), check: () => { this.fillTable(); return check(this); },
+      title: spec.title, say, info: () => this.info(), check: () => { this.fillTable(); return check(this); }, showTable: on => { this.showTable(on); changed(); },
       actions: [
         ["Download picture (PNG)", async () => save(await toPng(this.picture()), "png")],
         ["Download picture (SVG)", () => save(toSvg(this.picture()), "svg")],
@@ -118,7 +119,7 @@ export class View {
       ],
     });
     this.element = html("section", { class: "view", "data-view": spec.kind, "aria-labelledby": id },
-      html("div", { class: "head" }, this.title, this.tools.bar), this.tools.panels, this.about, this.chart.element, this.summary, this.details);
+      html("div", { class: "head" }, this.title, this.tools.bar), this.tools.panels, this.about, this.chart.element, this.tableBox, this.summary);
   }
 
   /** `filters` lists what's on, in words. */
@@ -133,7 +134,7 @@ export class View {
     this.summary.textContent = empty || [this.chart.summary(this.shown), someMissing(answer) && "Some of the numbers behind this are missing.", this.hasBreaks && "Some dates have no data."].filter(Boolean).join(" ");
     this.summary.hidden = !this.summary.textContent;
     this.tableIsOld = true;
-    if (this.details.open) this.fillTable();
+    if (!this.tableBox.hidden) this.fillTable();
     this.tools.update();
   }
 
@@ -172,10 +173,12 @@ export class View {
   private picture() {
     const notes = this.notes(), text = (name: string) => `${name}: ${notes.find(([n]) => n === name)![1]}`;
     const foot = html("p", { class: "soft" }, `${text("Filters")}. ${text("Source")}`);
+    const { hidden } = this.tableBox;
     this.element.append(foot); // Laid out with the chart for an instant, and never seen.
+    if (!hidden) this.showTable(false); // A picture is always of the chart.
     try {
       return copyPicture([this.title, this.about, this.chart.element, this.summary, foot], getComputedStyle(this.element).backgroundColor, this.spec.title, notes.slice(1).map(([name]) => text(name)).join(" "));
-    } finally { foot.remove(); }
+    } finally { foot.remove(); if (!hidden) this.showTable(true); }
   }
 
   /** The numbers in full, and dates as they are in the data. Missing ones are empty. */
@@ -199,7 +202,14 @@ export class View {
     return [[by ? this.labelOf(by) : "Dates", label], ...items.map((item, k) => [nameItem(item) || readPeriod(answer, c => this.labelOf(c), day), cell(k)])];
   }
 
-  /** The table is only built when it's opened, because it can be long. */
+  private showTable(on: boolean) {
+    this.tableBox.hidden = !on;
+    this.chart.element.toggleAttribute("hidden", on);
+    // A hidden chart has no width, so it's drawn again when it comes back.
+    if (on) this.fillTable(); else this.redraw();
+  }
+
+  /** The table is only built when it's showing, because it can be long. */
   fillTable() {
     if (!this.tableIsOld) return;
     this.tableIsOld = false;

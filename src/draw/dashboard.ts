@@ -7,6 +7,7 @@ import { readDate } from "../data/format.ts";
 import type { CodedColumn, Table } from "../data/table.ts";
 import { Checker, type Result } from "../check/check508.ts";
 import { makeTheme, type Look, type Mode } from "../look/theme.ts";
+import { loadFont } from "../look/font.ts";
 import { STYLE } from "../look/style.ts";
 import { button, html } from "./dom.ts";
 import { questionFor, View, type ViewSpec } from "./view.ts";
@@ -59,7 +60,7 @@ export async function dashboard(element: HTMLElement, spec: DashboardSpec): Prom
   makeTheme(spec.look, "light"); // Finds mistakes in the look before anything is drawn.
   const call = ++calls, menus = spec.filters ?? [], questions = spec.views.map(v => questionFor(v, spec.table));
   spec = { ...spec, table: slim(spec.table, questions, menus) };
-  const counter = await startCounter(spec.table, questions, menus, spec.worker);
+  const [counter] = await Promise.all([startCounter(spec.table, questions, menus, spec.worker), loadFont()]);
   try {
     if ((drawn.get(element) ?? 0) > call) throw new DOMException("A newer dashboard took this one's place.", "AbortError");
     if (counter.dates.length > MOST_CHOICES) fail(`The table has ${counter.dates.length} dates, and the date menus can list up to ${MOST_CHOICES}. Group them by month or year first.`);
@@ -119,7 +120,7 @@ class Board {
 
     this.views = spec.views.map(v => new View(v, spec.table.spec, {
       level: level + 1, groups: v.by ? groupsIn(this.coded[v.by]!) : [], pick: v.by ? name => this.toggle(v.by!, name) : undefined,
-      check: view => { this.checker.repair(); return this.checker.inspect(view.element); }, say: text => { this.status.textContent = `${v.title}: ${text}.`; },
+      check: view => { this.checker.repair(); return this.checker.inspect(view.element); }, say: text => { this.status.textContent = `${v.title}: ${text}.`; }, changed: () => this.repairSoon(),
     }));
     this.board = html("div", { class: "board", lang: "en", dir: "ltr", tabindex: -1 },
       html(`h${level}` as "h2", { class: "title" }, spec.title),

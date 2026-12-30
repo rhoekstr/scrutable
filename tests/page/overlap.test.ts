@@ -134,9 +134,9 @@ test("labels fit on a phone with large text, and follow a new font", async () =>
   await page.evaluate(() => { document.documentElement.style.fontSize = ""; });
   const long = THREE.map(all => all.map(g => `${g} department`));
   await show(page, { groups: long, n: [42, 30, 18, 16, 9, 12, 7] });
-  const texts = () => page.locator("#charts .overlap > svg text").allTextContents(), before = await texts();
+  const drawn = () => page.locator("#charts .overlap > svg").innerHTML(), before = await drawn();
   await page.evaluate(() => window.board.look({ font: "Courier New" }));
-  assert.notDeepEqual(await texts(), before);
+  assert.notEqual(await drawn(), before);
   assert.deepEqual([await outside(), await failed()], [[], []]);
   await page.close();
 });

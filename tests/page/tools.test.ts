@@ -57,7 +57,7 @@ test("Info and Menu work by keyboard, and give focus back", async () => {
   for (let i = 0; i < 6; i++) await page.keyboard.press("Tab");
   await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelector<HTMLElement>(".menu")!.hidden);
   assert.equal(await menu.getAttribute("aria-expanded"), "false", "moving on closes the menu, so it never covers what has focus");
-  assert.equal(await focusName(page), "Show as a table");
+  assert.equal(await focusName(page), "Table: Average pay now");
 
   // Closing a panel from inside it doesn't lose focus either.
   await info.click();
@@ -219,5 +219,24 @@ test("numbers beside bars line up on the right, on the page and in a picture", a
   const text = (await save(page, (await page.locator("#charts [data-view=bars] .name").first().textContent())!, "Download picture (SVG)")).body.toString("utf8");
   const ends = [...text.matchAll(/<text[^>]*matrix\(([^)]+)\)[^>]*text-anchor="end"[^>]*>/g)].map(m => Math.round(Number(m[1]!.split(" ")[4])));
   assert.ok(ends.length >= rights.length && new Set(ends).size === 1, String(ends));
+  await page.close();
+});
+
+test("the table takes the chart's place, keeps up with filters, and gives it back", async () => {
+  const { page, complaints } = await browser.open();
+  const chart = view(page, "Average pay by department"), table = chart.getByRole("table"), bars = chart.locator(".bars"), button = chart.getByRole("button", { name: "Table: Average pay by department", exact: true });
+  await button.focus();
+  await page.keyboard.press("Enter");
+  assert.deepEqual([await table.isVisible(), await bars.isVisible(), await button.getAttribute("aria-pressed")], [true, false, "true"]);
+  assert.equal(await focusName(page), "Table: Average pay by department", "focus stays on the button");
+  const before = await table.textContent();
+  await page.evaluate(() => window.board.filter("job", ["Field"]));
+  assert.notEqual(await table.textContent(), before);
+  const { body } = await save(page, "Average pay by department", "Download picture (SVG)");
+  assert.match(body.toString(), /<rect/, "a picture is still of the chart");
+  assert.deepEqual([await table.isVisible(), await bars.isVisible()], [true, false], "and the table is still showing");
+  await button.click();
+  assert.deepEqual([await table.isVisible(), await bars.isVisible(), await button.getAttribute("aria-pressed")], [false, true, "false"]);
+  assert.deepEqual(complaints, []);
   await page.close();
 });
