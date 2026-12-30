@@ -68,13 +68,13 @@ export async function dashboard(element: HTMLElement, spec: DashboardSpec): Prom
   const call = ++calls, menus = spec.filters ?? [], questions = spec.views.map(v => questionFor(v, spec.table));
   const whole = spec.table;
   spec = { ...spec, table: slim(whole, questions, menus) };
-  const notes = spec.views.map((v, i) => v.description === undefined ? undefined : readNotes(whole, v.description, v.by, !!questions[i]!.eachDate));
   const [counter] = await Promise.all([startCounter(spec.table, questions, menus, spec.worker), loadFont()]);
   try {
     if ((drawn.get(element) ?? 0) > call) throw new DOMException("A newer dashboard took this one's place.", "AbortError");
     const { length } = spec.table.coded[spec.table.spec.date]!.names; // Projected dates count too, because a chart draws every one.
     if (length > MOST_CHOICES) fail(`The table has ${length} dates, and a dashboard can have up to ${MOST_CHOICES}. Group them by month or year first.`);
     for (const column of menus) if (spec.table.coded[column]!.names.length > MOST_CHOICES) fail(`"${column}" has too many names for a menu, which can list up to ${MOST_CHOICES}.`);
+    const notes = spec.views.map((v, i) => v.description === undefined ? undefined : readNotes(whole, v.description, v.by, !!questions[i]!.eachDate));
     boards.get(element)?.remove();
     const { api } = new Board(element, spec, counter, menus, notes);
     boards.set(element, api); drawn.set(element, call);

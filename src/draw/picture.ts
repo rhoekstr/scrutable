@@ -154,6 +154,8 @@ export function toMovingGif(picture: Picture): Promise<Blob> {
 /** A canvas, and a way to paint a picture on it when it has grown this much of the way. */
 function easel({ width, height, background, marks }: Picture) {
   const canvas = document.createElement("canvas"), sharp = 2;
+  // Browsers give back an empty canvas past a certain size, without an error.
+  if (Math.max(width, height) * sharp > 32_000 || width * height * sharp ** 2 > 1e8) throw new Error("The chart is too large for a picture like this.");
   canvas.width = width * sharp; canvas.height = height * sharp;
   const pen = canvas.getContext("2d", { willReadFrequently: true })!, tiles = tilesFor(marks, pen, sharp);
   return { canvas, pen, paint(share: number) { pen.setTransform(1, 0, 0, 1, 0, 0); paintAll(pen, background, marks, tiles, sharp, share * share * (3 - 2 * share)); } };

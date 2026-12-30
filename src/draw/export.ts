@@ -23,8 +23,8 @@ export async function copyTable(rows: string[][], notes: [string, string][]) {
   })]);
 }
 
-/** Names come from the data, so none of them can turn into a link, a picture or a heading where this is pasted. */
-const plainly = (text: string) => text.replace(/\s+/g, " ").replace(/[\\`*_[\]<>|!#~&]/g, "\\$&");
+/** Names come from the data, so none of them can turn into a link, a mention, a picture or a heading where this is pasted. A space with no width breaks up addresses. */
+const plainly = (text: string) => text.replace(/\s+/g, " ").replace(/[\\`*_[\]<>|!#~&]/g, "\\$&").replace(/@|:\/\/|www\./gi, "$&\u200b");
 /** The same table as text, for Markdown. */
 export async function copyMarkdown(rows: string[][], notes: [string, string][]) {
   const line = (cells: string[]) => `| ${cells.map(plainly).join(" | ")} |`;

@@ -45,11 +45,20 @@ Every column needs the same number of rows.
 
 - `hide: { below: 5, count: "employees" }` hides every number that comes from fewer than 5 employees, including 0. That covers averages, targets and plans too, and it follows the filters. `below` is 2 or more. `count` is a number column. Without it, each row you send counts as one, so set it if your rows are already totals.
 - **Counts add up over dates too.** On a number that adds up every date, one person with a row for each month counts as 12 in a year. To count people, use a column with `overTime: "last"`.
-- **When only one number in a chart is small, the next smallest is hidden too.** Otherwise, people could subtract the others from the total and find it. On a trend, this is worked out for each date. Hidden names come after the rest, in alphabetical order, so their order doesn't say which is larger. "All others" is still last.
+- **The hidden numbers on a date have to reach the floor together.** If they don't, the next smallest is hidden too, and so on. Otherwise, people could subtract the others from the total and find them. The names someone has chosen in a chart are treated the same way, because the other charts add up only those.
+- Charts split by the same column hide the same names on the same date. When another view adds up the dates a trend shows, a name with a hidden date usually has a second one hidden. "All others" is hidden when it would give away the names in it.
+- A projection is hidden when the latest real number is.
+- Hidden names come after the rest, in alphabetical order, so their order doesn't say which is larger. "All others" is still last.
 - A name with no rows says "No data", because nothing was counted.
 - Hidden numbers read "Hidden" in the chart, the table and the files. The summary and Info say what the rule is.
 
-**This isn't full protection.** Someone can compare two sets of filters and subtract, and the numbers are still in the page for anyone who looks at its code. If the data has to be protected, do that before you send it.
+**This isn't full protection.** The numbers are still in the page for anyone who looks at its code. Someone can also subtract, by:
+
+- comparing two sets of filters
+- comparing charts split by different columns, such as departments and the divisions they're in
+- comparing a trend with a total of all its dates, in a few cases that can't be covered, such as a name with only one date
+
+If the data has to be protected, do that before you send it.
 
 ## Formats
 

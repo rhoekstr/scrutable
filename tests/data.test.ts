@@ -239,7 +239,8 @@ const monthly = (hide: TableSpec["hide"], rows: [month: string, team: string, pe
 test("a number from too few is hidden, and so is the one that would give it away", () => {
   const rows = [["2026-01", "A", 90], ["2026-01", "B", 40], ["2026-01", "C", 3], ["2026-01", "D", 0]] as [string, string, number][];
   const ask = (hide: TableSpec["hide"], from = rows) => { const [a] = new Answers(monthly(hide, from), [{ value: "people", by: "team" }]).all(); return names(a!).map((name, k) => [name, a!.status[k] === STATUS.hidden ? "hidden" : a!.values[k]]); };
-  assert.deepEqual(ask({ below: 5, count: "people" }), [["A", 90], ["B", 40], ["C", "hidden"], ["D", "hidden"]], "a zero is hidden too, and hidden names are in order of name, not size");
+  assert.deepEqual(ask({ below: 5, count: "people" }), [["A", 90], ["B", "hidden"], ["C", "hidden"], ["D", "hidden"]], "a zero is hidden too, and 3 and 0 are still too few together");
+  assert.deepEqual(ask({ below: 5, count: "people" }, [...rows, ["2026-01", "0", 4]]), [["A", 90], ["B", 40], ["0", "hidden"], ["C", "hidden"], ["D", "hidden"]], "7 together is enough, and hidden names are in order of name, not size");
   assert.deepEqual(ask({ below: 5, count: "people" }, rows.slice(0, 3)), [["A", 90], ["B", "hidden"], ["C", "hidden"]], "with one small number, the total minus the others would give it away");
   assert.deepEqual(ask({ below: 2 }, [...rows.slice(0, 3), ...rows.slice(0, 3), ...rows.slice(0, 2)]), [["A", 270], ["B", 120], ["C", 6]], "without a column, it counts the rows sent");
   assert.deepEqual(ask({ below: 3 }, [...rows.slice(0, 3), ...rows.slice(0, 3), ...rows.slice(0, 2), rows[0]!]), [["A", 360], ["B", "hidden"], ["C", "hidden"]]);
@@ -278,4 +279,55 @@ test("a day that isn't there is compared with the last one in the week before it
   assert.deepEqual(ask(["2025-01-10", "2025-01-13", "2026-01-12"], "2026-01-12"), [1, "2025-01-12"], "January 12, 2025 was a Sunday");
   assert.equal(ask(["2025-01-02", "2026-01-12"], "2026-01-12"), null);
   assert.deepEqual(ask(["2027-02-28", "2028-02-29"], "2028-02-29"), [1, "2027-02-28"], "February 29 becomes 28");
+});
+
+/** Whether someone could work out a hidden small number from everything on the screen, by adding and subtracting. */
+function givenAway(equations: number[][], isSmall: (cell: number) => boolean) {
+  const width = equations[0]?.length ?? 0;
+  let done = 0;
+  for (let c = 0; c < width; c++) {
+    const at = equations.findIndex((row, i) => i >= done && Math.abs(row[c]!) > 1e-9);
+    if (at < 0) continue;
+    [equations[done], equations[at]] = [equations[at]!, equations[done]!];
+    const top = equations[done]!.map(x => x / equations[done]![c]!);
+    equations = equations.map((row, i) => i === done ? top : row.map((x, j) => x - row[c]! * top[j]!));
+    done++;
+  }
+  return equations.slice(0, done).some(row => { const left = row.flatMap((x, c) => Math.abs(x) > 1e-9 ? [c] : []); return left.length === 1 && isSmall(left[0]!); });
+}
+test("no screen gives a hidden small number away, with several charts and a chart's own filter", () => {
+  let seed = 11, screens = 0, hidden = 0;
+  const random = () => (seed = Math.imul(seed, 48271) >>> 0) / 2 ** 32, upTo = (n: number) => Math.floor(random() * n);
+  for (let round = 0; round < 800; round++) {
+    const teams = Array.from({ length: 2 + upTo(14) }, (_, i) => `Team ${String.fromCharCode(65 + i)}`), months = ["2026-01", "2026-02"], share = random() / 2;
+    const cells = months.flatMap(() => teams.map(() => random() < 0.1 ? -1 : random() < share ? upTo(5) : 5 + upTo(60))), last = months.length - 1;
+    const rows = cells.flatMap((n, i) => n < 0 ? [] : [[months[Math.floor(i / teams.length)]!, teams[i % teams.length]!, n] as [string, string, number]]);
+    if (!rows.some(([month]) => month === months[last])) continue;
+    const views = [{ value: "people" }, { value: "people", by: "team", most: 12 }, { value: "people", by: "team", most: 5, eachDate: true }, { value: "people", eachDate: true }];
+    const answers = new Answers(monthly({ below: 5, count: "people" }, rows, "last"), views);
+    let now = answers.all();
+    const attack = (chosen: string[]) => {
+      const equations = now.flatMap((a, v) => a.values.length ? [...a.values].flatMap((value, i) => {
+        if (a.status[i] === STATUS.hidden) hidden++;
+        if (Number.isNaN(value)) return [];
+        const item = a.items[i % a.items.length]!, shown = names(a), d = views[v]!.eachDate ? months.indexOf(a.dates[Math.floor(i / a.items.length)]!) : last;
+        const who = "others" in item ? teams.filter(t => !shown.includes(t)) : item.name ? [item.name] : teams.filter(t => !chosen.length || chosen.includes(t));
+        return [cells.map((n, c) => n >= 0 && Math.floor(c / teams.length) === d && who.includes(teams[c % teams.length]!) ? 1 : 0)];
+      }) : []);
+      screens++;
+      assert.ok(!givenAway(equations, c => cells[c]! < 5), JSON.stringify({ cells, chosen }));
+    };
+    attack([]);
+    const chosen = teams.filter(t => random() < 0.4 && rows.some(([, team]) => team === t));
+    if (chosen.length) { now = answers.filter({ kind: "keep", column: "team", names: chosen }).map((a, i) => a ?? now[i]!); attack(chosen); }
+  }
+  assert.ok(screens > 1000 && hidden > 5000);
+});
+
+test("a projection is hidden with the number it follows", () => {
+  const plan = { ...people, label: "Expected" }, t = table({ ...small, asOf: "2026-02-28", hide: { below: 5, count: "people" }, columns: { month: small.columns.month!, team: small.columns.team!, people, plan } },
+    { month: ["2026-02", "2026-02", "2026-02", "2026-03", "2026-03", "2026-03"], team: ["A", "B", "C", "A", "B", "C"], people: [90, 40, 3, null, null, null], plan: [null, null, null, 91, 42, 2] });
+  const [a] = new Answers(t, [{ value: "people", by: "team", eachDate: true, ahead: "plan" }]).all();
+  assert.deepEqual([...a!.values], [90, NaN, NaN, 91, NaN, NaN]);
+  assert.equal(a!.status[5], STATUS.hidden);
 });
