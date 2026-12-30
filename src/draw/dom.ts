@@ -30,6 +30,15 @@ export const choice = (name: string, act: (() => void) | undefined, ...children:
 /** The check mark on a chosen name. It's real text, so pictures have it too. Screen readers already hear "pressed". */
 export const tick = () => html("span", { class: "tick", "aria-hidden": "true" }, "✓ ");
 
+/** Says how wide text will be, in pixels. It leaves room for people who space letters and words wider, as WCAG 1.4.12 lets them. */
+export function measure(like: Element) {
+  const pen = document.createElement("canvas").getContext("2d")!, font = getComputedStyle(like).fontFamily || "sans-serif";
+  return (text: string, size: number, weight = 400) => {
+    pen.font = `${weight} ${size}px ${font}`;
+    return pen.measureText(text).width + size * (0.12 * text.length + 0.16 * (text.split(" ").length - 1));
+  };
+}
+
 let made = 0;
 export const newId = () => `scrutable-${++made}`;
 

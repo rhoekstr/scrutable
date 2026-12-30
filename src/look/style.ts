@@ -37,7 +37,7 @@ button { cursor: pointer; text-align: start; }
 .trend, .overlap { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: start; }
 .trend svg { display: block; width: 100%; height: 15rem; overflow: visible; }
 .trend svg text { fill: var(--soft); font: .8125rem var(--font); }
-.overlap > svg { display: block; width: 100%; height: 17rem; overflow: visible; } .overlap > svg text { font-family: var(--font); pointer-events: none; }
+.overlap > svg { display: block; width: 100%; overflow: visible; } .overlap > svg text { font-family: var(--font); pointer-events: none; }
 .piece { stroke: var(--background); stroke-width: 2; stroke-linejoin: round; } .piece[data-twin] { cursor: pointer; } .piece.chosen { stroke: var(--ink); stroke-width: 4; }
 .overlap .line-name svg { width: 1.5rem; height: 1.5rem; }
 .grid { stroke: var(--line); stroke-width: 1; } .path { fill: none; stroke-width: 2.5; stroke-linejoin: round; }
@@ -50,5 +50,5 @@ th, td { padding: .25rem .75rem .25rem 0; border-bottom: 1px solid var(--line); 
 .foot { margin-top: 1.25rem; }
 @container (max-width: 34rem) { .trend, .overlap { grid-template-columns: 1fr; } .lines { max-width: none; } .bar { grid-template-columns: 1fr; } }
 @media (forced-colors: active) { .bar .fill { forced-color-adjust: none; background: CanvasText !important; } .path { stroke: CanvasText !important; } circle, .trend svg text, .overlap svg text { fill: CanvasText !important; }
-  .overlap path { fill: Canvas !important; stroke: CanvasText !important; } .overlap .line-name path:last-child { fill: Highlight !important; } .piece.chosen { stroke: Highlight !important; stroke-width: 6; } }
+  .overlap path { fill: Canvas !important; stroke: CanvasText !important; } .overlap .line-name .on { fill: Highlight !important; } .piece.chosen { stroke: Highlight !important; stroke-width: 6; } }
 `;

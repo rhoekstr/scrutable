@@ -6,11 +6,11 @@ An app hands over one plain table. Scrutable draws the charts and links their fi
 
 Every chart can say where its numbers came from, and can be saved as a picture or a spreadsheet file.
 
-**Early and private.** So far there's a trend, bars, a number, an overlap donut, linked filters, Info and Menu on every chart, and the 508 checker. [The plan](docs/PLAN.md) says what comes next. The goal is a chart you can read in five seconds, and that hasn't been tested with people. Nobody who uses a screen reader every day has tested it either.
+**Early.** The code is private for now, and the playground is public. So far there's a trend, bars, a number, an overlap donut, linked filters, Info and Menu on every chart, and the 508 checker. [The plan](docs/PLAN.md) says what comes next. The goal is a chart you can read in five seconds, and that hasn't been tested with people. Nobody who uses a screen reader every day has tested it either.
 
 ## Try it
 
-You need Node 22.18 or later.
+Try it online at https://scrutable.awrylabs.com, with made-up data. To run it yourself, you need Node 22.18 or later.
 
 ```bash
 npm install
@@ -20,7 +20,7 @@ npm install
 npm run proof
 ```
 
-Then open http://127.0.0.1:8010.
+Then open http://127.0.0.1:8010 for an example, or http://127.0.0.1:8010/playground/ for the playground.
 
 ## Use it
 

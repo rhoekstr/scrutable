@@ -82,3 +82,24 @@ test("without its script, the page says why there are no charts", async () => {
   assert.equal(await note.isVisible(), true);
   await page.close();
 });
+
+test("a chart that's refused while another is on its way changes nothing", async () => {
+  const { page } = await browser.open("/playground/");
+  await page.evaluate(() => {
+    const pick = (id: string, value: string) => { const e = document.getElementById(id) as HTMLSelectElement; e.value = value; e.dispatchEvent(new Event("change")); };
+    const add = () => (document.querySelector("#add [type=submit]") as HTMLElement).click();
+    (document.querySelectorAll("[name=sample]")[2] as HTMLElement).click();
+    pick("kind", "bars"); add();
+    pick("kind", "overlap"); pick("by", "trail"); add(); // Refused at once, before the others are drawn.
+  });
+  await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelectorAll(".view").length === 5);
+  assert.match((await page.locator("#said").textContent())!, /a groups column/);
+  const code = (await page.locator("#code").textContent())!;
+  assert.match(code, /title: "Trail repairs"/);
+  assert.equal(code.match(/\{ kind: /g)!.length, 5);
+  assert.doesNotMatch(code, /employees/);
+  await page.locator("#kind").selectOption("number");
+  await page.getByRole("button", { name: "Add it" }).click();
+  await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelectorAll(".view").length === 6);
+  await page.close();
+});

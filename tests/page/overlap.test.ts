@@ -10,7 +10,7 @@ after(() => browser.stop());
 
 const THREE = [["Safety"], ["Training"], ["Wages"], ["Safety", "Training"], ["Training", "Wages"], ["Safety", "Wages"], ["Safety", "Training", "Wages"]];
 const TWO = [["Safety"], ["Training"], ["Safety", "Training"]];
-type Small = { groups: string[][]; n: number[]; value?: string; by?: string };
+type Small = { groups: string[][]; n: (number | null)[]; value?: string; by?: string };
 
 /** Shows a donut and a number made from one row for each piece. Returns why, when it's refused. */
 const show = (page: Page, small: Small) => page.evaluate(async ({ groups, n, value = "n", by = "g" }) => {
@@ -72,17 +72,28 @@ test("a piece and its button do the same thing, and keep exactly those rows", as
   await page.close();
 });
 
-test("the summary covers what isn't drawn, and says when nothing can be", async () => {
+test("the summary, the labels and the picture agree, whatever is missing, zero or below zero", async () => {
   const { page } = await browser.open("/try"), svg = page.locator("#charts .overlap > svg");
-  await show(page, { groups: [...TWO, []], n: [45, 30, 25, 9] });
-  assert.equal(await summary(page), "Largest: Safety only, with 45 of 100. 25 is in both. Another 9 is in none of them, so it isn't drawn.");
-  assert.equal(await page.locator("#charts .line-name").count(), 4, "the rest still has a button");
-  await show(page, { groups: TWO, n: [45, -30, 25] });
-  assert.match((await summary(page))!, /below zero/);
-  assert.equal(await svg.isVisible(), false);
-  await show(page, { groups: TWO, n: [0, 0, 0] });
-  assert.equal(await summary(page), "Everything here is zero.");
-  assert.equal(await svg.isVisible(), false);
+  const some = "Some of the numbers behind this are missing.";
+  for (const { n, groups = [...TWO, []].slice(0, n.length), says, drawn = true, labels = [] } of [
+    { n: [45, 30, 25, 9], says: "Largest: Safety only, with 45 of 100. 25 is in both. Another 9 is in none of them, so it isn't drawn." },
+    { n: [45, 30, 25, -9], says: "Largest: Safety only, with 45 of 100. 25 is in both. Minus 9 is in none of them, so it isn't drawn." },
+    { n: [45, -30, 25], says: "Some of these are below zero, so they can't be drawn as pieces. The table has them all.", drawn: false },
+    { n: [0, 0, 0], says: "Everything here is zero.", drawn: false },
+    { n: [0, 0, 0, 9], says: "9 is in none of them, so there's nothing to draw.", drawn: false },
+    { n: [0, 0, null], says: `There's nothing to draw. ${some}`, drawn: false },
+    { n: [null, 30, 25], says: `Largest: Training only, with 30 of 55. 25 is in both. ${some}`, labels: ["No data"] },
+    { n: [40, 30, null], says: `Largest: Safety only, with 40 of 70. ${some}` },
+    { n: [40, 0, 30], says: "Largest: Safety only, with 40 of 70. 30 is in both.", labels: ["none alone"] },
+    { n: [null, 30, 25], groups: THREE.slice(0, 3), says: `Largest: Training only, with 30 of 55. Nothing is in more than one. ${some}`, labels: ["No data"] },
+  ] as { n: (number | null)[]; groups?: string[][]; says: string; drawn?: boolean; labels?: string[] }[]) {
+    assert.equal(await show(page, { groups, n }), "");
+    assert.equal(await summary(page), says, String(n));
+    assert.equal(await svg.isVisible(), drawn, String(n));
+    assert.equal(await page.locator("#charts .line-name").count(), n.length, "every number has a button");
+    const written = await page.locator("#charts .overlap > svg text").allTextContents();
+    if (drawn) assert.deepEqual(written.filter(t => /^(No data|none.*)$/.test(t)), labels, String(n));
+  }
   await page.close();
 });
 
@@ -106,5 +117,31 @@ test("names fit where there's room, and a picture carries every piece", async ()
   const text = Buffer.concat(chunks).toString("utf8");
   for (const part of ["Training", "Safety + Wages: 12", "Source: "]) assert.ok(text.includes(part), part);
   assert.doesNotMatch(text, /var\(|NaN|undefined/);
+  await page.close();
+});
+
+test("labels fit on a phone with large text, and follow a new font", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 375, height: 800 } });
+  const outside = () => page.locator("#charts .overlap > svg").evaluate(e => { const { left, right } = e.getBoundingClientRect(); return [...e.querySelectorAll("text, .piece")].filter(t => { const box = t.getBoundingClientRect(); return box.left < left - 1 || box.right > right + 1; }).map(t => t.textContent); });
+  const failed = () => page.evaluate(() => window.board.check().filter(r => r.result === "failed"));
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  await show(page, { groups: THREE, n: [42, 30, 18, 16, 9, 12, 7] });
+  assert.deepEqual([await outside(), await failed()], [[], []]);
+
+  await page.evaluate(() => { document.documentElement.style.fontSize = ""; });
+  const long = THREE.map(all => all.map(g => `${g} department`));
+  await show(page, { groups: long, n: [42, 30, 18, 16, 9, 12, 7] });
+  const texts = () => page.locator("#charts .overlap > svg text").allTextContents(), before = await texts();
+  await page.evaluate(() => window.board.look({ font: "Courier New" }));
+  assert.notDeepEqual(await texts(), before);
+  assert.deepEqual([await outside(), await failed()], [[], []]);
+  await page.close();
+});
+
+test("in high contrast, only the matching part of a small picture is marked", async () => {
+  const { page } = await browser.open("/try", { forcedColors: "active" });
+  await show(page, { groups: [...TWO, []], n: [45, 30, 25, 9] });
+  const marked = await page.locator("#charts .line-name").evaluateAll(all => all.map(b => new Set([...b.querySelectorAll("path")].map(p => getComputedStyle(p).fill)).size));
+  assert.deepEqual(marked, [2, 2, 2, 1], "none of these has nothing to mark");
   await page.close();
 });

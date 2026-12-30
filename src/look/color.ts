@@ -23,6 +23,9 @@ export function contrast(a: RGB, b: RGB) {
   return (light + 0.05) / (dark + 0.05);
 }
 
+/** Black or white, whichever is easier to read on this color. One of them always passes for text. */
+export const onTop = (under: RGB) => contrast([0, 0, 0], under) > contrast([255, 255, 255], under) ? "#000000" : "#ffffff";
+
 /** Returns the closest color that reaches `least` against `against`. The hue stays the same. */
 export function nudge(hex: string, against: string, least: number): string {
   const base = readHex(against), passes = (h: string) => contrast(readHex(h), base) >= least;
@@ -31,7 +34,7 @@ export function nudge(hex: string, against: string, least: number): string {
   for (let step = 0.005; step <= 1; step += 0.005)
     for (const l of [lightness - step, lightness + step])
       if (l >= 0 && l <= 1) { const tried = fromLab(l, a, b); if (passes(tried)) return tried; }
-  return contrast([0, 0, 0], base) > contrast([255, 255, 255], base) ? "#000000" : "#ffffff";
+  return onTop(base);
 }
 
 // OKLab, where changing only the lightness keeps the hue looking the same.

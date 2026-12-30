@@ -61,7 +61,7 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 | --- | --- | --- |
 | `trend` | `title`, `value`, and `by` for a line for each name | Up to 5 lines, plus "All others" |
 | `bars` | `title`, `value`, `by` | Up to 12 bars, plus "All others" |
-| `overlap` | `title`, `value`, and `by` for a groups column | A groups column with 2 or 3 groups. No rates, because their pieces don't add up |
+| `overlap` | `title`, `value`, and `by`, a groups column with 2 or 3 groups. `value` can't be a rate, because the pieces of a rate don't add up | A donut with a piece for each group alone and each overlap. Rows in no group aren't drawn, but they have a button and are in the summary. If any number is below zero, there's no donut, only the buttons and the table |
 | `number` | `title`, `value` | One number |
 
 **Dates:** bars, numbers and donuts use the latest date for `"last"` columns, and add up every date showing for `"sum"` columns. A rate can have one of each. The line under the title says which dates.
@@ -93,7 +93,7 @@ Each file and copy carries the title, dates, filters, summary and source. In a C
 
 - Two choices of the same kind widen the result. Two different kinds narrow it.
 - A chart ignores filters on what it's split by, and marks what was chosen. So two charts split by department both keep showing the other departments, and the other charts change.
-- For groups, choosing "Safety" keeps everyone in Safety. "Safety only" is people in no other group, and "Safety + Training" is people in exactly those two.
+- For groups, choosing "Safety" keeps everyone in Safety. "Safety only" is people in no other group, and "Safety + Training" is people in exactly those two. Choosing a name that's already kept takes it out. So if Safety is on, choosing "Safety only" leaves the people who are in Safety and another group.
 - Every active filter is listed, with a button that removes it.
 
 ## The 508 checker
@@ -153,14 +153,14 @@ The browser tests cover ARIA with axe, use the charts by keyboard, and try text 
 | `src/check` | The 508 checker | The data |
 | `src/draw` | Charts, controls, Info and Menu, exports and announcements | The math |
 | `proof` | Pages that show it working | |
-| `playground` | A page for the public to try it on, with made-up data. `npm run build` puts it in `dist/playground`, ready to upload as it is | The inside of Scrutable. It uses the built file |
+| `playground` | A page for the public to try it on, with made-up data. `npm run build` puts it in `dist/playground`. Each push to `main` runs the tests, then publishes that folder at https://scrutable.awrylabs.com | The inside of Scrutable. It uses the built file |
 
 The page, speed and notebook commands need a browser. Get it once with `npx playwright install chromium`.
 
 | Command | What it does |
 | --- | --- |
 | `npm run build` | Makes the files in `dist` |
-| `npm run proof` | Builds, then serves the example at http://127.0.0.1:8010 the playground at `/playground/`, and the speed page at `/speed`. Open the address yourself |
+| `npm run proof` | Builds, then serves the example at http://127.0.0.1:8010, the playground at `/playground/`, and the speed page at `/speed`. Open the address yourself |
 | `npm test` | Tests the data and colors, and compares 12 questions with DuckDB after each of 100 random filters |
 | `npm run test:page` | Tests real pages in a browser, by keyboard and with axe |
 | `npm run speed` | Times filters on up to 5 million rows |

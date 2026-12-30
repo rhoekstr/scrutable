@@ -92,11 +92,12 @@ It keeps a record of every fix, measures again each time, checks what filters ad
 
 ## Built: the overlap donut
 
-The last of the first four charts. It shows how much two or three groups share, and the area of every piece matches its number. One group alone has a color, two together are gray and shorter, and the middle is in all of them. Every piece also has a button with its name, its number and a small picture of where it is, so nothing depends on color.
+The last of the first four charts. It shows how much two or three groups share, and the area of every piece matches its number. One group alone has a color, and the dark middle is in all of them. With three groups, any two together are gray and shorter. Every piece also has a button with its name, its number and a small picture of where it is, so nothing depends on color.
 
 - It needs a groups column with 2 or 3 groups. More than that, or a rate, is refused with a reason.
-- Rows in none of the groups aren't drawn. The summary says how many there are.
+- Rows in none of the groups aren't drawn. The summary says what they add up to.
 - Numbers below zero can't be drawn as areas, so the summary points to the table.
+- Labels never cover each other or run off the picture. One that can't fit is left out, and a number is never cut short. The button always has both.
 - Not built yet: the shrink and grow animation from the original idea.
 
 ## Online: a playground at scrutable.awrylabs.com
@@ -104,7 +105,9 @@ The last of the first four charts. It shows how much two or three groups share, 
 Robert asked for it on December 29, and had it put online the same day. It has three made-up samples that anyone can filter, add charts to, recolor and check. It uses the real build, not pictures of it, and follows light and dark mode.
 
 - `.github/workflows/playground.yml` runs every test on each push to `main`, then publishes `dist/playground` to GitHub Pages. If a test fails, the old page stays up.
-- Only those built files are public. The repository is private.
+- Only those built files are public, and the workflow stops if there's any other file. The repository is private.
+- GitHub sends no security headers, so the live page has only the rules in its own `<meta>` tag. The tests use stricter ones.
+- Still to do, by Robert: verify awrylabs.com in GitHub's Pages settings, so nobody else can claim the address if Pages is ever turned off.
 - It asks search engines not to list it until launch. Remove that line in `playground/index.html` then.
 
 ## Step 2: The table

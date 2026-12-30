@@ -1,6 +1,6 @@
 // The one list of colors. The charts are drawn with it, and the 508 checker reads what was drawn.
 import { fail, onlyThese } from "../data/error.ts";
-import { contrast, nudge, readHex } from "./color.ts";
+import { nudge, onTop, readHex } from "./color.ts";
 
 export type Mode = "light" | "dark";
 export type Look = {
@@ -34,10 +34,6 @@ export function makeTheme(look: Look | undefined = {}, mode: Mode) {
     ink: fit(base.ink, TEXT), soft: fit(base.soft, TEXT), edge: fit(base.edge, SHAPE), others: fit(base.others, SHAPE),
   };
   lines.forEach((color, i) => { colors[`series-${i + 1}`] = color; });
-  // Text on top of a color is black or white, whichever is easier to read. One of them always passes.
-  for (const name of [...lines.map((_, i) => `series-${i + 1}`), "others"]) {
-    const under = readHex(colors[name]!);
-    colors[`on-${name}`] = contrast([0, 0, 0], under) > contrast([255, 255, 255], under) ? "#000000" : "#ffffff";
-  }
+  for (const name of [...lines.map((_, i) => `series-${i + 1}`), "others"]) colors[`on-${name}`] = onTop(readHex(colors[name]!));
   return { colors, fixes, font: font ? `${font}, system-ui, sans-serif` : "system-ui, sans-serif" };
 }

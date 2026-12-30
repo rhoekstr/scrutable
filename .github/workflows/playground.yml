@@ -27,6 +27,9 @@ jobs:
       - run: npm run types
       - run: npm test
       - run: npm run test:page
+      # Everything in this folder becomes public, so anything unexpected stops here.
+      - run: test "$(cd dist/playground && find . -type f | LC_ALL=C sort | xargs)" = "./index.html ./page.css ./playground.js ./scrutable-worker.js ./scrutable.js"
+      - run: "! grep -rn sourceMappingURL dist/playground"
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist/playground

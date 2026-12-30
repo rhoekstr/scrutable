@@ -58,7 +58,7 @@ export function questionFor(view: { kind: ViewSpec["kind"]; title: string; value
   onlyThese(view, ["kind", "title", "value", "by"], `"${view.title}"`);
   if (view.kind === "bars" && !view.by) fail(`"${view.title}" needs by: "...", the category to compare.`);
   if (view.kind === "overlap") {
-    const column = coded[view.by ?? ""], groups = column?.members ? groupsIn(column).length : 0;
+    const column = coded[view.by ?? ""], groups = column ? groupsIn(column).length : 0;
     if (!groups) fail(`"${view.title}" needs by: "...", a groups column.`);
     if (groups < 2 || groups > 3) fail(`"${view.title}" can show how 2 or 3 groups overlap, and "${view.by}" has ${groups}. Use bars instead.`);
     if (partsOf(spec, view.value)?.length === 2) fail(`"${view.title}" can't show "${view.value}", because a rate can't be split into pieces that add up. Use bars instead.`);
@@ -208,4 +208,6 @@ export class View {
     old.forEach((row, i) => [...row.cells].forEach((cell, k) => { if (cell.textContent !== rows[i]![k]) cell.textContent = rows[i]![k]!; }));
   }
   resize() { this.chart.resize?.(this.shown); }
+  /** For a change that text sizes depend on, such as the font. */
+  redraw() { this.chart.draw(this.shown); }
 }

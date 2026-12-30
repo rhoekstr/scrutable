@@ -12,7 +12,7 @@ let sample = SAMPLES[0]!, views = [...sample.views], board: Dashboard | undefine
 const tables = new Map<Sample, Table>();
 const look = (): Look => ({ mode: new FormData(form).get("mode") as Look["mode"], accent: accent.value });
 
-function settings(): DashboardSpec {
+function settings(views: DashboardSpec["views"]): DashboardSpec {
   if (!tables.has(sample)) tables.set(sample, table(sample.spec, sample.data()));
   return { title: sample.title, table: tables.get(sample)!, filters: sample.filters, look: look(), worker: "scrutable-worker.js", views };
 }
@@ -32,20 +32,22 @@ ${views.map(v => `    ${write(v)},`).join("\n")}
 });`;
 }
 
-/** The charts on the page now. */
-let shown = views;
-async function draw(message = "") {
+/** The newest charts asked for. They become `views` once they're on the page, and the ones a refusal leaves out never do. */
+let wanted = views, turn = 0;
+async function draw(next: typeof views, message: string) {
+  const mine = ++turn, before = wanted;
+  wanted = next;
   results.hidden = true; // They were about the old charts.
-  try { board = await dashboard(get("charts"), settings()); } catch (error) {
+  try { board = await dashboard(get("charts"), settings(next)); } catch (error) {
     if ((error as Error).name === "AbortError") return; // Something newer is on its way.
-    views = shown; // Leaves out the chart that was refused.
+    if (wanted === next) wanted = before;
     said.textContent = error instanceof SpecError ? error.message : "The charts couldn't be drawn. Reload the page to try again.";
     return;
   }
-  shown = views;
+  views = next;
   Object.assign(window, { board }); // To try from the browser's console.
   showCode();
-  said.textContent = message;
+  if (turn === mine) said.textContent = message;
 }
 
 /** Fills the menus with what this sample has. */
@@ -60,7 +62,7 @@ function showSample() {
 get("samples").append(...SAMPLES.map((s, i) => {
   const input = make("input", { type: "radio", name: "sample", value: String(i) });
   input.defaultChecked = i === 0;
-  input.addEventListener("change", () => { sample = s; views = [...s.views]; showSample(); void draw(`Showing ${s.name}.`); });
+  input.addEventListener("change", () => { sample = s; showSample(); void draw([...s.views], `Showing ${s.name}.`); });
   return make("label", {}, input, ` ${s.name}`);
 }));
 
@@ -84,14 +86,14 @@ get("pale").addEventListener("click", () => {
 kind.addEventListener("change", () => { get("split").hidden = kind.value === "number"; });
 adding.addEventListener("submit", event => {
   event.preventDefault();
-  if (views.length >= MOST_CHARTS) { said.textContent = `That's ${MOST_CHARTS} charts, which is plenty for one page. Choose Start over to clear them.`; return; }
+  if (wanted.length >= MOST_CHARTS) { said.textContent = `That's ${MOST_CHARTS} charts, which is plenty for one page. Choose Start over to clear them.`; return; }
   const name = (select: HTMLSelectElement) => select.selectedOptions[0]!.text, plain = name(value);
   const split = { trend: `${plain} over time by ${name(by).toLowerCase()}`, bars: `${plain} by ${name(by).toLowerCase()}`, number: plain, overlap: `How ${name(by).toLowerCase()} overlap, by ${plain.toLowerCase()}` };
   const chosen = kind.value as keyof typeof split;
-  views = [...views, { kind: chosen, title: split[chosen], value: value.value, ...(chosen === "number" ? {} : { by: by.value }) } as DashboardSpec["views"][number]];
-  void draw(`Added ${split[chosen]}, at the end. The filters are off again.`);
+  const chart = { kind: chosen, title: split[chosen], value: value.value, ...(chosen === "number" ? {} : { by: by.value }) } as DashboardSpec["views"][number];
+  void draw([...wanted, chart], `Added ${split[chosen]}, at the end. The filters are off again.`);
 });
-get("reset").addEventListener("click", () => { views = [...sample.views]; void draw("The sample is back to how it started."); });
+get("reset").addEventListener("click", () => { void draw([...sample.views], "The sample is back to how it started."); });
 
 get("check").addEventListener("click", () => {
   if (!board) return;
@@ -106,4 +108,4 @@ get("check").addEventListener("click", () => {
 
 showSample();
 changeLook(); // A browser can bring back old choices after a reload.
-await draw();
+await draw(views, "");

@@ -118,7 +118,7 @@ class Board {
     });
 
     this.views = spec.views.map(v => new View(v, spec.table.spec, {
-      level: level + 1, groups: v.by && this.coded[v.by]!.members ? groupsIn(this.coded[v.by]!) : [], pick: v.by ? name => this.toggle(v.by!, name) : undefined,
+      level: level + 1, groups: v.by ? groupsIn(this.coded[v.by]!) : [], pick: v.by ? name => this.toggle(v.by!, name) : undefined,
       check: view => { this.checker.repair(); return this.checker.inspect(view.element); }, say: text => { this.status.textContent = `${v.title}: ${text}.`; },
     }));
     this.board = html("div", { class: "board", lang: "en", dir: "ltr", tabindex: -1 },
@@ -134,7 +134,7 @@ class Board {
     this.root.replaceChildren(this.board);
     this.checker = new Checker(this.root);
 
-    const dark = matchMedia("(prefers-color-scheme: dark)"), recolor = () => { this.color(dark.matches ? "dark" : "light"); this.checker.repair(); };
+    const dark = matchMedia("(prefers-color-scheme: dark)"), recolor = () => { this.color(dark.matches ? "dark" : "light"); this.views.forEach(v => v.redraw()); this.checker.repair(); };
     this.color(dark.matches ? "dark" : "light");
     this.show();
     this.showFilters();
