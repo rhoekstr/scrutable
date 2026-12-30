@@ -135,7 +135,7 @@ test("settings that can't work are refused in plain words", async () => {
   for (const [view, why] of [
     [{ ...gauge, value: "n", by: "area" }, /is a gauge, so it can't be split by "area"/], [{ ...level, value: "n" }, /needs something to be level with/], [{ ...level, value: "n", reach: 0, earlier: true }, /above zero/],
     [{ ...gauge, value: "n", scale: { from: 5, to: 5 } }, /has to end above where it starts, which is 5/], [{ ...gauge, value: "n", scale: { to: "9" } }, /Use numbers/], [{ ...gauge, value: "n", scale: { min: 5 } }, /has "min", which isn't a setting/],
-    [{ ...gauge, value: "n", reach: 5 }, /is a gauge, which can't have a reach\. Use level\./], [{ ...level, value: "n", scale: {} }, /can't have a scale\. Use distribution, density or gauge\./],
+    [{ ...gauge, value: "n", reach: 5 }, /is a gauge, which can't have a reach\. Use level\./], [{ ...level, value: "n", scale: {} }, /can't have a scale\. Use distribution, density, heat or gauge\./],
     [{ ...gauge, value: "n", projection: { value: "of" } }, /can't have projections\. Use trend\./], [{ kind: "overlap", title: "Donut", value: "n", by: "area", target: { min: 1 } }, /is a donut, which can't have a target\. Use trend, bars, number, gauge or level\./],
   ] as [object, RegExp][]) assert.match(await show(page, [view]), why);
   await page.close();

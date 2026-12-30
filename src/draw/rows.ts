@@ -11,18 +11,21 @@ export type Piece = { element: HTMLElement; what: HTMLElement; amount: HTMLEleme
 export const piece = (...children: Node[]): Piece => { const what = html("span", { class: "what" }), amount = html("strong"); return { element: html("div", { class: "part" }, what, ...children, amount), what, amount }; };
 
 /** The least width of each column, in pixels, for its heading and its longest number. */
-export function widthsFor(element: Element, heads: string[], amounts: string[][]) {
+export function widthsFor(element: Element, heads: string[], amounts: string[][], size = 1) {
   const rem = remOf(), pen = measure(element);
-  return heads.map((head, i) => 1 + Math.ceil(Math.max(longest(head, word => pen(word, ROOM.small * rem, 600)), ...amounts.map(a => pen(a[i]!.replace(/\d/g, "0"), rem, 600)))));
+  return heads.map((head, i) => 1 + Math.ceil(Math.max(longest(head, word => pen(word, ROOM.small * rem, 600)), ...amounts.map(a => pen(a[i]!.replace(/\d/g, "0"), size * rem, 600)))));
 }
 /** How wide the longest word is. */
 const longest = (text: string, wide: (word: string) => number) => text.split(" ").reduce((most, word) => Math.max(most, wide(word)), 0);
+/** The least room for a column of names, in pixels: `shortest`, in rem, or more when one has a long word. The words have padding on both sides. */
+export function roomFor(element: Element, names: string[], shortest: number) {
+  const rem = remOf(), pen = measure(element);
+  return Math.ceil(Math.max(shortest * rem, Math.min(ROOM.name * rem, longest(names.join(" "), word => pen(word, rem, 500)) + rem)));
+}
 export const sum = (all: number[]) => all.reduce((a, b) => a + b, 0);
 /** The first number goes before the marks, and the others after. `isStacked` says there isn't room for that. `shortest` is the least room for a name, in rem, and a name with a long word gets more. */
 export function columnsBeside(element: Element, names: string[], heads: string[], amounts: string[][], shortest = ROOM.name) {
-  const rem = remOf(), pen = measure(element), least = widthsFor(element, heads, amounts), px = (n: number) => `${n}px`;
-  // The words have padding on both sides.
-  const name = Math.ceil(Math.max(shortest * rem, Math.min(ROOM.name * rem, longest(names.join(" "), word => pen(word, rem, 500)) + rem)));
+  const rem = remOf(), least = widthsFor(element, heads, amounts), name = roomFor(element, names, shortest), px = (n: number) => `${n}px`;
   const wide = element.clientWidth, rest = wide - sum(least) - (heads.length + 1) * ROOM.gap * rem, isStacked = rest < name + ROOM.track * rem;
   return { isStacked, /** How wide the marks' column is. */ marks: isStacked ? wide : Math.min(rest * 1.75 / 2.75, rest - name), columns: `minmax(${px(name)}, 1fr) ${px(least[0]!)} minmax(0, 1.75fr) ${least.slice(1).map(px).join(" ")}` };
 }

@@ -2,6 +2,10 @@
 
 Something new raises the middle number, and a fix raises the last one.
 
+## 1.6.0, December 30, 2026
+
+- **Heat tables** (`heat`): a real table with a stronger shade for a larger number. Its columns are dates, or the names of a second category with `across`. It joins dates into months, quarters or years when there isn't room for each one.
+
 ## 1.5.0, December 30, 2026
 
 - **Before and after** (`change`): a row for each name, with a hollow dot where it was, a solid dot where it is, and a line between them. It compares with the prior year, or with another column or rate, such as a plan.

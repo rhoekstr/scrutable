@@ -85,7 +85,8 @@ export class Reading {
   }
   /** Every number the chart has room for, so they can all be written the same way. */
   *drawnNumbers() {
-    const { answer: { values, flow, extent }, extras: { min, max, compare, before, ranges } } = this.shown, besides = [min, max, compare?.at, before?.at, ...ranges.flatMap(r => [r.low, r.high])].filter(at => at !== undefined);
+    const { answer: { values, flow, extent, grid }, extras: { min, max, compare, before, ranges } } = this.shown, besides = [min, max, compare?.at, before?.at, ...ranges.flatMap(r => [r.low, r.high])].filter(at => at !== undefined);
+    if (grid) { yield* grid.values; return; }
     yield* values;
     if (extent) yield* [extent.low, extent.high];
     for (const stage of flow?.stages ?? []) yield* stage.values;
@@ -198,13 +199,13 @@ export class Reading {
     const others = answer.items.find(isOthers), shown = answer.items.length - (others ? 1 : 0), own = splits.filter(s => s.kept.size).map(s => s.label);
     const making = (parts: string[], label: string) => parts.length > 1 ? `${this.labelOf(parts[0]!)} divided by ${this.labelOf(parts[1]!)}. Each is added up first.` : `${label}, added up from the rows that match.`;
     const made = spec.values?.map(v => { const parts = partsOf(source, v)!; return parts.length > 1 ? `${this.labelOf(v)} is ${lower(making(parts, ""))}` : making(parts, this.labelOf(v)); }).join(" ") ?? making(parts, label);
-    const when = KINDS[spec.kind].eachDate ? " There's one for each date." : isLast ? " Things counted at a moment use only the latest date." : " Every date showing is included.";
+    const each = answer.grid?.each, when = each ? ` There's one for each ${each}${isLast && each !== "date" ? ", from the last date in it" : ""}.` : KINDS[spec.kind].eachDate ? " There's one for each date." : isLast ? " Things counted at a moment use only the latest date." : " Every date showing is included.";
     const { points } = this;
     return [
       ...(points ? [["In short", points] as [string, string]] : []),
       ...(this.chart.own ? [["How to read it", this.chart.own.about(this.shown)] as [string, string]] : []),
       ["Source", readSource(source)],
-      ["How it's made", (this.chart.own?.made(this.shown) ?? made) + when],
+      ["How it's made", (this.chart.own?.made?.(this.shown) ?? made) + when],
       ...(this.shorts?.some((s, k) => s !== this.meaning.formats![k]) ? [["Rounding", "The chart shortens its numbers so they fit. The table has them in full."] as [string, string]] : !this.shorts && this.short !== this.meaning.format ? [["Rounding", `The chart ${this.short.unit === this.meaning.format.unit ? "leaves out some decimals" : `counts in ${this.short.unit}`}, so its numbers fit. The table has them in full.`] as [string, string]] : []),
       ["Dates", `${this.period}.`],
       ...(spec.projection ? [["Projections", `Dates after ${readDate(this.lastReal)} are projected. They come with the data, from "${this.labelOf(spec.projection.value)}". Scrutable doesn't work them out.`] as [string, string]] : []),

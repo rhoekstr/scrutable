@@ -1,0 +1,154 @@
+// A heat table: a real table, with a stronger shade for more. The numbers are always there, so nobody has to tell one shade from the next.
+import { STATUS, type GridColumn } from "../data/answer.ts";
+import { readSpan, type Format } from "../data/format.ts";
+import { axisFor, type Scale } from "../data/shape.ts";
+import { SHADES } from "../look/theme.ts";
+import { keyList } from "./dial.ts";
+import { WHOLE } from "./distribution.ts";
+import { arrange, choice, html, remOf, svg, tick, write } from "./dom.ts";
+import type { Cell } from "./export.ts";
+import { MOST_MOVING, moveFrom, SHIFT } from "./motion.ts";
+import { cornersOf } from "./place.ts";
+import { ROOM, roomFor, steadier, sum, widthsFor } from "./rows.ts";
+import { spotFor, type Words } from "./tip.ts";
+import type { AnyView, Chart, Settled } from "./view.ts";
+import { full, keyOf, lower, nameItem, readRange, readValue } from "./words.ts";
+
+/** What a column is called. */
+const nameOf = ({ name, from }: GridColumn) => from ? readSpan(name) : name;
+/** The numbers of one name, a column at a time. */
+export function rowOf({ answer: { grid }, format }: Settled, k: number) {
+  const { columns, values, status } = grid!, at = (a: number) => k * columns.length + a;
+  return {
+    value: (a: number) => values[at(a)]!, isGone: (a: number) => status[at(a)] === STATUS.hidden,
+    say: (a: number, as: Format = format) => readValue(grid!, at(a), as), read: (a: number) => readValue(grid!, at(a), format) + (status[at(a)] === STATUS.partial ? " (some missing)" : ""),
+  };
+}
+
+type Shading = { low: number; high: number; isLog: boolean; isCut: [below: boolean, above: boolean] };
+/** Where the shades start and end. It's logarithmic when one that isn't would leave nearly everything pale. With numbers on both sides of zero, each side goes as far as the other. */
+export function shadingFor(values: Float64Array, format: Format, scale?: Scale, was?: Shading): Shading | undefined {
+  const known = values.filter(v => !Number.isNaN(v));
+  if (!known.length) return;
+  const { edges, isLog, isCut } = axisFor(known, format, scale), far = Math.max(...[edges[0]!, edges.at(-1)!].map(Math.abs)), isBoth = edges[0]! < 0 && edges.at(-1)! > 0, low = isBoth ? -far : edges[0]!, high = isBoth ? far : edges.at(-1)!;
+  // From date to date, it only gets longer, so a pale shade never turns into a strong one for the same number.
+  if (!was || was.isLog !== isLog) return { low, high, isLog, isCut };
+  return { low: Math.min(was.low, low), high: Math.max(was.high, high), isLog, isCut: [isCut[0] || was.isCut[0], isCut[1] || was.isCut[1]] };
+}
+/** The name of a number's shade, from the palest to the strongest. Below zero, there's another color. Nothing at zero, when there are numbers on both sides of it. */
+export function shadeOf(value: number, { low, high, isLog }: Shading): string {
+  if (Number.isNaN(value)) return "";
+  const isBoth = low < 0 && high > 0, read = isLog ? Math.log : Number, isUnder = high <= 0 || value < 0;
+  if (isBoth && !value) return "";
+  const share = isBoth ? Math.abs(value) / high : (read(value) - read(low)) / (read(high) - read(low));
+  return `shade-${isUnder ? 2 : 1}-${Math.min(SHADES, Math.max(1, Math.ceil((high <= 0 ? 1 - share : share) * SHADES)))}`;
+}
+
+type Row = { item: HTMLElement; name: HTMLElement; text: HTMLElement; cells: { element: HTMLElement; what: HTMLElement; amount: HTMLElement }[] };
+
+export function heat({ title, scale: asked, across }: AnyView): Chart {
+  const caption = html("caption", {}, title), corner = html("th", { scope: "col", role: "columnheader" }), heads = html("tr", { role: "row" }), body = html("tbody", { role: "rowgroup" });
+  const element = html("div", { class: "heat" }, html("table", { role: "table" }, caption, html("thead", { role: "rowgroup" }, heads), body)), key = keyList(), rows = new Map<string, Row>(), choices = new Map<string, HTMLElement>(), isSteady = steadier();
+  let shown: Settled | undefined, shading: Shading | undefined, marked: number | undefined;
+  const mark = () => { for (const row of [heads, ...body.children]) [...row.children].forEach((cell, a) => cell.classList.toggle("now", marked !== undefined && a === marked + 1)); };
+  const build = (act?: () => void): Row => { const text = html("span"), name = choice("ask", act, tick(), text); return { item: html("tr", { role: "row" }, html("th", { scope: "row", role: "rowheader" }, name)), name, text, cells: [] }; };
+
+  return {
+    element, key: key.list, fitsWidth: true, hasPages: true,
+    pointed: {
+      find(target, at, isAll) {
+        const item = target.closest("tbody > tr"), k = item ? [...body.children].indexOf(item) : -1, row = shown && k >= 0 ? rows.get(keyOf(shown.answer.items[k]!)) : undefined;
+        if (!row) return;
+        if (target.closest(".ask")) return { ...spotFor(row.name, at, WHOLE), k };
+        const a = row.cells.findIndex(c => c.element.contains(target));
+        if (a < 0) return;
+        const shape = cornersOf((isAll ? row.item : row.cells[a]!.element).getBoundingClientRect());
+        return { d: isAll ? WHOLE : k * row.cells.length + a, k, shape, at, kind: "row" };
+      },
+      mark(spot) {
+        for (const cell of body.querySelectorAll(".pointed")) cell.classList.remove("pointed");
+        if (spot && spot.d !== WHOLE) [...body.children][spot.k!]?.children[spot.d % shown!.answer.grid!.columns.length + 1]?.classList.add("pointed");
+      },
+    },
+    draw(now, moves) {
+      shown = now;
+      const { answer: { grid, items: all }, format, kept, pick, splits, most = Infinity, tall } = now, { columns, values } = grid!, items = all.slice(0, most), names = columns.map(nameOf), side = across === undefined ? undefined : splits.at(-1)!;
+      const amounts = items.map((_, k) => { const row = rowOf(now, k); return names.map((_, a) => row.say(a, format)); });
+      shading = shadingFor(values, now.format, asked, isSteady(now) ? shading : undefined);
+      const rem = remOf(), least = widthsFor(element, names, amounts, ROOM.small).map(wide => Math.max(wide, 2 * rem)), room = roomFor(element, items.map(nameItem), 5), wide = element.clientWidth;
+      element.classList.toggle("stacked", wide > 0 && wide < room + sum(least) + names.length * ROOM.gap * rem);
+      element.style.setProperty("--name", `${room}px`); element.style.setProperty("--least", `${Math.max(0, ...least).toFixed(1)}px`); element.style.setProperty("--tall", String(tall));
+
+      write(corner, splits[0]!.label);
+      // In a table that's one block for each row, the names of the columns aren't at the top, so what filters by them goes in the key.
+      const buttons = !side ? [] : columns.map(({ name }) => {
+        const { pick } = side, button = choices.get(name) ?? choice("mark", pick && (() => pick(name)), tick(), name);
+        choices.set(name, button);
+        if (pick) button.setAttribute("aria-pressed", String(side.kept.has(name)));
+        return button;
+      }), isStacked = element.classList.contains("stacked");
+      const heading = [...heads.children].slice(1);
+      arrange(heads, [corner, ...columns.map((_, a) => { const head = heading[a] as HTMLElement ?? html("th", { scope: "col", role: "columnheader" }), words = side && !isStacked ? buttons[a]! : undefined; if (words) { if (head.firstChild !== words) head.replaceChildren(words); } else write(head, names[a]!); return head; })]);
+
+      const isMoving = moves && items.length * names.length <= MOST_MOVING;
+      for (const key of rows.keys()) if (!all.some(item => keyOf(item) === key)) rows.delete(key);
+      arrange(body, items.map((item, k) => {
+        const key = keyOf(item), row = rows.get(key) ?? build(pick && (() => pick(key))), isNew = !rows.has(key), numbers = rowOf(now, k);
+        rows.set(key, row);
+        write(row.text, nameItem(item));
+        if (pick) row.name.setAttribute("aria-pressed", String(kept.has(key)));
+        while (row.cells.length < names.length) { const what = html("span", { class: "what", "aria-hidden": "true" }), amount = html("strong"); row.cells.push({ element: html("td", { role: "cell", "data-decoration": true }, what, amount), what, amount }); }
+        row.cells.length = names.length;
+        row.cells.forEach(({ element, what, amount }, a) => {
+          const shade = shadeOf(numbers.value(a), shading!), before = isMoving && !isNew && element.dataset.shade !== shade ? getComputedStyle(element).backgroundColor : undefined;
+          write(what, names[a]!); write(amount, amounts[k]![a]!);
+          element.dataset.shade = shade; element.style.backgroundColor = shade ? `var(--${shade})` : ""; element.classList.toggle("none", Number.isNaN(numbers.value(a)));
+          if (before) moves!.add(() => () => moveFrom(element, { backgroundColor: before }, SHIFT));
+        });
+        arrange(row.item, [row.name.parentElement!, ...row.cells.map(c => c.element)]);
+        return row.item;
+      }));
+      mark();
+      key.draw([...(shading ? [ramp(shading, format)] : []), ...(isStacked ? buttons.map(button => html("li", {}, button)) : [])]);
+    },
+    follow(at) { marked = at; mark(); },
+    summary(now) {
+      const { answer: { items, grid }, format } = now, { columns, values, status } = grid!, places = [...values.keys()].filter(at => !Number.isNaN(values[at]!)), isAll = places.length === values.length && !grid!.leftOut;
+      if (places.length < 2) return "";
+      const [least, most] = places.reduce(([least, most], at) => [Math.min(least, values[at]!), Math.max(most, values[at]!)] as const, [Infinity, -Infinity] as const);
+      const say = (value: number) => { const [first, ...rest] = places.filter(at => values[at] === value) as [number, ...number[]]; return `${nameItem(items[Math.floor(first / columns.length)]!)}, ${nameOf(columns[first % columns.length]!)}, at ${readValue({ values, status }, first, format)}${rest.length ? ` (and ${rest.length} more the same)` : ""}`; };
+      const shown = isAll ? "" : " shown";
+      return least === most ? `Every number${shown} is ${readValue({ values, status }, places[0]!, format)}.` : `Highest${shown}: ${say(most)}. Lowest${shown}: ${say(least)}.`;
+    },
+    caveat({ answer: { grid }, splits }) {
+      const { columns, leftOut } = grid!, parts = columns.filter(c => c.isPart);
+      return [...parts.map(c => `${nameOf(c)} has only ${readRange(c.from!, c.to!)}.`), leftOut > 0 && `${lower(splits.at(-1)!.label)}: ${leftOut} more ${leftOut > 1 ? "aren't" : "isn't"} shown.`].filter(Boolean).join(" ");
+    },
+    own: {
+      about({ answer: { grid }, splits, format }) {
+        const { each, values } = grid!, now = shadingFor(values, format, asked), what = across === undefined ? each : lower(splits.at(-1)!.label);
+        return [`Each row is one ${lower(splits[0]!.label)}, and each column is one ${what}.`, now && (now.low < 0 && now.high > 0 ? "A stronger shade is farther from zero, with one color above it and another below." : now.high <= 0 ? "A stronger shade is farther below zero." : "A stronger shade is a larger number."), now?.isLog && "Each shade covers numbers that are several times the ones before, so small numbers can be told apart too."].filter(Boolean).join(" ");
+      },
+      many: ({ answer: { items } }) => items.length,
+      rows(now, isFile, most) {
+        const { answer: { items, grid }, splits } = now, { columns } = grid!;
+        return [[splits[0]!.label, ...columns.map(c => isFile ? c.name : nameOf(c))], ...items.slice(0, most).map((item, k): Cell[] => { const row = rowOf(now, k); return [nameItem(item), ...columns.map((_, a): Cell => isFile && !row.isGone(a) ? full(row.value(a)) : row.read(a))]; })];
+      },
+      read(now, { d, k }): Words {
+        const { answer: { items, grid }, label } = now, { columns } = grid!, row = rowOf(now, k!), title = nameItem(items[k!]!);
+        if (d === WHOLE) return { title, about: label, lines: columns.map((c, a) => ({ name: nameOf(c), value: row.read(a), k: a })), more: [] };
+        const a = d % columns.length;
+        return { title, about: nameOf(columns[a]!), lines: [{ name: label, value: row.read(a), k: a }], more: [] };
+      },
+    },
+  };
+}
+
+/** The shades in order, with the numbers they start and end at. */
+function ramp(shading: Shading, format: Format): HTMLLIElement {
+  const { low, high, isCut } = shading, isBoth = low < 0 && high > 0, one = (side: number) => Array.from({ length: SHADES }, (_, i) => `shade-${side}-${i + 1}`), wide = 10;
+  const shades = isBoth ? [...one(2).reverse(), ...one(1)] : high <= 0 ? one(2).reverse() : one(1), box = { y: 1, height: 12 };
+  const icon = svg("svg", { class: "ramp", "aria-hidden": "true", viewBox: `0 0 ${shades.length * wide} 14` }, ...shades.map((shade, i) => { const part = svg("rect", { ...box, x: i * wide, width: wide, "data-decoration": true }); part.style.fill = `var(--${shade})`; return part; }), svg("rect", { ...box, x: 0.5, width: shades.length * wide - 1, class: "ramp-edge" }));
+  const [from, to] = [`${format.short(low)}${isCut[0] ? " or less" : ""}`, `${format.short(high)}${isCut[1] ? " or more" : ""}`];
+  return html("li", { class: "shades" }, html("span", { class: "said" }, "Shades: "), html("span", {}, from), icon, html("span", { class: "said" }, " to "), html("span", {}, to));
+}

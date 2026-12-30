@@ -148,6 +148,7 @@ for (const [name, { width, scale, ...more }] of Object.entries(ZOOMS)) test(`eve
     await page.waitForTimeout(150); // The charts are drawn again once they know their new width.
     assert.deepEqual(await crowded(page), []);
     assert.ok(await page.evaluate(() => { const charts = document.querySelector("#charts")!; return charts.scrollWidth <= charts.clientWidth && charts.getBoundingClientRect().right <= innerWidth; }), "nothing needs sideways scrolling");
+    assert.ok(await page.evaluate(() => [...document.querySelectorAll("select, button")].every(e => e.getBoundingClientRect().right <= innerWidth)), "the page's own form fits too");
   }
   // The menu still opens on the screen, and its last choice can be reached.
   await page.locator("#charts [aria-expanded=false]", { hasText: "" }).last().click();

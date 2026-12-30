@@ -37,7 +37,7 @@
 <a class="skip" href="#charts">Skip to the charts</a>
 <header>
   <div class="brand"><h1>Scrutable playground</h1> <a class="home" href="https://awrylabs.com/">by <em>awry</em><strong>Labs</strong></a></div>
-  <p>Scrutable is a JavaScript library for accessible charts that filter each other. It draws line, dual-axis and bar charts, before and after charts, gauges, survey charts, Sankey diagrams, density plots and box plots. They work without a mouse, and check themselves against part of WCAG 2.2 AA. There are five samples to try: city jobs, a staff survey, library visits, trail repairs and bus service. The data is made up. Scrutable doesn't collect anything, but GitHub hosts this page and records visitors' IP addresses.</p>
+  <p>Scrutable is a JavaScript library for accessible charts that filter each other. It draws line, dual-axis and bar charts, before and after charts, heat tables, gauges, survey charts, Sankey diagrams, density plots and box plots. They work without a mouse, and check themselves against part of WCAG 2.2 AA. There are five samples to try: city jobs, a staff survey, library visits, trail repairs and bus service. The data is made up. Scrutable doesn't collect anything, but GitHub hosts this page and records visitors' IP addresses.</p>
 </header>
 <main>
   <div class="top">
@@ -89,11 +89,11 @@
     <fieldset>
       <legend>Add a chart</legend>
       <div class="row">
-        <label class="field">Kind <select id="kind"><option value="bars">Bars</option><option value="upright">Upright bars</option><option value="change">Before and after</option><option value="trend">Trend</option><option value="dual">Two numbers, two scales</option><option value="lines">Two numbers, one scale</option><option value="distribution">Distribution</option><option value="density">Density field</option><option value="overlap">Overlap donut</option><option value="sankey">Sankey</option><option value="multiples">Small multiples</option><option value="number">One number</option><option value="gauge">Gauge</option><option value="level">Level, against the prior year</option></select></label>
+        <label class="field">Kind <select id="kind"><option value="bars">Bars</option><option value="upright">Upright bars</option><option value="change">Before and after</option><option value="trend">Trend</option><option value="dual">Two numbers, two scales</option><option value="lines">Two numbers, one scale</option><option value="distribution">Distribution</option><option value="density">Density field</option><option value="overlap">Overlap donut</option><option value="sankey">Sankey</option><option value="heat">Heat table, over time</option><option value="names">Heat table, two categories</option><option value="multiples">Small multiples</option><option value="number">One number</option><option value="gauge">Gauge</option><option value="level">Level, against the prior year</option></select></label>
         <label class="field">Showing <select id="value"></select></label>
         <label class="field" id="across" hidden><span id="joined">Against</span> <select id="along"></select></label>
         <label class="field" id="split">Split by <select id="by"></select></label>
-        <label class="field" id="next" hidden>Then by <select id="then"></select></label>
+        <label class="field" id="next" hidden><span id="beside">Then by</span> <select id="then"></select></label>
         <label class="field">Width <select id="width"><option value="third">A third</option><option value="half" selected>Half</option><option value="full">Full</option></select></label>
         <label class="field">Height <select id="height"><option value="short">Short</option><option value="medium" selected>Medium</option><option value="tall">Tall</option></select></label>
         <button type="submit">Add it</button>
@@ -117,10 +117,11 @@
 
   <section aria-labelledby="new">
     <h2 id="new">What's new</h2>
-    <p>This is version 1.5.0. More is on the way.</p>
+    <p>This is version 1.6.0. More is on the way.</p>
     <ul>
       <li><time datetime="2026-12-30">December 30, 2026</time>:
         <ul>
+          <li>Heat tables: a real table with a stronger shade for a larger number. The columns are dates, or the names of a second category. City jobs has one of each, and you can add your own.</li>
           <li>Before and after: two dots for each name, with a line from where it was to where it is now. City jobs has one, called "Jobs filled, before and after", and you can add your own.</li>
           <li>Survey answers, two ways: a small bar for each answer, or bars on both sides of a line. Pick Staff survey above to try both.</li>
           <li>An app can put a chart's main points in its own words, and the numbers in them stay right when people filter. Info on Jobs funded and filled has one.</li>

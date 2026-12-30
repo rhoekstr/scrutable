@@ -29,6 +29,8 @@ export type Fix = { rule: Rule; detail: string; /** The chart it's in. Left out 
 export const TEXT = 4.5, SHAPE = 3, HIGH = 7;
 /** Colors closer than this are hard to tell apart. */
 const APART = 0.08;
+/** How many shades a heat table has, from the palest to the strongest. */
+export const SHADES = 7;
 /** The name Scrutable gives its own copy of Inter, so it never mixes with one the page has. */
 export const INTER = "Scrutable Inter";
 
@@ -72,6 +74,11 @@ export function makeTheme(look: Look | undefined = {}, mode: Mode, isHigh = look
   // Answers get paler toward the middle of a survey's scale: 0 is gray, and 1 and 2 are the first two colors. Their borders have the whole color, so they still stand out.
   for (const [i, color] of [colors.others!, ...lines.slice(0, 2)].entries()) for (const [name, part] of [["mid", 0.6], ["pale", 0.3]] as const) { colors[`${name}-${i}`] = mix(color, background, part); colors[`rim-${name}-${i}`] = color; }
   colors["rim-ink"] = colors.ink!;
+  // A heat table's shades. Each has a number on it, so the strongest one is as strong as it can be while the number still stands out.
+  lines.slice(0, 2).forEach((color, side) => {
+    const strongest = [0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2].find(part => contrast(readHex(colors.ink!), readHex(mix(color, background, part))) >= text) ?? 0.1;
+    for (let i = 1; i <= SHADES; i++) colors[`shade-${side + 1}-${i}`] = mix(color, background, strongest * i / SHADES);
+  });
   const own: Record<string, Own> = {};
   Object.entries(look.colors ?? {}).forEach(([column, names], c) => {
     if (typeof names !== "object" || !names) fail(`The look's colors for "${column}" need names, such as { "Fire": "#b3261e" }.`);

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Answers, STATUS, type Answer, type Question } from "../src/data/answer.ts";
 import { table, type TableSpec } from "../src/data/table.ts";
-import { random } from "./made-up.ts";
+import { random, solved } from "./made-up.ts";
 
 type Row = { month: string; asked: string; said: string; office: string; n: number | null };
 const next = random(31), pick = (n: number) => Math.floor(next() * n), ORDER = ["No", "Maybe", "Yes"], NONE = ["Blank"], SAID = [...ORDER, ...NONE];
@@ -59,20 +59,6 @@ test("one date at a time, every question stays in its place", () => {
   assert.deepEqual([...answers.filter({ kind: "moment" } as never)[0]!.values], [6, 2]);
 });
 
-/** Which of the hidden numbers have only one answer, given sums that are known. Each sum is a list of cells, and the ones that show are taken away already. */
-function solved(hidden: number[], sums: number[][]) {
-  const rows = sums.map(sum => hidden.map(cell => Number(sum.includes(cell))));
-  let top = 0;
-  for (let g = 0; g < hidden.length; g++) {
-    const at = rows.findIndex((row, r) => r >= top && Math.abs(row[g]!) > 1e-9);
-    if (at < 0) continue;
-    [rows[top], rows[at]] = [rows[at]!, rows[top]!];
-    const lead = rows[top]!.map(v => v / rows[top]![g]!); rows[top] = lead;
-    rows.forEach((row, r) => { if (r !== top) rows[r] = row.map((v, i) => v - row[g]! * lead[i]!); });
-    top++;
-  }
-  return rows.flatMap(row => { const some = row.flatMap((v, i) => Math.abs(v) > 1e-9 ? [hidden[i]!] : []); return some.length === 1 ? some : []; });
-}
 test("with small counts hidden, the percents, the totals and bars for each answer never leave one number to work out", () => {
   let hidden = 0, all = 0;
   for (let t = 0; t < 400; t++) {

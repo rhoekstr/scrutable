@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { contrast, mix, nudge, readHex } from "../src/look/color.ts";
 import { PALETTES, type PaletteName } from "../src/look/palettes.ts";
-import { HIGH, makeTheme, SHAPE, TEXT } from "../src/look/theme.ts";
+import { SHADES, HIGH, makeTheme, SHAPE, TEXT } from "../src/look/theme.ts";
 import { random } from "./made-up.ts";
 
 const ratio = (a: string, b: string) => contrast(readHex(a), readHex(b));
@@ -32,10 +32,16 @@ test("every color passes in light, dark and high contrast, and a pale accent is 
     const { colors } = makeTheme({ contrast, palette }, mode), isHigh = contrast === "high";
     const surfaces = ["ground", "background", "track"], chosen = [...surfaces, "wash"]; // The wash is behind anything chosen.
     // A pale color is always drawn with its rim, which is checked here like any other.
-    for (const [name, color] of Object.entries(colors)) if (![...chosen, "line", "tint"].includes(name) && !/^(mid|pale)-/.test(name)) {
+    for (const [name, color] of Object.entries(colors)) if (![...chosen, "line", "tint"].includes(name) && !/^(mid|pale|shade)-/.test(name)) {
       const isText = name.startsWith("on-") || ["ink", "soft", "accent"].includes(name);
       const under = name.startsWith("on-") ? [name.slice(3)] : /^(ink|accent|series.*)$/.test(name) ? chosen : surfaces; // Some text is drawn on top of a color.
       for (const surface of under) assert.ok(ratio(color, colors[surface]!) >= (isHigh ? HIGH : isText ? TEXT : SHAPE), `${mode} ${contrast} ${name} on ${surface}`);
+    }
+    // A heat table's numbers are on its shades, and each shade is stronger than the one before.
+    for (const side of [1, 2]) {
+      const steps = Array.from({ length: SHADES }, (_, i) => ratio(colors[`shade-${side}-${i + 1}`]!, colors.background!));
+      assert.deepEqual(steps, steps.toSorted((a, b) => a - b), `${mode} ${contrast}`);
+      for (let i = 1; i <= SHADES; i++) assert.ok(ratio(colors.ink!, colors[`shade-${side}-${i}`]!) >= (isHigh ? HIGH : TEXT), `${mode} ${contrast} ink on shade ${i}`);
     }
     // A name between two columns of a Sankey chart is on a light tint of its color.
     for (const name of [...Object.keys(colors).filter(c => c.startsWith("series")), "others"]) for (const text of ["ink", "soft"]) assert.ok(ratio(colors[text]!, mix(colors[name]!, colors.background!, 0.12)) >= (isHigh ? HIGH : TEXT), `${mode} ${contrast} ${text} on a tint of ${name}`);

@@ -67,10 +67,9 @@ function showSample() {
   const splits = () => all.filter(([, c]) => c.type === "category" || c.type === "groups").map(option);
   by.replaceChildren(...splits()); then.replaceChildren(...splits());
   then.selectedIndex = Math.min(1, then.length - 1); // The same column twice would be refused.
-  // A Sankey chart goes from one column to another, so it needs two.
-  const flow = kind.querySelector<HTMLOptionElement>("[value=sankey]")!;
-  flow.hidden = flow.disabled = then.length < 2;
-  if (flow.disabled && kind.value === "sankey") kind.value = "bars";
+  // These need two columns to split by.
+  for (const option of kind.options) if (PAIRS.includes(option.value)) option.hidden = option.disabled = then.length < 2;
+  if (kind.selectedOptions[0]!.disabled) kind.value = "bars";
   showFields();
   get("ideas").replaceChildren(...[...sample.ideas, "Choose the grid at the top of a chart to see its table, then again for the chart.", "Put the mouse away. Tab moves, Space and Enter choose, and Escape closes a menu."].map(idea => make("li", {}, idea)));
 }
@@ -107,9 +106,10 @@ get("pale").addEventListener("click", () => {
 });
 
 /** Kinds that show whole numbers, so there's nothing to split. */
-const WHOLE = ["number", "gauge", "level", "dual", "lines"], TWO = ["density", "dual", "lines"];
+const WHOLE = ["number", "gauge", "level", "dual", "lines"], TWO = ["density", "dual", "lines"], PAIRS = ["sankey", "names"];
 function showFields() {
-  get("split").hidden = WHOLE.includes(kind.value); get("across").hidden = !TWO.includes(kind.value); get("next").hidden = kind.value !== "sankey";
+  get("split").hidden = WHOLE.includes(kind.value); get("across").hidden = !TWO.includes(kind.value); get("next").hidden = !PAIRS.includes(kind.value);
+  get("beside").textContent = kind.value === "names" ? "Across" : "Then by";
   get("joined").textContent = kind.value === "density" ? "Against" : "And";
   // One scale can't hold dollars and people, so only what fits beside the first number can be chosen.
   const { columns, rates = {} } = sample.spec, unit = (name: string) => (("format" in (columns[name] ?? {}) ? (columns[name] as { format: string }) : rates[name])?.format ?? "").replace(/[^$%]/g, "");
@@ -121,9 +121,9 @@ adding.addEventListener("submit", event => {
   event.preventDefault();
   if (wanted.length >= MOST_CHARTS) { said.textContent = `That's ${MOST_CHARTS} charts, which is plenty for one page. Choose Start over to clear them.`; return; }
   const name = (select: HTMLSelectElement) => select.selectedOptions[0]!.text, plain = name(value);
-  const split = { trend: `${plain} over time by ${name(by).toLowerCase()}`, bars: `${plain} by ${name(by).toLowerCase()}`, upright: `${plain} by ${name(by).toLowerCase()}`, change: `${plain}, before and after`, multiples: `${plain} over time, for each ${name(by).toLowerCase()}`, number: plain, gauge: plain, level: `${plain} against the prior year`, overlap: `How ${name(by).toLowerCase()} overlap, by ${plain.toLowerCase()}`, distribution: `${plain}, spread out by ${name(by).toLowerCase()}`, density: `${plain} against ${name(along).toLowerCase()}`, dual: `${plain} and ${name(along).toLowerCase()}`, lines: `${plain} and ${name(along).toLowerCase()} on one scale`, sankey: `${plain}, from ${name(by).toLowerCase()} to ${name(then).toLowerCase()}` };
+  const split = { trend: `${plain} over time by ${name(by).toLowerCase()}`, bars: `${plain} by ${name(by).toLowerCase()}`, upright: `${plain} by ${name(by).toLowerCase()}`, change: `${plain}, before and after`, multiples: `${plain} over time, for each ${name(by).toLowerCase()}`, number: plain, gauge: plain, level: `${plain} against the prior year`, overlap: `How ${name(by).toLowerCase()} overlap, by ${plain.toLowerCase()}`, distribution: `${plain}, spread out by ${name(by).toLowerCase()}`, density: `${plain} against ${name(along).toLowerCase()}`, dual: `${plain} and ${name(along).toLowerCase()}`, lines: `${plain} and ${name(along).toLowerCase()} on one scale`, sankey: `${plain}, from ${name(by).toLowerCase()} to ${name(then).toLowerCase()}`, heat: `${plain} in each ${name(by).toLowerCase()}`, names: `${plain}, by ${name(by).toLowerCase()} and ${name(then).toLowerCase()}` };
   const chosen = kind.value as keyof typeof split;
-  const chart = { kind: chosen === "upright" ? "bars" : chosen, title: split[chosen], ...(chosen === "dual" || chosen === "lines" ? { values: [value.value, along.value] } : chosen === "multiples" ? { chart: { kind: "trend", value: value.value } } : { value: value.value }), ...(chosen === "sankey" ? { stages: [by.value, then.value] } : !WHOLE.includes(chosen) && { by: by.value }), ...(chosen === "upright" && { upright: true }), ...(chosen === "density" && { along: along.value }), ...(chosen === "level" && { earlier: true }), ...size("width", "half"), ...size("height", "medium") } as DashboardSpec["views"][number];
+  const chart = { kind: chosen === "upright" ? "bars" : chosen === "names" ? "heat" : chosen, title: split[chosen], ...(chosen === "dual" || chosen === "lines" ? { values: [value.value, along.value] } : chosen === "multiples" ? { chart: { kind: "trend", value: value.value } } : { value: value.value }), ...(chosen === "sankey" ? { stages: [by.value, then.value] } : !WHOLE.includes(chosen) && { by: by.value }), ...(chosen === "upright" && { upright: true }), ...(chosen === "names" && { across: then.value }), ...(chosen === "density" && { along: along.value }), ...(chosen === "level" && { earlier: true }), ...size("width", "half"), ...size("height", "medium") } as DashboardSpec["views"][number];
   void draw([...wanted, chart], () => `Added ${split[chosen]}, at the end. The filters are off again.${chosen === "level" ? " If it has nothing to compare with, choose a later From date." : ""}${chosen === "upright" && !get("charts").shadowRoot!.querySelector(".view:last-child .upright") ? " There isn't room here for every name under its own bar, so the bars lie across. Try a wider window, or split by something with fewer or shorter names." : ""}`);
 });
 get("reset").addEventListener("click", () => { void draw([...sample.views], "The sample is back to how it started."); });

@@ -53,3 +53,18 @@ export function madeUp(rows: number, { seed = 7, dates = 60, missing = 0.01 } = 
     area: { codes: area, names: AREAS }, courses: { codes: courses, names: COURSES }, employees, hires, pay,
   };
 }
+
+/** Which of the hidden numbers have only one answer, given sums that are known. Each sum is a list of cells, and the ones that show are taken away already. */
+export function solved(hidden: number[], sums: number[][]) {
+  const rows = sums.map(sum => hidden.map(cell => Number(sum.includes(cell))));
+  let top = 0;
+  for (let g = 0; g < hidden.length; g++) {
+    const at = rows.findIndex((row, r) => r >= top && Math.abs(row[g]!) > 1e-9);
+    if (at < 0) continue;
+    [rows[top], rows[at]] = [rows[at]!, rows[top]!];
+    const lead = rows[top]!.map(v => v / rows[top]![g]!); rows[top] = lead;
+    rows.forEach((row, r) => { if (r !== top) rows[r] = row.map((v, i) => v - row[g]! * lead[i]!); });
+    top++;
+  }
+  return rows.flatMap(row => { const some = row.flatMap((v, i) => Math.abs(v) > 1e-9 ? [hidden[i]!] : []); return some.length === 1 ? some : []; });
+}

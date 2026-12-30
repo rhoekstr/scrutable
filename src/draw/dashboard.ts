@@ -19,7 +19,7 @@ import { Inks, MAIN } from "./inks.ts";
 import { KINDS } from "./kinds.ts";
 import { Moves, settle } from "./motion.ts";
 import { Player } from "./player.ts";
-import { questionsFor, readView, View, type AnyView, type ViewSpec } from "./view.ts";
+import { hasDates, questionsFor, readView, View, type AnyView, type ViewSpec } from "./view.ts";
 import type { Filtered } from "./reading.ts";
 import { lower, readRange, readSource } from "./words.ts";
 
@@ -103,7 +103,7 @@ function checkLook(look: Look | undefined, { spec: { columns } }: Table) {
 /** Every column it's split by, in its small charts too. */
 const splitBy = (view: AnyView) => [...columnsOf(view), ...(view.columns ?? []).flatMap(columnsOf)];
 /** Whether it shows dates, so it gets a play button. */
-const isOverTime = ({ kind, columns }: AnyView) => KINDS[kind].eachDate || !!columns?.some(c => KINDS[c.kind].eachDate);
+const isOverTime = (view: AnyView) => hasDates(view) || !!view.columns?.some(hasDates);
 
 class Board {
   readonly api: Dashboard;
@@ -388,7 +388,7 @@ class Board {
     }));
     this.numberInks.update(views.map(({ values = [] }) => values.map(v => specOf(this.spec.table.spec, v).label)));
     this.answers.forEach((answers, i) => {
-      const own = columnsOf(views[i]!), { eachDate } = KINDS[views[i]!.kind];
+      const own = columnsOf(views[i]!), eachDate = hasDates(views[i]!);
       if (!isStep || !eachDate) this.views[i]!.show(answers as [Answer], own.map(column => this.keptIn(column)), this.filtered(own, filters), moves);
       if (eachDate) (this.views[i] as View).follow(this.moment, moves);
     });

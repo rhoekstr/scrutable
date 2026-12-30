@@ -1,5 +1,5 @@
 // What a view can ask for, and a card with one chart in it.
-import { columnsOf, partsOf, specOf, type Answer, type AnswerSpec, type Question, type Item } from "../data/answer.ts";
+import { columnsOf, EACH, MOST_ACROSS, partsOf, specOf, type Each, type Answer, type AnswerSpec, type Question, type Item } from "../data/answer.ts";
 import { fail, list, onlyThese } from "../data/error.ts";
 import { format, readDate, type Format } from "../data/format.ts";
 import { groupsIn } from "../data/filter.ts";
@@ -17,6 +17,7 @@ import type { Notes } from "../data/notes.ts";
 import { gauge } from "./gauge.ts";
 import type { Ink } from "./inks.ts";
 import { KINDS, kindsThat, listOf, refuse, SETTINGS, type Kind } from "./kinds.ts";
+import { heat } from "./heat.ts";
 import { level } from "./level.ts";
 import type { Moves } from "./motion.ts";
 import { number } from "./number.ts";
@@ -58,6 +59,8 @@ export type ViewSpec = { title: string } & SizeSpec & (
   | { kind: "sankey"; by?: undefined; stages: string[] } & Pick<WordSpec, "tooltip">
   /** What people answered, with a row for each name in `by`, such as each question. `value` is how many people each row of the table stands for. */
   | { kind: "survey"; by: string; /** Which names in `by` come first, in order. Without it, they're in order by name. */ questions?: string[] } & SurveySpec & Pick<WordSpec, "tooltip">
+  /** A real table with shaded cells. It has a row for each name in `by`. */
+  | { kind: "heat"; by: string; scale?: Scale } & HeatSpec & Pick<WordSpec, "tooltip">
   | ({ by?: undefined } & Omit<ExtraSpec, "projection"> & SaidSpec & (
     | { kind: "number" }
     /** Half a ring that fills up to the number. */
@@ -83,6 +86,14 @@ type SurveySpec = {
   /** Bars on both sides of a line, with a neutral answer across it. Without this, every answer has a bar of its own, and they all start from the same line. Each side is named for the words its answers share, such as "Agree". For other names, use a pair: the first half of the answers, then the second. */
   sides?: boolean | [first: string, second: string];
 };
+type HeatSpec = {
+  /** A category column, with a column in the table for each of its names. Without it, there's a column for each date. */
+  across?: string;
+  /** Which names go across, in order. Without it, all of them do, in order by name. */
+  order?: string[];
+  /** How dates are joined: `month`, `quarter` or `year`, or `date` to keep each one. Without it, they're joined only as much as it takes to fit. */
+  each?: Each;
+};
 type ScalesSpec = {
   /** `shared` puts every name on one scale, and `separate` gives each its own. Without this, they share one when all of them can still be read on it. */
   scales?: "shared" | "separate";
@@ -105,7 +116,7 @@ type WordSpec = {
 };
 
 /** A view with every setting any kind can have, to check or read one without knowing its kind. */
-export type AnyView = SizeSpec & { kind: ViewSpec["kind"]; title: string; value: string; values?: string[]; by?: string; stages?: string[]; answers?: AnswerSpec; sides?: SurveySpec["sides"]; questions?: string[]; upright?: boolean; list?: boolean; boxplot?: boolean; columns?: AnyView[]; chart?: AnyView; scales?: ScalesSpec["scales"] } & ExtraSpec & WordSpec & SaidSpec & Omit<OneSpec, "scale"> & { scale?: Scale; count?: string; along?: string; alongScale?: Scale };
+export type AnyView = SizeSpec & { kind: ViewSpec["kind"]; title: string; value: string; values?: string[]; by?: string; stages?: string[]; answers?: AnswerSpec; sides?: SurveySpec["sides"]; questions?: string[]; upright?: boolean; list?: boolean; boxplot?: boolean; across?: string; order?: string[]; each?: Each; columns?: AnyView[]; chart?: AnyView; scales?: ScalesSpec["scales"] } & ExtraSpec & WordSpec & SaidSpec & Omit<OneSpec, "scale"> & { scale?: Scale; count?: string; along?: string; alongScale?: Scale };
 
 /** A column a chart is split by: which of its names the filters keep, how each looks, and what choosing one does. `isColored` is only about Sankey charts, surveys, and before and after charts. */
 export type Split = { label: string; kept: ReadonlySet<string>; isColored(): boolean; ink(item: Item): Ink; pick?(name: string): void };
@@ -170,7 +181,7 @@ export type Chart = {
     /** How to read the chart, for the Info panel. */
     about(shown: Settled): string;
     /** How the numbers were made, for the Info panel. */
-    made(shown: Settled): string;
+    made?(shown: Settled): string;
     /** How many rows its table has, without the names of the columns. */
     many(shown: Settled): number;
     rows(shown: Settled, isFile: boolean, most?: number): Cell[][];
@@ -180,7 +191,7 @@ export type Chart = {
   };
 };
 
-const MAKE: Record<Exclude<ViewSpec["kind"], "table" | "multiples">, (spec: AnyView & { groups: string[] }) => Chart> = { trend, bars, change, overlap, number, gauge, level, distribution, density, sankey, survey, lines: trend, dual: trend };
+const MAKE: Record<Exclude<ViewSpec["kind"], "table" | "multiples">, (spec: AnyView & { groups: string[] }) => Chart> = { trend, bars, change, overlap, number, gauge, level, distribution, density, sankey, survey, heat, lines: trend, dual: trend };
 
 /** A view as the rest of Scrutable reads it. With several numbers, the first is its value. */
 export function readView(view: ViewSpec, table: TableSpec): AnyView {
@@ -243,6 +254,19 @@ function checkAnswers({ title, by, answers, sides, questions }: AnyView, { coded
   if (lost.length) fail(`"${title}" lists questions that aren't in "${by}": ${list(lost)}. Check how they're written.`);
 }
 
+function checkHeat({ title, by, across, order, each }: AnyView, { coded, spec }: Table) {
+  if (each !== undefined && (across !== undefined || !EACH.includes(each))) fail(`"${title}" has each: "${each}". ${across !== undefined ? "That's for dates, and its columns are names, so leave it out" : `Use ${listOf([...EACH])}`}.`);
+  if (across === undefined) { if (order !== undefined) fail(`"${title}" has an order, and its columns are dates, which are always in order. Leave it out, or name a column with across.`); return; }
+  if (across === spec.date) fail(`"${title}" has across: "${across}", which is the dates. Leave it out, and there's a column for each date.`);
+  if (across === by) fail(`"${title}" uses "${by}" both ways. Use two different columns.`);
+  const names = Object.hasOwn(coded, across) ? coded[across]!.names : undefined, isList = Array.isArray(order) && order.length > 0 && new Set(order).size === order.length;
+  if (order !== undefined && !isList) fail(`"${title}" has an order that isn't a list of different names. Use order: ["...", "..."].`);
+  if (!names) return; // It's refused later, with the ones to choose from.
+  const lost = order?.filter(name => !names.includes(name)) ?? [], many = (order ?? names).length;
+  if (lost.length) fail(`"${title}" lists names that aren't in "${across}": ${list(lost)}. Check how they're written.`);
+  if (many > MOST_ACROSS) fail(`"${title}" would have ${many} columns, and there's room for ${MOST_ACROSS}. ${order ? "List fewer" : `Use order to say which ones, or split it by "${across}" and put "${by}" across`}.`);
+}
+
 /** Every question a view asks. Small charts ask one for each column. */
 export function questionsFor(view: AnyView, table: Table): Question[] {
   const { columns, title, kind, by } = view, question = questionFor(kind === "multiples" ? { ...view, columns: undefined } : view, table);
@@ -254,6 +278,9 @@ export function questionsFor(view: AnyView, table: Table): Question[] {
     return { ...questionFor(small, table), by, most: undefined };
   });
 }
+
+/** Whether a view has a place for every date. */
+export const hasDates = ({ kind, across }: Pick<AnyView, "kind" | "across">) => KINDS[kind].eachDate || kind === "heat" && across === undefined;
 
 /** Checks a view, and says what it needs to know. */
 export function questionFor(view: AnyView, table: Table): Question {
@@ -282,6 +309,7 @@ export function questionFor(view: AnyView, table: Table): Question {
     if (new Set(stages as string[]).size < (stages as string[]).length) fail(`"${view.title}" has the same column twice in its stages. Use each one once.`);
   }
   if (view.kind === "survey") checkAnswers(view, table);
+  if (view.kind === "heat") checkHeat(view, table);
   const pieces = { overlap: "pieces", sankey: "flows", survey: "answers" }[view.kind as string];
   if (pieces && partsOf(spec, view.value)?.length === 2) fail(`"${view.title}" can't show "${view.value}", because a rate can't be split into ${pieces} that add up. Use bars instead.`);
   // Names that aren't there are refused later, with the ones to choose from.
@@ -292,7 +320,7 @@ export function questionFor(view: AnyView, table: Table): Question {
     if (main.length !== other.length) fail(`"${view.title}" can't use "${name}" with "${view.value}", because one is a rate and the other is an amount.`);
     if (!eachDate && main.some((part, i) => part.overTime !== other[i]!.overTime)) fail(`"${view.title}" can't use "${name}" with "${view.value}", because one uses only the latest date and the other adds up every date. Give them the same overTime, or use a trend.`);
   }
-  return { value: view.value, by: view.by, ...(view.stages && { stages: view.stages }), ...(view.answers && { answers: { ...view.answers, rows: view.questions } }), eachDate, most: columnsOf(view).length ? most : undefined, ...askFor(view), ...(view.values && { also: view.values.slice(1).map(value => ({ value, isDrawn: true })) }), ...(takes.includes("count") && { shape: { count: view.count, scale: view.scale, ...(view.along !== undefined && { along: { value: view.along, scale: view.alongScale } }) } }) };
+  return { value: view.value, by: view.by, ...(view.stages && { stages: view.stages }), ...(view.answers && { answers: { ...view.answers, rows: view.questions } }), ...(view.kind === "heat" && { across: view.across, grid: { order: view.order, each: view.each } }), eachDate: hasDates(view), most: columnsOf(view).length ? most : undefined, ...askFor(view), ...(view.values && { also: view.values.slice(1).map(value => ({ value, isDrawn: true })) }), ...(takes.includes("count") && { shape: { count: view.count, scale: view.scale, ...(view.along !== undefined && { along: { value: view.along, scale: view.alongScale } }) } }) };
 }
 
 function checkSettings({ kind, title, value, along, upright, list, boxplot, tooltip, count, scale: anyScale, alongScale, reach, target, compare, earlier }: AnyView) {
@@ -356,14 +384,14 @@ export class View extends Card {
   follow(moment: string | undefined, moves?: Moves) {
     const isNew = moment !== this.moment;
     this.moment = moment;
-    const { momentPlace: at, contents: { shown: { answer: { items } } } } = this;
+    const { momentPlace: at, contents: { shown: { answer: { items, grid } } } } = this;
     this.marked = at === undefined ? "" : readDate(moment!);
-    this.momentWords.textContent = this.marked && this.marked + (items.length === 1 ? `: ${this.contents.readCell(at!)}` : "");
+    this.momentWords.textContent = this.marked && this.marked + (items.length === 1 && !grid ? `: ${this.contents.readCell(at!)}` : "");
     if (!isNew) return;
     this.chart.follow?.(at, this.showsTable ? undefined : moves);
     this.tip?.update();
   }
-  private get momentPlace() { const at = this.contents.shown.answer.dates.indexOf(this.moment!); return at < 0 ? undefined : at; }
+  private get momentPlace() { const { moment, contents: { shown: { answer: { dates, grid } } } } = this, at = !moment ? -1 : grid ? grid.columns.findIndex(c => c.from! <= moment && moment <= c.to!) : dates.indexOf(moment); return at < 0 ? undefined : at; }
 
   /** Only the chart shortens long numbers. The table, the tooltip, the files and the sentences have them as they were asked for. */
   protected draw(moves?: Moves) {

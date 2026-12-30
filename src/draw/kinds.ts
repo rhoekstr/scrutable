@@ -41,6 +41,7 @@ export const KINDS: Kinds = {
   density: { ...SPLIT, name: "a density field", most: 3, by: "maybe", tellsApart: true, takes: ["along", "count", "scale", "alongScale", "tooltip"] },
   sankey: { ...SPLIT, name: "a Sankey chart", most: INSIDES.length + 1, by: "never", tellsApart: true, takes: ["stages", "tooltip"] },
   survey: { ...SPLIT, name: "a chart of survey answers", isSmall: true, most: undefined, takes: ["answers", "sides", "questions", "tooltip"] },
+  heat: { ...SPLIT, name: "a heat table", moves: false, most: undefined, takes: ["across", "order", "each", "scale", "tooltip"] },
   number: { ...ONE, name: "one number", moves: false, takes: ["target", "compare", "earlier", "sentence"] },
   gauge: { ...ONE, name: "a gauge", moves: true, takes: ["target", "compare", "earlier", "scale", "sentence"] },
   level: { ...ONE, name: "a level", moves: true, saysDistance: true, takes: ["target", "compare", "earlier", "reach", "sentence"] },
@@ -51,7 +52,7 @@ export const KINDS: Kinds = {
 export const kindsThat = (can: (kind: Kind) => boolean) => listOf(Object.entries(KINDS).filter(([, kind]) => can(kind)).map(([name]) => name));
 
 const WORDS: Record<Setting, string> = {
-  values: "several numbers", stages: "stages", answers: "answers", sides: "two sides", questions: "a list of questions", target: "a target", compare: "a comparison", earlier: "an earlier period", projection: "projections", upright: "upright bars", tooltip: "a tooltip", description: "a description", sentence: "a sentence of its own", scale: "a scale", reach: "a reach", count: "a count", boxplot: "a box plot", along: "a number to go along", alongScale: "a second scale", list: "a list", columns: "columns", chart: "a chart for each name", scales: "a choice of scales",
+  values: "several numbers", stages: "stages", answers: "answers", sides: "two sides", questions: "a list of questions", across: "columns from a second category", order: "an order for its columns", each: "dates joined together", target: "a target", compare: "a comparison", earlier: "an earlier period", projection: "projections", upright: "upright bars", tooltip: "a tooltip", description: "a description", sentence: "a sentence of its own", scale: "a scale", reach: "a reach", count: "a count", boxplot: "a box plot", along: "a number to go along", alongScale: "a second scale", list: "a list", columns: "columns", chart: "a chart for each name", scales: "a choice of scales",
 };
 export const SETTINGS = Object.keys(WORDS) as Setting[];
 export const listOf = (names: string[]) => names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`;

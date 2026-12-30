@@ -105,6 +105,8 @@ export function readGrowth(share: number) {
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** A date, or several together: "2026-Q4" reads as "Q4 2026", and "2026" stays as it is. */
+export const readSpan = (span: string) => /^\d+$/.test(span) ? span : span.includes("Q") ? span.split("-").reverse().join(" ") : readDate(span);
 /** "2026-10" reads as "Oct 2026", and "2026-10-31" as "Oct 31, 2026". */
 export function readDate(date: string): string {
   const [year, month, day] = date.split("-");

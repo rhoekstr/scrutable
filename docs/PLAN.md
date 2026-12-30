@@ -260,9 +260,14 @@ In version 1.5.0. Robert picked it from a drawing on December 30:
 - **"Others" isn't drawn.** It adds up many names, so it would stretch the scale for the rest. A note has its number.
 - **It has a small size,** for tables and small multiples.
 
+### Built: a heat table
+In version 1.6.0. Robert picked it on December 30:
+- **A real table with shaded cells.** The numbers are always there, so nobody has to compare shades.
+- **Columns are dates, or the names of a second category.** Dates are joined into months, quarters or years when there are too many to read.
+- **7 shades, and at most 13 columns.** The strongest shade stops where its number would get hard to read.
+- **It has no small size.** A table of shades without numbers would depend on color alone.
+
 ### Then: more ways to compare
-Robert picked this on December 30 too:
-- **A heat table:** a real table with shaded cells.
 - **On hold: a waterfall.** Robert finds the usual drawing hard to read, and wants to think about it more.
 
 ### E. Maps
