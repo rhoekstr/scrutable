@@ -1,0 +1,54 @@
+// One name, one look: which names get which colors, dashes and patterns.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { Inks } from "../src/draw/inks.ts";
+import { contrast, distance, readHex } from "../src/look/color.ts";
+import { makeTheme, SHAPE } from "../src/look/theme.ts";
+
+const look = (inks: Inks, name: string) => inks.of({ name }).color;
+
+test("a name keeps its look while others come and go, and gets it back", () => {
+  const inks = new Inks();
+  inks.update([["A", "B", "C"]]);
+  assert.deepEqual(["A", "B", "C", "D"].map(n => look(inks, n)), ["series-1", "series-2", "series-3", "others"]);
+  inks.update([["C", "D"]]);
+  assert.deepEqual([look(inks, "C"), look(inks, "D")], ["series-3", "series-1"]);
+  inks.update([["C", "B"]]);
+  assert.equal(look(inks, "B"), "series-2");
+  assert.equal(inks.of({ others: 4 }).color, "others");
+});
+
+test("names in one chart never share a look, even when two charts show more names than there are looks", () => {
+  const inks = new Inks(), charts = [["A", "B", "C", "D"], ["E", "F", "G", "A"]];
+  inks.update(charts);
+  for (const chart of charts) assert.equal(new Set(chart.map(n => inks.of({ name: n }).dash)).size, chart.length);
+});
+
+test("one color is enough when no chart tells names apart by color", () => {
+  const inks = new Inks();
+  inks.update([]);
+  assert.equal(look(inks, "A"), "series-1");
+  inks.own = { colors: { A: "own-0-0" }, near: [] };
+  assert.deepEqual([look(inks, "A"), look(inks, "B")], ["own-0-0", "others"]);
+  assert.equal(inks.of({ name: "A only", groups: ["A"] }).color, "own-0-0", "a group's color goes to its own piece");
+});
+
+test("an app's colors are adjusted until they're easy to see and tell apart, and it says so", () => {
+  for (const mode of ["light", "dark"] as const) {
+    const { colors, fixes, own } = makeTheme({ colors: { area: { North: "#b3261e", South: "#b5281f", East: "#ffe680", West: "#30323f", Same: "#b3261e" } } }, mode);
+    const { North, South, East, West, Same } = own.area!.colors, all = [North, South, East, West].map(id => colors[id!]!);
+    for (const color of all) assert.ok(contrast(readHex(color), readHex(colors.background!)) >= SHAPE && contrast(readHex(color), readHex(colors.track!)) >= SHAPE);
+    all.forEach((a, i) => all.slice(i + 1).forEach(b => assert.ok(distance(a, b) >= 0.08, `${a} and ${b}`)));
+    assert.equal(colors[Same!], colors[North!], "the same color twice is on purpose");
+    assert.ok(fixes.some(f => /for "South" became .* to look different from "North"/.test(f.detail)));
+  }
+  assert.throws(() => makeTheme({ colors: { area: { North: "red" } } }, "light"), /isn't a color/);
+});
+
+test("names without a color of their own stay away from the ones an app chose", () => {
+  const inks = new Inks();
+  inks.own = makeTheme({ colors: { area: { South: "#4b3fa6" } } }, "light").own.area!; // The palette's first color.
+  inks.update([["North", "South"]]);
+  assert.equal(look(inks, "North"), "series-2");
+  assert.equal(look(inks, "South"), "own-0-0");
+});

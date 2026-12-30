@@ -1,17 +1,19 @@
 // Puts the charts on the page and keeps their filters in step.
-import { slim, type Answer } from "../data/answer.ts";
+import { isOthers, slim, type Answer } from "../data/answer.ts";
 import { startCounter, type Counter } from "../data/counter.ts";
 import { fail, onlyThese } from "../data/error.ts";
 import { checkFilter, groupsIn, keeps, type Filter } from "../data/filter.ts";
 import { readDate } from "../data/format.ts";
 import { readNotes, type Notes } from "../data/notes.ts";
-import type { CodedColumn, Table } from "../data/table.ts";
+import { nameGroups, type CodedColumn, type Table } from "../data/table.ts";
 import { Checker, type Result } from "../check/check508.ts";
 import { makeTheme, type Look, type Mode } from "../look/theme.ts";
 import { loadFont } from "../look/font.ts";
 import { patterns } from "./texture.ts";
 import { STYLE } from "../look/style.ts";
 import { button, html, remOf } from "./dom.ts";
+import { Inks, MAIN } from "./inks.ts";
+import { KINDS } from "./kinds.ts";
 import { Moves, settle } from "./motion.ts";
 import { questionFor, View, type AnyView, type ViewSpec } from "./view.ts";
 import { readRange, readSource } from "./words.ts";
@@ -64,7 +66,7 @@ export async function dashboard(element: HTMLElement, spec: DashboardSpec): Prom
   if (spec.level !== undefined && ![1, 2, 3, 4, 5].includes(spec.level)) fail("The dashboard's level must be a whole number from 1 to 5.");
   onlyThese(spec.menu ?? {}, ["downloads", "check"], "The dashboard's menu");
   for (const [name, on] of Object.entries(spec.menu ?? {})) if (on !== undefined && typeof on !== "boolean") fail(`The menu's ${name} is "${on}". Use true or false.`);
-  makeTheme(spec.look, "light"); // Finds mistakes in the look before anything is drawn.
+  checkLook(spec.look, spec.table); // Finds mistakes before anything is drawn.
   const call = ++calls, menus = spec.filters ?? [], questions = spec.views.map(v => questionFor(v, spec.table));
   const whole = spec.table;
   spec = { ...spec, table: slim(whole, questions, menus) };
@@ -80,6 +82,11 @@ export async function dashboard(element: HTMLElement, spec: DashboardSpec): Prom
     boards.set(element, api); drawn.set(element, call);
     return api;
   } catch (error) { counter.stop(); throw error; }
+}
+
+function checkLook(look: Look | undefined, { spec: { columns } }: Table) {
+  makeTheme(look, "light");
+  for (const column of Object.keys(look?.colors ?? {})) if (!Object.hasOwn(columns, column) || !["category", "groups"].includes(columns[column]!.type)) fail(`The look has colors for "${column}", which isn't a category or groups column.`);
 }
 
 class Board {
@@ -107,11 +114,16 @@ class Board {
   private spec: DashboardSpec;
   private counter: Counter;
 
+  /** How the names in each column look, in every chart that's split by it. */
+  private inks = new Map<string, Inks>();
+  /** What the console has already said. */
+  private told = new Set<string>();
   private device = { dark: matchMedia("(prefers-color-scheme: dark)"), contrast: matchMedia("(prefers-contrast: more)"), still: matchMedia("(prefers-reduced-motion: reduce)") };
   constructor(element: HTMLElement, spec: DashboardSpec, counter: Counter, menus: string[], notes: (Notes | undefined)[]) {
     this.spec = spec; this.counter = counter; this.answers = [...counter.first]; this.range = this.allDates;
     const { columns } = spec.table.spec, level = spec.level ?? 2, { dates } = counter;
     for (const column of [...menus, ...spec.views.map(v => v.by)]) if (column) this.coded[column] = spec.table.coded[column]!;
+    for (const { by } of spec.views) if (by) this.inks.set(by, new Inks());
 
     const menu = (label: string, options: [string, string][], change: () => void) => {
       const select = html("select", {}, ...options.map(([value, text]) => html("option", { value }, text)));
@@ -130,7 +142,7 @@ class Board {
     });
 
     this.views = spec.views.map((v, i) => new View(v, spec.table.spec, {
-      level: level + 1, notes: notes[i], lastReal: counter.dates.at(-1)!, groups: v.by ? groupsIn(this.coded[v.by]!) : [], pick: v.by ? name => this.toggle(v.by!, name) : undefined,
+      level: level + 1, notes: notes[i], lastReal: counter.dates.at(-1)!, groups: v.by ? groupsIn(this.coded[v.by]!) : [], ink: item => this.inks.get(v.by ?? "")?.of(item) ?? MAIN, pick: v.by ? name => this.toggle(v.by!, name) : undefined,
       check: view => { this.checker.repair(); return this.checker.inspect(view.element); }, say: text => { this.status.textContent = `${v.title}: ${text}.`; }, changed: () => this.repairSoon(),
     }));
     this.board = html("div", { class: "board", lang: "en", dir: "ltr", tabindex: -1 },
@@ -169,7 +181,7 @@ class Board {
       filter: async (column, names) => this.keep(column, names),
       dates: async (from, to) => this.pickDates(from, to),
       clear: async () => this.clear(),
-      look: look => { const all = { ...this.spec.look, ...look }; makeTheme(all, "light"); this.spec = { ...this.spec, look: all }; recolor(); },
+      look: look => { const all = { ...this.spec.look, ...look }; checkLook(all, this.spec.table); this.spec = { ...this.spec, look: all }; recolor(); },
       check: () => { this.views.forEach(v => v.fillTable()); this.checker.repair(); return this.checker.inspect(); },
       rows: { sent: spec.table.rows, kept: counter.rows },
       get background() { return counter.background; },
@@ -186,7 +198,8 @@ class Board {
     const look = this.spec.look ?? {}, { device } = this, page = document.documentElement.dataset;
     const mode: Mode = look.mode === "light" || look.mode === "dark" ? look.mode : device.dark.matches ? "dark" : "light";
     const isHigh = look.contrast === "high" || page.contrast === "high" || device.contrast.matches;
-    const { colors, fixes, font } = makeTheme(look, mode, isHigh);
+    const { colors, fixes, own, font } = makeTheme(look, mode, isHigh);
+    for (const [column, inks] of this.inks) inks.own = own[column] ?? { colors: {}, near: [] };
     this.board.toggleAttribute("data-high", isHigh);
     this.board.toggleAttribute("data-still", look.motion === "reduced" || page.motion === "reduced" || device.still.matches);
     this.board.toggleAttribute("data-textures", !!look.textures || page.textures === "on");
@@ -197,7 +210,14 @@ class Board {
     this.board.style.colorScheme = mode;
     this.checker.reset();
     fixes.forEach(f => this.checker.note(f));
+    this.tell(...fixes.map(f => `${f.detail}.`), ...Object.entries(look.colors ?? {}).flatMap(([column, names]) => {
+      const coded = this.coded[column], known = new Set(coded && [...coded.names, ...groupsIn(coded)]);
+      return !coded ? [] : Object.keys(names).filter(name => !known.has(name)).map(name => `"${column}" has no "${name}", so its color isn't used.`);
+    }));
   }
+
+  /** For the person building the page, once each. */
+  private tell(...messages: string[]) { for (const m of messages) if (!this.told.has(m)) { this.told.add(m); console.info(`Scrutable: ${m}`); } }
 
   /** The app and its page can each leave a choice out of every Menu. Neither can bring back what the other left out. */
   private offer() {
@@ -278,6 +298,9 @@ class Board {
   private show() {
     const moves = this.board.hasAttribute("data-still") ? undefined : new Moves(this.root);
     const hadFocus = this.root.activeElement, filters = this.filtersOn.map(f => f.words);
+    for (const [column, inks] of this.inks) inks.update(this.spec.views.flatMap(({ kind, by }, i) => by !== column || !KINDS[kind].tellsApart ? []
+      // A donut has one color for each group, whether or not it has a piece of its own right now.
+      : [kind === "overlap" ? groupsIn(this.coded[column]!).map(group => nameGroups([group])) : this.answers[i]!.items.flatMap(item => isOthers(item) ? [] : [item.name])]));
     this.answers.forEach((answer, i) => {
       const { by } = this.spec.views[i]!;
       this.views[i]!.show(answer, this.keptIn(by), filters, { names: [...this.chosen.keys()].some(c => c !== by), dates: !!this.rangeText }, moves);

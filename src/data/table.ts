@@ -207,4 +207,4 @@ function readGroups(name: string, value: unknown): string[] {
   return [...new Set(value as string[])].sort();
 }
 /** "Safety" means anyone in Safety, so the ones in nothing else read "Safety only". */
-const nameGroups = (set: string[]) => set.length > 1 ? set.join(" + ") : set.length ? `${set[0]} only` : "None of these";
+export const nameGroups = (set: string[]) => set.length > 1 ? set.join(" + ") : set.length ? `${set[0]} only` : "None of these";

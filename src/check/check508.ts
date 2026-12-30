@@ -19,6 +19,7 @@ export type Result = {
 const STANDARDS = {
   "Accent color": "1.4.11 Non-text contrast",
   "Palette colors": "1.4.11 Non-text contrast",
+  "Category colors": "1.4.11 Non-text contrast",
   "Text contrast": "1.4.3 Contrast (minimum)",
   "Shape contrast": "1.4.11 Non-text contrast",
   "More than color": "1.4.1 Use of color",
@@ -126,7 +127,7 @@ export class Checker {
 
     // What people see.
     const words = textPaints(all), shapes = shapePaints(all);
-    for (const rule of ["Accent color", "Palette colors"] as const) if (this.record.some(f => f.rule === rule)) report(rule, [], "");
+    for (const rule of ["Accent color", "Palette colors", "Category colors"] as const) if (this.record.some(f => f.rule === rule)) report(rule, [], "");
     report("Text contrast", faint(words), `${words.length} pieces of text pass.`);
     report("Shape contrast", faint(shapes), `${shapes.length} shapes and borders pass.`);
     const alike = charts.flatMap(sameDashes), colorful = charts.filter(manyFills);

@@ -34,7 +34,7 @@ test("labels never cover each other or a piece, leave the picture, or cut a numb
     const space = { wide, high, rem, width }, radius = ringSize(names, space);
     const layout = layOut(amounts, groups, radius), { hole, pieces } = layout;
     const amount = (set: number) => amounts[set]!.toLocaleString("en"), name = (set: number) => names[Math.log2(set)] ?? "";
-    const labels = placeLabels(layout, { name, amount, gap: () => "none alone" }, radius, space);
+    const labels = placeLabels(layout, { name, amount, gap: () => "none alone", color: () => "ink" }, radius, space);
     const boxes = labels.map(l => { const w = width(l.text, l.size), left = l.anchor === "start" ? l.x : l.anchor === "end" ? l.x - w : l.x - w / 2, h = l.size * rem / 2; return { ...l, left, right: left + w, top: l.y - h, bottom: l.y + h }; });
     const about = `${amounts.slice(1)} at ${wide.toFixed(0)}: ${labels.map(l => l.text)}`, whole = new Set(amounts.map((_, set) => amount(set)));
     labels.forEach((l, k) => { if (l.bold && l.color === "ink") assert.match(labels.slice(k + 1, k + 3).map(next => next.text).join(" "), /^([\d,]+ )?alone\b/, `a group's own piece never looks like the whole group. ${about}`); });

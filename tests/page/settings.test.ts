@@ -152,3 +152,47 @@ test("a dashboard's own menu setting holds, whatever the page says, and mistakes
   assert.match(found.unknown, /copies/);
   await page.close();
 });
+
+test("a name has the same color and pattern in every chart, before and after a filter", async () => {
+  const { page } = await browser.open("/playground/");
+  const looks = () => page.evaluate(() => {
+    const root = document.querySelector("#charts")!.shadowRoot!, paint = (e: Element, name: "stroke" | "backgroundColor") => getComputedStyle(e)[name], view = (title: string) => [...root.querySelectorAll(".view")].find(v => v.querySelector("h3")!.textContent === title)!;
+    return {
+      lines: Object.fromEntries([...view("Employees over time").querySelectorAll(".line-name")].map(l => [l.textContent!.replace(/^✓ /, "").split(":")[0]!, paint(l.querySelector("line")!, "stroke")])),
+      bars: Object.fromEntries([...view("Largest departments").querySelectorAll(".bar")].map(b => [b.querySelector(".label span:last-child")!.textContent!, paint(b.querySelector(".fill")!, "backgroundColor")])),
+      textures: [...view("Largest departments").querySelectorAll<HTMLElement>(".fill")].map(f => f.dataset.texture),
+    };
+  });
+  const agree = async () => {
+    const { lines, bars } = await looks(), named = Object.keys(lines).filter(n => !n.startsWith("All others")), rest = lines[Object.keys(lines).find(n => n.startsWith("All others"))!];
+    assert.equal(named.length, 4);
+    for (const [name, color] of Object.entries(bars)) assert.equal(color, lines[name] ?? rest, name);
+  };
+  await agree();
+  assert.deepEqual((await looks()).textures.slice(0, 5), ["series-1", "series-2", "series-3", "series-4", "others"]);
+  const fire = (await looks()).lines.Fire;
+  await page.evaluate(() => window.board.filter("department", ["Transit", "Fire"]));
+  await agree();
+  assert.equal((await looks()).lines.Fire, fire, "a filter doesn't change a color that stays");
+  assert.deepEqual(await page.evaluate(() => window.board.check().filter(r => r.result === "failed")), []);
+  await page.close();
+});
+
+test("an app can give names their own colors, and the console says what changed", async () => {
+  const { page } = await browser.open("/playground/"), said: string[] = [];
+  page.on("console", m => said.push(m.text()));
+  const colors = { department: { Fire: "#b3261e", Water: "#ffe680", Helth: "#000000" }, courses: { Safety: "#0f6e56" } };
+  await page.evaluate(colors => { window.board.look({ colors }); window.board.look({ colors, textures: true }); }, colors);
+  const bar = (name: string) => page.locator("#charts .bar", { hasText: name }).locator(".fill").evaluate(f => getComputedStyle(f).backgroundColor);
+  assert.equal(await bar("Fire"), "rgb(179, 38, 30)");
+  assert.equal(await page.locator("#charts .line-name", { hasText: "Fire" }).locator("line").evaluate(l => getComputedStyle(l).stroke), "rgb(179, 38, 30)");
+  assert.equal(await page.locator("#charts .piece").evaluateAll(all => all.some(p => getComputedStyle(p).fill === "rgb(15, 110, 86)")), true);
+  assert.equal(said.length, 2, "each thing is said once");
+  assert.match(said[0]!, /^Scrutable: #ffe680 for "Water" became #\w{6}, to reach a contrast of 3 to 1/);
+  assert.match(said[1]!, /"department" has no "Helth"/);
+  const report = await page.evaluate(() => window.board.check());
+  assert.deepEqual(report.filter(r => r.result === "failed"), []);
+  assert.ok(report.some(r => r.rule === "Category colors" && r.result === "fixed"));
+  assert.match(await page.evaluate(() => { try { window.board.look({ colors: { employees: { Fire: "#000000" } } }); return ""; } catch (e) { return String(e); } }), /isn't a category or groups column/);
+  await page.close();
+});

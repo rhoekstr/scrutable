@@ -1,5 +1,13 @@
 // The look of a dashboard. Sizes are in rem, so they follow the reader's own text size.
-import { THICK, TILE } from "../draw/texture.ts";
+import { THICK, TILE, type Texture } from "../draw/texture.ts";
+
+/** The same patterns as in texture.ts, for bars, which aren't drawn as pictures. A bar's color shows between the lines. */
+const lines = (angle: number, every: number) => `repeating-linear-gradient(${angle}deg, transparent 0 ${(every - THICK).toFixed(2)}px, var(--background) 0 ${every.toFixed(2)}px)`;
+const dash = (x: number, y: number) => `conic-gradient(from 270deg at 4px ${THICK}px, var(--background) 90deg, transparent 0) ${x}px ${y}px / ${TILE}px ${TILE}px`;
+const BAR_TEXTURES = {
+  "series-1": lines(-45, TILE / Math.SQRT2), "series-2": lines(45, TILE / Math.SQRT2), "series-3": `${dash(1, 1)}, ${dash(5, 5)}`,
+  "series-4": `${lines(-45, TILE / Math.SQRT2)}, ${lines(45, TILE / Math.SQRT2)}`, "series-5": lines(0, TILE / 2), others: lines(90, TILE),
+} satisfies Record<Texture, string>;
 
 export const STYLE = `
 /* The page's own light or dark setting stays, or its styles for this box would change color. */
@@ -48,7 +56,7 @@ button { cursor: pointer; text-align: start; } button:hover { background: var(--
 .bar .fill { display: block; height: .875rem; border-radius: .25rem; background: var(--series-1); }
 .bar .goal { position: absolute; inset-block: -.1875rem; width: 3px; margin-inline-start: -1.5px; background: var(--ink); box-shadow: 0 0 0 1px var(--background); }
 .bar .track:has(.fill[hidden]) { height: .875rem; }
-.bar .fill.others { background: var(--others); } .bar .amount { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bar .amount { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .bars.upright { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .5rem; }
 .upright .bar { grid-template: auto auto 1fr / minmax(0, 1fr); justify-items: center; align-items: start; gap: .375rem; width: 100%; height: 100%; margin: 0; padding: .25rem; } .upright .bar .label { grid-area: 3 / 1; max-width: 100%; font-size: .875rem; line-height: 1.3; text-align: center; }
 .upright .bar .amount { grid-area: 1 / 1; text-align: center; } .upright .bar .track { grid-area: 2 / 1; width: 100%; max-width: 4rem; height: 11rem; } .upright .bar .fill { position: absolute; inset-inline: 0; height: auto; } .upright .bar .goal { inset-block: auto; inset-inline: -.1875rem; width: auto; height: 3px; margin: 0 0 -1.5px; }
@@ -66,8 +74,7 @@ button { cursor: pointer; text-align: start; } button:hover { background: var(--
 .patterns { position: absolute; } .patterns path { stroke: var(--background); }
 .texture { display: none; pointer-events: none; }
 [data-textures] .texture { display: inline; } [data-textures] .overlap text { paint-order: stroke; stroke: var(--halo, none); stroke-width: .35em; stroke-linejoin: round; }
-.board[data-textures] .fill { background-image: repeating-linear-gradient(-45deg, transparent 0 ${(TILE / Math.SQRT2 - THICK).toFixed(2)}px, var(--background) 0 ${(TILE / Math.SQRT2).toFixed(2)}px); }
-.board[data-textures] .fill.others { background-image: repeating-linear-gradient(90deg, transparent 0 ${TILE - THICK}px, var(--background) 0 ${TILE}px); }
+${Object.entries(BAR_TEXTURES).map(([name, image]) => `.board[data-textures] .fill[data-texture=${name}] { background: ${image}; }`).join("\n")}
 .overlap .lines { max-width: 11.5rem; } .overlap .line-name svg { width: 1.5rem; height: 1.5rem; }
 .grid { stroke: var(--line); stroke-width: 1; } .area, .good, .range { fill: var(--wash); } .future { fill: var(--ground); } .range { stroke: var(--series-1); stroke-width: 1; } .range.inner, .over { fill: var(--tint); } .under { fill: var(--edge); } .texture.on { display: inline; stroke: none; }
 .goal { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 10 4; } .trend svg .note { fill: var(--ink); paint-order: stroke; stroke: var(--background); stroke-width: 4; stroke-linejoin: round; }

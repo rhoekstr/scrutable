@@ -1,6 +1,6 @@
 // What every chart has: a name, a summary, and the same numbers as a table.
 import type { Result } from "../check/check508.ts";
-import { isOthers, partsOf, STATUS, type Answer, type Question } from "../data/answer.ts";
+import { isOthers, partsOf, STATUS, type Answer, type Question, type Item } from "../data/answer.ts";
 import { fail, onlyThese } from "../data/error.ts";
 import { format, readDate, type Format } from "../data/format.ts";
 import { groupsIn } from "../data/filter.ts";
@@ -11,6 +11,7 @@ import { copyMarkdown, copyPng, copyTable, download, toCsv, type Cell } from "./
 import { askFor, extraColumns, readExtras, sayAhead, sayChange, sayCount, sayDates, sayNow, type Column, type Extras, type ExtraSpec } from "./extras.ts";
 import type { Notes } from "../data/notes.ts";
 import { gauge } from "./gauge.ts";
+import type { Ink } from "./inks.ts";
 import { KINDS, kindsThat, refuse, SETTINGS, type Kind } from "./kinds.ts";
 import { level } from "./level.ts";
 import { settle, type Moves } from "./motion.ts";
@@ -61,6 +62,8 @@ export type Shown = {
   kept: ReadonlySet<string>;
   /** Targets and the like. */
   extras: Extras;
+  /** How a name looks, the same in every chart. */
+  ink(item: Item): Ink;
   /** Called when someone clicks a name. Missing when there's nothing to filter by. */
   pick?: (name: string) => void;
 };
@@ -134,6 +137,7 @@ export type Around = {
   notes?: Notes;
   /** Every group in the column it's split by. */
   groups: string[];
+  ink(item: Item): Ink;
   level: number;
   /** The last date with real numbers. Projections come after it. */
   lastReal: string;
@@ -216,7 +220,7 @@ export class View {
     // A target of 100,000 people is wrong for one department. A rate's target is right for everyone.
     const isPaused = column?.type === "number" && (narrowed.names || narrowed.dates && !eachDate && column.overTime === "sum");
     const extras = readExtras(spec, answer, name => this.labelOf(name), isPaused);
-    this.shown = { answer, label, format, isRate, kept, pick: this.around.pick, extras };
+    this.shown = { answer, label, format, isRate, kept, pick: this.around.pick, extras, ink: this.around.ink };
     this.filters = filters;
     this.about.textContent = `${label}${format.unit && `, in ${format.unit}`}. ${this.period}${this.explain()}`;
     this.chart.draw(this.shown, this.tableBox.hidden ? moves : undefined);

@@ -78,7 +78,7 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 | --- | --- |
 | `title`, `table`, `views` | Required |
 | `filters` | Category or groups columns that get their own menu |
-| `look` | `palette`, the colors for lines, bars and pieces: see "Colors". `accent`, one color such as `#185FA5`, in place of the palette's first. `font`, one already on the page, in place of Inter. `mode`: `light`, `dark` or `auto`, which follows the system. `auto` unless you say otherwise. `contrast`, `motion` and `textures` are under "Settings for the reader" |
+| `look` | `palette`, the colors for lines, bars and pieces: see "Colors". `colors`, the color for each name. `accent`, one color such as `#185FA5`, in place of the palette's first. `font`, one already on the page, in place of Inter. `mode`: `light`, `dark` or `auto`, which follows the system. `auto` unless you say otherwise. `contrast`, `motion` and `textures` are under "Settings for the reader" |
 | `worker` | The address of `scrutable-worker.js`, which `npm run build` puts in `dist`. It has to be on the page's own site. Without it, counting runs in the page, which is fine for small tables |
 | `level` | The heading level of the title, from 1 to 5. 2 unless you say otherwise. Chart titles are one level below it |
 
@@ -197,6 +197,17 @@ Each chart is a rounded card on a tinted background, two across where there's ro
 - The first color is the accent, unless `accent` says otherwise.
 - **Each color gets darker or lighter until it can be seen,** in light, dark and high contrast. For your own colors, the 508 checker's report says what changed.
 - In `navy` and `gray`, some colors look much alike, and in high contrast some are the same. Each line still has its own dashes, and its name beside it.
+- **A name looks the same in every chart.** When a trend or a donut colors its names, bars split by the same column use those colors and patterns too. A name that's only part of "All others" there is gray. When no chart needs colors to tell names apart, every bar is the accent color.
+
+To choose the color for a name, add `colors` to the look, by column:
+
+```js
+look: { colors: { department: { Fire: "#b3261e", Parks: "#2e7d32" } } }
+```
+
+- For overlapping groups, use the group's name, such as `courses: { Safety: "#0f6e56" }`.
+- **A color that's hard to see gets darker or lighter,** and so does one that's hard to tell from another you chose. The browser's console and the 508 checker's report both say what changed and why. Give two names exactly the same color to keep them alike.
+- Names without a color of their own get one from the palette, or gray.
 
 ## Settings for the reader
 

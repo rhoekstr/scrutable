@@ -32,12 +32,15 @@ export const mix = (top: string, under: string, part: number) => { const below =
 /** Returns the closest color that reaches `least` against `against`. The hue stays the same. */
 export function nudge(hex: string, against: string, least: number): string {
   const base = readHex(against), passes = (h: string) => contrast(readHex(h), base) >= least;
-  if (passes(hex)) return hex.toLowerCase();
+  return shift(hex, passes) ?? onTop(base);
+}
+
+/** How different two colors look, from 0 to about 1. */
+export const distance = (a: string, b: string) => { const other = toLab(readHex(b)); return Math.hypot(...toLab(readHex(a)).map((v, i) => v - other[i]!)); };
+/** The closest color of the same hue that passes, by changing only the lightness. */
+export function shift(hex: string, passes: (color: string) => boolean): string | undefined {
   const [lightness, a, b] = toLab(readHex(hex));
-  for (let step = 0.005; step <= 1; step += 0.005)
-    for (const l of [lightness - step, lightness + step])
-      if (l >= 0 && l <= 1) { const tried = fromLab(l, a, b); if (passes(tried)) return tried; }
-  return onTop(base);
+  for (let step = 0; step <= 1; step += 0.005) for (const l of [lightness - step, lightness + step]) if (l >= 0 && l <= 1) { const tried = step ? fromLab(l, a, b) : hex.toLowerCase(); if (passes(tried)) return tried; }
 }
 
 // OKLab, where changing only the lightness keeps the hue looking the same.

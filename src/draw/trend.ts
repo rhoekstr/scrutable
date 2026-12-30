@@ -1,6 +1,5 @@
 import { isOthers, STATUS, type Answer } from "../data/answer.ts";
 import { readDate, type Format } from "../data/format.ts";
-import { DASHES } from "../look/theme.ts";
 import { arrange, choice, html, remOf, svg, tick } from "./dom.ts";
 import type { Extras } from "./extras.ts";
 import { canTurnInto, carryOn, GROW, moveFrom, SHIFT } from "./motion.ts";
@@ -36,20 +35,7 @@ export function trend({ title }: { title: string }): Chart {
   let groups: SVGElement[] = [], parts = new Map<string, SVGElement>();
   /** The place of the newest real date. Focus can land on a name while the chart is still being drawn, before `plot` is up to date. */
   let newest = 0;
-  const labels = new Map<string, HTMLElement>(), looks = new Map<string, number>();
-
-  /** Each name keeps its color and dashes for as long as it's on the chart. */
-  function chooseLooks({ items }: Answer) {
-    const names = items.flatMap(item => isOthers(item) ? [] : [item.name]);
-    for (const old of looks.keys()) if (!names.includes(old)) looks.delete(old);
-    for (const name of names) if (!looks.has(name)) {
-      const taken = [...looks.values()];
-      looks.set(name, DASHES.findIndex((_, i) => !taken.includes(i)));
-    }
-    return items.map(item => isOthers(item)
-      ? { color: "var(--others)", dash: "1 4" }
-      : { color: `var(--series-${looks.get(item.name)! + 1})`, dash: DASHES[looks.get(item.name)!]! });
-  }
+  const labels = new Map<string, HTMLElement>();
 
   return {
     element,
@@ -84,8 +70,8 @@ export function trend({ title }: { title: string }): Chart {
         })));
       },
     },
-    draw({ answer, format, kept, pick, extras, label: meaning }, moves) {
-      const { dates, items, values, projected } = answer, width = items.length, last = projected - 1, latest = last * width, isAlone = width === 1 && !nameItem(items[0]!), key = explain(answer, extras, format, meaning, isAlone), look = chooseLooks(answer);
+    draw({ answer, format, kept, pick, extras, label: meaning, ink }, moves) {
+      const { dates, items, values, projected } = answer, width = items.length, last = projected - 1, latest = last * width, isAlone = width === 1 && !nameItem(items[0]!), key = explain(answer, extras, format, meaning, isAlone), look = items.map(item => { const { color, dash } = ink(item); return { color: `var(--${color})`, dash }; });
 
       newest = last;
       lines.hidden = isAlone && !key.length;

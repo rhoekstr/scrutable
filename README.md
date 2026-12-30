@@ -20,7 +20,7 @@ Every chart can say where its numbers came from, and can be saved as a picture o
 - **A 508 checker** for each chart, and for the whole dashboard, where it also checks zoom.
 - **Exports** as PNG, SVG, animated GIF or CSV, with the filters and source in the file.
 - **The reader's own settings:** light and dark, high contrast, patterns on colors, forced colors, and less movement (`prefers-reduced-motion`).
-- **Seven color palettes,** or your own colors, adjusted to a contrast of at least 3 to 1.
+- **Seven color palettes,** or your own colors, adjusted to a contrast of at least 3 to 1. A category has the same color in every chart, and you can choose it.
 - **Hidden small counts,** when the data asks for it. People can still work out some hidden numbers, and the numbers are still in the page, so [read the limits](docs/HOW_IT_WORKS.md#hide-small-counts).
 
 **When to use it:** you have one table, and people need to explore it by keyboard, mouse or touch, with a table and a summary for screen readers. It's been timed with up to 5 million rows, on one fast Mac.

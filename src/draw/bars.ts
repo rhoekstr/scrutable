@@ -35,7 +35,7 @@ export function bars({ upright: wantsUpright }: { upright?: boolean } = {}): Cha
         return bar ? spotFor(bar, wasUpright ? undefined : place) : undefined;
       },
     },
-    draw({ answer, format, kept, pick, extras }, moves) {
+    draw({ answer, format, kept, pick, extras, ink }, moves) {
       const { items, values } = answer, marks = [extras.min, extras.max, extras.compare?.at];
       const known = [...values, ...marks.flatMap(m => m ? items.flatMap((item, k) => isOthers(item) ? [] : [m(k)]) : [])].filter(v => !Number.isNaN(v));
       const low = Math.min(0, ...known), size = Math.max(0, ...known) - low || 1;
@@ -49,8 +49,10 @@ export function bars({ upright: wantsUpright }: { upright?: boolean } = {}): Cha
       for (const key of rows.keys()) if (!items.some(item => keyOf(item) === key)) rows.delete(key);
       arrange(element, items.map((item, k) => {
         const others = isOthers(item), key = keyOf(item), value = values[k]! || 0; // A missing number has no bar, like zero.
-        const row = rows.get(key) ?? build(others, others || !pick ? undefined : () => pick(key)), { bar, item: whole, end } = row;
+        const row = rows.get(key) ?? build(others || !pick ? undefined : () => pick(key)), { bar, item: whole, end } = row;
         rows.set(key, row);
+        const { color, texture } = ink(item);
+        bar.style.backgroundColor = `var(--${color})`; bar.dataset.texture = texture;
         row.name.textContent = nameItem(item);
         row.amount.textContent = amounts[k]!;
         // Bars start at zero, so ones below zero run the other way.
@@ -89,9 +91,9 @@ export function bars({ upright: wantsUpright }: { upright?: boolean } = {}): Cha
   };
 }
 
-function build(others: boolean, act?: () => void): Row {
+function build(act?: () => void): Row {
   const name = html("span"), amount = html("span", { class: "amount" });
-  const bar = html("span", { class: others ? "fill others" : "fill", "data-texture": others ? "others" : "series-1" });
+  const bar = html("span", { class: "fill" });
   const goals = [0, 1, 2].map(() => html("span", { class: "goal", hidden: true }));
   const body = choice("bar", act, html("span", { class: "label" }, tick(), name), html("span", { class: "track", "data-decoration": true }, bar, ...goals), amount);
   return { item: html("li", {}, body), body, name, amount, bar, goals };

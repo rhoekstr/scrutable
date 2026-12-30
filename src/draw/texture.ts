@@ -5,6 +5,7 @@ import { svg } from "./dom.ts";
 export const TILE = 8, THICK = 1.5;
 export const TEXTURES = {
   "series-1": "M-2 2L2 -2M0 8L8 0M6 10L10 6", "series-2": "M-2 6L2 10M0 0L8 8M6 -2L10 2", "series-3": "M1 2H5M5 6H9M-3 6H1",
+  "series-4": "M0 0L8 8M8 0L0 8", "series-5": "M0 2H8M0 6H8",
   others: "M4 0V8",
 };
 export type Texture = keyof typeof TEXTURES;

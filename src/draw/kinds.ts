@@ -13,6 +13,8 @@ export type Kind = {
   /** The most names it shows, counting "All others". */
   most: number | undefined;
   by: "never" | "maybe" | "always";
+  /** Color tells its names apart. The other charts then use the same colors for those names. */
+  tellsApart: boolean;
   /** Moves when it loads or changes, so there are moving pictures of it. */
   moves: boolean;
   /** Its summary says how far the number is from its target, and not only which side it's on. */
@@ -22,12 +24,12 @@ export type Kind = {
 /** Each kind can take only what its own type in `ViewSpec` has. */
 type Kinds = { [K in ViewSpec["kind"]]: Kind & { takes: (Setting & keyof Extract<ViewSpec, { kind: K }>)[] } };
 
-const ONE = { isOne: true, eachDate: false, most: undefined, by: "never", saysDistance: false } as const, SPLIT = { isOne: false, eachDate: false, by: "always", moves: true, saysDistance: false } as const, POINTED = ["tooltip", "description"] as const;
+const ONE = { isOne: true, eachDate: false, most: undefined, by: "never", tellsApart: false, saysDistance: false } as const, SPLIT = { isOne: false, eachDate: false, by: "always", tellsApart: false, moves: true, saysDistance: false } as const, POINTED = ["tooltip", "description"] as const;
 export const KINDS: Kinds = {
   // Past this many lines there are no more dashes to tell them apart.
-  trend: { name: "a trend", isOne: false, eachDate: true, most: DASHES.length, by: "maybe", moves: true, saysDistance: false, takes: ["target", "compare", "earlier", "projection", ...POINTED] },
+  trend: { name: "a trend", isOne: false, eachDate: true, most: DASHES.length, by: "maybe", tellsApart: true, moves: true, saysDistance: false, takes: ["target", "compare", "earlier", "projection", ...POINTED] },
   bars: { ...SPLIT, name: "a bar chart", most: 12, takes: ["target", "compare", "earlier", "upright", ...POINTED] },
-  overlap: { ...SPLIT, name: "a donut", most: undefined, takes: [...POINTED] },
+  overlap: { ...SPLIT, name: "a donut", most: undefined, tellsApart: true, takes: [...POINTED] },
   number: { ...ONE, name: "one number", moves: false, takes: ["target", "compare", "earlier"] },
   gauge: { ...ONE, name: "a gauge", moves: true, takes: ["target", "compare", "earlier", "scale"] },
   level: { ...ONE, name: "a level", moves: true, saysDistance: true, takes: ["target", "compare", "earlier", "reach"] },

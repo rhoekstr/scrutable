@@ -2,7 +2,7 @@
 import { isOthers, STATUS, type Answer } from "../data/answer.ts";
 import { arrange, choice, html, measure, newId, remOf, svg, tick } from "./dom.ts";
 import { GROW, moveFrom, SHIFT } from "./motion.ts";
-import { textured, type Texture } from "./texture.ts";
+import { textured } from "./texture.ts";
 import { spotFor } from "./tip.ts";
 import type { Chart } from "./view.ts";
 import { nameItem, readValue, upper } from "./words.ts";
@@ -67,7 +67,7 @@ export function ringSize(names: string[], { wide, high, rem, width }: Space) {
  * Chooses the labels and where they go. A number goes inside its piece if it fits, and names go outside.
  * Outside labels never cover each other or leave the picture. One that can't fit is left out, because the buttons have them all.
  */
-export function placeLabels({ hole, pieces, gaps }: Layout, words: { name(set: number): string; amount(set: number): string; gap(set: number): string }, radius: number, { wide, high, rem, width }: Space): Label[] {
+export function placeLabels({ hole, pieces, gaps }: Layout, words: { name(set: number): string; amount(set: number): string; gap(set: number): string; color(set: number): string }, radius: number, { wide, high, rem, width }: Space): Label[] {
   const labels: Label[] = [], all = words.name(4) ? 7 : 3;
   const inside = (x: number, y: number, text: string, color: string, size: number, bold = true) => labels.push({ x, y, text, color, size, bold, anchor: "middle" });
   /** What goes under the name, best first. Each one is a list of lines. */
@@ -79,20 +79,20 @@ export function placeLabels({ hole, pieces, gaps }: Layout, words: { name(set: n
     const across = 2 * middle * Math.sin(Math.min(Math.PI, to - from) / 2), upright = Math.abs(Math.cos(angle)) < 0.5;
     // The text's box has to fit across its piece, whichever way the piece points.
     const fits = depth > 1.5 * rem && across > Math.hypot(long, 0.75 * rem) && (depth > long || upright);
-    if (fits) inside(middle * Math.cos(angle), middle * Math.sin(angle), amount, `on-${paint(set, all)}`, LARGE);
+    if (fits) inside(middle * Math.cos(angle), middle * Math.sin(angle), amount, `on-${words.color(set)}`, LARGE);
     const name = isOne(set) ? words.name(set) : "";
     // Without "alone", a group's own piece would look like everyone in the group.
     if (name) outside.push({ angle, name, notes: fits ? [["alone"]] : [[`${amount} alone`], [amount, "alone"], ["alone"]], soft: false });
     else if (!fits) outside.push({ angle, name, notes: [[amount]], soft: false });
   }
   if (hole) {
-    const word = all === 3 ? "Both" : "All 3", amount = words.amount(all);
+    const word = all === 3 ? "Both" : "All 3", amount = words.amount(all), color = words.color(all) === "ink" ? "background" : `on-${words.color(all)}`;
     if (hole > 1.75 * rem && 1.6 * hole > Math.max(width(amount, 1.125, true), width(word, SMALL))) {
-      inside(0, -0.6 * rem, word, "background", SMALL, false);
-      inside(0, 0.6 * rem, amount, "background", 1.125);
+      inside(0, -0.6 * rem, word, color, SMALL, false);
+      inside(0, 0.6 * rem, amount, color, 1.125);
     } else {
       const size = [SMALL, 0.75].find(size => hole > 0.75 * rem && 2 * Math.sqrt(hole ** 2 - (0.4 * size * rem) ** 2) > width(amount, size, true));
-      if (size) inside(0, 0, amount, "background", size);
+      if (size) inside(0, 0, amount, color, size);
     }
   }
   for (const { set, angle } of gaps) outside.push({ angle, name: words.name(set), notes: [[words.gap(set)]], soft: true });
@@ -140,8 +140,6 @@ function outline({ from, to, outer }: Piece, hole: number) {
 /** Every piece that's drawn, the middle included. */
 const outlines = ({ hole, pieces }: Layout, all: number) => [
   ...pieces.map(piece => ({ set: piece.set, path: outline(piece, hole) })), ...(hole ? [{ set: all, path: circle(hole, 1) }] : [])];
-/** The name of a set's color in the theme. */
-const paint = (set: number, all: number) => set === all ? "ink" : isOne(set) ? `series-${Math.log2(set) + 1}` : "others";
 
 /** The answer, sorted into sets. The picture and the summary both use this, so they always agree. */
 function read({ items, values, status }: Answer, groups: string[]) {
@@ -165,14 +163,14 @@ export function overlap({ groups }: { groups: string[] }): Chart {
   picture.style.height = `${HEIGHT}rem`;
   /** The amounts that are drawn now, to move from. */
   let drawnNow: number[] | undefined;
-  const rows = new Map<string, { item: HTMLElement; words: HTMLElement; id: string }>();
+  const rows = new Map<string, { item: HTMLElement; words: HTMLElement; id: string; piece: SVGElement | null }>();
 
   /** A small donut with one piece filled in, so a name can be matched to its piece without color. It's too small for a pattern. */
   function icon(set: number) {
     const parts = outlines(layOut(Array.from({ length: all + 1 }, () => 1), count, 11), all).sort((a, b) => Number(a.set === set) - Number(b.set === set));
     return svg("svg", { "aria-hidden": "true", viewBox: "-12 -12 24 24" }, ...parts.map(part => {
       const isOn = part.set === set, path = svg("path", { d: part.path, class: isOn && "on", "data-decoration": !isOn });
-      path.style.fill = `var(--${isOn ? paint(set, all) : "line"})`; path.style.stroke = "var(--background)";
+      path.style.fill = "var(--line)"; path.style.stroke = "var(--background)";
       return path;
     }));
   }
@@ -186,16 +184,19 @@ export function overlap({ groups }: { groups: string[] }): Chart {
         return button ? { ...spotFor(button, place), ...(place && { top: place.y, bottom: place.y }) } : undefined;
       },
     },
-    draw({ answer, format, kept, pick }, moves) {
+    draw({ answer, format, kept, pick, ink }, moves) {
       const { sets, amounts, missing, hidden, canDraw } = read(answer, groups), keys = answer.items.map(nameItem);
+      /** The middle is black unless another chart gave it a color. */
+      const look = (set: number) => { const found = ink(answer.items[sets.indexOf(set)]!); return set === all && found.color === "others" ? undefined : found; }, color = (set: number) => look(set)?.color ?? "ink";
       for (const key of rows.keys()) if (!keys.includes(key)) rows.delete(key);
       arrange(list, keys.map((key, k) => {
         let row = rows.get(key);
         if (!row) {
-          const words = html("span", { class: "text" }), id = newId(), body = choice("line-name", pick && (() => pick(key)), tick(), icon(sets[k]!), words);
+          const words = html("span", { class: "text" }), id = newId(), small = icon(sets[k]!), body = choice("line-name", pick && (() => pick(key)), tick(), small, words);
           body.id = id;
-          rows.set(key, row = { item: html("li", {}, body), words, id });
+          rows.set(key, row = { item: html("li", {}, body), words, id, piece: small.querySelector(".on") });
         }
+        if (row.piece) row.piece.style.fill = `var(--${color(sets[k]!)})`;
         row.words.textContent = `${key}: ${readValue(answer, k, format)}`;
         if (pick) row.item.firstElementChild!.setAttribute("aria-pressed", String(kept.has(key)));
         return row.item;
@@ -210,17 +211,17 @@ export function overlap({ groups }: { groups: string[] }): Chart {
       const space: Space = { wide, high, rem, width: (text, size, bold) => pen(text, size * rem, bold ? 700 : 400) }, radius = ringSize(groups, space);
       const layout = layOut(amounts, count, radius), amount = (set: number) => format.short(amounts[set]!);
       const labels = placeLabels(layout, {
-        name: set => groups[Math.log2(set)] ?? "", amount,
+        name: set => groups[Math.log2(set)] ?? "", amount, color,
         gap: set => hidden.has(set) ? HIDDEN : missing.has(set) ? NO_DATA : amounts.some((v, s) => v > 0 && s & set) ? ALONE : [...missing].some(s => s & set) ? NO_DATA : "none",
       }, radius, space);
 
       const paths = outlines(layout, all).map(({ set, path }) => {
         const key = keys[sets.indexOf(set)]!, chosen = kept.has(key);
         const piece = svg("path", { d: path, class: chosen ? "piece chosen" : "piece" });
-        piece.style.fill = `var(--${paint(set, all)})`;
+        piece.style.fill = `var(--${color(set)})`;
         // For people who point. Everyone else has the button of the same name.
         if (pick) { piece.dataset.twin = rows.get(key)!.id; piece.addEventListener("click", () => pick(key)); }
-        return { set, shapes: set === all ? [piece] : [piece, textured(paint(set, all) as Texture, path, chosen)], chosen };
+        return { set, shapes: [piece, ...look(set) ? [textured(look(set)!.texture, path, chosen)] : []], chosen };
       });
       picture.setAttribute("viewBox", `${n(-wide / 2)} ${n(-high / 2)} ${n(wide)} ${n(high)}`);
       // Chosen pieces are drawn last, so their outline is on top.

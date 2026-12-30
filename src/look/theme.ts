@@ -1,7 +1,8 @@
 // The one list of colors. The charts are drawn with it, and the 508 checker reads what was drawn.
 import { fail, onlyThese } from "../data/error.ts";
-import { contrast, mix, nudge, onTop, readHex } from "./color.ts";
+import { contrast, distance, mix, nudge, onTop, readHex, shift } from "./color.ts";
 import type { Rule } from "../check/check508.ts";
+import type { Own } from "../draw/inks.ts";
 import { readPalette, type PaletteName } from "./palettes.ts";
 
 export type Mode = "light" | "dark";
@@ -10,6 +11,8 @@ export type Look = {
   accent?: string;
   /** Colors for lines, bars and pieces: a built-in name, or up to 5 of your own. The first one is the accent, unless there's an `accent` too. */
   palette?: PaletteName | string[];
+  /** Colors for certain names, by column, such as `{ department: { Fire: "#b3261e" } }`. Each name keeps its color in every chart. One that's hard to see, or hard to tell from another, is adjusted. */
+  colors?: Record<string, Record<string, string>>;
   /** A font already on the page, in place of Inter. */
   font?: string;
   mode?: Mode | "auto";
@@ -24,6 +27,8 @@ export type Look = {
 export type Fix = { rule: Rule; detail: string; /** The chart it's in. Left out when it's the whole dashboard. */ view?: Element };
 
 export const TEXT = 4.5, SHAPE = 3, HIGH = 7;
+/** Colors closer than this are hard to tell apart. */
+const APART = 0.08;
 /** The name Scrutable gives its own copy of Inter, so it never mixes with one the page has. */
 export const INTER = "Scrutable Inter";
 
@@ -40,16 +45,16 @@ const STRONG: typeof BASE = {
 export const DASHES = ["", "7 3", "2 3", "11 3 2 3", "5 5"];
 
 export function makeTheme(look: Look | undefined = {}, mode: Mode, isHigh = look.contrast === "high") {
-  onlyThese(look, ["accent", "palette", "font", "mode", "contrast", "motion", "textures"], "The look");
+  onlyThese(look, ["accent", "palette", "colors", "font", "mode", "contrast", "motion", "textures"], "The look");
   if (look.contrast && !["auto", "high"].includes(look.contrast)) fail(`The look's contrast is "${look.contrast}". Use high or auto.`);
   if (look.motion && !["auto", "reduced"].includes(look.motion)) fail(`The look's motion is "${look.motion}". Use reduced or auto.`);
   if (look.textures !== undefined && typeof look.textures !== "boolean") fail(`The look's textures is "${look.textures}". Use true or false.`);
   if (look.mode && !["light", "dark", "auto"].includes(look.mode)) fail(`The look's mode is "${look.mode}". Use light, dark or auto.`);
-  const base = (isHigh ? STRONG : BASE)[mode], text = isHigh ? HIGH : TEXT, shape = isHigh ? HIGH : SHAPE, own = readPalette(look.palette, mode), { accent = own[0]!, font } = look, { ground, background, track, line } = base;
+  const base = (isHigh ? STRONG : BASE)[mode], text = isHigh ? HIGH : TEXT, shape = isHigh ? HIGH : SHAPE, palette = readPalette(look.palette, mode), { accent = palette[0]!, font } = look, { ground, background, track, line } = base;
   /** Easy to see on every surface it might be on. */
   const fit = (color: string, least: number, ...more: string[]) => [ground, background, track, ...more].reduce((c, under) => nudge(c, under, least), color);
   // The wash is behind anything chosen.
-  const wash = mix(fit(accent, shape), background, 0.14), lines = [accent, ...own.slice(1)].map(color => fit(color, shape, wash)), main = lines[0]!;
+  const wash = mix(fit(accent, shape), background, 0.14), lines = [accent, ...palette.slice(1)].map(color => fit(color, shape, wash)), main = lines[0]!;
   // Behind the inner range of a projection. It's as strong as it can be while the line on top still stands out.
   const tint = [0.35, 0.3, 0.25, 0.2].map(part => mix(main, background, part)).find(color => contrast(readHex(main), readHex(color)) >= shape) ?? wash;
   const fixes: Fix[] = !look.accent || main === accent.toLowerCase() ? [] : [{ rule: "Accent color", detail: `${accent} became ${main}, to reach a contrast of ${shape} to 1 against the background` }];
@@ -61,5 +66,20 @@ export function makeTheme(look: Look | undefined = {}, mode: Mode, isHigh = look
   };
   lines.forEach((color, i) => { colors[`series-${i + 1}`] = color; });
   for (const name of [...lines.map((_, i) => `series-${i + 1}`), "others"]) colors[`on-${name}`] = onTop(readHex(colors[name]!));
-  return { colors, fixes, font: `${font || `"${INTER}"`}, system-ui, sans-serif` };
+  const own: Record<string, Own> = {};
+  Object.entries(look.colors ?? {}).forEach(([column, names], c) => {
+    if (typeof names !== "object" || !names) fail(`The look's colors for "${column}" need names, such as { "Fire": "#b3261e" }.`);
+    const chosen: { name: string; color: string }[] = [];
+    own[column] = { colors: {}, near: [] };
+    Object.entries(names).forEach(([name, asked], n) => {
+      const seen = fit(asked, shape, wash), like = chosen.find(o => distance(o.color, seen) < APART && names[o.name]!.toLowerCase() !== asked.toLowerCase());
+      // Two names can share a color on purpose.
+      const color = like && shift(seen, c => fit(c, shape, wash) === c && chosen.every(o => distance(o.color, c) >= APART)) || seen, id = `own-${c}-${n}`;
+      chosen.push({ name, color });
+      own[column]!.colors[name] = id; colors[id] = color; colors[`on-${id}`] = onTop(readHex(color));
+      if (color !== asked.toLowerCase()) fixes.push({ rule: "Category colors", detail: `${asked} for "${name}" became ${color}, ${[seen !== asked.toLowerCase() && `to reach a contrast of ${shape} to 1 against the background`, color !== seen && `to look different from "${like!.name}"`].filter(Boolean).join(", and ")}` });
+    });
+    own[column]!.near = lines.flatMap((line, i) => chosen.some(o => distance(o.color, line) < APART) ? [i] : []);
+  });
+  return { colors, fixes, own, font: `${font || `"${INTER}"`}, system-ui, sans-serif` };
 }
