@@ -120,11 +120,7 @@ export function toSvg({ width, height, background, title, words, marks }: Pictur
   const covers = grows.flatMap((g, i) => g.way === "out" ? [] : [svg("clipPath", { id: `grow-${i}` }, svg("rect", { class: g.way, x: g.x - ROOM, y: g.y - ROOM, width: g.width + 2 * ROOM, height: g.height + 2 * ROOM }))]);
   const picture = svg("svg", { width, height, viewBox: `0 0 ${width} ${height}`, role: "img" },
     svg("title", {}, title), svg("desc", {}, words), svg("defs", {}, ...[...texturesIn(marks)].map(([name, color]) => pattern(name, name, color)), ...covers), ...(grows.length ? [svg("style", {}, STYLE)] : []), svg("rect", { width, height, fill: background }),
-    ...marks.flatMap(m => {
-      const group = m.grow && held.get(m.grow), isNew = group && !group.childNodes.length;
-      if (group) { group.append(draw(m)); return isNew ? [group] : []; }
-      return [draw(m)];
-    }));
+    ...new Set(marks.map(m => { const drawn = draw(m), group = m.grow && held.get(m.grow); group?.append(drawn); return group ?? drawn; })));
   function draw(m: Mark) {
       const transform = `matrix(${m.matrix.map(v => +v.toFixed(3)).join(" ")})`;
       return "text" in m ? svg("text", { transform, ...(m.halo ? { fill: "none", stroke: m.color, "stroke-width": m.halo, "stroke-linejoin": "round" } : { fill: m.color }), "font-size": m.size, "font-weight": m.weight, "font-family": m.family, "text-anchor": m.anchor }, m.text)
@@ -158,25 +154,23 @@ function easel({ width, height, background, marks }: Picture) {
   if (Math.max(width, height) * sharp > 32_000 || width * height * sharp ** 2 > 1e8) throw new Error("The chart is too large for a picture like this.");
   canvas.width = width * sharp; canvas.height = height * sharp;
   const pen = canvas.getContext("2d", { willReadFrequently: true })!, tiles = tilesFor(marks, pen, sharp);
-  return { canvas, pen, paint(share: number) { pen.setTransform(1, 0, 0, 1, 0, 0); paintAll(pen, background, marks, tiles, sharp, share * share * (3 - 2 * share)); } };
-}
-function paintAll(pen: CanvasRenderingContext2D, background: string, marks: Mark[], tiles: Map<Texture, CanvasPattern>, sharp: number, share: number) {
-  const { canvas } = pen;
-  pen.fillStyle = background;
-  pen.fillRect(0, 0, canvas.width, canvas.height);
-  pen.lineJoin = "round";
-  for (const m of marks) {
-    pen.save();
-    if (m.grow && share < 1) {
-      const { way, x, y, width, height } = m.grow, isTall = way === "up" || way === "down", wide = (width + 2 * ROOM) * (isTall ? 1 : share), tall = (height + 2 * ROOM) * (isTall ? share : 1), middle = [x + width / 2, y + height / 2] as const;
-      pen.setTransform(sharp, 0, 0, sharp, 0, 0);
-      if (way === "out") { pen.translate(...middle); pen.scale(share, share); pen.translate(-middle[0], -middle[1]); }
-      else { const cover = new Path2D(); cover.rect(way === "back" ? x + width + ROOM - wide : x - ROOM, way === "up" ? y + height + ROOM - tall : y - ROOM, wide, tall); pen.clip(cover); }
-    } else pen.setTransform(sharp, 0, 0, sharp, 0, 0);
-    pen.transform(...m.matrix);
-    paintOne(pen, m, tiles);
-    pen.restore();
-  }
+  pen.scale(sharp, sharp); pen.lineJoin = "round";
+  return { canvas, pen, paint(time: number) {
+    const share = time * time * (3 - 2 * time);
+    pen.fillStyle = background;
+    pen.fillRect(0, 0, width, height);
+    for (const m of marks) {
+      pen.save();
+      if (m.grow && share < 1) {
+        const { way, x, y, width, height } = m.grow, isTall = way === "up" || way === "down", wide = (width + 2 * ROOM) * (isTall ? 1 : share), tall = (height + 2 * ROOM) * (isTall ? share : 1), middle = [x + width / 2, y + height / 2] as const;
+        if (way === "out") { pen.translate(...middle); pen.scale(share, share); pen.translate(-middle[0], -middle[1]); }
+        else { const cover = new Path2D(); cover.rect(way === "back" ? x + width + ROOM - wide : x - ROOM, way === "up" ? y + height + ROOM - tall : y - ROOM, wide, tall); pen.clip(cover); }
+      }
+      pen.transform(...m.matrix);
+      paintOne(pen, m, tiles);
+      pen.restore();
+    }
+  } };
 }
 function paintOne(pen: CanvasRenderingContext2D, m: Mark, tiles: Map<Texture, CanvasPattern>) {
   if ("text" in m) {

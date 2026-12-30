@@ -5,6 +5,7 @@ import { arrange, choice, html, remOf, svg, tick } from "./dom.ts";
 import type { Extras } from "./extras.ts";
 import { canTurnInto, carryOn, GROW, moveFrom, SHIFT } from "./motion.ts";
 import { textured } from "./texture.ts";
+import { spotFor } from "./tip.ts";
 import type { Chart } from "./view.ts";
 import { keyOf, lower, nameItem, readValue } from "./words.ts";
 
@@ -55,7 +56,7 @@ export function trend({ title }: { title: string }): Chart {
       find(target, place, isAll) {
         if (!plot) return;
         const { answer: { dates, items, values, projected }, x, y, wide, top, bottom } = plot, name = target.closest("button.line-name, .line-name:not(.key)");
-        if (name) { const box = name.getBoundingClientRect(), beside = !!place; return { d: projected - 1, k: [...lines.children].indexOf(name.parentElement!), beside, x: beside ? place.x : box.left + box.width / 2, top: box.top, bottom: box.bottom }; }
+        if (name) return spotFor(name, place, projected - 1);
         const box = picture.getBoundingClientRect(), scale = box.width / wide || 1;
         const near = (many: number, far: (i: number) => number) => { let best = 0; for (let i = 1; i < many; i++) if (!(far(i) >= far(best))) best = i; return best; };
         if (place && !picture.contains(target)) return;
@@ -87,10 +88,8 @@ export function trend({ title }: { title: string }): Chart {
       lines.querySelectorAll(".key").forEach(old => old.remove());
       if (!isAlone) arrange(lines, items.map((item, k) => {
         const others = isOthers(item), key = keyOf(item);
-        let label = labels.get(key);
-        if (!label) {
-          labels.set(key, label = html("li", {}, choice("line-name", pick && !others ? () => pick(key) : undefined, tick(), svg("svg", { "aria-hidden": "true" }, sample("path")), html("span", { class: "text" }))));
-        }
+        const label = labels.get(key) ?? html("li", {}, choice("line-name", pick && !others ? () => pick(key) : undefined, tick(), svg("svg", { "aria-hidden": "true" }, sample("path")), html("span", { class: "text" })));
+        labels.set(key, label);
         paint(label.querySelector("line")!, look[k]!);
         label.querySelector(".text")!.textContent = `${nameItem(item)}: ${readValue(answer, latest + k, format)}`;
         if (pick && !others) label.firstElementChild!.setAttribute("aria-pressed", String(kept.has(key)));
@@ -112,17 +111,17 @@ export function trend({ title }: { title: string }): Chart {
       slider.hidden = !final;
       slider.style.marginInlineStart = `${left}px`; slider.style.width = `${right - left}px`; slider.style.height = `${HEIGHT - BOTTOM}px`;
       plot = { answer, x, y, look, wide, top: TOP, bottom: HEIGHT - BOTTOM };
-      // A line on its own is shaded down to zero. More than one would hide each other.
       const { min, max, compare, ranges } = extras, isPlain = !min && !max && !compare && !ranges.length && projected === dates.length;
-      const shaded = width === 1 && isPlain ? trace(answer, 0, x, y).area : "";
       const marked = width === 1 && dates.length > 1 ? dates.map((_, d) => d).filter(d => !Number.isNaN(values[d]!) && (dates.length <= FEW || d === last)) : [];
       const at = (d: number) => d * width, points = (from: number, low: (d: number) => number, high: (d: number) => number) => dates.slice(from).map((_, i): Point => [x(from + i), low(from + i), high(from + i)]);
       const behind = [
+        // A line on its own is shaded down to zero. More than one would hide each other.
+        ...(width === 1 && isPlain ? [shade("area", trace(answer, 0, x, y).area)] : []),
         // Where the target says the line should be.
-        ...(min || max ? [svg("path", { class: "good", "data-decoration": true, d: band(points(0, d => min ? min(at(d)) : low, d => max ? max(at(d)) : high), y) })] : []),
-        ...(projected < dates.length ? [svg("path", { class: "future", "data-decoration": true, d: `M${x(last).toFixed(1)} ${TOP}H${right}V${HEIGHT - BOTTOM}H${x(last).toFixed(1)}Z` })] : []),
+        ...(min || max ? [shade("good", band(points(0, d => min ? min(at(d)) : low, d => max ? max(at(d)) : high), y))] : []),
+        ...(projected < dates.length ? [shade("future", `M${x(last).toFixed(1)} ${TOP}H${right}V${HEIGHT - BOTTOM}H${x(last).toFixed(1)}Z`)] : []),
         // A range starts from the last real number, because that one is known.
-        ...ranges.filter(r => isKnown(r, answer)).map(({ low, high, isInner }) => svg("path", { class: rangeClass(isInner), "data-decoration": true, d: band(points(last, d => d === last ? values[at(d)]! : low(at(d)), d => d === last ? values[at(d)]! : high(at(d))), y) })),
+        ...ranges.filter(r => isKnown(r, answer)).map(({ low, high, isInner }) => shade(rangeClass(isInner), band(points(last, d => d === last ? values[at(d)]! : low(at(d)), d => d === last ? values[at(d)]! : high(at(d))), y))),
         ...(compare ? between(points(0, d => compare.at(d), d => values[d]!), y) : []),
       ].filter(shape => shape.getAttribute("d"));
       const goals = [min, max, compare?.at].flatMap(limit => limit ? [svg("path", { class: "goal", d: across(points(0, () => 0, d => limit(at(d))), y) })] : []);
@@ -132,20 +131,19 @@ export function trend({ title }: { title: string }): Chart {
       parts = new Map();
       const named = <E extends SVGElement>(name: string, part: E) => { parts.set(name, part); return part; };
       const under = svg("g", { "data-grow": "across" },
-        ...(shaded ? [named("area", svg("path", { class: "area", "data-decoration": true, d: shaded }))] : []),
         ...behind.map((shape, i) => named(`behind ${i}`, shape)));
       const over = svg("g", { "data-grow": "across" },
         // The largest line is drawn last, so it's on top.
         ...items.map((_, k) => k).reverse().flatMap(k => {
           const { path, dots } = trace(answer, k, x, y, 0, projected), quiet = kept.size > 0 && !kept.has(nameItem(items[k]!));
           const later = projected < dates.length ? trace(answer, k, x, y, last, dates.length) : { path: "", dots: [] };
-          const drawn = [path, later.path].map((d, i) => {
-            const line = paint(svg("path", { class: "path", d }), i && isAlone ? { ...look[k]!, dash: AHEAD } : look[k]!);
+          const drawn = [path, later.path].flatMap((d, i) => {
+            if (!d) return [];
+            const line = named(`line ${i} ${keyOf(items[k]!)}`, paint(svg("path", { class: "path", d }), i && isAlone ? { ...look[k]!, dash: AHEAD } : look[k]!));
             if (quiet) line.style.strokeWidth = "1.25";
-            return d ? named(`line ${i} ${keyOf(items[k]!)}`, line) : line;
+            return [line];
           });
-          dots.push(...later.dots);
-          return [...drawn.filter(line => line.getAttribute("d")), ...dots.map(([cx, cy], i) => {
+          return [...drawn, ...[...dots, ...later.dots].map(([cx, cy], i) => {
             const dot = named(`dot ${i} ${keyOf(items[k]!)}`, svg("circle", { cx, cy, r: 3.5 }));
             dot.style.fill = look[k]!.color;
             return dot;
@@ -186,6 +184,7 @@ export function trend({ title }: { title: string }): Chart {
   };
 }
 
+const shade = (kind: string, d: string) => svg("path", { class: kind, "data-decoration": true, d });
 /** A short line to go beside a name. */
 const sample = (kind: string) => svg("line", { class: kind, x1: 1, x2: 27, y1: 6, y2: 6 });
 function paint<L extends SVGElement>(line: L, { color, dash }: Look) {
@@ -241,12 +240,12 @@ function between(points: Point[], y: Up): SVGElement[] {
     return (b - a) * (b2 - a2) < 0 ? [[x, a, b], [x + (x2 - x) * part, a + (a2 - a) * part, a + (a2 - a) * part]] : [[x, a, b]];
   });
   const above = band(all.map(([x, a, b]) => [x, a, Math.max(a, b)]), y), below = band(all.map(([x, a, b]) => [x, Math.min(a, b), a]), y);
-  return [svg("path", { class: "over", "data-decoration": true, d: above }), ...striped(below)];
+  return [shade("over", above), ...striped(below)];
 }
 function striped(d: string) {
   const stripes = textured("series-2", d);
   stripes.classList.add("on");
-  return [svg("path", { class: "under", "data-decoration": true, d }), stripes];
+  return [shade("under", d), stripes];
 }
 
 const isKnown = ({ low, high }: Extras["ranges"][number], { values }: Answer) => values.some((_, at) => !Number.isNaN(low(at) + high(at)));
@@ -258,7 +257,7 @@ function explain(answer: Answer, { min, max, compare, ranges }: Extras, format: 
   if (!min && !max && !compare && projected === dates.length) return [];
   const latest = (projected - 1) * (values.length / dates.length), box = "M0 0H28V12H0Z";
   const entry = (text: string, ...shapes: SVGElement[]) => html("li", { class: "line-name key" }, svg("svg", { "aria-hidden": "true" }, ...shapes), html("span", {}, text));
-  const fill = (kind: string) => svg("path", { class: kind, "data-decoration": true, d: box });
+  const fill = (kind: string) => shade(kind, box);
   const line = (dash: string) => paint(sample("path"), { color: "var(--series-1)", dash });
   const target = [
     ...(min ? [entry(`Minimum: ${format.short(min(latest))}`, sample("goal"))] : []),

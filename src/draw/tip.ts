@@ -4,10 +4,16 @@ import { html, newId } from "./dom.ts";
 
 /** What it points at. Without `k`, it's every name on that date. The rest are places on the screen. It opens under `bottom`, or over `top` when there's no room. With `beside`, it opens next to `x` when there's room, so it isn't in the way of a pointer moving up or down. */
 export type Spot = { d: number; k?: number; x: number; top: number; bottom: number; beside?: boolean };
+type Place = { x: number; y: number };
+/** The spot for a name, from the part of the chart that stands for it. With a pointer, it's beside that. */
+export function spotFor(part: Element, place?: Place, d = 0): Spot {
+  const { left, width, top, bottom } = part.getBoundingClientRect(), item = part.parentElement!;
+  return { d, k: [...item.parentElement!.children].indexOf(item), beside: !!place, x: place?.x ?? left + width / 2, top, bottom };
+}
 /** What a chart needs so people can point at it. */
 export type Pointed = {
   /** What's here, if anything. Without a place, the target has focus. */
-  find(target: Element, place: { x: number; y: number } | undefined, isAll: boolean): Spot | undefined;
+  find(target: Element, place: Place | undefined, isAll: boolean): Spot | undefined;
   /** Marks the spot on the chart, or takes the mark away. */
   mark?(spot?: Spot): void;
   /** Moves along the dates. It's the keyboard's way to every number. */
@@ -18,19 +24,21 @@ export type Pointed = {
 /** `lines` are the numbers, and `more` is what goes with them, such as a target. */
 export type Words = { title: string; about?: string; lines: { name: string; value: string; note?: string; k: number }[]; more: [name: string, value: string][] };
 
+const keyOf = ({ d, k }: Spot) => `${d} ${k}`;
 /** Time to move the pointer from the chart onto the box, in milliseconds. */
 const LINGER = 250, GAP = 4, BESIDE = 14;
 
 export class Tip {
   readonly element = html("div", { class: "tip", role: "tooltip", hidden: true });
   private more = html("dl", { id: newId() });
+  private noteId = newId();
   private chart: Element;
   private at: Pointed;
   private read: (spot: Spot) => Words;
   private isAll: boolean;
   private closing = 0;
   /** What it was opened from, to find the same thing again when the numbers change. */
-  private from?: { target: Element; place?: { x: number; y: number } };
+  private from?: { target: Element; place?: Place };
   /** What Escape closed. It stays closed until people move to something else. */
   private closed = "";
   private showing = "";
@@ -54,28 +62,29 @@ export class Tip {
     at.slider?.addEventListener("input", () => { this.tell(); this.open(at.slider!); });
   }
 
-  private open(target: Element, place?: { x: number; y: number }) {
+  private open(target: Element, place?: Place) {
     const spot = this.at.find(target, place, this.isAll || target === this.at.slider);
     if (!spot) { this.closeSoon(); return; }
     clearTimeout(this.closing);
-    const key = `${spot.d} ${spot.k}`;
+    const key = keyOf(spot);
     // It holds still while people stay on the same thing, or the pointer could never reach it.
     if (key === this.closed || key === this.showing && !this.element.hidden && !!place === !!this.from?.place) return;
-    this.closed = ""; this.showing = key; this.from = { target, place };
+    this.closed = ""; this.from = { target, place };
     this.show(spot, place ? undefined : target);
   }
 
   private show(spot: Spot, focused?: Element) {
     const { title, about, lines, more } = this.read(spot), { element } = this;
+    this.showing = keyOf(spot);
     this.more.replaceChildren(...more.map(([name, value]) => html("div", {}, html("dt", {}, name), html("dd", {}, value))));
     element.replaceChildren(html("p", { class: "tip-title" }, title), ...(about ? [html("p", { class: "soft" }, about)] : []),
-      html("ul", {}, ...lines.map(({ name, value, note, k }) => html("li", {}, html("span", { class: "tip-line" }, spot.k === undefined && this.at.sample?.(k), html("span", { class: "tip-name" }, name), html("strong", {}, value)), note && html("span", { class: "soft" }, note)))),
+      html("ul", {}, ...lines.map(({ name, value, note, k }) => html("li", {}, html("span", { class: "tip-line" }, spot.k === undefined && this.at.sample?.(k), html("span", { class: "tip-name" }, name), html("strong", {}, value)), note && html("span", { class: "soft", ...(lines.length === 1 && { id: this.noteId }) }, note)))),
       ...(more.length ? [this.more] : []));
     if (element.hidden) { document.addEventListener("keydown", this.escape, true); document.addEventListener("pointerdown", this.outside, true); }
     element.hidden = false;
     this.at.mark?.(spot);
     // A button already says its name and number, so only what's new is read after it.
-    this.describe(more.length && focused !== this.at.slider ? focused : undefined);
+    this.describe(focused === this.at.slider ? undefined : focused, [...(lines.length === 1 && lines[0]!.note ? [this.noteId] : []), ...(more.length ? [this.more.id] : [])]);
 
     // It never leaves the dashboard, and stays on the screen when it can.
     const card = element.offsetParent!, box = card.getBoundingClientRect(), scale = box.width / (card as HTMLElement).offsetWidth || 1, board = card.closest(".board")!.getBoundingClientRect();
@@ -87,10 +96,10 @@ export class Tip {
     const top = isBeside ? Math.max(0, Math.min((spot.top + spot.bottom - height) / 2, innerHeight - height)) : below + height > innerHeight && above >= 0 ? above : below;
     element.style.left = `${(left - box.left) / scale - card.clientLeft}px`; element.style.top = `${(top - box.top) / scale - card.clientTop}px`;
   }
-  private describe(target?: Element) {
+  private describe(target?: Element, by: string[] = []) {
     this.described?.removeAttribute("aria-describedby");
     this.described = target;
-    target?.setAttribute("aria-describedby", this.more.id);
+    if (by.length) target?.setAttribute("aria-describedby", by.join(" "));
   }
 
   close() {
@@ -106,9 +115,8 @@ export class Tip {
   private escape = (event: KeyboardEvent) => {
     if (event.key !== "Escape") return;
     event.stopPropagation(); event.preventDefault();
-    const { target, place } = this.from!, spot = this.at.find(target, place, this.isAll || target === this.at.slider);
     this.close();
-    if (spot) this.closed = `${spot.d} ${spot.k}`;
+    this.closed = this.showing;
   };
   private outside = (event: Event) => { const path = event.composedPath(); if (!path.includes(this.chart) && !path.includes(this.element)) this.close(); };
 

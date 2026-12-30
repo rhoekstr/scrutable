@@ -143,6 +143,12 @@ test("the keyboard gets the same words, and a button points to what it doesn't s
   await page.keyboard.press("Escape");
   assert.equal(await tip(page).count(), 0);
   assert.equal(await page.locator("#charts .bar:focus").count(), 1);
+  // A description isn't on the button either.
+  await show(page, [{ ...BARS, target: { min: 900 }, description: "about" }]);
+  await page.locator("#charts select").last().focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");
+  const ids = (await page.locator("#charts .bar:focus").getAttribute("aria-describedby"))!.split(" ");
+  assert.deepEqual(await Promise.all(ids.map(id => page.locator(`#charts #${id}`).textContent())), ["North is an area", "Minimum900TargetMet"]);
   await page.close();
 });
 
@@ -214,5 +220,17 @@ test("upright bars line up, are as tall as their numbers, and lie down when ther
   await page.setViewportSize({ width: 1200, height: 900 });
   await page.locator("#charts .upright").waitFor();
   assert.deepEqual(await failed(page), []);
+  await page.close();
+});
+
+test("after a new width, bars grow and shrink but don't slide in from their old places", async () => {
+  const { page } = await browser.open("/try", { reducedMotion: "no-preference", viewport: { width: 1200, height: 800 } });
+  await show(page, [{ ...BARS, upright: true }]);
+  await page.setViewportSize({ width: 700, height: 800 });
+  await page.waitForTimeout(1200);
+  await page.evaluate(() => window.board.dates("2026-01", "2026-06"));
+  const moved = () => page.locator("#charts").evaluate(charts => charts.shadowRoot!.getAnimations().map(a => (a.effect as KeyframeEffect).target!.className));
+  await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.getAnimations().length > 0);
+  assert.deepEqual([...new Set(await moved())], ["fill"]);
   await page.close();
 });

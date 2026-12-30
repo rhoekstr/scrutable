@@ -3,6 +3,7 @@ import { isOthers, STATUS, type Answer } from "../data/answer.ts";
 import { arrange, choice, html, measure, newId, remOf, svg, tick } from "./dom.ts";
 import { GROW, moveFrom, SHIFT } from "./motion.ts";
 import { textured, type Texture } from "./texture.ts";
+import { spotFor } from "./tip.ts";
 import type { Chart } from "./view.ts";
 import { nameItem, readValue, upper } from "./words.ts";
 
@@ -182,9 +183,7 @@ export function overlap({ groups }: { groups: string[] }): Chart {
     pointed: {
       find(target, place) {
         const button = target.closest(".line-name") ?? list.querySelector(`#${CSS.escape(target.closest<SVGElement>("[data-twin]")?.dataset.twin ?? "none")}`);
-        if (!button) return;
-        const box = button.getBoundingClientRect(), k = [...list.children].indexOf(button.parentElement!);
-        return place ? { d: 0, k, beside: true, x: place.x, top: place.y, bottom: place.y } : { d: 0, k, x: box.left + box.width / 2, top: box.top, bottom: box.bottom };
+        return button ? { ...spotFor(button, place), ...(place && { top: place.y, bottom: place.y }) } : undefined;
       },
     },
     draw({ answer, format, kept, pick }, moves) {

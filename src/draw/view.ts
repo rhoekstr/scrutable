@@ -22,16 +22,20 @@ import { isHidden, keyOf, lower, nameItem, readPeriod, readRange, readSource, re
 
 /** `value` is a number column or a rate, and `by` is the category or groups column to split it by. */
 export type ViewSpec = { title: string; value: string } & (
-  | { kind: "trend"; by?: string }
-  | { kind: "bars"; by: string; /** Bars that stand up. They lie down when there isn't room for their names. */ upright?: boolean }
+  | { kind: "trend"; by?: string } & ExtraSpec & WordSpec
+  | { kind: "bars"; by: string; /** Bars that stand up. They lie down when there isn't room for their names. */ upright?: boolean } & Omit<ExtraSpec, "projection"> & WordSpec
   /** `by` is a groups column with two or three groups. */
-  | { kind: "overlap"; by: string }
-  | { kind: "number"; by?: undefined }) & ExtraSpec & {
+  | { kind: "overlap"; by: string } & WordSpec
+  | { kind: "number"; by?: undefined } & Omit<ExtraSpec, "projection">);
+type WordSpec = {
   /** What opens when someone points at the chart. `one` is about one thing, and `all` has every line's number on that date. Without this, it's `one`. */
   tooltip?: "one" | "all" | "none";
   /** A text or category column with words to show beside each number. */
   description?: string;
 };
+
+/** A view with every setting any kind can have, to check or read one without knowing its kind. */
+export type AnyView = { kind: ViewSpec["kind"]; title: string; value: string; by?: string; upright?: boolean } & ExtraSpec & WordSpec;
 
 export type Shown = {
   answer: Answer;
@@ -67,7 +71,7 @@ const KINDS = {
 };
 
 /** Checks a view, and says what it needs to know. */
-export function questionFor(view: { kind: ViewSpec["kind"]; title: string; value: string; by?: string; upright?: boolean } & Pick<ViewSpec, "tooltip" | "description"> & ExtraSpec, { spec, coded }: Table): Question {
+export function questionFor(view: AnyView, { spec, coded }: Table): Question {
   if (!Object.hasOwn(KINDS, view?.kind)) fail(`"${view?.kind}" isn't a kind of chart. Use trend, bars, number or overlap.`);
   if (typeof view.title !== "string" || !view.title.trim()) fail(`Every chart needs a title. Add one to the ${view.kind} of "${view.value}".`);
   if (view.kind === "number" && view.by) fail(`"${view.title}" is one number, so it can't be split by "${view.by}". Use bars instead.`);
@@ -92,7 +96,7 @@ export function questionFor(view: { kind: ViewSpec["kind"]; title: string; value
   return { value: view.value, by: view.by, eachDate, most: view.by ? most : undefined, ...askFor(view) };
 }
 
-function checkWords({ kind, title, upright, tooltip, description }: Parameters<typeof questionFor>[0]) {
+function checkWords({ kind, title, upright, tooltip, description }: AnyView) {
   if (upright !== undefined && typeof upright !== "boolean") fail(`"${title}" has upright: "${upright}". Use true or false.`);
   if (upright && kind !== "bars") fail(`"${title}" can't be upright. Only bars can.`);
   if (tooltip !== undefined && !["one", "all", "none"].includes(tooltip)) fail(`"${title}" has the tooltip "${tooltip}". Use one, all or none.`);
@@ -127,7 +131,7 @@ export type Around = {
 
 export class View {
   readonly element: HTMLElement;
-  readonly spec: ViewSpec;
+  readonly spec: AnyView;
   private chart: Chart;
   private about = html("p", { class: "soft" });
   private summary = html("p", { "data-summary": true });
@@ -139,20 +143,18 @@ export class View {
   private more: HTMLButtonElement;
   private shown!: Shown;
   private source: TableSpec;
-  private lastReal: string;
+  private around: Around;
   private meaning: { label: string; format: Format; isRate: boolean };
-  private pick?: (name: string) => void;
   private tools: Tools;
   private tip?: Tip;
-  private notesFor?: Notes;
   private allowed?: Offers;
   private title: HTMLElement;
   /** The filters that are on, in words. */
   private filters: string[] = [];
 
-  constructor(spec: ViewSpec, table: TableSpec, { level, lastReal, groups, notes, pick, check, say, changed }: Around) {
-    this.spec = spec; this.notesFor = notes; this.lastReal = lastReal; this.source = table; this.pick = pick;
-    const { label, format: code } = specOf(table, spec.value) as NumberSpec;
+  constructor(spec: AnyView, table: TableSpec, around: Around) {
+    this.spec = spec; this.source = table; this.around = around;
+    const { level, groups, check, say, changed } = around, { label, format: code } = specOf(table, spec.value) as NumberSpec;
     this.meaning = { label, format: format(code), isRate: Object.hasOwn(table.rates ?? {}, spec.value) };
     this.chart = KINDS[spec.kind].make({ groups, title: spec.title, upright: spec.kind === "bars" && spec.upright });
     const { element: drawn, pointed } = this.chart;
@@ -198,7 +200,7 @@ export class View {
     // A target of 100,000 people is wrong for one department. A rate's target is right for everyone.
     const isPaused = column?.type === "number" && (narrowed.names || narrowed.dates && !eachDate && column.overTime === "sum");
     const extras = readExtras(spec, answer, name => this.labelOf(name), isPaused);
-    this.shown = { answer, label, format, isRate, kept, pick: this.pick, extras };
+    this.shown = { answer, label, format, isRate, kept, pick: this.around.pick, extras };
     this.filters = filters;
     this.about.textContent = `${label}${format.unit && `, in ${format.unit}`}. ${this.period}${this.explain()}`;
     this.chart.draw(this.shown, this.tableBox.hidden ? moves : undefined);
@@ -222,7 +224,7 @@ export class View {
   }
   private noteAt(at: number) {
     const { answer } = this.shown, { items, dates, status } = answer, width = items.length;
-    return status[at] === STATUS.hidden ? "" : this.notesFor?.at(keyOf(items[at % width]!), dates[Math.floor(at / width)]!) ?? "";
+    return status[at] === STATUS.hidden ? "" : this.around.notes?.at(keyOf(items[at % width]!), dates[Math.floor(at / width)]!) ?? "";
   }
   private readCell(at: number) { const { answer, format } = this.shown; return readValue(answer, at, format) + (answer.status[at] === STATUS.partial ? " (some missing)" : ""); }
   /** What goes beside each number. With many lines, there's no room for whether each one meets the target. */
@@ -237,12 +239,11 @@ export class View {
 
   /** What the marks on the bars are, and where projections end. */
   private explain() {
-    const { answer, extras: { min, max, compare } } = this.shown, isBars = this.spec.kind === "bars";
+    const { answer: { projected, dates }, extras: { min, max, compare, before } } = this.shown, { kind } = this.spec, isBars = kind === "bars";
     if (isBars && (min || max)) return `. The ${min && max ? "marks on each bar are its minimum and maximum" : `mark on each bar is its ${min ? "minimum" : "maximum"}`}.`;
-    const { before } = this.shown.extras, against = before && this.spec.kind !== "number" ? `. Compared with ${readRange(before.from, before.to)}` : "";
+    const against = before && kind !== "number" ? `. Compared with ${readRange(before.from, before.to)}` : "";
     if (isBars && compare) return `${against}. The mark on each bar is ${before ? lower(compare.label) : compare.label}.`;
-    if (against) return against;
-    return answer.projected < answer.dates.length ? `. Projected to ${readDate(answer.dates.at(-1)!)}` : "";
+    return against || (projected < dates.length ? `. Projected to ${readDate(dates.at(-1)!)}` : "");
   }
   private sayExtras() {
     const { answer, extras, format, isRate } = this.shown, { items, values, projected, dates, also } = answer, last = projected - 1, { kind } = this.spec, isTrend = kind === "trend";
@@ -289,7 +290,7 @@ export class View {
       ["Source", readSource(source)],
       ["How it's made", made + when],
       ["Dates", `${this.period}.`],
-      ...(spec.projection ? [["Projections", `Dates after ${readDate(this.lastReal)} are projected. They come with the data, from "${this.labelOf(spec.projection.value)}". Scrutable doesn't work them out.`] as [string, string]] : []),
+      ...(spec.projection ? [["Projections", `Dates after ${readDate(this.around.lastReal)} are projected. They come with the data, from "${this.labelOf(spec.projection.value)}". Scrutable doesn't work them out.`] as [string, string]] : []),
       ...(this.shown.extras.before ? [["Compared with", `The same dates ${answer.earlier!.years === 1 ? "a year" : `${answer.earlier!.years} years`} earlier: ${readRange(answer.earlier!.from, answer.earlier!.to)}.`] as [string, string]] : []),
       ["Filters in use", (this.filters.join("; ") || "None") + (kept.size ? `. This chart ignores its own ${by} filter, so you can compare your choices with the rest.` : ".")],
       ...(others ? [["Not shown", `${kept.size ? `Your choices and the next largest are shown, ${shown} in all` : `The ${shown} largest are shown`}. The other ${others.others} are added up as "All others".`] as [string, string]] : []),
@@ -330,8 +331,9 @@ export class View {
     const more = this.columns(eachDate && width > 1);
     if (isFile && projected < dates.length) more.push({ label: "Projected", cell: at => at >= projected * width ? "Yes" : "No" });
     // Each line that has words gets a column for them.
-    if (this.notesFor) items.forEach((item, k) => {
-      if (eachDate ? dates.some((_, d) => this.noteAt(d * width + k)) : !k) more.push({ label: eachDate && width > 1 ? `${nameItem(item)}: ${this.notesFor!.label}` : this.notesFor!.label, cell: at => this.noteAt(at + (eachDate ? k : 0)) });
+    const { notes } = this.around;
+    if (notes) items.forEach((item, k) => {
+      if (eachDate ? dates.some((_, d) => this.noteAt(d * width + k)) : !k) more.push({ label: eachDate && width > 1 ? `${nameItem(item)}: ${notes.label}` : notes.label, cell: at => this.noteAt(at + (eachDate ? k : 0)) });
     });
     if (eachDate) return [["Date", ...items.map(i => nameItem(i) || label), ...more.map(c => c.label)],
       ...dates.slice(0, most).map((date, d) => [day(date) + (d >= projected && !isFile ? " (projected)" : ""), ...items.map((_, k) => cell(d * width + k)), ...more.map(c => extra(c, d * width))])];

@@ -1,6 +1,7 @@
 import { isOthers, STATUS } from "../data/answer.ts";
 import { arrange, choice, html, measure, remOf, tick } from "./dom.ts";
 import { GROW, moveFrom, SHIFT } from "./motion.ts";
+import { spotFor } from "./tip.ts";
 import type { Chart } from "./view.ts";
 import { keyOf, nameItem, readValue } from "./words.ts";
 
@@ -27,10 +28,7 @@ export function bars({ upright: wantsUpright }: { upright?: boolean } = {}): Cha
     pointed: {
       find(target, place) {
         const bar = target.closest(".bar");
-        if (!bar) return;
-        const k = [...element.children].indexOf(bar.parentElement!), box = bar.getBoundingClientRect();
-        const beside = !!place && !wasUpright;
-        return { d: 0, k, beside, x: beside ? place.x : box.left + box.width / 2, top: box.top, bottom: box.bottom };
+        return bar ? spotFor(bar, wasUpright ? undefined : place) : undefined;
       },
     },
     draw({ answer, format, kept, pick, extras }, moves) {
@@ -47,24 +45,23 @@ export function bars({ upright: wantsUpright }: { upright?: boolean } = {}): Cha
       for (const key of rows.keys()) if (!items.some(item => keyOf(item) === key)) rows.delete(key);
       arrange(element, items.map((item, k) => {
         const others = isOthers(item), key = keyOf(item), value = values[k]! || 0; // A missing number has no bar, like zero.
-        let row = rows.get(key);
-        if (!row) rows.set(key, row = build(others, others || !pick ? undefined : () => pick(key)));
+        const row = rows.get(key) ?? build(others, others || !pick ? undefined : () => pick(key)), { bar, item: whole, end } = row;
+        rows.set(key, row);
         row.name.textContent = nameItem(item);
         row.amount.textContent = amounts[k]!;
         // Bars start at zero, so ones below zero run the other way.
-        row.bar.hidden = !value;
-        row.bar.dataset.grow = value < 0 ? upright ? "down" : "back" : upright ? "up" : "across"; // For moving pictures.
+        bar.hidden = !value;
+        bar.dataset.grow = value < 0 ? upright ? "down" : "back" : upright ? "up" : "across"; // For moving pictures.
         const [length, start] = sides, goal = { [length]: `max(2px, ${part(Math.abs(value) / size)})`, [start]: part((Math.min(value, 0) - low) / size) }, none = { [length]: "0px", [start]: part(-low / size) };
         // Where it is now, if it's still on its way.
-        const { bar, item: whole, end } = row, from = moves && end ? Object.fromEntries(sides.map(side => [side, moves.midway(bar, side) || end[side]!])) : none;
-        for (const side of sides) bar.style[side] = goal[side]!;
-        const isFirst = !end, isSame = sides.every(side => end?.[side] === goal[side]), mine = row;
+        const from = moves && end ? Object.fromEntries(sides.map(side => [side, moves.midway(bar, side) || end[side]!])) : none;
+        Object.assign(bar.style, goal);
         row.end = value ? goal : none;
-        if (value && !isSame) moves?.add(() => () => moveFrom(bar, from, isFirst ? GROW : SHIFT));
+        if (value && sides.some(side => end?.[side] !== goal[side])) moves?.add(() => () => moveFrom(bar, from, end ? SHIFT : GROW));
         if (!moves) row.place = undefined; // It may be somewhere else by the next time it moves.
         moves?.add(() => {
-          const now = { x: whole.offsetLeft - element.offsetLeft, y: whole.offsetTop - element.offsetTop }, was = mine.place;
-          mine.place = now;
+          const now = { x: whole.offsetLeft - element.offsetLeft, y: whole.offsetTop - element.offsetTop }, was = row.place;
+          row.place = now;
           if (was && (was.x !== now.x || was.y !== now.y)) return () => moveFrom(whole, { transform: `translate(${was.x - now.x}px, ${was.y - now.y}px)` }, SHIFT);
         });
         // "All others" adds up many names, so one name's target isn't right for it.

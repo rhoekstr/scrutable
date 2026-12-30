@@ -13,7 +13,7 @@ import { patterns } from "./texture.ts";
 import { STYLE } from "../look/style.ts";
 import { button, html, remOf } from "./dom.ts";
 import { Moves, settle } from "./motion.ts";
-import { questionFor, View, type ViewSpec } from "./view.ts";
+import { questionFor, View, type AnyView, type ViewSpec } from "./view.ts";
 import { readRange, readSource } from "./words.ts";
 
 export type DashboardSpec = {
@@ -74,7 +74,7 @@ export async function dashboard(element: HTMLElement, spec: DashboardSpec): Prom
     const { length } = spec.table.coded[spec.table.spec.date]!.names; // Projected dates count too, because a chart draws every one.
     if (length > MOST_CHOICES) fail(`The table has ${length} dates, and a dashboard can have up to ${MOST_CHOICES}. Group them by month or year first.`);
     for (const column of menus) if (spec.table.coded[column]!.names.length > MOST_CHOICES) fail(`"${column}" has too many names for a menu, which can list up to ${MOST_CHOICES}.`);
-    const notes = spec.views.map((v, i) => v.description === undefined ? undefined : readNotes(whole, v.description, v.by, !!questions[i]!.eachDate));
+    const notes = spec.views.map((v: AnyView, i) => v.description === undefined ? undefined : readNotes(whole, v.description, v.by, !!questions[i]!.eachDate));
     boards.get(element)?.remove();
     const { api } = new Board(element, spec, counter, menus, notes);
     boards.set(element, api); drawn.set(element, call);
@@ -152,15 +152,14 @@ class Board {
     this.showFilters();
     this.checker.repair();
     // The device and the page can both change their minds while the charts are showing.
-    const asked = Object.values(this.device), page = new MutationObserver(recolor), offers = new MutationObserver(() => this.offer());
+    const asked = Object.values(this.device), page = new MutationObserver(recolor);
     asked.forEach(a => a.addEventListener("change", recolor));
-    page.observe(document.documentElement, { attributeFilter: ["data-contrast", "data-motion", "data-textures"] });
-    offers.observe(document.documentElement, { attributeFilter: ["data-downloads", "data-check"] });
-    const inside = () => { const { width, paddingLeft, paddingRight } = getComputedStyle(this.board); return parseFloat(width) - parseFloat(paddingLeft) - parseFloat(paddingRight); };
-    let width = inside(), rem = remOf();
-    const resize = new ResizeObserver(([board]) => {
-      if (Math.abs(board!.contentRect.width - width) < 0.5 && remOf() === rem) return; // Opening a panel only changes the height.
-      width = board!.contentRect.width; rem = remOf();
+    page.observe(document.documentElement, { attributeFilter: ["data-contrast", "data-motion", "data-textures", "data-downloads", "data-check"] });
+    const wide = () => parseFloat(getComputedStyle(this.board).width);
+    let width = wide(), rem = remOf();
+    const resize = new ResizeObserver(() => {
+      if (Math.abs(wide() - width) < 0.5 && remOf() === rem) return; // Opening a panel only changes the height.
+      width = wide(); rem = remOf();
       this.views.forEach(v => v.resize());
       this.repairSoon();
     });
@@ -176,7 +175,7 @@ class Board {
       get background() { return counter.background; },
       remove: () => {
         this.removed = true;
-        clearTimeout(this.repairing); resize.disconnect(); page.disconnect(); offers.disconnect(); asked.forEach(a => a.removeEventListener("change", recolor)); counter.stop(); this.board.remove();
+        clearTimeout(this.repairing); resize.disconnect(); page.disconnect(); asked.forEach(a => a.removeEventListener("change", recolor)); counter.stop(); this.board.remove();
         if (boards.get(element) === this.api) boards.delete(element);
       },
     };

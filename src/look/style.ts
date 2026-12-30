@@ -29,7 +29,8 @@ button { cursor: pointer; text-align: start; } button:hover { background: var(--
 .icon { display: grid; place-items: center; width: 2.25rem; padding: 0; color: var(--soft); background: none; border-color: transparent; } .icon svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; }
 .icon line { stroke-width: 3; } .icon:is([aria-expanded=true], [aria-pressed=true]) { color: var(--accent); background: var(--wash); }
 .small { font-size: .875rem; min-height: max(24px, 1.75rem); padding: .0625rem .5rem; }
-.menu { position: absolute; z-index: 1; inset: calc(100% + .25rem) 0 auto auto; width: max-content; max-width: min(16rem, 75cqi); padding: .25rem; background: var(--background); border: 1px solid var(--edge); border-radius: .5rem; box-shadow: 0 .25rem 1rem rgb(0 0 0 / .2); }
+.menu, .tip { position: absolute; z-index: 1; width: max-content; background: var(--background); border: 1px solid var(--edge); border-radius: .5rem; box-shadow: 0 .25rem 1rem rgb(0 0 0 / .2); }
+.menu { inset: calc(100% + .25rem) 0 auto auto; max-width: min(16rem, 75cqi); padding: .25rem; }
 .menu button { width: 100%; border-color: transparent; }
 .panel { margin-top: .5rem; padding: .75rem 1rem; background: var(--ground); border-radius: .5rem; font-size: .9375rem; overflow-wrap: anywhere; }
 .panel dl { margin: 0 0 .5rem; display: grid; gap: .5rem; } .panel dt { font-weight: 600; } .panel dd { margin: 0; }
@@ -49,30 +50,29 @@ button { cursor: pointer; text-align: start; } button:hover { background: var(--
 [aria-pressed=true] { border-color: var(--accent); background: var(--wash); font-weight: 600; }
 .tick { display: none; } [aria-pressed=true] .tick { display: inline; }
 .trend, .overlap { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: start; }
-.trend > svg { display: block; width: 100%; height: 15rem; overflow: visible; }
 .trend { position: relative; touch-action: pan-y; } .slide { grid-area: 1 / 1; margin: 0; appearance: none; background: none; pointer-events: none; border-radius: .25rem; } .slide::-webkit-slider-thumb { appearance: none; width: 1px; height: 1px; opacity: 0; } .slide::-moz-range-thumb { opacity: 0; } .slide::-moz-range-track { background: none; }
-.trend > svg { grid-area: 1 / 1; } .guide { stroke: var(--edge); stroke-width: 1; } .spot { stroke: var(--background); stroke-width: 1.5; }
-.tip { position: absolute; z-index: 2; width: max-content; max-width: min(20rem, 90cqi); padding: .5rem .75rem; background: var(--background); border: 1px solid var(--edge); border-radius: .5rem; box-shadow: 0 .25rem 1rem rgb(0 0 0 / .2); font-size: .875rem; overflow-wrap: anywhere; }
+.trend > svg { grid-area: 1 / 1; display: block; width: 100%; height: 15rem; overflow: visible; } .guide { stroke: var(--edge); stroke-width: 1; } .spot { stroke: var(--background); stroke-width: 1.5; }
+.tip { z-index: 2; max-width: min(20rem, 90cqi); padding: .5rem .75rem; font-size: .875rem; overflow-wrap: anywhere; }
 .tip-title { font-weight: 600; } .tip-line { display: flex; gap: .5rem; align-items: center; } .tip-line svg { width: 1.75rem; height: .75rem; flex: none; } .tip-name { flex: 1; } .tip strong { font-weight: 600; font-variant-numeric: tabular-nums; } .tip li .soft { display: block; }
 .tip dl { margin: .25rem 0 0; padding-top: .25rem; border-top: 1px solid var(--line); } .tip dl div { display: flex; gap: 1rem; justify-content: space-between; } .tip dd { margin: 0; font-variant-numeric: tabular-nums; }
 .trend svg text { fill: var(--soft); font: .8125rem var(--font); }
 .overlap > svg { display: block; width: 100%; overflow: visible; } .overlap > svg text { font-family: var(--font); pointer-events: none; }
-.piece { stroke: var(--background); stroke-width: 2; stroke-linejoin: round; } .piece[data-twin] { cursor: pointer; } .piece.chosen { stroke: var(--ink); stroke-width: 4; }
+.piece, .texture { stroke: var(--background); stroke-width: 2; stroke-linejoin: round; } .piece[data-twin] { cursor: pointer; } .chosen { stroke: var(--ink); stroke-width: 4; }
 .patterns { position: absolute; } .patterns path { stroke: var(--background); }
-.texture { display: none; pointer-events: none; stroke: var(--background); stroke-width: 2; stroke-linejoin: round; } .texture.chosen { stroke: var(--ink); stroke-width: 4; }
+.texture { display: none; pointer-events: none; }
 [data-textures] .texture { display: inline; } [data-textures] .overlap text { paint-order: stroke; stroke: var(--halo, none); stroke-width: .35em; stroke-linejoin: round; }
 .board[data-textures] .fill { background-image: repeating-linear-gradient(-45deg, transparent 0 ${(TILE / Math.SQRT2 - THICK).toFixed(2)}px, var(--background) 0 ${(TILE / Math.SQRT2).toFixed(2)}px); }
 .board[data-textures] .fill.others { background-image: repeating-linear-gradient(90deg, transparent 0 ${TILE - THICK}px, var(--background) 0 ${TILE}px); }
 .overlap .lines { max-width: 11.5rem; } .overlap .line-name svg { width: 1.5rem; height: 1.5rem; }
 .grid { stroke: var(--line); stroke-width: 1; } .area, .good, .range { fill: var(--wash); } .future { fill: var(--ground); } .range { stroke: var(--series-1); stroke-width: 1; } .range.inner, .over { fill: var(--tint); } .under { fill: var(--edge); } .texture.on { display: inline; stroke: none; }
 .goal { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 10 4; } .trend svg .note { fill: var(--ink); paint-order: stroke; stroke: var(--background); stroke-width: 4; stroke-linejoin: round; }
- .mark { fill: var(--series-1); stroke: var(--background); stroke-width: 1.5; } .path { fill: none; stroke-width: 2.25; stroke-linejoin: round; }
+.mark { fill: var(--series-1); stroke: var(--background); stroke-width: 1.5; } .path { fill: none; stroke-width: 2.25; stroke-linejoin: round; }
 .lines { display: grid; gap: .25rem; max-width: 13rem; } .line-name { display: flex; gap: .5rem; align-items: center; width: 100%; font-size: .875rem; min-height: max(24px, 1.875rem); padding: .125rem .5rem; }
 button.line-name:not(:hover, [aria-pressed=true]) { background: var(--ground); } button.line-name:not([aria-pressed=true]) { border-color: transparent; }
 .line-name svg { width: 1.75rem; height: .75rem; flex: none; }
 .panel summary { cursor: pointer; font-size: .875rem; min-height: max(24px, 1.75rem); padding: .25rem 0; width: fit-content; }
 .scroll { position: relative; overflow-x: auto; } .more { align-self: start; }
-table { width: 100%; border-collapse: collapse; font-size: .875rem; font-variant-numeric: tabular-nums; } 
+table { width: 100%; border-collapse: collapse; font-size: .875rem; font-variant-numeric: tabular-nums; }
 /* It repeats the name and dates above it, so only screen readers get it. */
 caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 th, td { padding: .25rem .75rem .25rem 0; border-bottom: 1px solid var(--line); text-align: end; } tr > :first-child { text-align: start; } th { font-weight: 500; } thead th { color: var(--soft); } .dated th { white-space: nowrap; }

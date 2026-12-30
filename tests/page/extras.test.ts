@@ -351,3 +351,14 @@ test("an earlier period is refused where it wouldn't be clear", async () => {
   ] as const) assert.match(await years(page, [view]), why);
   await page.close();
 });
+
+test("a hidden number is never called missing, in the summary, the key or what's announced", async () => {
+  const { page } = await browser.open("/try");
+  await years(page, [{ ...one, value: "n" }, { kind: "trend", title: "Over time", value: "n" }], undefined, { below: 5, count: "n" });
+  await page.evaluate(() => window.board.filter("area", ["East"]));
+  await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelector("[role=status]")!.textContent!.includes("Hidden"));
+  const text = await page.locator("#charts").evaluate(charts => charts.shadowRoot!.querySelector(".board")!.textContent!);
+  assert.match(text, /fewer than 5/);
+  assert.doesNotMatch(text, /[Nn]o data/);
+  await page.close();
+});

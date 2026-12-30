@@ -1,16 +1,16 @@
 // Makes a GIF that plays once and stops on the finished chart. A GIF holds up to 256 colors, which is plenty for a chart.
 
 /** Every frame is this many hundredths of a second. */
-export type Frames = { width: number; height: number; delay: number; /** What it shows, for programs that read a file's notes. */ words: string; frames: AsyncIterable<Uint8ClampedArray> | Iterable<Uint8ClampedArray>; /** The finished picture, which has every color. */ last: Uint8ClampedArray };
+export type Frames = { width: number; height: number; delay: number; /** What it shows, for programs that read a file's notes. */ words: string; frames: AsyncIterable<Uint8ClampedArray>; /** The finished picture, which has every color. */ last: Uint8ClampedArray };
 
 const CLEAR = 256, END = 257, FULL = 4096;
 
 export async function toGif({ width, height, delay, words, frames, last }: Frames): Promise<Blob> {
   const { table, match } = palette(last), two = (n: number) => [n & 255, n >> 8];
   const parts: BlobPart[] = [new TextEncoder().encode("GIF89a"), Uint8Array.from([...two(width), ...two(height), 0xf7, 0, 0]), table, Uint8Array.from([0x21, 0xfe]), blocks(new TextEncoder().encode(words))];
-  let before: Uint8Array<ArrayBuffer> | undefined;
+  let before = new Uint8Array(); // Empty at first, so all of the first frame is different.
   for await (const pixels of frames) {
-    const now = match(pixels), { left, top, right, bottom } = before ? changed(before, now, width, height) : { left: 0, top: 0, right: width, bottom: height };
+    const now = match(pixels), { left, top, right, bottom } = changed(before, now, width, height);
     before = now;
     const wide = right - left, inside = new Uint8Array(wide * (bottom - top));
     for (let y = top; y < bottom; y++) inside.set(now.subarray(y * width + left, y * width + right), (y - top) * wide);
