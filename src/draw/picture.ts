@@ -1,7 +1,7 @@
 // Turns a chart on the page into a picture file. It copies what's really drawn, so every kind of chart works the same way.
 // Pictures are drawn straight onto a canvas, so a site doesn't have to loosen its security rules.
 import { isShown, readColor } from "../check/measure.ts";
-import { pattern, TEXTURES, THICK, TILE, type Texture } from "./texture.ts";
+import { pattern, TEXTURES, THICK, type Texture } from "./texture.ts";
 import { svg } from "./dom.ts";
 import { toGif } from "./gif.ts";
 
@@ -54,7 +54,7 @@ function copy(element: Element, x: number, y: number, scale: number): Mark[] {
   if ((!element.childNodes.length || element.matches("[data-decoration]")) && readColor(style.backgroundColor)?.alpha !== 0) {
     const fill: Mark = { matrix: at(box.left, box.top), path: `M0 0H${box.width / scale}V${box.height / scale}H0Z`, fill: style.backgroundColor, stroke: "none", width: 0, dash: "none" };
     marks.push(fill);
-    if (texture && style.backgroundImage !== "none") marks.push({ ...fill, fill: "none", texture });
+    if (texture && getComputedStyle(element, "::after").backgroundImage !== "none") marks.push({ ...fill, fill: "none", texture });
   }
   if (element.matches("th, td") && parseFloat(style.borderBottomWidth))
     marks.push({ matrix: at(box.left, box.bottom), path: `M0 0H${box.width / scale}`, fill: "none", stroke: style.borderBottomColor, width: parseFloat(style.borderBottomWidth), dash: "none" });
@@ -189,8 +189,8 @@ function paintOne(pen: CanvasRenderingContext2D, m: Mark, tiles: Map<Texture, Ca
 function tilesFor(marks: Mark[], pen: CanvasRenderingContext2D, sharp: number): Map<Texture, CanvasPattern> {
   return new Map([...texturesIn(marks)].map(([name, color]) => {
     const tile = document.createElement("canvas"), small = tile.getContext("2d")!;
-    tile.width = tile.height = TILE * sharp;
-    small.scale(sharp, sharp); small.strokeStyle = color; small.lineWidth = THICK; small.stroke(new Path2D(TEXTURES[name]));
+    tile.width = tile.height = TEXTURES[name].wide * sharp;
+    small.scale(sharp, sharp); small.strokeStyle = color; small.lineWidth = THICK; small.stroke(new Path2D(TEXTURES[name].d));
     const made = pen.createPattern(tile, "repeat")!;
     made.setTransform(new DOMMatrix().scale(1 / sharp));
     return [name, made];

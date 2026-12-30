@@ -197,6 +197,7 @@ Each chart is a rounded card on a tinted background, two across where there's ro
 - The first color is the accent, unless `accent` says otherwise.
 - **Each color gets darker or lighter until it can be seen,** in light, dark and high contrast. For your own colors, the 508 checker's report says what changed.
 - In `navy` and `gray`, some colors look much alike, and in high contrast some are the same. Each line still has its own dashes, and its name beside it.
+- **With more names than colors,** two that aren't in the same chart can share a color. The second one always shows a pattern, even with patterns off.
 - **A name looks the same in every chart.** When a trend or a donut colors its names, bars split by the same column use those colors and patterns too. A name that's only part of "All others" there is gray. When no chart needs colors to tell names apart, every bar is the accent color.
 
 To choose the color for a name, add `colors` to the look, by column:
@@ -215,7 +216,7 @@ look: { colors: { department: { Fire: "#b3261e", Parks: "#2e7d32" } } }
 | --- | --- | --- | --- |
 | **High contrast:** black or white backgrounds, thicker lines, and at least 7 to 1 for text, chart lines and shapes | `contrast: "high"` | `data-contrast="high"` | "Increase contrast" or similar |
 | **Less movement** | `motion: "reduced"` | `data-motion="reduced"` | "Reduce motion" |
-| **Patterns:** stripes or dashes on each fill color. Lines already have their own dashes | `textures: true` | `data-textures="on"` | No device has this |
+| **Patterns:** tilted lines on each fill color. Lines on a trend already have their own dashes | `textures: true` | `data-textures="on"` | No device has this |
 
 Any one of the three is enough, and none can turn off what another asked for. The charts change as soon as an attribute or the device does, and keep their filters.
 

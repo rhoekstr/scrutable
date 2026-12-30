@@ -221,7 +221,7 @@ export function overlap({ groups }: { groups: string[] }): Chart {
         piece.style.fill = `var(--${color(set)})`;
         // For people who point. Everyone else has the button of the same name.
         if (pick) { piece.dataset.twin = rows.get(key)!.id; piece.addEventListener("click", () => pick(key)); }
-        return { set, shapes: [piece, ...look(set) ? [textured(look(set)!.texture, path, chosen)] : []], chosen };
+        return { set, shapes: [piece, ...look(set) ? [textured(look(set)!.texture, path, chosen, look(set)!.isReused)] : []], chosen };
       });
       picture.setAttribute("viewBox", `${n(-wide / 2)} ${n(-high / 2)} ${n(wide)} ${n(high)}`);
       // Chosen pieces are drawn last, so their outline is on top.

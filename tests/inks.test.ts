@@ -22,6 +22,22 @@ test("names in one chart never share a look, even when two charts show more name
   const inks = new Inks(), charts = [["A", "B", "C", "D"], ["E", "F", "G", "A"]];
   inks.update(charts);
   for (const chart of charts) assert.equal(new Set(chart.map(n => inks.of({ name: n }).dash)).size, chart.length);
+  const all = [..."ABCDEFG"].map(name => inks.of({ name }));
+  assert.equal(new Set(all.map(i => i.color + i.dash)).size, 7, "a color that's used again has another pattern");
+  assert.deepEqual(all.map(i => !!i.isReused), [false, false, false, false, false, true, true]);
+});
+
+test("whatever the charts show, names beside each other differ, and names that stay don't change", () => {
+  let seed = 3; const pick = (n: number) => (seed = Math.imul(seed, 48271) >>> 0) % n;
+  const inks = new Inks(), letters = [..."ABCDEFGHIJKL"];
+  let before: string[][] = [];
+  for (let t = 0; t < 2000; t++) {
+    const charts = Array.from({ length: 1 + pick(2) }, () => letters.toSorted(() => pick(3) - 1).slice(0, 1 + pick(5))), old = new Map(before.flat().map(name => [name, inks.of({ name })]));
+    inks.update(charts);
+    for (const chart of charts) assert.equal(new Set(chart.map(name => inks.of({ name }).dash)).size, chart.length, `${chart}`);
+    if (charts.length === 1 && before.length === 1) for (const name of charts[0]!) if (old.has(name) && charts[0]!.every(n => old.has(n))) assert.deepEqual(inks.of({ name }), old.get(name));
+    before = charts;
+  }
 });
 
 test("one color is enough when no chart tells names apart by color", () => {

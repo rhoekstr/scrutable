@@ -1,13 +1,10 @@
 // The look of a dashboard. Sizes are in rem, so they follow the reader's own text size.
-import { THICK, TILE, type Texture } from "../draw/texture.ts";
+import { THICK, type Texture } from "../draw/texture.ts";
 
-/** The same patterns as in texture.ts, for bars, which aren't drawn as pictures. A bar's color shows between the lines. */
-const lines = (angle: number, every: number) => `repeating-linear-gradient(${angle}deg, transparent 0 ${(every - THICK).toFixed(2)}px, var(--background) 0 ${every.toFixed(2)}px)`;
-const dash = (x: number, y: number) => `conic-gradient(from 270deg at 4px ${THICK}px, var(--background) 90deg, transparent 0) ${x}px ${y}px / ${TILE}px ${TILE}px`;
-const BAR_TEXTURES = {
-  "series-1": lines(-45, TILE / Math.SQRT2), "series-2": lines(45, TILE / Math.SQRT2), "series-3": `${dash(1, 1)}, ${dash(5, 5)}`,
-  "series-4": `${lines(-45, TILE / Math.SQRT2)}, ${lines(45, TILE / Math.SQRT2)}`, "series-5": lines(0, TILE / 2), others: lines(90, TILE),
-} satisfies Record<Texture, string>;
+/** The same patterns as in texture.ts, for bars, which aren't drawn as pictures. Each is lines at an angle, and a dashed one is cut across. */
+const lines = (angle: number, color: string, every: number, thick: number) => `repeating-linear-gradient(${angle}deg, transparent 0 ${(every - thick).toFixed(2)}px, ${color} 0 ${every.toFixed(2)}px)`;
+const up = (wide = 8) => lines(-45, "var(--background)", wide / Math.SQRT2, THICK), down = lines(45, "var(--background)", 8 / Math.SQRT2, THICK), cut = (angle: number) => `; mask-image: ${lines(angle, "#000", 8 / Math.SQRT2, 4 / Math.SQRT2)}`;
+const BAR_TEXTURES = { "series-1": up(), "series-2": down, "series-3": up() + cut(45), "series-4": `${up()}, ${down}`, "series-5": down + cut(-45), others: up(16) } satisfies Record<Texture, string>;
 
 export const STYLE = `
 /* The page's own light or dark setting stays, or its styles for this box would change color. */
@@ -53,7 +50,7 @@ button { cursor: pointer; text-align: start; } button:hover { background: var(--
 .bars { display: grid; gap: .25rem; }
 .bar { display: grid; grid-template-columns: 8.5rem 1fr var(--room); gap: .125rem .75rem; align-items: center; width: calc(100% + .75rem); min-height: max(24px, 2rem); margin-inline: -.375rem; padding: .125rem .375rem; border-color: transparent; }
 .bar .label { overflow-wrap: anywhere; } .bar .track { position: relative; display: block; background: var(--track); border-radius: .25rem; }
-.bar .fill { display: block; height: .875rem; border-radius: .25rem; background: var(--series-1); }
+.bar .fill { position: relative; display: block; height: .875rem; border-radius: .25rem; background: var(--series-1); }
 .bar .goal { position: absolute; inset-block: -.1875rem; width: 3px; margin-inline-start: -1.5px; background: var(--ink); box-shadow: 0 0 0 1px var(--background); }
 .bar .track:has(.fill[hidden]) { height: .875rem; }
 .bar .amount { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -73,8 +70,9 @@ button { cursor: pointer; text-align: start; } button:hover { background: var(--
 .piece, .texture { stroke: var(--background); stroke-width: 2; stroke-linejoin: round; } .piece[data-twin] { cursor: pointer; } .chosen { stroke: var(--ink); stroke-width: 4; }
 .patterns { position: absolute; } .patterns path { stroke: var(--background); }
 .texture { display: none; pointer-events: none; }
-[data-textures] .texture { display: inline; } [data-textures] .overlap text { paint-order: stroke; stroke: var(--halo, none); stroke-width: .35em; stroke-linejoin: round; }
-${Object.entries(BAR_TEXTURES).map(([name, image]) => `.board[data-textures] .fill[data-texture=${name}] { background: ${image}; }`).join("\n")}
+[data-textures] .texture, .texture.reused { display: inline; } [data-textures] .overlap text { paint-order: stroke; stroke: var(--halo, none); stroke-width: .35em; stroke-linejoin: round; }
+:is([data-textures] .fill, .fill.reused)::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+${Object.entries(BAR_TEXTURES).map(([name, image]) => `.fill[data-texture=${name}]::after { background: ${image}; }`).join("\n")}
 .overlap .lines { max-width: 11.5rem; } .overlap .line-name svg { width: 1.5rem; height: 1.5rem; }
 .grid { stroke: var(--line); stroke-width: 1; } .area, .good, .range { fill: var(--wash); } .future { fill: var(--ground); } .range { stroke: var(--series-1); stroke-width: 1; } .range.inner, .over { fill: var(--tint); } .under { fill: var(--edge); } .texture.on { display: inline; stroke: none; }
 .goal { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 10 4; } .trend svg .note { fill: var(--ink); paint-order: stroke; stroke: var(--background); stroke-width: 4; stroke-linejoin: round; }

@@ -51,8 +51,8 @@ export function bars({ upright: wantsUpright }: { upright?: boolean } = {}): Cha
         const others = isOthers(item), key = keyOf(item), value = values[k]! || 0; // A missing number has no bar, like zero.
         const row = rows.get(key) ?? build(others || !pick ? undefined : () => pick(key)), { bar, item: whole, end } = row;
         rows.set(key, row);
-        const { color, texture } = ink(item);
-        bar.style.backgroundColor = `var(--${color})`; bar.dataset.texture = texture;
+        const { color, texture, isReused } = ink(item);
+        bar.style.backgroundColor = `var(--${color})`; bar.dataset.texture = texture; bar.classList.toggle("reused", !!isReused);
         row.name.textContent = nameItem(item);
         row.amount.textContent = amounts[k]!;
         // Bars start at zero, so ones below zero run the other way.
