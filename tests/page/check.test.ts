@@ -72,6 +72,69 @@ test("planted problems are fixed or caught", async t => {
   await page.close();
 });
 
+test("each kind of problem is caught by its own rule", async () => {
+  const { page } = await browser.open("/try");
+  // Every problem is planted alone, checked, and taken back.
+  const problems: Record<string, string> = {
+    "More than color": `chart.querySelectorAll("path").forEach(p => { p.style.strokeDasharray = "none"; })`,
+    "Nothing unreadable": `chart.append(document.createElement("canvas"))`,
+    "Names match the words shown": `chart.querySelector("button").setAttribute("aria-label", "Something else")`,
+    "Keyboard reach": `(() => { const s = document.createElement("span"); s.textContent = "Click me"; s.style.cursor = "pointer"; chart.append(s); })()`,
+    "Reading order": `chart.style.order = "1"`,
+    "Focus can be seen": `chart.querySelector("button").style.outline = "none"`,
+    "Language": `root.querySelector(".board").removeAttribute("lang")`,
+    "Nothing moves": `chart.animate([{ opacity: 1 }, { opacity: 0.99 }], { duration: 1e6, iterations: Infinity })`,
+    "Fits a narrow screen": `(() => { const d = document.createElement("div"); d.style.width = "500px"; d.style.height = "9px"; chart.append(d); })()`,
+    "Room for wider text": `(() => { const b = document.createElement("button"); b.textContent = "Wide words in a small box"; b.style.width = "14rem"; b.style.whiteSpace = "nowrap"; b.style.overflow = "hidden"; chart.append(b); })()`,
+  };
+  for (const [rule, act] of Object.entries(problems)) {
+    await page.evaluate(() => { document.querySelector("#charts")!.remove(); const next = document.createElement("div"); next.id = "charts"; document.querySelector("main")!.append(next); });
+    const failed = await page.evaluate(`(async () => {
+      const { table, dashboard } = window.scrutable;
+      const made = table({ source: "T", asOf: "2026-01", date: "m", columns: { m: { type: "date", label: "Month" }, c: { type: "category", label: "Kind" }, n: { type: "number", label: "Count", format: ",.0f", across: "sum", overTime: "sum" } } },
+        { m: ["2026-01", "2026-02", "2026-01", "2026-02"], c: ["A", "A", "B", "B"], n: [1, 2, 3, 4] });
+      window.board = await dashboard(document.getElementById("charts"), { title: "T", table: made, views: [{ kind: "trend", title: "Count", value: "n", by: "c" }] });
+      const failing = () => window.board.check().filter(r => r.result === "failed").map(r => r.rule);
+      const before = failing(), root = document.getElementById("charts").shadowRoot, chart = root.querySelector("[data-view]");
+      ${act};
+      return [before, failing()];
+    })()`);
+    assert.deepEqual(failed, [[], [rule]], rule);
+  }
+  await page.close();
+});
+
+test("checking leaves the page and the focus as they were", async () => {
+  const { page } = await browser.open();
+  await page.locator("#charts button").nth(3).focus();
+  const state = () => page.evaluate(() => { const root = document.querySelector("#charts")!.shadowRoot!; return [root.activeElement!.textContent, root.adoptedStyleSheets.length, root.host.clientWidth, scrollY]; });
+  const before = await state();
+  await check(page);
+  assert.deepEqual(await state(), before);
+  await page.close();
+});
+
+test("parts that a filter adds are fixed too, and dark mode starts fresh", async () => {
+  const { page } = await browser.open();
+  await page.evaluate(() => { const root = document.querySelector("#charts")!.shadowRoot!, extra = new CSSStyleSheet(); extra.replaceSync(".active button { color: #bbbbbb; min-height: 10px; padding: 0; line-height: 1; }"); root.adoptedStyleSheets = [...root.adoptedStyleSheets, extra]; });
+  await page.evaluate(() => window.board.filter("department", ["Parks"]));
+  const chip = page.locator("#charts .active button").first();
+  await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelector<HTMLElement>(".active button")!.style.color !== "");
+  assert.ok((await chip.boundingBox())!.height >= 24);
+  await page.emulateMedia({ colorScheme: "dark" });
+  const results = await check(page);
+  assert.deepEqual(only(results, "failed"), []);
+  assert.ok(["Text contrast", "Target size"].every(rule => only(results, "fixed").includes(rule)));
+  await page.close();
+});
+
+test("text at twice the size still fits", async () => {
+  const { page } = await browser.open("/", { viewport: { width: 1280, height: 900 } });
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  assert.deepEqual((await check(page)).filter(r => r.result === "failed"), []);
+  await page.close();
+});
+
 test("the page's own CSS can't get in", async () => {
   const { page } = await browser.open();
   assert.notEqual(await page.locator("#charts button").first().evaluate(b => getComputedStyle(b).fontSize), "6px");

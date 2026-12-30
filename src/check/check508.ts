@@ -129,7 +129,7 @@ export class Checker {
     report("Heading order", headings.filter((_, i) => i && levels[i]! > levels[i - 1]! + 1).map(describe), `${count(headings.length, "heading")}, with no level skipped.`);
     report("Labels that point somewhere", this.brokenLabels(all), "Every label points to something real.");
     report("Language", (scope instanceof Element ? scope : root.firstElementChild!).closest("[lang]") ? [] : ["The language isn't set"], "The charts say what language they're in.");
-    const moving = document.getAnimations().map(a => (a.effect as KeyframeEffect | null)?.target).filter(t => t && all.includes(t as HTMLElement)) as Element[];
+    const moving = root.getAnimations().map(a => (a.effect as KeyframeEffect | null)?.target).filter(t => t && all.includes(t as HTMLElement)) as Element[];
     report("Nothing moves", moving.map(describe), "Nothing moves on its own.");
     if (!view) {
       const places = root.querySelectorAll("[role=status], [aria-live]").length;
@@ -163,7 +163,7 @@ export class Checker {
 
   /** Tries a narrow screen or wider text for an instant, looks for anything cut off, and puts it back. */
   private squeeze(narrow: boolean): string[] {
-    const { root } = this, host = root.host as HTMLElement, sheets = root.adoptedStyleSheets, extra = new CSSStyleSheet();
+    const { root } = this, host = root.host as HTMLElement, sheets = [...root.adoptedStyleSheets], extra = new CSSStyleSheet();
     extra.replaceSync(narrow ? ":host { width: 320px !important; min-width: 0 !important; max-width: none !important; }"
       : "* { letter-spacing: .12em !important; word-spacing: .16em !important; line-height: 1.5 !important; }");
     root.adoptedStyleSheets = [...sheets, extra];
