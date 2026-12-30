@@ -40,7 +40,8 @@ export function format(code: string): Format {
       if (Number.isNaN(difference)) return "No data";
       const size = Math.abs(difference), sign = isSpoken || !difference ? "" : difference < 0 ? "−" : "+";
       // The difference between 40% and 42% is 2 points, and not 2%.
-      return sign + (percent ? write(size, n => `${n} points`) : (isSpoken ? spoken : short)(size));
+      const text = percent ? write(size, n => `${n} ${n === "1" ? "point" : "points"}`) : (isSpoken ? spoken : short)(size);
+      return !sign || !text.startsWith("less") ? sign + text : `${difference < 0 ? "Below" : "Above"} by ${text}`;
     },
     short, spoken,
     unit: scale && [scale, dollar && "dollars"].filter(Boolean).join(" of "),

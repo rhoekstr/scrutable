@@ -10,17 +10,19 @@ const FILES: Record<string, [file: string, type: string]> = {
   ...Object.fromEntries(["playground", "scrutable", "scrutable-worker"].map(n => [`/playground/${n}.js`, [`dist/playground/${n}.js`, "text/javascript"]])),
   ...Object.fromEntries(["scrutable-worker", "charts", "speed", "try"].map(n => [`/${n}.js`, [`dist/${n}.js`, "text/javascript"]])),
 };
-const RULES = "default-src 'none'; script-src 'self'; style-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types scrutable-worker";
+const RULES = "default-src 'none'; script-src 'self'; style-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types scrutable-worker; report-uri /reports";
 
-export function serve(port = 0, rules = RULES): Promise<{ server: Server; address: string }> {
+export function serve(port = 0, rules = RULES): Promise<{ server: Server; address: string; reports: string[] }> {
+  const reports: string[] = []; // Browsers send one each time something breaks the rules, even inside a worker.
   const server = createServer(async (request, response) => {
     try {
       const path = request.url!.split("?")[0]!;
+      if (path === "/reports") { let text = ""; for await (const part of request) text += part; reports.push(text); return response.writeHead(204).end(); }
       if (!Object.hasOwn(FILES, path)) return response.writeHead(404).end();
       const [file, type] = FILES[path]!, body = await readFile(new URL(`../${file}`, import.meta.url));
       response.writeHead(200, { "content-type": `${type}; charset=utf-8`, "content-security-policy": rules, "x-content-type-options": "nosniff", "cache-control": "no-store" }).end(body);
     } catch { response.writeHead(500).end(); }
   });
-  return new Promise(done => server.listen(port, "127.0.0.1", () => done({ server, address: `http://127.0.0.1:${(server.address() as AddressInfo).port}` })));
+  return new Promise(done => server.listen(port, "127.0.0.1", () => done({ server, reports, address: `http://127.0.0.1:${(server.address() as AddressInfo).port}` })));
 }
 if (import.meta.url === pathToFileURL(process.argv[1]!).href) console.log(`Open ${(await serve(8010)).address} for the charts, /playground/ for the playground, or /speed for the speed test.`);

@@ -75,10 +75,10 @@ get("samples").append(...SAMPLES.map((s, i) => {
 function changeLook(message = "") {
   const { mode, contrast: asked } = look();
   if (mode === "auto") delete document.documentElement.dataset.mode; else document.documentElement.dataset.mode = mode;
-  // The charts follow this tag too.
+  // The charts follow this attribute too.
   if (asked === "high" || contrast.matches) document.documentElement.dataset.contrast = "high"; else delete document.documentElement.dataset.contrast;
   if (!ownAccent) accent.value = mode === "dark" || mode === "auto" && dark.matches ? "#9184d9" : "#4b3fa6";
-  board?.look(look());
+  board?.look({ accent: undefined, contrast: "auto", textures: false, ...look() });
   results.hidden = true;
   showCode();
   said.textContent = message;

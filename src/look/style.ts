@@ -1,4 +1,6 @@
 // The look of a dashboard. Sizes are in rem, so they follow the reader's own text size.
+import { THICK, TILE } from "../draw/texture.ts";
+
 export const STYLE = `
 /* The page's own light or dark setting stays, or its styles for this box would change color. */
 :host { all: initial; color-scheme: inherit; display: block; container-type: inline-size; }
@@ -50,8 +52,8 @@ button { cursor: pointer; text-align: start; } button:hover { background: var(--
 .patterns { position: absolute; } .patterns path { stroke: var(--background); }
 .texture { display: none; pointer-events: none; stroke: var(--background); stroke-width: 2; stroke-linejoin: round; } .texture.chosen { stroke: var(--ink); stroke-width: 4; }
 [data-textures] .texture { display: inline; } [data-textures] .overlap text { paint-order: stroke; stroke: var(--halo, none); stroke-width: .35em; stroke-linejoin: round; }
-.board[data-textures] .fill { background-image: repeating-linear-gradient(-45deg, transparent 0 4.16px, var(--background) 4.16px 5.66px); }
-.board[data-textures] .fill.others { background-image: repeating-linear-gradient(90deg, transparent 0 6.5px, var(--background) 6.5px 8px); }
+.board[data-textures] .fill { background-image: repeating-linear-gradient(-45deg, transparent 0 ${(TILE / Math.SQRT2 - THICK).toFixed(2)}px, var(--background) 0 ${(TILE / Math.SQRT2).toFixed(2)}px); }
+.board[data-textures] .fill.others { background-image: repeating-linear-gradient(90deg, transparent 0 ${TILE - THICK}px, var(--background) 0 ${TILE}px); }
 .overlap .lines { max-width: 11.5rem; } .overlap .line-name svg { width: 1.5rem; height: 1.5rem; }
 .grid { stroke: var(--line); stroke-width: 1; } .area, .good, .range { fill: var(--wash); } .future { fill: var(--ground); } .range { stroke: var(--series-1); stroke-width: 1; } .range.inner, .over { fill: var(--tint); } .under { fill: var(--edge); } .texture.on { display: inline; stroke: none; }
 .goal { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 10 4; } .trend svg .note { fill: var(--ink); paint-order: stroke; stroke: var(--background); stroke-width: 4; stroke-linejoin: round; }
@@ -66,7 +68,7 @@ table { width: 100%; border-collapse: collapse; font-size: .875rem; font-variant
 caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 th, td { padding: .25rem .75rem .25rem 0; border-bottom: 1px solid var(--line); text-align: end; } tr > :first-child { text-align: start; } th { font-weight: 500; } thead th { color: var(--soft); } .dated th { white-space: nowrap; }
 .foot { margin-top: 1.25rem; }
-[data-high] .view { border-color: var(--edge); } [data-high] .path { stroke-width: 3; } [data-high] .line-name path:not(.on) { fill: var(--track) !important; stroke: var(--line) !important; } [data-high] :focus-visible { outline-width: 4px; } [data-high] [aria-pressed=true] { border-width: 2px; }
+[data-high] .view { border-color: var(--edge); } [data-high] .path { stroke-width: 3; } [data-high] .overlap .line-name path:not(.on) { fill: var(--track) !important; stroke: var(--line) !important; } [data-high] :focus-visible { outline-width: 4px; } [data-high] [aria-pressed=true] { border-width: 2px; }
 /* Nothing moves now. This keeps it that way for people who ask, whatever is added later. */
 [data-still] *, [data-still] ::before, [data-still] ::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 @container (max-width: 34rem) { .trend, .overlap { grid-template-columns: 1fr; } .trend .lines, .overlap .lines { max-width: none; } .bar { grid-template-columns: 1fr auto; } .bar .track { grid-area: 2 / 1 / 3 / 3; } }

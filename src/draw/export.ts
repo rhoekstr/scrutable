@@ -3,8 +3,8 @@ import { html, tableParts } from "./dom.ts";
 
 export type Cell = string | number;
 
-/** Spreadsheets run text that starts with one of these as a formula. A quote mark in front stops that. Pasting can also start a new cell at a tab, a line break or a semicolon. */
-const safe = (cell: Cell) => typeof cell === "string" ? cell.replace(/(^|[\t\r\n;])(?= *[=+\-@＝＋－＠])/g, "$1'") : String(cell);
+/** Spreadsheets run text that starts with one of these as a formula. A quote mark in front stops that. Pasting can also start a new cell at a tab, a line break or a semicolon. A plain difference such as "+$5.0M" is only a number, so it's left alone. */
+const safe = (cell: Cell) => typeof cell !== "string" || /^\+\$?\d[\d,.]*[KMB]?( points?)?$/.test(cell) ? String(cell) : cell.replace(/(^|[\t\r\n;])(?=[ "]*[=+\-@＝＋－＠])/g, "$1'");
 
 /** Numbers in full, with the notes after the table so its first row is always the column names. */
 export function toCsv(rows: Cell[][], notes: [string, string][]): Blob {
@@ -23,11 +23,13 @@ export async function copyTable(rows: string[][], notes: [string, string][]) {
   })]);
 }
 
+/** Names come from the data, so none of them can turn into a link, a picture or a heading where this is pasted. */
+const plainly = (text: string) => text.replace(/\s+/g, " ").replace(/[\\`*_[\]<>|!#~&]/g, "\\$&");
 /** The same table as text, for Markdown. */
 export async function copyMarkdown(rows: string[][], notes: [string, string][]) {
-  const line = (cells: string[]) => `| ${cells.map(c => c.replace(/[\\|]/g, "\\$&").replace(/\s+/g, " ")).join(" | ")} |`;
+  const line = (cells: string[]) => `| ${cells.map(plainly).join(" | ")} |`;
   const [head, ...body] = rows as [string[], ...string[][]], rule = `| ${head.map((_, i) => i ? "---:" : "---").join(" | ")} |`;
-  await navigator.clipboard.writeText([`**${notes[0]![1]}**`, "", line(head), rule, ...body.map(line), "", ...notes.slice(1).map(([name, text]) => `- ${name}: ${text}`), ""].join("\n"));
+  await navigator.clipboard.writeText([`**${plainly(notes[0]![1])}**`, "", line(head), rule, ...body.map(line), "", ...notes.slice(1).map(([name, text]) => `- ${name}: ${plainly(text)}`), ""].join("\n"));
 }
 
 /** The browser gets the promise, because it may only allow copying right after a click. */

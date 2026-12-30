@@ -1,5 +1,5 @@
 // Times a filter change from the choice to the new charts on screen.
-import { dashboard, table, type TableSpec } from "../src/index.ts";
+import { dashboard, table, type DashboardSpec, type TableSpec } from "../src/index.ts";
 import { COURSES, DEPARTMENTS, months, random } from "../tests/made-up.ts";
 
 const JOBS = Array.from({ length: 400 }, (_, i) => `Job ${i + 1}`), STATES = Array.from({ length: 56 }, (_, i) => `Place ${i + 1}`), AGES = Array.from({ length: 10 }, (_, i) => `Age group ${i + 1}`);
@@ -11,13 +11,16 @@ const spec: TableSpec = {
     people: { type: "number", label: "People", format: ",.0f thousands", across: "sum", overTime: "last" },
     hires: { type: "number", label: "Hires", format: ",.0f thousands", across: "sum", overTime: "sum" },
     pay: { type: "number", label: "Pay", format: "$,.1f billions", across: "sum", overTime: "last" },
+    ...Object.fromEntries(["goal", "guess", "low80", "high80", "low95", "high95"].map(name => [name, { type: "number", label: name, format: ",.0f thousands", across: "sum", overTime: name === "goal" ? "sum" : "last" } as const])),
   },
   rates: { average: { label: "Average pay", format: "$,.0f", divide: ["pay", "people"] } },
 };
 
 /** "spread" gives every row its own mix, so nothing can be added up. "typical" repeats mixes, as real records do. "missing" is spread, with 1 number in 10 left out. */
 type Kind = "spread" | "typical" | "missing";
-function make(rows: number, kind: Kind) {
+/** "bars" is eight bar charts with a target from a column. "extras" has targets, a comparison, and projections with two ranges for the last 12 months. */
+type Charts = "linked" | "bars" | "extras";
+function make(rows: number, kind: Kind, charts: Charts) {
   const next = random(11), dates = 250, column = <T>(make: () => T, into: { [i: number]: T }) => { for (let i = 0; i < rows; i++) into[i] = make(); };
   const pick = (n: number) => () => Math.floor(next() * n), few = kind === "typical";
   const month = new Uint8Array(rows), department = new Uint8Array(rows), job = new Uint16Array(rows), place = new Uint8Array(rows), age = new Uint8Array(rows), courses = new Uint8Array(rows);
@@ -25,25 +28,44 @@ function make(rows: number, kind: Kind) {
   const people = new Float64Array(rows), hires = new Float64Array(rows), pay = new Float64Array(rows);
   for (let i = 0; i < rows; i++) { people[i] = 1 + Math.floor(next() * 50); hires[i] = Math.floor(next() * 3); pay[i] = people[i]! * 90000; }
   if (kind === "missing") for (const numbers of [people, hires, pay]) for (let i = 0; i < rows; i++) if (next() < 0.1) numbers[i] = NaN;
-  return table(spec, {
+  const more: Record<string, Float64Array> = {}, blank = () => new Float64Array(rows);
+  for (const name of Object.keys(spec.columns).slice(9)) more[name] = blank();
+  if (charts !== "linked") for (let i = 0; i < rows; i++) {
+    const isAhead = charts === "extras" && month[i]! >= dates - 12;
+    more.goal![i] = isAhead ? NaN : 1;
+    for (const [name, part] of [["guess", 1], ["low80", 0.9], ["high80", 1.1], ["low95", 0.8], ["high95", 1.2]] as const) more[name]![i] = isAhead ? people[i]! * part : NaN;
+    if (isAhead) people[i] = hires[i] = pay[i] = NaN;
+  }
+  return table(charts === "extras" ? { ...spec, asOf: `${months(dates)[dates - 13]}-28` } : spec, {
     month: { codes: month, names: months(dates) }, department: { codes: department, names: DEPARTMENTS }, job: { codes: job, names: JOBS }, place: { codes: place, names: STATES },
-    age: { codes: age, names: AGES }, courses: { codes: courses, names: COURSES }, people, hires, pay,
+    age: { codes: age, names: AGES }, courses: { codes: courses, names: COURSES }, people, hires, pay, ...more,
   });
 }
 
 const at = (list: number[], share: number) => list.toSorted((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * share))]!;
 
-async function measure(rows: number, kind: Kind) {
+const bar = (value: string, by: string) => ({ kind: "bars" as const, title: `${value} by ${by}`, value, by, target: { min: "goal" } });
+const VIEWS: Record<Charts, DashboardSpec["views"]> = {
+  linked: [
+    { kind: "trend", title: "People over time", value: "people", by: "department" }, { kind: "trend", title: "Pay over time", value: "average" },
+    { kind: "bars", title: "Hires by department", value: "hires", by: "department" }, { kind: "bars", title: "Hires by place", value: "hires", by: "place" },
+    { kind: "bars", title: "Hires by job", value: "hires", by: "job" }, { kind: "bars", title: "Hires by age", value: "hires", by: "age" },
+    { kind: "bars", title: "Hires by courses", value: "hires", by: "courses" }, { kind: "number", title: "People", value: "people" },
+  ],
+  bars: ["department", "place", "job", "age", "courses", "department", "place", "job"].map(by => bar("hires", by)),
+  extras: [
+    { kind: "trend", title: "Against the goal", value: "hires", compare: "goal" },
+    { kind: "trend", title: "Expected", value: "people", projection: { value: "guess", ranges: [{ level: 80, low: "low80", high: "high80" }, { level: 95, low: "low95", high: "high95" }] } },
+    ...["department", "place", "job", "age", "courses"].map(by => bar("hires", by)), { kind: "number", title: "Hires", value: "hires", compare: "goal" },
+  ],
+};
+
+async function measure(rows: number, kind: Kind, charts: Charts) {
   const few = kind === "typical", jobs = JOBS.slice(0, few ? 12 : 400), ages = AGES.slice(0, few ? 5 : 10);
-  const made = make(rows, kind), started = performance.now();
+  const made = make(rows, kind, charts), started = performance.now();
   const board = await dashboard(document.getElementById("charts")!, {
     title: "Speed", table: made, worker: "/scrutable-worker.js",
-    views: [
-      { kind: "trend", title: "People over time", value: "people", by: "department" }, { kind: "trend", title: "Pay over time", value: "average" },
-      { kind: "bars", title: "Hires by department", value: "hires", by: "department" }, { kind: "bars", title: "Hires by place", value: "hires", by: "place" },
-      { kind: "bars", title: "Hires by job", value: "hires", by: "job" }, { kind: "bars", title: "Hires by age", value: "hires", by: "age" },
-      { kind: "bars", title: "Hires by courses", value: "hires", by: "courses" }, { kind: "number", title: "People", value: "people" },
-    ],
+    views: VIEWS[charts],
   });
   const load = performance.now() - started, all = months(250), times: { what: string; ms: number }[] = [];
   const half = (names: string[]) => names.filter((_, i) => i % 2 === 0);
@@ -61,15 +83,15 @@ async function measure(rows: number, kind: Kind) {
   }
   const ms = times.map(t => t.ms), slowest = times.reduce((a, b) => b.ms > a.ms ? b : a);
   board.remove();
-  return { rows, kind, kept: board.rows.kept, load, middle: at(ms, 0.5), most: at(ms, 0.95), best: Math.max(...steps.map(([w]) => Math.min(...times.filter(t => t.what === w).map(t => t.ms)))), slowest };
+  return { rows, kind, charts, kept: board.rows.kept, load, middle: at(ms, 0.5), most: at(ms, 0.95), best: Math.max(...steps.map(([w]) => Math.min(...times.filter(t => t.what === w).map(t => t.ms)))), slowest };
 }
 
-export async function run(tests: [number, Kind][] = [[1e5, "spread"], [1e6, "spread"], [5e6, "typical"], [5e6, "spread"], [5e6, "missing"]]) {
+export async function run(tests: [number, Kind, Charts?][] = [[1e5, "spread"], [1e6, "spread"], [5e6, "typical"], [5e6, "spread"], [5e6, "missing"], [5e6, "spread", "bars"], [5e6, "spread", "extras"]]) {
   const results = [];
-  for (const [rows, kind] of tests) {
-    const r = await measure(rows, kind); results.push(r);
+  for (const [rows, kind, charts = "linked"] of tests) {
+    const r = await measure(rows, kind, charts); results.push(r);
     const line = document.createElement("p");
-    line.textContent = `${rows.toLocaleString()} rows, ${kind}: kept ${r.kept.toLocaleString()}. Loaded in ${(r.load / 1000).toFixed(1)} s. Filters: middle ${r.middle.toFixed(0)} ms, 95 of 100 within ${r.most.toFixed(0)} ms, slowest ${r.slowest.ms.toFixed(0)} ms (${r.slowest.what}).`;
+    line.textContent = `${rows.toLocaleString()} rows, ${kind}, ${charts} charts: kept ${r.kept.toLocaleString()}. Loaded in ${(r.load / 1000).toFixed(1)} s. Filters: middle ${r.middle.toFixed(0)} ms, 95 of 100 within ${r.most.toFixed(0)} ms, slowest ${r.slowest.ms.toFixed(0)} ms (${r.slowest.what}).`;
     document.getElementById("results")!.append(line);
     await new Promise(done => setTimeout(done, 50));
   }

@@ -86,7 +86,10 @@ function checkSpec(spec: TableSpec) {
 
   const label = (where: string, value: string) => { if (typeof value !== "string" || !value.trim()) fail(`${where} needs a label that people will read.`); };
   const number = (where: string, code: string) => { try { format(code); } catch (error) { fail(`${where}: ${(error as Error).message}`); } };
-  for (const name of [...Object.keys(columns), ...Object.keys(rates)]) if (name === "__proto__") fail(`A column can't be named "__proto__".`);
+  for (const name of [...Object.keys(columns), ...Object.keys(rates)]) {
+    if (name === "__proto__") fail(`A column can't be named "__proto__".`);
+    if (name.startsWith("\0")) fail("A column's name can't start with a null character.");
+  }
 
   for (const [name, c] of Object.entries(columns)) {
     const where = `Column "${name}"`;

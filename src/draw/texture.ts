@@ -3,12 +3,11 @@ import { svg } from "./dom.ts";
 
 /** One square of each pattern, drawn as lines. The middle of a donut stays solid, and is the only thing that does. */
 export const TILE = 8, THICK = 1.5;
-const TEXTURES = {
+export const TEXTURES = {
   "series-1": "M-2 2L2 -2M0 8L8 0M6 10L10 6", "series-2": "M-2 6L2 10M0 0L8 8M6 -2L10 2", "series-3": "M1 2H5M5 6H9M-3 6H1",
   others: "M4 0V8",
 };
 export type Texture = keyof typeof TEXTURES;
-export const drawTexture = (name: Texture) => TEXTURES[name];
 
 /** The patterns themselves. They can't be inside a chart, because they stop working when it's hidden. */
 export const pattern = (name: Texture, id: string, color?: string) => svg("pattern", { id, width: TILE, height: TILE, patternUnits: "userSpaceOnUse" },

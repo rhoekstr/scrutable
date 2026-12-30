@@ -6,9 +6,13 @@ import type { Dashboard } from "../../src/index.ts";
 
 declare global { interface Window { board: Dashboard } }
 
+/** The kinds of screen that both checkers have to pass on. */
+export const SCREENS = Object.entries({ light: {}, dark: { colorScheme: "dark" }, phone: { viewport: { width: 320, height: 700 } }, "forced colors": { forcedColors: "active" } } as const);
+
 export async function start(rules?: string) {
-  const { server, address } = await serve(0, rules), browser = await chromium.launch();
+  const { server, address, reports } = await serve(0, rules), browser = await chromium.launch();
   return {
+    reports,
     async open(path = "/", options: Parameters<typeof browser.newPage>[0] = {}) {
       const page = await browser.newPage({ viewport: { width: 1200, height: 900 }, ...options }), complaints: string[] = [];
       page.setDefaultTimeout(10_000);
@@ -19,7 +23,10 @@ export async function start(rules?: string) {
       else if (!path.startsWith("/speed")) await page.waitForFunction(() => "board" in window);
       return { page, complaints };
     },
-    async stop() { await browser.close(); server.close(); },
+    async stop() {
+      await browser.close(); server.close();
+      if (reports.length) throw new Error(`The security rules were broken: ${reports[0]}`);
+    },
   };
 }
 const axeCode = await readFile(new URL("../../node_modules/axe-core/axe.min.js", import.meta.url), "utf8");

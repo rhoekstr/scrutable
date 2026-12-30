@@ -209,7 +209,7 @@ test("projections come after the day the data describes, and only the views that
   assert.deepEqual([...answers.filter({ kind: "keep", column: "team", names: ["A"] })[0]!.values], [5, 6, 7, 8]);
   const [early] = answers.filter({ kind: "dates", from: "2026-01", to: "2026-01" }) as [Answer];
   assert.deepEqual([[...early.values], early.projected], [[5], 1]);
-  assert.throws(() => new Answers(table({ ...extra, asOf: "2025-12-31" }, data), [{ value: "people", eachDate: true, ahead: "guess" }]), /nothing but projections/);
+  assert.throws(() => new Answers(table({ ...extra, asOf: "2025-12-31" }, { ...data, people: data.people.map(() => null) }), [{ value: "people", eachDate: true, ahead: "guess" }]), /nothing but projections/);
 });
 
 test("later dates without a real number are left off, even when nothing shows a projection", () => {
@@ -218,4 +218,15 @@ test("later dates without a real number are left off, even when nothing shows a 
   assert.equal(datesOf([1, 2, null]), 2);
   assert.equal(datesOf([1, 2, 3]), 3, "a real number is never hidden");
   assert.equal(datesOf([1, null, null]), 2, "a gap before the data ends is still shown");
+});
+
+test("with projections, real numbers after the data's own date still show", () => {
+  const extra: TableSpec = { ...small, columns: { month: small.columns.month!, people, guess: { ...people, label: "Guess" }, plan: { ...people, label: "Plan" } } };
+  const answers = new Answers(table(extra, { month: ["2026-02", "2026-03", "2026-04"], people: [5, 6, null], guess: [null, null, 7], plan: [1, 2, 3] }), [{ value: "people", eachDate: true, ahead: "guess" }, { value: "plan", eachDate: true }]);
+  assert.deepEqual(answers.dates, ["2026-02", "2026-03"], "a plan doesn't make a date real");
+  assert.deepEqual([...answers.all()[0]!.values], [5, 6, 7]);
+});
+
+test("a column can't have a name that Scrutable uses for itself", () => {
+  assert.throws(() => table({ ...small, columns: { ...small.columns, "\0people": people } }, { ...input, "\0people": [1, 2, 3, 4, 5] }), /null character/);
 });

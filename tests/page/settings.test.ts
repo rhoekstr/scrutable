@@ -3,7 +3,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
-import { axe, start } from "./open.ts";
+import { axe, SCREENS, start } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
@@ -21,7 +21,7 @@ test("high contrast comes from the app, the page or the device, and nobody can t
   assert.equal(await isOn(page, "high"), false);
   await page.evaluate(() => window.board.look({ contrast: "high" }));
   assert.equal(await isOn(page, "high"), true);
-  await page.evaluate(() => window.board.look({}));
+  await page.evaluate(() => window.board.look({ contrast: "auto" }));
   assert.equal(await isOn(page, "high"), false);
   await tag(page, "data-contrast", "high");
   assert.equal(await isOn(page, "high"), true);
@@ -46,7 +46,7 @@ test("anything that moves stops when the app, the page or the device asks", asyn
   assert.equal(await moving(), true);
   await page.evaluate(() => window.board.look({ motion: "reduced" }));
   assert.equal(await moving(), false);
-  await page.evaluate(() => window.board.look({}));
+  await page.evaluate(() => window.board.look({ motion: "auto" }));
   assert.equal(await moving(), true);
   await tag(page, "data-motion", "reduced");
   assert.equal(await moving(), false);
@@ -56,7 +56,7 @@ test("anything that moves stops when the app, the page or the device asks", asyn
   await page.close();
 });
 
-for (const [name, options] of Object.entries({ light: {}, dark: { colorScheme: "dark" }, phone: { viewport: { width: 320, height: 700 } }, "forced colors": { forcedColors: "active" } } as const))
+for (const [name, options] of SCREENS)
   test(`patterns and high contrast pass both checkers in ${name}`, async () => {
     const { page, complaints } = await browser.open("/playground/", options);
     await page.getByRole("radio", { name: "Trail repairs" }).check();
@@ -93,5 +93,17 @@ test("each color in a donut gets its own pattern, and pictures keep them", async
   const file = (await save("SVG")).toString();
   for (const name of await showing()) assert.ok(file.includes(`<pattern id="${name}"`) && file.includes(`fill="url(#${name})"`), `the picture has ${name}`);
   assert.deepEqual(complaints, []);
+  await page.close();
+});
+
+test("look changes only what it's sent", async () => {
+  const { page } = await browser.open();
+  const now = () => page.evaluate(() => { const b = document.querySelector("#charts")!.shadowRoot!.querySelector(".board") as HTMLElement; return [b.style.getPropertyValue("--series-1"), b.style.colorScheme, b.hasAttribute("data-textures")]; });
+  await page.evaluate(() => window.board.look({ accent: "#185FA5", mode: "dark" }));
+  const before = await now();
+  await page.evaluate(() => window.board.look({ textures: true }));
+  assert.deepEqual(await now(), [before[0], "dark", true]);
+  await page.evaluate(() => window.board.look({ accent: undefined, textures: false }));
+  assert.notEqual((await now())[0], before[0], "sending undefined goes back to normal");
   await page.close();
 });

@@ -1,7 +1,7 @@
 import { isOthers } from "../data/answer.ts";
 import { arrange, choice, html, measure, tick } from "./dom.ts";
 import type { Chart } from "./view.ts";
-import { nameItem, readValue } from "./words.ts";
+import { keyOf, nameItem, readValue } from "./words.ts";
 
 type Row = { item: HTMLElement; body: HTMLElement; name: HTMLElement; amount: HTMLElement; bar: HTMLElement; goals: HTMLElement[] };
 
@@ -11,15 +11,15 @@ export function bars(): Chart {
     element,
     draw({ answer, format, kept, pick, extras }) {
       const { items, values } = answer, marks = [extras.min, extras.max, extras.compare?.at];
-      const known = [...values, ...marks.flatMap(m => m ? items.map((_, k) => m(k)) : [])].filter(v => !Number.isNaN(v));
+      const known = [...values, ...marks.flatMap(m => m ? items.flatMap((item, k) => isOthers(item) ? [] : [m(k)]) : [])].filter(v => !Number.isNaN(v));
       const low = Math.min(0, ...known), size = Math.max(0, ...known) - low || 1;
       const amounts = items.map((_, k) => readValue(answer, k, format));
       // Every amount gets the same room, so the bars line up. Digits are all as wide as a zero here, and a chosen row is bold.
       const width = measure(element), part = (share: number) => `${(share * 100).toFixed(2)}%`;
       element.style.setProperty("--room", `${Math.max(...amounts.map(a => width(a.replace(/\d/g, "0"), 16, 600) / 16)).toFixed(2)}rem`);
-      for (const key of rows.keys()) if (!items.some(item => (isOthers(item) ? "" : item.name) === key)) rows.delete(key);
+      for (const key of rows.keys()) if (!items.some(item => keyOf(item) === key)) rows.delete(key);
       arrange(element, items.map((item, k) => {
-        const others = isOthers(item), key = others ? "" : item.name, value = values[k]! || 0; // A missing number has no bar, like zero.
+        const others = isOthers(item), key = keyOf(item), value = values[k]! || 0; // A missing number has no bar, like zero.
         let row = rows.get(key);
         if (!row) rows.set(key, row = build(others, others || !pick ? undefined : () => pick(key)));
         row.name.textContent = nameItem(item);

@@ -18,7 +18,7 @@ export type DashboardSpec = {
   title: string;
   table: Table;
   views: ViewSpec[];
-  /** Category columns that get their own menu. */
+  /** Category or groups columns that get their own menu. */
   filters?: string[];
   look?: Look;
   /** The address of scrutable-worker.js. Without it, the counting runs in the page. */
@@ -29,10 +29,10 @@ export type DashboardSpec = {
 export type Dashboard = {
   /** Keeps only these names. An empty list shows everything again. */
   filter(column: string, names: string[]): Promise<void>;
-  /** Dates outside the table move to the nearest ones in it. */
+  /** Dates outside the table move to the nearest ones in it. A range with no data is refused. */
   dates(from: string, to: string): Promise<void>;
   clear(): Promise<void>;
-  /** Changes the colors or font, and keeps the filters. For a button that switches light and dark. */
+  /** Changes only the settings you send, and keeps the filters. For a button that switches light and dark. */
   look(look: Look): void;
   /** Runs the 508 checker on what is showing now. */
   check(): Result[];
@@ -64,7 +64,8 @@ export async function dashboard(element: HTMLElement, spec: DashboardSpec): Prom
   const [counter] = await Promise.all([startCounter(spec.table, questions, menus, spec.worker), loadFont()]);
   try {
     if ((drawn.get(element) ?? 0) > call) throw new DOMException("A newer dashboard took this one's place.", "AbortError");
-    if (counter.dates.length > MOST_CHOICES) fail(`The table has ${counter.dates.length} dates, and the date menus can list up to ${MOST_CHOICES}. Group them by month or year first.`);
+    const { length } = spec.table.coded[spec.table.spec.date]!.names; // Projected dates count too, because a chart draws every one.
+    if (length > MOST_CHOICES) fail(`The table has ${length} dates, and a dashboard can have up to ${MOST_CHOICES}. Group them by month or year first.`);
     for (const column of menus) if (spec.table.coded[column]!.names.length > MOST_CHOICES) fail(`"${column}" has too many names for a menu, which can list up to ${MOST_CHOICES}.`);
     boards.get(element)?.remove();
     const { api } = new Board(element, spec, counter, menus);
@@ -121,7 +122,7 @@ class Board {
     });
 
     this.views = spec.views.map(v => new View(v, spec.table.spec, {
-      level: level + 1, groups: v.by ? groupsIn(this.coded[v.by]!) : [], pick: v.by ? name => this.toggle(v.by!, name) : undefined,
+      level: level + 1, lastReal: counter.dates.at(-1)!, groups: v.by ? groupsIn(this.coded[v.by]!) : [], pick: v.by ? name => this.toggle(v.by!, name) : undefined,
       check: view => { this.checker.repair(); return this.checker.inspect(view.element); }, say: text => { this.status.textContent = `${v.title}: ${text}.`; }, changed: () => this.repairSoon(),
     }));
     this.board = html("div", { class: "board", lang: "en", dir: "ltr", tabindex: -1 },
@@ -159,7 +160,7 @@ class Board {
       filter: async (column, names) => this.keep(column, names),
       dates: async (from, to) => this.pickDates(from, to),
       clear: async () => this.clear(),
-      look: look => { makeTheme(look, "light"); this.spec = { ...this.spec, look }; recolor(); },
+      look: look => { const all = { ...this.spec.look, ...look }; makeTheme(all, "light"); this.spec = { ...this.spec, look: all }; recolor(); },
       check: () => { this.views.forEach(v => v.fillTable()); this.checker.repair(); return this.checker.inspect(); },
       rows: { sent: spec.table.rows, kept: counter.rows },
       get background() { return counter.background; },
@@ -171,7 +172,7 @@ class Board {
     };
   }
 
-  /** The device, the page's tags and the look can each ask for high contrast or less movement. None of them can turn down what another asked for. */
+  /** The device, the page's attributes and the look can each ask for high contrast or less movement. None of them can turn down what another asked for. */
   private color() {
     const look = this.spec.look ?? {}, { device } = this, page = document.documentElement.dataset;
     const mode: Mode = look.mode === "light" || look.mode === "dark" ? look.mode : device.dark.matches ? "dark" : "light";

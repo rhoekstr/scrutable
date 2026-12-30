@@ -1,7 +1,7 @@
 // Turns a chart on the page into a picture file. It copies what's really drawn, so every kind of chart works the same way.
 // Pictures are drawn straight onto a canvas, so a site doesn't have to loosen its security rules.
 import { isShown, readColor } from "../check/measure.ts";
-import { drawTexture, pattern, THICK, TILE, type Texture } from "./texture.ts";
+import { pattern, TEXTURES, THICK, TILE, type Texture } from "./texture.ts";
 import { svg } from "./dom.ts";
 
 type Matrix = [number, number, number, number, number, number];
@@ -114,7 +114,7 @@ export function toPng({ width, height, background, marks }: Picture): Promise<Bl
   const tiles = new Map([...texturesIn(marks)].map(([name, color]) => {
     const tile = document.createElement("canvas"), small = tile.getContext("2d")!;
     tile.width = tile.height = TILE * sharp;
-    small.scale(sharp, sharp); small.strokeStyle = color; small.lineWidth = THICK; small.stroke(new Path2D(drawTexture(name)));
+    small.scale(sharp, sharp); small.strokeStyle = color; small.lineWidth = THICK; small.stroke(new Path2D(TEXTURES[name]));
     const made = pen.createPattern(tile, "repeat")!;
     made.setTransform(new DOMMatrix().scale(1 / sharp));
     return [name, made];

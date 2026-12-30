@@ -103,3 +103,20 @@ test("a chart that's refused while another is on its way changes nothing", async
   await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelectorAll(".view").length === 6);
   await page.close();
 });
+
+test("the live page protects itself, because its host sends no security rules", async t => {
+  const bare = await start("");
+  t.after(() => bare.stop()); // Even when the test fails, or the browser would keep the run from ending.
+  const { page } = await bare.open("/playground/");
+  assert.match(await page.evaluate(() => { try { document.createElement("p").innerHTML = "<b>x</b>"; return "allowed"; } catch (e) { return String(e); } }), /TypeError/);
+  assert.equal(await page.evaluate(() => fetch("https://example.invalid/").then(() => "sent", () => "blocked")), "blocked");
+});
+
+test("a worker that breaks the security rules is noticed", async t => {
+  const strict = await start();
+  t.after(() => strict.stop());
+  const { page } = await strict.open("/playground/");
+  await page.workers()[0]!.evaluate(() => fetch("https://example.invalid/").catch(() => {}));
+  for (let i = 0; i < 40 && !strict.reports.length; i++) await page.waitForTimeout(50);
+  assert.match(strict.reports.splice(0).join(), /example\.invalid/);
+});

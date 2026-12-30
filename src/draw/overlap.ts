@@ -3,7 +3,7 @@ import { isOthers, type Answer } from "../data/answer.ts";
 import { arrange, choice, html, measure, newId, svg, tick } from "./dom.ts";
 import { textured, type Texture } from "./texture.ts";
 import type { Chart } from "./view.ts";
-import { nameItem, readValue } from "./words.ts";
+import { nameItem, readValue, upper } from "./words.ts";
 
 const TURN = 2 * Math.PI;
 /** Shared pieces reach only this much of the way out, by area. So they look different even without color. */
@@ -171,9 +171,9 @@ export function overlap(groups: string[]): Chart {
     }));
   }
 
-  const chart: Chart = {
+  return {
     element,
-    resize: shown => chart.draw(shown),
+    fitsWidth: true,
     draw({ answer, format, kept, pick }) {
       const { sets, amounts, missing, canDraw } = read(answer, groups), keys = answer.items.map(nameItem);
       for (const key of rows.keys()) if (!keys.includes(key)) rows.delete(key);
@@ -229,7 +229,4 @@ export function overlap(groups: string[]): Chart {
         none && `${none > 0 ? `Another ${say(none)}` : upper(say(none))} is in none of them, so it isn't drawn.`].filter(Boolean).join(" ");
     },
   };
-  return chart;
 }
-
-const upper = (text: string) => text[0]!.toUpperCase() + text.slice(1);

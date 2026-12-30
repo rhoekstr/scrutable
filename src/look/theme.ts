@@ -9,7 +9,7 @@ export type Look = {
   /** A font already on the page, in place of Inter. */
   font?: string;
   mode?: Mode | "auto";
-  /** `high` makes every color stand out at 7 to 1 or more. A device or page that asks for it always gets it. */
+  /** `high` makes text, chart lines and shapes stand out at 7 to 1 or more. A device or page that asks for it always gets it. */
   contrast?: "auto" | "high";
   /** `reduced` stops all movement. A device or page that asks for it always gets it. */
   motion?: "auto" | "reduced";

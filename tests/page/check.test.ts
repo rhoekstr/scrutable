@@ -3,7 +3,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
 import type { Result } from "../../src/index.ts";
-import { axe, start } from "./open.ts";
+import { axe, SCREENS, start } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
@@ -12,9 +12,7 @@ after(() => browser.stop());
 const check = (page: Page) => page.evaluate(() => window.board.check());
 const only = (results: Result[], kind: Result["result"]) => results.filter(r => r.result === kind).map(r => r.rule);
 
-for (const [name, options] of Object.entries({
-  light: {}, dark: { colorScheme: "dark" }, phone: { viewport: { width: 320, height: 700 } }, "high contrast": { forcedColors: "active" },
-} as const)) test(`nothing fails in ${name}, and axe agrees`, async () => {
+for (const [name, options] of SCREENS) test(`nothing fails in ${name}, and axe agrees`, async () => {
   const { page, complaints } = await browser.open("/", options);
   await page.evaluate(() => window.board.filter("department", ["Parks"]));
   const results = await check(page);

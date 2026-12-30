@@ -117,7 +117,7 @@ export const SAMPLES: Sample[] = [
       { kind: "trend", title: "Riders against the plan", value: "riders", compare: "plan" },
       { kind: "trend", title: "Riders expected next year", value: "riders", projection: { value: "expected", ranges: [{ level: 80, low: "low80", high: "high80" }, { level: 95, low: "low95", high: "high95" }] } },
     ],
-    ideas: ["Choose Harbor. The projection gets its 80% and 95% ranges, which can't be added up across routes.", "The shaded side of a target is where the line should be.",
+    ideas: ["Choose Harbor. The projection gets its 80% and 95% ranges, which can't be added up across routes.", "Look at Buses on time each month. The line should be in the shaded area, which is 90% or more.",
       "Show Riders against the plan as a table to see the difference for each month."],
   },
 ];

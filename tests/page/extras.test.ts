@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
 import type { DashboardSpec } from "../../src/index.ts";
-import { axe, start } from "./open.ts";
+import { axe, SCREENS, start } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
@@ -20,8 +20,8 @@ const show = (page: Page, views: object[]) => page.evaluate(async ({ views, DATE
   try {
     window.board = await dashboard(document.getElementById("charts")!, {
       title: "Small", views: views as DashboardSpec["views"], filters: ["area"],
-      table: table({ source: "Test", asOf: "2026-04-30", date: "day", columns: { day: { type: "date", label: "Day" }, area: { type: "category", label: "Area" }, n: number("Cases"), of: number("Out of"), plan: number("Plan"), guess: number("Expected"), low: number("Low"), high: number("High") },
-        rates: { rate: { label: "Share", format: ".0%", divide: ["n", "of"] } } }, { day: [...DATES, ...DATES], area: [...DATES.map(() => "North"), ...DATES.map(() => "South")], ...data }),
+      table: table({ source: "Test", asOf: "2026-04-30", date: "day", columns: { day: { type: "date", label: "Day" }, area: { type: "category", label: "Area" }, n: number("Cases"), of: number("Out of"), plan: number("Plan"), guess: number("Expected"), low: number("Low"), high: number("High"), hires: { ...number("Hires"), overTime: "sum" } },
+        rates: { rate: { label: "Share", format: ".0%", divide: ["n", "of"] } } }, { day: [...DATES, ...DATES], area: [...DATES.map(() => "North"), ...DATES.map(() => "South")], ...data, hires: [...DATES, ...DATES].map(() => 1) }),
     });
     await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
     return "";
@@ -55,7 +55,7 @@ test("one fixed number is put away when filters change what a total covers, and 
   await show(page, [{ ...one, value: "n", target: { min: 70 } }]);
   assert.equal(await says(page), "Meets the minimum of 70."); // 24 and 48.
   await north(page);
-  assert.equal(await says(page), "The target is for everything, so it's hidden while filters are on.");
+  assert.equal(await says(page), "The target is for the total without these filters, so it's hidden.");
   await show(page, [{ ...one, value: "n", target: { min: "plan" } }]);
   assert.equal(await says(page), "Meets the minimum of 60.");
   await north(page);
@@ -107,17 +107,155 @@ test("shading changes sides exactly where the lines cross", async () => {
   const { page } = await browser.open("/try");
   await show(page, [{ ...trend, value: "n", compare: "plan" }]);
   await north(page);
-  const ends = await page.locator("#charts svg > .over, #charts .trend > svg > .under").evaluateAll(all => all.map(p => { const box = (p as SVGPathElement).getBBox(); return [box.x, box.x + box.width]; }));
-  const [over, under] = [ends[0]!, ends[1]!];
-  assert.ok(under[0]! <= over[0]! && under[1]! <= over[1]!, "both are drawn across the same dates");
+  // 10 against 12 in January, then 20 against 18 in February: they're both 15 halfway between.
+  const { over, under, line } = await page.evaluate(() => {
+    const points = (path: Element) => [...path.getAttribute("d")!.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map(m => [Number(m[1]), Number(m[2])] as const), root = document.querySelector("#charts")!.shadowRoot!;
+    return { over: points(root.querySelector(".trend > svg > .over")!), under: points(root.querySelector(".trend > svg > .under")!), line: points(root.querySelector(".trend > svg > .path")!) };
+  });
+  const middle = [(line[0]![0] + line[1]![0]) / 2, (line[0]![1] + line[1]![1]) / 2];
+  for (const side of [over, under]) assert.ok(side.some(p => Math.hypot(p[0] - middle[0]!, p[1] - middle[1]!) < 0.2), JSON.stringify({ side, middle }));
   await page.close();
 });
 
-for (const [name, options] of Object.entries({ light: {}, dark: { colorScheme: "dark" }, phone: { viewport: { width: 320, height: 700 } }, "forced colors": { forcedColors: "active" } } as const))
+/** One row for each date, with a missing number wherever there's a null. */
+type Row = [day: string, area: string, n: number | null, plan: number | null, guess?: number | null, low?: number | null, high?: number | null];
+const draw = (page: Page, rows: Row[], views: object[], more: { look?: object; format?: string } = {}) => page.evaluate(async ({ rows, views, look, format }) => {
+  const { table, dashboard } = window.scrutable, names = ["n", "plan", "guess", "low", "high"], pick = (i: number) => rows.map(r => r[i] ?? null);
+  const number = { type: "number", format: format ?? ",.0f", across: "sum", overTime: "last" } as const;
+  window.board = await dashboard(document.getElementById("charts")!, {
+    title: "Small", views: views as DashboardSpec["views"], filters: ["area"], look,
+    table: table({ source: "Test", asOf: "2026-03-31", date: "day", columns: { day: { type: "date", label: "Day" }, area: { type: "category", label: "Area" }, ...Object.fromEntries(names.map(n => [n, { ...number, label: n }])) } },
+      { day: pick(0) as string[], area: pick(1) as string[], ...Object.fromEntries(names.map((n, i) => [n, pick(i + 2) as (number | null)[]])) }),
+  });
+  await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+}, { rows, views, ...more });
+const ahead = { ...trend, value: "n", projection: { value: "guess", ranges: [{ level: 95, low: "low", high: "high" }] } };
+
+test("one row's range never stands in for the total's, and a missing one isn't called added up", async () => {
+  const { page } = await browser.open("/try");
+  await draw(page, [["2026-03", "North", 20, 0], ["2026-03", "South", 40, 0], ["2026-04", "North", null, null, 28, 18, 38], ["2026-04", "South", null, null, 56]], [ahead]);
+  assert.match((await says(page))!, /Projected to be 84 in Apr 2026\. Ranges can't be added up/);
+  await north(page);
+  assert.match((await says(page))!, /with a 95% range of 18 to 38/);
+  await draw(page, [["2026-03", "North", 20, 0], ["2026-04", "North", null, null, 28]], [ahead]);
+  assert.doesNotMatch((await says(page))!, /added up/);
+  assert.deepEqual((await cells(page))[2], ["Apr 2026 (projected)", "28", "No data", "No data"]);
+  await page.close();
+});
+
+test("the narrower range is never mixed up with the wider one, whatever order they're in", async () => {
+  const { page } = await browser.open("/try");
+  await show(page, [{ ...trend, value: "n", projection: { value: "guess", ranges: [{ level: 80, low: "guess", high: "guess" }, { level: 95, low: "low", high: "high" }] } }]);
+  await north(page);
+  assert.match((await says(page))!, /95% range of 18 to 38/);
+  assert.deepEqual((await cells(page)).filter((_, i) => i === 0 || i === 6), [["Date", "Cases", "95% range, low", "95% range, high", "80% range, low", "80% range, high"], ["Feb 2027 (projected)", "28", "18", "38", "28", "28"]]);
+  await show(page, [{ ...one, value: "n", target: { min: "plan", max: "of" } }]);
+  assert.match((await says(page))!, /^Within the target range of 60 to 120\.$/);
+  await page.close();
+});
+
+test("a plan with missing parts says so", async () => {
+  const { page } = await browser.open("/try"), rows: Row[] = [["2026-03", "N", 20, 22], ["2026-03", "S", 40, null]];
+  await draw(page, rows, [{ ...one, value: "n", compare: "plan" }]);
+  assert.match((await says(page))!, /Some of the numbers behind the comparison with plan are missing\.$/);
+  assert.deepEqual((await cells(page))[1]!.slice(1), ["60", "22 (some missing)", "+38"]);
+  await draw(page, rows, [{ ...one, value: "n", target: { min: "plan" } }]);
+  assert.match((await says(page))!, /Some of the numbers behind the target are missing\.$/);
+  await page.close();
+});
+
+test("tiny errors from adding decimals don't change a verdict, and one hidden by rounding is explained", async () => {
+  const { page } = await browser.open("/try"), rows: Row[] = [["2026-03", "N", 0.1, 0.3], ["2026-03", "S", 0.2, 0]];
+  await draw(page, rows, [{ ...one, value: "n", target: { max: 0.3 } }], { format: ",.1f" });
+  assert.equal(await says(page), "Within the maximum of 0.3.");
+  await draw(page, rows, [{ ...one, value: "n", compare: "plan" }], { format: ",.1f" });
+  assert.equal(await says(page), "The same as plan.");
+  assert.equal((await cells(page))[1]!.at(-1), "0.0");
+  await draw(page, [["2026-03", "N", 0.8996, null]], [{ ...one, value: "n", target: { min: 0.9 } }], { format: ".0%" });
+  assert.equal(await says(page), "Less than 1 point below the minimum of 90 percent.");
+  assert.equal((await cells(page))[1]!.at(-1), "Just below");
+  await page.close();
+});
+
+test("a name with nothing but projections is still on the chart", async () => {
+  const { page } = await browser.open("/try");
+  await draw(page, [["2026-02", "Old", 20, 0], ["2026-03", "Old", 22, 0], ["2026-04", "Old", null, null, 31], ["2026-04", "New", null, null, 60]], [{ ...trend, value: "n", by: "area", projection: { value: "guess" } }]);
+  assert.deepEqual((await cells(page)).at(-1), ["Apr 2026 (projected)", "31", "60"]);
+  await page.close();
+});
+
+test("a target with one fixed number is put away whole, and a date filter can do it too", async () => {
+  const { page } = await browser.open("/try");
+  await show(page, [{ ...one, value: "n", target: { min: 30, max: "of" } }]);
+  await north(page);
+  assert.equal(await says(page), "The target is for the total without these filters, so it's hidden.");
+  await page.evaluate(() => window.board.filter("area", []));
+  // Only the latest date counts here, so earlier dates going away changes nothing.
+  await page.evaluate(() => window.board.dates("2026-03", "2026-04"));
+  assert.match((await says(page))!, /^Within the target range/);
+  await page.evaluate(async () => {
+    const { table, dashboard } = window.scrutable;
+    window.board = await dashboard(document.getElementById("charts")!, { title: "T", views: [{ kind: "number", title: "One", value: "n", target: { min: 10 } }],
+      table: table({ source: "T", asOf: "2026-02-28", date: "m", columns: { m: { type: "date", label: "Month" }, n: { type: "number", label: "N", format: ",.0f", across: "sum", overTime: "sum" } } }, { m: ["2026-01", "2026-02"], n: [6, 7] }) });
+    await window.board.dates("2026-02", "2026-02");
+  });
+  assert.match((await says(page))!, /so it's hidden\.$/);
+  await page.close();
+});
+
+test("shading and goal lines stay off dates without data, and other names' marks don't stretch the bars", async () => {
+  const { page } = await browser.open("/try");
+  await draw(page, Array.from({ length: 60 }, (_, i): Row => [`${2021 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, "0")}`, "N", i === 30 || i === 32 ? null : 20 + i % 3, 15]), [{ ...trend, value: "n", compare: "plan" }]);
+  const widths = await page.locator("#charts .trend > svg > .over").evaluateAll(all => all.flatMap(p => p.getAttribute("d")!.split("M").slice(1).map(d => { const x = [...d.matchAll(/(-?[\d.]+) -?[\d.]+/g)].map(m => Number(m[1])); return Math.max(...x) - Math.min(...x); })));
+  assert.equal(widths.length, 3);
+  // The first part is 30 dates long, so this is how far apart they are.
+  assert.ok(widths[1]! < widths[0]! / 29 * 1.15, `the date on its own is ${widths[1]} wide`);
+  await draw(page, Array.from({ length: 14 }, (_, i): Row => ["2026-03", `A${i}`, i > 11 ? 1 : 100 - i, i > 11 ? 4000 : 90]), [{ ...bars, value: "n", compare: "plan" }]);
+  assert.match((await page.locator("#charts .fill").first().getAttribute("style"))!, /, 100%/);
+  await page.close();
+});
+
+test("the key matches the chart in high contrast, and focus stays put when a chart is redrawn", async () => {
+  const { page } = await browser.open("/try");
+  await show(page, [{ ...trend, value: "n", compare: "plan" }, { ...trend, title: "Lines", value: "rate", by: "area", target: { min: 0.5 } }]);
+  await page.evaluate(() => window.board.look({ contrast: "high" }));
+  const fills = await page.evaluate(() => [".trend > svg > .over", ".key .over", ".trend > svg > .under", ".key .under"].map(s => getComputedStyle(document.querySelector("#charts")!.shadowRoot!.querySelector(s)!).fill));
+  assert.equal(fills[0], fills[1]);
+  assert.equal(fills[2], fills[3]);
+  await page.getByRole("button", { name: /^North/ }).focus();
+  await page.evaluate(() => { const w = window as unknown as { left: number }; w.left = 0; document.querySelector("#charts")!.shadowRoot!.addEventListener("focusout", () => { w.left++; }); });
+  await page.evaluate(() => window.board.look({ textures: true }));
+  assert.equal(await page.evaluate(() => (window as unknown as { left: number }).left), 0);
+  await page.close();
+});
+
+test("names from the data can't become markup or formulas in any copy or file", async () => {
+  const { page } = await browser.open("/try");
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  const nasty = ["![x](https://example.invalid/p.png)", "</text><script>alert(1)</script>", "a;\"=1+1;b", "[click](https://example.invalid)\n=1+1"];
+  await draw(page, nasty.map((name, i): Row => ["2026-03", name, 40 - i, 20]), [{ ...bars, value: "n", compare: "plan" }]);
+  const choose = async (choice: string) => { await page.getByRole("button", { name: "Menu: Bars" }).click(); await page.getByRole("button", { name: choice }).click(); };
+  const save = async (choice: string) => { const [file] = await Promise.all([page.waitForEvent("download"), choose(choice)]); return readFile(await file.path(), "utf8"); };
+  await choose("Copy as Markdown");
+  await page.locator("#charts [role=status]", { hasText: "Markdown copied" }).waitFor();
+  const markdown = await page.evaluate(() => navigator.clipboard.readText());
+  assert.doesNotMatch(markdown, /(^|[^\\])(!\[|\[click|<script)|^=/m);
+  await choose("Copy table");
+  await page.locator("#charts [role=status]", { hasText: "Table copied" }).waitFor();
+  const copied = await page.evaluate(async () => { const [item] = await navigator.clipboard.read(); return Promise.all(["text/html", "text/plain"].map(async type => (await item!.getType(type)).text())); });
+  assert.doesNotMatch(copied[0]!, /<script/);
+  assert.match(copied[1]!, /\t\+20(\t|\n)/, "a plain difference has no stray quote mark");
+  const picture = await save("Download picture (SVG)");
+  assert.doesNotMatch(picture, /<script/);
+  assert.doesNotMatch(await save("Download numbers (CSV)"), /;[ "]*=/);
+  await page.close();
+});
+
+for (const [name, options] of SCREENS)
   test(`targets, comparisons and projections pass both checkers in ${name}`, async () => {
     const { page, complaints } = await browser.open("/try", options);
     const views = [
-      { ...trend, value: "rate", target: { min: 0.4, max: 0.6 } }, { ...trend, title: "Lines", value: "rate", by: "area", target: { max: 0.6 }, projection: { value: "guess" } }, { ...trend, title: "Plan", value: "n", compare: "plan" },
+      { ...trend, value: "rate", target: { min: 0.4, max: 0.6 } }, { ...trend, title: "Lines", value: "n", by: "area", target: { max: 60 }, projection: { value: "guess" } }, { ...trend, title: "Plan", value: "n", compare: "plan" },
       { ...trend, title: "Ahead", value: "n", projection: { value: "guess", ranges: [{ level: 80, low: "low", high: "high" }, { level: 95, low: "low", high: "high" }] } },
       { ...bars, value: "n", target: { min: 10, max: "plan" } }, { ...bars, title: "Against", value: "n", compare: "plan" }, { ...one, value: "n", compare: "plan" },
     ];
@@ -141,6 +279,22 @@ test("settings that can't work are refused, with a way to fix them", async () =>
     [{ ...trend, value: "n", by: "area", compare: "plan" }, /use bars/], [{ ...trend, value: "n", by: "area", target: { min: "plan" } }, /one number for all of them/], [{ ...bars, value: "n", projection: { value: "guess" } }, /Only a trend can/],
     [{ ...trend, value: "n", by: "area", projection: { value: "guess", ranges: [range] } }, /no room for ranges/], [{ ...trend, value: "n", projection: { value: "guess", ranges: [range, range, range] } }, /up to 2 ranges/],
     [{ ...trend, value: "n", projection: { value: "guess", ranges: [{ ...range, level: 100 }] } }, /such as 95/], [{ ...trend, value: "n", projection: { value: "guess", ranges: [{ ...range, low: "rate" }] } }, /is a rate/], [{ ...trend, value: "n", goal: 5 }, /isn't a setting/],
+    [{ ...trend, value: "n", compare: "rate" }, /one is a rate and the other is an amount/], [{ ...one, value: "n", target: { min: "rate" } }, /one is a rate/], [{ ...one, value: "n", compare: "hires" }, /same overTime/],
   ] as const) assert.match(await show(page, [view]), words, JSON.stringify(view));
+  await page.close();
+});
+
+test("projected dates count toward the most a dashboard can have", async () => {
+  const { page } = await browser.open("/try");
+  const why = await page.evaluate(async () => {
+    const { table, dashboard } = window.scrutable, days = Array.from({ length: 10_001 }, (_, i) => new Date(Date.UTC(2000, 0, 1 + i)).toISOString().slice(0, 10));
+    const number = { type: "number", label: "N", format: ",.0f", across: "sum", overTime: "last" } as const;
+    try {
+      await dashboard(document.getElementById("charts")!, { title: "T", views: [{ kind: "trend", title: "Days", value: "n", projection: { value: "guess" } }],
+        table: table({ source: "T", asOf: "2000-01-01", date: "d", columns: { d: { type: "date", label: "Day" }, n: number, guess: number } }, { d: days, n: days.map((_, i) => i ? null : 1), guess: days.map((_, i) => i ? 1 : null) }) });
+      return "";
+    } catch (error) { return (error as Error).message; }
+  });
+  assert.match(why, /^The table has 10001 dates/);
   await page.close();
 });

@@ -77,8 +77,8 @@ export class Answers {
   /** One bit for every filter that's on. */
   private active = 0;
   private chosen = new Map<string, Set<string>>();
-  /** Each question's totals, kept because a chart's own filter can't change them. */
-  private totals: Totals[][] = [];
+  /** Each question's totals, by column. They're kept because a chart's own filter can't change them. */
+  private totals: Map<string, Totals>[] = [];
   private from = 0;
   private to: number;
   /** The most rows on any date. */
@@ -90,13 +90,17 @@ export class Answers {
     this.questions = questions;
     const { categories, numbers } = columnsFor(table, questions, filters);
     categories.forEach((name, i) => this.bits.set(name, 1 << i));
-    // Counts the rows behind a number that can't be added up.
-    const counted = questions.flatMap(q => q.also ?? []).filter(a => a.alone).map(a => a.value);
-    this.small = shrink({ ...table, numbers: { ...table.numbers, ...Object.fromEntries(counted.map(c => [rowsIn(c), Float64Array.from(table.numbers[c]!, v => Number.isNaN(v) ? 0 : 1)])) } }, categories, [...numbers, ...new Set(counted.map(rowsIn))]);
+    // Counts the rows behind numbers that can't be added up. A row with a projection and no range counts too, or one row's range would pass for the total's.
+    const counts: Record<string, Float32Array> = {};
+    for (const names of questions.map(q => aloneIn(this.spec, q))) if (names.length && !counts[keyOf(names)]) {
+      const count = counts[keyOf(names)] = new Float32Array(table.rows);
+      for (const name of names) { const column = table.numbers[name]!; for (let r = 0; r < count.length; r++) if (!Number.isNaN(column[r]!)) count[r] = 1; }
+    }
+    this.small = shrink({ ...table, numbers: { ...table.numbers, ...counts } }, categories, [...numbers, ...Object.keys(counts)]);
     const { dates } = this.small, isPast = (date: string) => date.slice(0, table.spec.asOf.length) <= table.spec.asOf;
-    // Without projections, a later date only counts when it has a real number.
-    const isAhead = questions.some(q => q.ahead), last = dates.findLastIndex((date, d) => isPast(date) || !isAhead && this.hasNumber(d));
-    this.dates = last < 0 && !isAhead ? dates : dates.slice(0, last + 1);
+    // A later date counts when it has a real number. With projections, only their own views can say so, because a plan often runs past the data.
+    const ahead = questions.filter(q => q.ahead), last = dates.findLastIndex((date, d) => isPast(date) || this.hasNumber(ahead.length ? ahead : questions, d));
+    this.dates = last < 0 && !ahead.length ? dates : dates.slice(0, last + 1);
     if (!this.dates.length) fail(`Every date is after ${table.spec.asOf}, the day the data describes, so there's nothing but projections. Check asOf.`);
     this.fails = new Uint8Array(this.small.rows);
     this.to = this.dates.length - 1;
@@ -132,10 +136,10 @@ export class Answers {
 
   private answer(q: Question, index: number): Answer {
     const names = q.by ? this.small.coded[q.by]!.names : [""], columns = partsOf(this.spec, q.value)!;
-    const all = [...this.totals[index]!], next = (value: string) => all.splice(0, partsOf(this.spec, value)!.length);
-    const parts = next(q.value), dates = q.eachDate ? this.small.dates.slice(this.from, this.end(q) + 1) : [this.small.dates[this.to]!];
+    const totals = this.totals[index]!, partsFor = (value: string) => partsOf(this.spec, value)!.map(part => totals.get(part)!);
+    const parts = partsFor(q.value), dates = q.eachDate ? this.small.dates.slice(this.from, this.end(q) + 1) : [this.small.dates[this.to]!];
     const projected = q.ahead ? Math.min(this.to - this.from + 1, dates.length) : dates.length;
-    const { items, codes, largerInOthers } = this.choose(q, parts, names, projected);
+    const { items, codes, largerInOthers } = this.choose(q, parts, names, projected, q.ahead ? partsFor(q.ahead) : [], dates.length);
 
     const readAll = (parts: Totals[], start = 0, into: Numbers = { values: new Float64Array(dates.length * items.length), status: new Uint8Array(dates.length * items.length) }) => {
       for (let d = start, at = start * items.length; d < dates.length; d++) for (const group of codes) {
@@ -144,12 +148,13 @@ export class Answers {
       }
       return into;
     };
+    const alone = aloneIn(this.spec, q), rows = alone.length ? readAll([totals.get(keyOf(alone))!]).values : [];
     const { values, status } = readAll(parts), also = (q.also ?? []).map(({ value, alone }) => {
-      const numbers = readAll(next(value));
-      if (alone) readAll(all.splice(0, 1)).values.forEach((rows, at) => { if (rows > 1) { numbers.values[at] = NaN; numbers.status[at] = STATUS.mixed; } });
+      const numbers = readAll(partsFor(value));
+      if (alone) rows.forEach((count, at) => { if (count > 1) { numbers.values[at] = NaN; numbers.status[at] = STATUS.mixed; } });
       return numbers;
     });
-    if (q.ahead) readAll(next(q.ahead), projected, { values, status });
+    if (q.ahead) readAll(partsFor(q.ahead), projected, { values, status });
     const covers = columns.map(column => ({ column, from: this.small.dates[this.firstDate(column, q)]!, to: this.small.dates[this.to]! }));
     return { dates, items, values, status, covers, largerInOthers, also, projected };
   }
@@ -159,10 +164,10 @@ export class Answers {
     return !q.eachDate && (this.spec.columns[part] as NumberSpec).overTime === "last" ? this.to : this.from;
   }
 
-  /** Whether any view has a number of its own on this date. */
-  private hasNumber(d: number) {
+  /** Whether any of these views has a number of its own on this date. */
+  private hasNumber(questions: Question[], d: number) {
     const { starts, numbers } = this.small;
-    return this.questions.some(q => partsOf(this.spec, q.value)!.some(name => {
+    return questions.some(q => partsOf(this.spec, q.value)!.some(name => {
       const { marks } = numbers[name]!;
       for (let r = starts[d]!; r < starts[d + 1]!; r++) if (!marks || marks[r]! & HAS_NUMBER) return true;
       return false;
@@ -179,18 +184,23 @@ export class Answers {
     const jobs = this.questions.flatMap((q, index) => {
       if (!needed[index]) return [];
       const split = q.by ? coded[q.by] : undefined, width = split?.names.length ?? 1, last = this.end(q), height = q.eachDate ? last - this.from + 1 : 1, size = height * width;
-      const parts = [q.value, ...(q.also ?? []).flatMap(a => a.alone ? [a.value, rowsIn(a.value)] : [a.value]), ...(q.ahead ? [q.ahead] : [])].flatMap(value => partsOf(this.spec, value) ?? [value]);
+      const alone = aloneIn(this.spec, q), partsFor = (values: string[]) => values.flatMap(value => partsOf(this.spec, value)!);
+      const real = new Set(partsFor([q.value, ...(q.also ?? []).filter(a => !a.alone).map(a => a.value)]));
+      // Projections and their ranges only show on projected dates, so nothing before those is added up.
+      const later = this.dates.length, parts = [...new Set([...real, ...(q.ahead ? partsFor([q.ahead]) : []), ...alone, ...(alone.length ? [keyOf(alone)] : [])])];
       if ((cells += size * parts.length) > MOST_CELLS) fail(`${height} dates by ${width} names is too much to chart. Group some of the names or dates first.`);
       const heeds = this.active & ~(q.by ? this.bits.get(q.by)! : 0), list = lists.get(heeds) ?? { rows: new Uint32Array(this.longest), length: 0 };
       lists.set(heeds, list);
-      this.totals[index] = [];
+      const kept = this.totals[index] = new Map<string, Totals>();
       return parts.map(part => {
         const { values, marks } = numbers[part]!, totals = { sum: new Float64Array(size), marks: new Uint8Array(size) };
-        this.totals[index]!.push(totals);
-        return { list, codes: split?.codes, values, marks, totals, step: q.eachDate ? width : 0, first: this.firstDate(part, q), last, add: marks ? split ? addMarkedSplit : addMarkedAll : split ? addSplit : addAll };
+        kept.set(part, totals);
+        return { list, codes: split?.codes, values, marks, totals, step: q.eachDate ? width : 0, first: real.has(part) || !q.ahead ? this.firstDate(part, q) : Math.max(this.from, later), last, add: marks ? split ? addMarkedSplit : addMarkedAll : split ? addSplit : addAll };
       });
     });
-    for (let d = Math.min(...jobs.map(j => j.first)); d <= Math.max(...jobs.map(j => j.last)); d++) {
+    // Chromium copies a function into this loop when it only ever sees one, and that made eight bar charts take twice as long. So it always sees two.
+    if (jobs.length) jobs.unshift({ ...jobs[0]!, first: -Infinity, last: Infinity, add: addNothing });
+    for (let d = Math.min(...jobs.slice(1).map(j => j.first)); d <= Math.max(...jobs.slice(1).map(j => j.last)); d++) {
       for (const [heeds, list] of lists) list.length = passing(this.fails, heeds, starts[d]!, starts[d + 1]!, list.rows);
       for (const { list, codes, values, marks, totals, step, first, last, add } of jobs)
         if (d >= first && d <= last) add(list.rows, list.length, values, (d - this.from) * step, totals, codes, marks);
@@ -198,7 +208,7 @@ export class Answers {
   }
 
   /** Picks which names to show, and puts them in order. Anything someone chose is shown first. */
-  private choose(q: Question, parts: Totals[], names: string[], dates: number) {
+  private choose(q: Question, parts: Totals[], names: string[], dates: number, ahead: Totals[], end: number) {
     const all = names.map((_, code) => code);
     if (!q.by) return { items: [{ name: "" }], codes: [all], largerInOthers: false };
     const width = names.length, latest = (dates - 1) * width;
@@ -206,6 +216,8 @@ export class Answers {
     const bySize = (a: number, b: number) => rank[a] === rank[b] ? a - b : rank[b]! - rank[a]!;
     const hasRows = (code: number) => {
       for (let at = code; at < dates * width; at += width) if (parts.some(p => p.marks[at])) return true;
+      // Something new can have projections and nothing else yet.
+      for (let at = code + dates * width; at < end * width; at += width) if (ahead.some(p => p.marks[at]! & HAS_NUMBER)) return true;
       return false;
     };
 
@@ -234,8 +246,13 @@ function read(parts: Totals[], codes: number[], base: number): Cell {
   return { value: top.value / bottom.value, status: Math.max(top.status, bottom.status) };
 }
 
-/** The name of the count of rows behind a number. It starts with a null, so it never matches a real column. */
-const rowsIn = (column: string) => `\0${column}`;
+/** The columns that can't be added up, with the projection they belong to. */
+const aloneIn = (spec: TableSpec, { also = [], ahead }: Question) => {
+  const alone = also.filter(a => a.alone).map(a => a.value);
+  return alone.length && ahead ? [...partsOf(spec, ahead)!, ...alone] : alone;
+};
+/** The name of the count of rows behind them. A table refuses columns that start with a null, so it's never a real one. */
+const keyOf = (columns: string[]) => `\0${columns.join("\0")}`;
 
 /** The columns behind a value: itself, or the two halves of a rate. */
 export function partsOf({ columns, rates = {} }: TableSpec, value: string): string[] | undefined {
@@ -277,6 +294,7 @@ function passing(fails: Uint8Array, heeds: number, start: number, end: number, r
 // One loop for each case, because asking "is it split?" and "is it missing?" on every row takes longer than the adding.
 // Keep them as separate functions. One function that chooses inside made Chromium take twice as long (118 ms against 61).
 type Add = (rows: Uint32Array, length: number, values: Float64Array, base: number, totals: Totals, codes?: Codes, rowMarks?: Uint8Array) => void;
+const addNothing: Add = () => {};
 const addAll: Add = (rows, length, values, base, { sum, marks }) => {
   let total = sum[base]!;
   for (let k = 0; k < length; k++) total += values[rows[k]!]!;

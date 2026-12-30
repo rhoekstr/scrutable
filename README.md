@@ -6,7 +6,7 @@ An app hands over one plain table. Scrutable draws the charts and links their fi
 
 Every chart can say where its numbers came from, and can be saved as a picture or a spreadsheet file.
 
-**Early.** The code is private for now, and the playground is public. So far there's a trend, bars, a number, an overlap donut, linked filters, Info and Menu on every chart, and the 508 checker. [The plan](docs/PLAN.md) says what comes next. The goal is a chart you can read in five seconds, and that hasn't been tested with people. Nobody who uses a screen reader every day has tested it either.
+**Early.** The code is private for now, and the playground is public. So far there's a trend, bars, a number, an overlap donut, linked filters, targets, comparisons, projections, a high contrast setting, a table, Info and Menu on every chart, and the 508 checker. [The plan](docs/PLAN.md) says what comes next. The goal is a chart you can read in five seconds, and that hasn't been tested with people. Nobody who uses a screen reader every day has tested it either.
 
 ## Try it
 
@@ -24,7 +24,7 @@ Then open http://127.0.0.1:8010 for an example, or http://127.0.0.1:8010/playgro
 
 ## Use it
 
-Scrutable isn't on npm yet. Run `npm run build`, then copy `dist/scrutable.js` and `dist/scrutable-worker.js` into your site. The page needs an empty `<div id="charts"></div>`, and this in a module script:
+Scrutable isn't on npm yet. Run `npm run build`, then copy `dist/scrutable.js`, `dist/scrutable-worker.js` and `dist/inter-license.txt` into your site. The last one is the license for the built-in font. The page needs an empty `<div id="charts"></div>`, and this in a module script:
 
 ```js
 import { dashboard, table } from "./scrutable.js";

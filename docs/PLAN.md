@@ -1,6 +1,6 @@
 # First stages
 
-Updated December 29, 2026, with Robert's answers. [PRD.md](PRD.md) is where the idea started. **Where the two differ, this file wins.**
+Updated December 30, 2026, with Robert's answers. [PRD.md](PRD.md) is where the idea started. **Where the two differ, this file wins.**
 
 ## Robert's decisions, December 29
 
@@ -60,15 +60,17 @@ Can it be fast enough on a slower computer, and can linked charts be clear and u
 | **Jupyter** | It works in a notebook. Tested without the worker only |
 | **Numbers** | Every total matches DuckDB, including "All others" |
 
-**Speed on December 29, 2026,** on Robert's M4 Mac in Chromium. Times are from the choice to the new charts on screen.
+**Speed on December 30, 2026,** on Robert's M4 Mac in Chromium. Times are from the choice to the new charts on screen.
 
 | Rows | 95 of 100 within | Loads in |
 | --- | --- | --- |
-| 100,000 | 4 ms | Under 0.1 s |
+| 100,000 | 5 ms | Under 0.1 s |
 | 1 million | 13 ms | 0.1 s |
-| 5 million, much of it adds up | 20 ms | 0.2 s |
-| 5 million, nothing adds up | 56 ms | 0.4 s |
-| 5 million, nothing adds up, 1 number in 10 missing | 62 ms | 0.4 s |
+| 5 million, much of it adds up | 19 ms | 0.2 s |
+| 5 million, nothing adds up | 54 ms | 0.3 s |
+| 5 million, nothing adds up, 1 number in 10 missing | 61 ms | 0.4 s |
+| 5 million, nothing adds up, 8 bar charts with targets from a column | 114 ms | 0.4 s |
+| 5 million, nothing adds up, with targets, comparisons, and a projection with 2 ranges | 98 ms | 0.5 s |
 
 Not measured: a real laptop, Safari or Firefox. If a real laptop misses 300 ms, splitting the dates across several workers cut the counting to about a quarter in a trial, but it adds a lot of code.
 
@@ -83,7 +85,7 @@ Both are ordinary buttons, reached and closed by keyboard. Focus returns to the 
 - Whether anything is missing.
 
 **The menu offers:**
-- Download as PNG, SVG or CSV, and copy the table. Each one carries the title, dates, source and active filters.
+- Copy the picture, the table or Markdown, and download a PNG, SVG or CSV. Each one carries the title, dates, source and active filters.
 - Check 508. It runs the checker on that chart and shows what passed, what was fixed, and what needs a person.
 
 ## Built: a stronger 508 checker
@@ -109,13 +111,15 @@ Robert asked for Scrutable to look closer to a design he had already drafted. Th
 - **Stronger borders** on menus and buttons, because the draft's faint ones miss a contrast of 3 to 1.
 - **Text stays in sentence case, and nearly all of it is 13 pixels or more.** The draft has small capitals and more small text.
 
-**Added after that, both asked for by Robert:**
-- **Inter is built in.** It roughly doubles the library, from 75 KB to 140 KB (30 to 82 KB compressed). Building it in means nothing extra to host or allow, and the charts never change font after they're drawn.
+**Added after that, all asked for by Robert:**
+- **Inter is built in.** It adds 64 KB to the library, or 51 KB compressed. Building it in means nothing extra to host or allow, and the charts never change font after they're drawn.
 - **A switch for the table,** beside Info. It took the place of a "Show as a table" line at the bottom of every chart.
+- **"Show more" on long tables.** They start with 10 rows, and a button shows 50 more at a time.
+- **Copies and downloads of any chart or its table:** picture, table, Markdown, PNG, SVG and CSV.
 
 ## Built: settings for the reader
 
-Robert asked for three: respect a page's own reduced motion tag, a high contrast setting, and patterns on colors.
+Robert asked for three: respect a page's own reduced motion attribute, a high contrast setting, and patterns on colors.
 
 - **An app, its page or the reader's device can each turn one on,** and none can turn off what another asked for.
 - **High contrast aims for 7 to 1,** the stricter AAA level for text, and uses it for lines and shapes too. The checker still grades against AA.
@@ -127,7 +131,8 @@ Robert asked for three: respect a page's own reduced motion tag, a high contrast
 Robert asked for minimum and maximum targets or a range, differences on trend lines, and projections with confidence levels. A chart shows a target or a comparison, and never both.
 
 - **The limits say which way is better.** A minimum alone means higher, a maximum alone means lower, and both mean in between.
-- **Tables start with 10 rows,** and a button shows 50 more at a time. Menu can copy a picture, a table or Markdown, and download a PNG, SVG or CSV, of the chart or its table.
+- **Only like with like.** Measuring a percentage against a count, or one month against a whole year, is refused. That's easier to loosen later than to tighten.
+- **`compare` is a column's name.** Comparisons with an earlier period, in step 2, will use an object, so the two can't be confused.
 
 ## To decide: ranges for several rows together
 
@@ -142,7 +147,7 @@ When only some of the numbers behind a point are missing, the line is drawn thro
 
 ## Online: a playground at scrutable.awrylabs.com
 
-Robert asked for it on December 29, and had it put online the same day. It has three made-up samples that anyone can filter, add charts to, recolor and check. It uses the real build, not pictures of it, and follows light and dark mode.
+Robert asked for it on December 29, and had it put online the same day. It has four made-up samples that anyone can filter, add charts to, recolor and check. It uses the real build, not pictures of it, and follows light and dark mode.
 
 - `.github/workflows/playground.yml` runs every test on each push to `main`, then publishes `dist/playground` to GitHub Pages. If a test fails, the old page stays up.
 - Only those built files are public, and the workflow stops if there's any other file. The repository is private.

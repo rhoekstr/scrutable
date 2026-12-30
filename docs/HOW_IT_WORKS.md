@@ -4,7 +4,7 @@
 
 1. **`table(spec, columns)`** checks the table and turns names into numbers. A problem stops it with a message that says how to fix it.
 2. **Scrutable reads the views** and keeps only the columns they use. It sorts the rows by date and adds up the ones that match on everything that's left.
-3. **Each view asks a question,** such as "employees, by department, for each date". A worker answers it, or the page does if there's no worker.
+3. **Each view asks a question,** such as "employees, by department, for each date". A worker, which is a script that runs in the background, does the counting so the page doesn't freeze. Without one, the page counts.
 4. **The charts are drawn** as real HTML and SVG.
 5. **The 508 checker** measures the finished page, and fixes contrast and small controls.
 
@@ -71,39 +71,52 @@ These go on a view. A view can have a target or a comparison, but not both.
 | Setting | On | What it shows |
 | --- | --- | --- |
 | `target: { min, max }` | `trend`, `bars`, `number` | `min` alone means at least that much, `max` alone means at most, and both mean staying between them. A number right on the edge meets it |
-| `compare: "plan"` | `trend` without `by`, `bars`, `number` | The difference from another column or rate. On a trend, the space between the lines is solid above and striped below |
-| `projection: { value, ranges }` | `trend` | What's expected after the table's `asOf` date. `ranges` has one or two, such as `{ level: 95, low: "low95", high: "high95" }`, and needs a trend without `by` |
+| `compare: "plan"` | `trend` without `by`, `bars`, `number` | The difference from another column or rate. On a trend, the space between the two lines is solid where the value is higher, and striped where it's lower |
+| `projection: { value, ranges }` | `trend` | What's expected after the last real date. `ranges` is optional. It has one or two, such as `{ level: 95, low: "low95", high: "high95" }`, and needs a trend without `by` |
 
-- **A target can be a number or a column.** A column adds up with the filters, so it's always the right size. One fixed number isn't, unless the value is a rate. So on a total it's hidden while filters are on, and the summary says so. On a trend with a line for each name, the target has to be one number.
-- **Projections come from your data.** Scrutable doesn't work them out. Give the later dates their own rows, with `null` in the real columns. Dates after `asOf` then show only in views with a `projection`, and aren't in the date menus.
+- **A target can be a number or a column.** A column adds up with the filters, so it's always the right size. One fixed number isn't, unless the value is a rate. So on a total, the whole target is hidden when a filter changes what the total covers, and the summary says so. That means a filter on another column. For bars or a number that adds up every date, it also means a date filter. On a trend with a line for each name, the target has to be one number.
+- **Compare like with like.** A rate can't be measured against an amount. On bars and numbers, both need the same `overTime`, or one would be a single month and the other a whole year.
+- **Projections come from your data.** Scrutable doesn't work them out. Give the later dates their own rows, with `null` in the real columns. Those dates show only in views with a `projection`, and aren't in the date menus. So another chart of a plan that runs into the future stops at the last real date too. That's `asOf`, or later if the projection's own `value` has real numbers after it.
+- **A projection shows only while To is the latest date.**
+- **`low` and `high` are number columns,** and not rates.
 - **Ranges can't be added up.** The 95% range for two departments isn't the sum of their ranges. Where several rows are combined, the range is hidden and the summary says why.
+- **Missing numbers behind a target or a plan** are left out, like any others. The summary and the table say when that happens, because the comparison is only approximate.
 - **Being above a plan isn't called good or bad,** because that depends on what's counted.
 
-The summary, the table and the CSV have all of it in words and numbers.
+The table and the CSV have all the numbers, and the summary has the main ones in words. With two ranges, the summary gives the wider one. On a trend with a line for each name, the table has the target, and the summary says how many lines meet it.
 
 **Dates:** bars, numbers and donuts use the latest date for `"last"` columns, and add up every date showing for `"sum"` columns. A rate can have one of each. The line under the title says which dates.
 
 **Order:** largest first, by the latest number. Rates are ordered by the rate itself, so a very small group can come first.
 
-`dashboard()` gives back `filter(column, names)`, `dates(from, to)`, `clear()`, `look(look)`, `check()` and `remove()`. `look` changes the colors and keeps the filters, for a button that switches light and dark. **Call `remove()` before taking the element off the page.** Otherwise its worker keeps running. `rows` says how many rows were sent and kept. `background` says whether a worker is counting. `filter` refuses a column or name that isn't there. `dates` moves each end to the nearest date inside the range you ask for, and refuses a range with no data. An empty list of names turns a filter off.
+| `dashboard()` gives back | What it does |
+| --- | --- |
+| `filter(column, names)` | Keeps only these names. An empty list turns the filter off. It refuses a column or name that isn't there |
+| `dates(from, to)` | Moves each end to the nearest date inside the range you ask for. It refuses a range with no data |
+| `clear()` | Turns every filter off |
+| `look(look)` | Changes only the settings you send, and keeps the filters. Send `accent: undefined` to go back to Scrutable's own color |
+| `check()` | Runs the 508 checker |
+| `remove()` | Takes the dashboard away. **Call it before taking the element off the page,** or its worker keeps running |
+| `rows` | How many rows were sent, and how many were left after adding up |
+| `background` | Whether a worker is counting |
 
 One dashboard can split and filter by up to 8 columns. Making a second dashboard in the same place replaces the first. If an older call finishes after a newer one, the older one is refused with an `AbortError`.
 
 ## How it looks
 
-**The font is Inter,** and it's built in, so nothing is fetched and it works offline. It covers Latin letters. Other alphabets use the reader's own font, and so does everything if Inter can't load. It adds about 65 KB to the library, or 51 KB compressed. Inter's license lets anyone include it, as long as the license goes along, so publish `dist/inter-license.txt` beside `scrutable.js`.
+**The font is Inter,** and it's built in, so nothing is fetched and it works offline. It covers Latin letters. Other alphabets use the reader's own font, and so does everything if Inter can't load. It adds 64 KB to the library, or 51 KB compressed. Inter's license lets anyone include it, as long as the license goes along, so publish `dist/inter-license.txt` beside `scrutable.js`.
 
-Each chart is a rounded card on a tinted background, two across where there's room. The dashboard paints that background itself, so it looks the same on any page. A line on its own is shaded down to zero, and has a dot at each date when there are 12 or fewer. Every color has to pass on every surface it can appear on: the background, a card, the track behind a bar, and the tint behind anything chosen.
+Each chart is a rounded card on a tinted background, two across where there's room. The dashboard paints that background itself, so it looks the same on any page. A line on its own is shaded down to zero, unless it has a target, a comparison or a projection. It has a dot at each date when there are 12 or fewer, and otherwise only at the latest. Every color has to have enough contrast with everything it can appear on: the background, a card, the track behind a bar, and the tint behind anything chosen.
 
 ## Settings for the reader
 
-| Setting | In `look` | As a tag on the page's `<html>` | On the device |
+| Setting | In `look` | As an attribute on the page's `<html>` | On the device |
 | --- | --- | --- | --- |
-| **High contrast:** black or white backgrounds, thicker lines, and at least 7 to 1 for text, lines and shapes | `contrast: "high"` | `data-contrast="high"` | "More contrast" |
+| **High contrast:** black or white backgrounds, thicker lines, and at least 7 to 1 for text, chart lines and shapes | `contrast: "high"` | `data-contrast="high"` | "Increase contrast" or similar |
 | **Less movement** | `motion: "reduced"` | `data-motion="reduced"` | "Reduce motion" |
 | **Patterns:** stripes or dashes on each fill color. Lines already have their own dashes | `textures: true` | `data-textures="on"` | No device has this |
 
-Any one of the three is enough, and none can turn off what another asked for. The charts change as soon as a tag or the device does, and keep their filters.
+Any one of the three is enough, and none can turn off what another asked for. The charts change as soon as an attribute or the device does, and keep their filters.
 
 Nothing in Scrutable moves yet. The setting stops any animation, transition or smooth scrolling added inside it later.
 
@@ -128,7 +141,7 @@ Every chart has three buttons beside its title: a grid for the table, an i for I
 | Download numbers (CSV) | Full numbers, not shortened ones, and every row. A missing number is empty |
 | Check 508 | The checker's results for that chart |
 
-Each file and copy carries the title, dates, filters, summary and source. In a CSV they come after the table, so the first row is always the column names. Text that a spreadsheet would run as a formula gets a quote mark in front.
+Each file and copy carries the title, dates, filters, summary and source. In a CSV they come after the table, so the first row is always the column names. Text that a spreadsheet would run as a formula gets a quote mark in front. In Markdown, names can't turn into links or pictures.
 
 **Pictures need alt text where you use them.** A PNG from Scrutable has none. An SVG has a title and description inside, but they aren't read when it's added as an image. Use the chart's summary as a start.
 
@@ -152,7 +165,7 @@ Each file and copy carries the title, dates, filters, summary and source. In a C
 
 `in508` is true when Section 508 itself requires the rule. The others come from newer versions of WCAG, and are good practice.
 
-**What it fixes:** contrast, and controls that are too small. A color keeps its hue and gets darker or lighter until it passes. See-through colors aren't fixed, so they're reported as failed. This happens when the charts load, a moment after each filter or change in width, when the system switches between light and dark, and each time you run a check. If a filter removes the control that had focus, focus moves to the dashboard, and that counts as a fix too. Every fix is kept on record until the dashboard is removed.
+**What it fixes:** contrast, and controls that are too small. A color keeps its hue and gets darker or lighter until it passes. On a page that draws the charts smaller, controls grow until they're 24 pixels on the screen. See-through colors aren't fixed, so they're reported as failed. This happens when the charts load, a moment after each filter or change in width, when the look, the page's attributes or the device's settings change, when a chart switches to its table or back, and each time you run a check. If a filter removes the control that had focus, focus moves to the dashboard, and that counts as a fix too. Every fix is kept on record until the dashboard is removed.
 
 **What it checks,** measuring again each time:
 
@@ -170,12 +183,12 @@ There is one list of colors, in `src/look/theme.ts`. The checker measures what t
 
 **What it doesn't check:** real use with a screen reader, whether a summary makes sense, text at twice the size, and the page around the charts. It lists these for a person to test. It also doesn't check:
 
-- Anything that's closed, such as a menu, an Info panel or a table. Open it, then run `board.check()`. "Check 508" closes the menu and Info first.
+- Anything that's hidden, such as a closed menu or Info panel, or a chart while its table is showing. For a closed table, it checks only the caption and headers. Show it, then run `board.check()`. "Check 508" closes the menu and Info first.
 - Whether a control works when you press a key. It only checks that the control can take focus.
 - Whether filled shapes in different colors also have labels. It asks a person to look.
 - Valid ARIA.
 
-The browser tests cover ARIA with axe, use the charts by keyboard, and try text at twice the size. Charts that are hidden get one entry, which says to show them and check again.
+The browser tests run only in Chromium. They cover ARIA with axe, use the charts by keyboard, and try text at twice the size. Safari and Firefox haven't been tested. Charts that are hidden get one entry, which says to show them and check again.
 
 **Don't call a page "508 compliant" because this passes.** It can't replace a person.
 
@@ -185,7 +198,7 @@ The browser tests cover ARIA with axe, use the charts by keyboard, and try text 
 - It runs under a strict content security policy, with no inline code or styles. The worker needs `worker-src 'self'`.
 - With Trusted Types, allow the policy `scrutable-worker`. If the worker can't start within 5 seconds, crashes, or comes from a different build than the page, counting moves to the page and `background` is false. A page with two copies of Scrutable can only use the policy once, so the second copy counts in the page.
 - **Anyone who opens a page can read every row sent to it.** Filter or add up private data on the server first.
-- A dashboard that would need more than 20 million totals is refused, with a message. That's dates times names, added up across its charts. So is one with more than 10,000 dates, or 10,000 names in a menu.
+- A dashboard that would need more than 20 million totals is refused, with a message. For each chart, that's its names, times its dates if it's a trend, times the columns it adds up. A rate uses two columns, and targets, comparisons and projections from columns count too. A dashboard is also refused with more than 10,000 dates, counting projected ones, or 10,000 names in a menu.
 
 ## The code
 
@@ -205,7 +218,7 @@ The page, speed and notebook commands need a browser. Get it once with `npx play
 | `npm run build` | Makes the files in `dist` |
 | `npm run proof` | Builds, then serves the example at http://127.0.0.1:8010, the playground at `/playground/`, and the speed page at `/speed`. Open the address yourself |
 | `npm test` | Tests the data and colors, and compares 12 questions with DuckDB after each of 100 random filters |
-| `npm run test:page` | Tests real pages in a browser, by keyboard and with axe |
+| `npm run test:page` | Tests real pages in Chromium, by keyboard and with axe |
 | `npm run speed` | Times filters on up to 5 million rows |
 | `npm run notebook` | Runs it in JupyterLab. Needs `jupyterlab`, `anywidget` and `pandas`. Set `JUPYTER` if the `jupyter` command is somewhere else |
 | `npm run types` | Checks types |

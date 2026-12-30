@@ -3,11 +3,17 @@ import { isOthers, STATUS, type Answer, type Item } from "../data/answer.ts";
 import { readDate, type Format } from "../data/format.ts";
 import type { TableSpec } from "../data/table.ts";
 
+/** What a chart knows an item by. "All others" is "", because how many it holds can change. */
+export const keyOf = (item: Item) => isOthers(item) ? "" : item.name;
 export const nameItem = (item: Item) => isOthers(item) ? `All others (${item.others})` : item.name;
 
 export function readValue({ values, status }: Answer, at: number, format: Format) {
   return status[at] === STATUS.dividedByZero ? "Can't divide by 0" : format.short(values[at]!);
 }
+
+export const upper = (text: string) => text.slice(0, 1).toUpperCase() + text.slice(1);
+/** A label in the middle of a sentence. One like "FTE plan" keeps its capitals. */
+export const lower = (text: string) => /^\p{Lu}\p{Ll}/u.test(text) ? text[0]!.toLowerCase() + text.slice(1) : text;
 
 /** Why a chart has nothing to show, or nothing at all when it does. */
 export function whyEmpty({ values, status }: Answer, filtered: boolean) {

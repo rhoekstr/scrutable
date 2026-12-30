@@ -2,7 +2,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
-import { axe, start } from "./open.ts";
+import { axe, SCREENS, start } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
@@ -28,9 +28,7 @@ const show = (page: Page, small: Small) => page.evaluate(async ({ groups, n, val
 }, small);
 const summary = (page: Page) => page.locator("#charts [data-summary]").first().textContent();
 
-for (const [name, options] of Object.entries({
-  light: {}, dark: { colorScheme: "dark" }, phone: { viewport: { width: 320, height: 700 } }, "high contrast": { forcedColors: "active" },
-} as const)) test(`donuts pass both checkers in ${name}`, async () => {
+for (const [name, options] of SCREENS) test(`donuts pass both checkers in ${name}`, async () => {
   const { page, complaints } = await browser.open("/try", options);
   for (const small of [{ groups: THREE, n: [42, 30, 18, 16, 9, 12, 7] }, { groups: THREE, n: [0, 0, 1500000, 0, 0, 0, 8500000] }, { groups: TWO, n: [45, 30, 25] }]) {
     assert.equal(await show(page, small), "");

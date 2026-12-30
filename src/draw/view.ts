@@ -15,7 +15,7 @@ import { overlap } from "./overlap.ts";
 import { copyPicture, toPng, toSvg } from "./picture.ts";
 import { Tools } from "./tools.ts";
 import { trend } from "./trend.ts";
-import { nameItem, readPeriod, readSource, readValue, someEmpty, someMissing, whyEmpty } from "./words.ts";
+import { lower, nameItem, readPeriod, readSource, readValue, someEmpty, someMissing, whyEmpty } from "./words.ts";
 
 /** `value` is a number column or a rate, and `by` is the category or groups column to split it by. */
 export type ViewSpec = { title: string; value: string } & (
@@ -41,8 +41,8 @@ export type Chart = {
   element: Element;
   draw(shown: Shown): void;
   summary(shown: Shown): string;
-  /** For charts that are drawn to fit their width. */
-  resize?(shown: Shown): void;
+  /** True when it has to be drawn again at a new width. */
+  fitsWidth?: true;
 };
 
 const KINDS = {
@@ -67,6 +67,14 @@ export function questionFor(view: { kind: ViewSpec["kind"]; title: string; value
     if (partsOf(spec, view.value)?.length === 2) fail(`"${view.title}" can't show "${view.value}", because a rate can't be split into pieces that add up. Use bars instead.`);
   }
   const { eachDate, most } = KINDS[view.kind];
+  // Names that aren't there are refused later, with the ones to choose from.
+  const inUse = (name: string) => partsOf(spec, name)?.map(part => spec.columns[part] as NumberSpec), main = inUse(view.value);
+  for (const name of [view.target?.min, view.target?.max, view.compare, view.projection?.value]) {
+    const other = typeof name === "string" && inUse(name);
+    if (!main || !other) continue;
+    if (main.length !== other.length) fail(`"${view.title}" can't use "${name}" with "${view.value}", because one is a rate and the other is an amount.`);
+    if (!eachDate && main.some((part, i) => part.overTime !== other[i]!.overTime)) fail(`"${view.title}" can't use "${name}" with "${view.value}", because one uses only the latest date and the other adds up every date. Give them the same overTime, or use a trend.`);
+  }
   return { value: view.value, by: view.by, eachDate, most: view.by ? most : undefined, ...askFor(view) };
 }
 
@@ -76,11 +84,16 @@ const FIRST = 10, MORE = 50;
 /** A number for a file, without the noise from adding up decimals. */
 const full = (value: number) => Number.isNaN(value) ? "" : Number(value.toPrecision(15));
 
+/** A column or a rate, by its name. */
+const specOf = ({ columns, rates = {} }: TableSpec, name: string) => Object.hasOwn(rates, name) ? rates[name]! : columns[name]!;
+
 /** What a chart gets from the dashboard it's in. */
 export type Around = {
   /** Every group in the column it's split by. */
   groups: string[];
   level: number;
+  /** The last date with real numbers. Projections come after it. */
+  lastReal: string;
   /** Called when someone clicks a name. */
   pick?: (name: string) => void;
   check(view: View): Result[];
@@ -103,6 +116,7 @@ export class View {
   private more: HTMLButtonElement;
   private shown!: Shown;
   private source: TableSpec;
+  private lastReal: string;
   private meaning: { label: string; format: Format };
   private pick?: (name: string) => void;
   private tools: Tools;
@@ -110,16 +124,16 @@ export class View {
   /** The filters that are on, in words. */
   private filters: string[] = [];
 
-  constructor(spec: ViewSpec, table: TableSpec, { level, groups, pick, check, say, changed }: Around) {
-    this.spec = spec; this.source = table; this.pick = pick;
-    const { label, format: code } = Object.hasOwn(table.rates ?? {}, spec.value) ? table.rates![spec.value]! : table.columns[spec.value] as NumberSpec;
+  constructor(spec: ViewSpec, table: TableSpec, { level, lastReal, groups, pick, check, say, changed }: Around) {
+    this.spec = spec; this.lastReal = lastReal; this.source = table; this.pick = pick;
+    const { label, format: code } = specOf(table, spec.value) as NumberSpec;
     this.meaning = { label, format: format(code) };
     this.chart = KINDS[spec.kind].make(groups);
 
     const id = newId();
     this.tableBox = html("div", { class: "scroll", tabindex: 0, role: "region", "aria-label": `Table: ${spec.title}`, hidden: true }, this.table);
     this.more = button(() => {
-      const all = this.rows().length - 1, isAll = this.showing >= all;
+      const all = this.rowCount, isAll = this.showing >= all;
       this.showing = isAll ? FIRST : this.showing + MORE;
       this.tableIsOld = true;
       this.fillTable();
@@ -138,7 +152,7 @@ export class View {
         ["Copy as Markdown", async () => { await copyMarkdown(this.rows(), this.notes()); return "Markdown copied"; }],
         ["Download picture (PNG)", async () => save(await toPng(this.picture()), "png")],
         ["Download picture (SVG)", () => save(toSvg(this.picture()), "svg")],
-        ["Download numbers (CSV)", () => save(toCsv(this.numbers(), this.notes()), "csv")],
+        ["Download numbers (CSV)", () => save(toCsv(this.layOut(true), this.notes()), "csv")],
       ],
     });
     this.table.classList.toggle("dated", KINDS[spec.kind].eachDate);
@@ -152,7 +166,7 @@ export class View {
     const { label, format } = this.meaning, { spec, source } = this, column = source.columns[spec.value], { eachDate } = KINDS[spec.kind];
     // A target of 100,000 people is wrong for one department. A rate's target is right for everyone.
     const isPaused = column?.type === "number" && (narrowed.names || narrowed.dates && !eachDate && column.overTime === "sum");
-    const extras = readExtras(spec, answer, value => (source.rates?.[value] ?? source.columns[value]!).label, isPaused);
+    const extras = readExtras(spec, answer, name => this.labelOf(name), isPaused);
     this.shown = { answer, label, format, kept, pick: this.pick, extras };
     this.filters = filters;
     this.about.textContent = `${label}${format.unit && `, in ${format.unit}`}. ${this.period}${this.explain()}`;
@@ -173,23 +187,22 @@ export class View {
     if (isBars && compare) return `. The mark on each bar is ${compare.label}.`;
     return answer.projected < answer.dates.length ? `. Projected to ${readDate(answer.dates.at(-1)!)}` : "";
   }
-  private sayExtras(): string[] {
-    const { answer, extras, format } = this.shown, { items, values, projected, dates } = answer, width = items.length, last = (projected - 1) * width;
-    const places = (count: number, step: number, from = 0) => Array.from({ length: count }, (_, i) => from + i * step), isTrend = this.spec.kind === "trend";
+  private sayExtras() {
+    const { answer, extras, format } = this.shown, { items, values, projected, dates, also } = answer, last = projected - 1, { kind } = this.spec, isTrend = kind === "trend";
     return [
-      ...(this.spec.kind === "bars" ? [sayCount(answer, extras, places(width, 1), "bars", format)]
-        : width > 1 ? [sayCount(answer, extras, places(width, 1, last), "lines", format)]
-        : [sayNow(values[last]!, last, extras, format, isTrend ? ` in ${readDate(dates[projected - 1]!)}` : ""), isTrend && projected > 1 && sayDates(answer, extras)]),
+      ...(kind === "bars" || items.length > 1 ? [sayCount(answer, extras, isTrend ? "line" : "bar", format)]
+        : [sayNow(values[last]!, last, extras, format, isTrend ? ` in ${readDate(dates[last]!)}` : ""), last > 0 && sayDates(answer, extras)]),
       sayAhead(answer, extras, format),
-      extras.isPaused && "The target is for everything, so it's hidden while filters are on.",
-      answer.also.some(a => a.status.includes(STATUS.mixed)) && "Ranges can't be added up, so they're hidden where several rows are combined.",
-    ].filter(s => typeof s === "string");
+      extras.isPaused && "The target is for the total without these filters, so it's hidden.",
+      extras.hasGaps && `Some of the numbers behind the ${extras.compare ? `comparison with ${lower(extras.compare.label)}` : "target"} are missing.`,
+      also.some(a => a.status.includes(STATUS.mixed)) && "Ranges can't be added up, so they're hidden where several rows are combined.",
+    ];
   }
 
   /** The one number this view shows, in words. Only for number views. */
   get spoken() { return this.spec.kind === "number" ? `${this.meaning.label}: ${this.meaning.format.spoken(this.shown.answer.values[0]!)}` : ""; }
 
-  private labelOf(column: string) { return this.source.columns[column]!.label; }
+  private labelOf(name: string) { return specOf(this.source, name).label; }
   private get period() { return readPeriod(this.shown.answer, c => this.labelOf(c)); }
 
   private get hasBreaks() { return KINDS[this.spec.kind].eachDate && someEmpty(this.shown.answer); }
@@ -205,7 +218,7 @@ export class View {
       ["Source", readSource(source)],
       ["How it's made", made + when],
       ["Dates", `${this.period}.`],
-      ...(spec.projection ? [["Projections", `Dates after ${readDate(source.asOf)} are projected. They come with the data, from "${(source.rates?.[spec.projection.value] ?? source.columns[spec.projection.value]!).label}". Scrutable doesn't work them out.`] as [string, string]] : []),
+      ...(spec.projection ? [["Projections", `Dates after ${readDate(this.lastReal)} are projected. They come with the data, from "${this.labelOf(spec.projection.value)}". Scrutable doesn't work them out.`] as [string, string]] : []),
       ["Filters in use", (this.filters.join("; ") || "None") + (kept.size ? `. This chart ignores its own ${by} filter, so you can compare your choices with the rest.` : ".")],
       ...(others ? [["Not shown", `${kept.size ? `Your choices and the next largest are shown, ${shown} in all` : `The ${shown} largest are shown`}. The other ${others.others} are added up as "All others".`] as [string, string]] : []),
       ["Missing numbers", [someMissing(answer) && "Some are missing. They're left out, and never counted as zero.", this.hasBreaks && "Some dates have no rows in the data, so the line breaks there."].filter(Boolean).join(" ") || "None."],
@@ -222,7 +235,7 @@ export class View {
   private picture() {
     const notes = this.notes(), text = (name: string) => `${name}: ${notes.find(([n]) => n === name)![1]}`;
     const foot = html("p", { class: "soft" }, `${text("Filters")}. ${text("Source")}`);
-    const showing = this.tableBox.hidden ? [this.chart.element] : [this.table], rows = this.rows().length - 1;
+    const showing = this.tableBox.hidden ? [this.chart.element] : [this.table], rows = this.rowCount;
     if (!this.tableBox.hidden && this.showing < rows) foot.prepend(`First ${this.showing} of ${rows} rows. `);
     this.element.append(foot); // Laid out with the chart for an instant, and never seen.
     try {
@@ -230,33 +243,24 @@ export class View {
     } finally { foot.remove(); }
   }
 
-  /** The numbers in full, and dates as they are in the data. Missing ones are empty. */
-  private numbers(): Cell[][] {
-    const { values } = this.shown.answer;
-    return this.layOut<Cell>(date => date, at => full(values[at]!), ({ cell }) => at => { const value = cell(at); return typeof value === "string" ? value : full(value); }, true);
-  }
+  /** For the page and copies, the same numbers as the chart, written the same way. */
+  private rows(most?: number) { return this.layOut(false, most) as string[][]; }
+  private get rowCount() { const { dates, items } = this.shown.answer; return KINDS[this.spec.kind].eachDate ? dates.length : items.length; }
 
-  /** The same numbers as the chart, written the same way. */
-  private rows(): string[][] {
-    const { answer, format } = this.shown;
-    return this.layOut(readDate, at => readValue(answer, at, format) + (answer.status[at] === STATUS.partial ? " (some missing)" : ""),
-      ({ cell, write = format.short }) => at => { const value = cell(at); return typeof value === "string" ? value : write(value); });
-  }
-
-  /** The first row holds the column names. */
-  private layOut<T>(day: (date: string) => string, cell: (at: number) => T, extra: (column: Column) => (at: number) => T | string, isFile = false): (string | T)[][] {
-    const { answer, label, extras, format } = this.shown, { dates, items, projected, values } = answer, { kind, by } = this.spec, width = items.length;
-    const { eachDate } = KINDS[kind], isSplit = eachDate && width > 1;
-    // With many lines, only a target that's the same for all of them fits in a column.
-    const more = extraColumns(at => values[at]!, extras, format, at => at >= projected * width).filter(c => !isSplit || /^M(in|ax)imum$/.test(c.label)), cells = more.map(extra);
-    if (eachDate) {
-      const isAhead = projected < dates.length;
-      return [["Date", ...items.map(i => nameItem(i) || label), ...more.map(c => c.label), ...(isAhead && isFile ? ["Projected"] : [])],
-        ...dates.map((date, d) => [day(date) + (d >= projected && !isFile ? " (projected)" : ""), ...items.map((_, k) => cell(d * width + k)), ...cells.map(c => c(d * width)), ...(isAhead && isFile ? [d >= projected ? "Yes" : "No"] : [])])];
-    }
+  /** The first row holds the column names, and `most` stops it early. A file gets numbers in full, and dates as they are in the data. */
+  private layOut(isFile: boolean, most?: number): Cell[][] {
+    const { answer, label, extras, format } = this.shown, { dates, items, projected, values, status } = answer, { kind, by } = this.spec, width = items.length, { eachDate } = KINDS[kind];
+    const day = isFile ? (date: string) => date : readDate, isAhead = (at: number) => at >= projected * width;
+    const cell = (at: number) => isFile ? full(values[at]!) : readValue(answer, at, format) + (status[at] === STATUS.partial ? " (some missing)" : "");
+    const extra = ({ cell, from, write = format.short }: Column, at: number) => { const value = cell(at); return typeof value === "string" ? value : isFile ? full(value) : write(value) + (from && extras.isPartial(from === "compare" ? this.spec.compare : this.spec.target?.[from], at) ? " (some missing)" : ""); };
+    // With many lines, there's no room for whether each one meets the target.
+    const more = extraColumns(at => values[at]!, extras, format, isAhead).filter(c => !eachDate || width === 1 || c.label !== "Target");
+    if (isFile && projected < dates.length) more.push({ label: "Projected", cell: at => isAhead(at) ? "Yes" : "No" });
+    if (eachDate) return [["Date", ...items.map(i => nameItem(i) || label), ...more.map(c => c.label)],
+      ...dates.slice(0, most).map((date, d) => [day(date) + (d >= projected && !isFile ? " (projected)" : ""), ...items.map((_, k) => cell(d * width + k)), ...more.map(c => extra(c, d * width))])];
     // A number can include many dates, so its row says all of them.
     return [[by ? this.labelOf(by) : "Dates", label, ...more.map(c => c.label)],
-      ...items.map((item, k) => [nameItem(item) || readPeriod(answer, c => this.labelOf(c), day), cell(k), ...cells.map(c => isOthers(item) ? "" : c(k))])];
+      ...items.slice(0, most).map((item, k) => [nameItem(item) || readPeriod(answer, c => this.labelOf(c), day), cell(k), ...more.map(c => isOthers(item) ? "" : extra(c, k))])];
   }
 
   private showTable(on: boolean) {
@@ -270,7 +274,7 @@ export class View {
   fillTable() {
     if (!this.tableIsOld) return;
     this.tableIsOld = false;
-    const every = this.rows(), all = every.length - 1, rows = every.slice(0, this.showing + 1);
+    const all = this.rowCount, rows = this.rows(this.showing);
     this.more.hidden = this.tableBox.hidden || all <= FIRST;
     this.more.textContent = rows.length <= all ? `Show more rows (${rows.length - 1} of ${all})` : "Show fewer rows";
     const caption = `${this.spec.title}. ${this.about.textContent}${rows.length <= all ? ` First ${rows.length - 1} of ${all} rows.` : ""}`, old = [...this.table.rows];
@@ -279,7 +283,7 @@ export class View {
     this.table.caption!.textContent = caption;
     old.forEach((row, i) => [...row.cells].forEach((cell, k) => { if (cell.textContent !== rows[i]![k]) cell.textContent = rows[i]![k]!; }));
   }
-  resize() { this.chart.resize?.(this.shown); }
+  resize() { if (this.chart.fitsWidth) this.redraw(); }
   /** For a change that text sizes depend on, such as the font. */
   redraw() { this.chart.draw(this.shown); }
 }
