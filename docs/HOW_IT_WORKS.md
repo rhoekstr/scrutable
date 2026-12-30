@@ -128,6 +128,15 @@ A device's forced colors, such as Windows contrast themes, replace all of these 
 
 Every chart has three buttons beside its title: a grid for the table, an i for Info, and three dots for Menu. They're ordinary buttons. Escape closes Info and Menu.
 
+An app can leave choices out of every chart's Menu:
+
+| Left out | In `dashboard()` | As an attribute on the page's `<html>` |
+| --- | --- | --- |
+| Downloads: PNG, SVG and CSV | `menu: { downloads: false }` | `data-downloads="off"` |
+| Check 508 | `menu: { check: false }` | `data-check="off"` |
+
+Either one is enough, and the Menus change as soon as an attribute does. Copying stays, and so does the table. **This tidies the Menu. It doesn't protect the data,** because the numbers are still in the page. The app can still run `board.check()`, and Scrutable still fixes what it can.
+
 **Table** puts the chart's numbers in its place, and the same button brings the chart back. Filters keep working either way. A long table starts with 10 rows, and a button under it shows 50 more at a time.
 
 **Info** says where the numbers come from, how they were made, which dates and filters are in use, and whether anything is missing.

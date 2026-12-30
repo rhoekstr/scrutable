@@ -13,7 +13,7 @@ import { askFor, extraColumns, readExtras, sayAhead, sayCount, sayDates, sayNow,
 import { number } from "./number.ts";
 import { overlap } from "./overlap.ts";
 import { copyPicture, toPng, toSvg } from "./picture.ts";
-import { Tools } from "./tools.ts";
+import { Tools, type Offers } from "./tools.ts";
 import { trend } from "./trend.ts";
 import { lower, nameItem, readPeriod, readSource, readValue, someEmpty, someMissing, whyEmpty } from "./words.ts";
 
@@ -150,9 +150,9 @@ export class View {
         ["Copy picture", async () => { await copyPng(toPng(this.picture())); return "Picture copied"; }],
         ["Copy table", async () => { await copyTable(this.rows(), this.notes()); return "Table copied"; }],
         ["Copy as Markdown", async () => { await copyMarkdown(this.rows(), this.notes()); return "Markdown copied"; }],
-        ["Download picture (PNG)", async () => save(await toPng(this.picture()), "png")],
-        ["Download picture (SVG)", () => save(toSvg(this.picture()), "svg")],
-        ["Download numbers (CSV)", () => save(toCsv(this.layOut(true), this.notes()), "csv")],
+        ["Download picture (PNG)", async () => save(await toPng(this.picture()), "png"), true],
+        ["Download picture (SVG)", () => save(toSvg(this.picture()), "svg"), true],
+        ["Download numbers (CSV)", () => save(toCsv(this.layOut(true), this.notes()), "csv"), true],
       ],
     });
     this.table.classList.toggle("dated", KINDS[spec.kind].eachDate);
@@ -198,6 +198,8 @@ export class View {
       also.some(a => a.status.includes(STATUS.mixed)) && "Ranges can't be added up, so they're hidden where several rows are combined.",
     ];
   }
+
+  offer(offers: Offers) { this.tools.offer(offers); }
 
   /** The one number this view shows, in words. Only for number views. */
   get spoken() { return this.spec.kind === "number" ? `${this.meaning.label}: ${this.meaning.format.spoken(this.shown.answer.values[0]!)}` : ""; }

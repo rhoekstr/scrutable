@@ -107,3 +107,48 @@ test("look changes only what it's sent", async () => {
   assert.notEqual((await now())[0], before[0], "sending undefined goes back to normal");
   await page.close();
 });
+
+test("the app or the page can leave downloads or the check out of every Menu", async () => {
+  const { page, complaints } = await browser.open(), menu = page.locator("#charts .view").first().getByRole("button", { name: /^Menu/ });
+  const choices = () => page.locator("#charts .menu:not([hidden]) button:visible").allTextContents(), counts = () => page.evaluate(() => {
+    const items = [...document.querySelector("#charts")!.shadowRoot!.querySelectorAll<HTMLElement>(".menu li:not([hidden])")].map(i => i.textContent!);
+    return [items.filter(t => t.startsWith("Copy")).length, items.filter(t => t.startsWith("Download")).length, items.filter(t => t === "Check 508").length];
+  });
+  const views = await page.locator("#charts .view").count();
+  assert.deepEqual(await counts(), [3 * views, 3 * views, views]);
+  await menu.click();
+  await page.locator("#charts .menu:not([hidden]) button", { hasText: "Check 508" }).focus();
+  await tag(page, "data-check", "off");
+  await page.locator("#charts .menu:not([hidden])").waitFor({ state: "detached" });
+  assert.equal(await menu.evaluate(b => (b.getRootNode() as ShadowRoot).activeElement === b), true, "focus goes back to the button");
+  await tag(page, "data-downloads", "off");
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  assert.deepEqual(await counts(), [3 * views, 0, 0]);
+  await menu.click();
+  assert.deepEqual(await choices(), ["Copy picture", "Copy table", "Copy as Markdown"]);
+  assert.deepEqual(await axe(page), []);
+  assert.deepEqual(await failed(page), [], "the app can still run the check");
+  await tag(page, "data-check", ""); await tag(page, "data-downloads", "");
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  assert.deepEqual(await counts(), [3 * views, 3 * views, views]);
+  assert.deepEqual(complaints, []);
+  await page.close();
+});
+
+test("a dashboard's own menu setting holds, whatever the page says, and mistakes are refused", async () => {
+  const { page } = await browser.open("/try");
+  const found = await page.evaluate(async () => {
+    const { table, dashboard } = window.scrutable, element = document.getElementById("charts")!;
+    const made = table({ source: "T", asOf: "2026-01-01", date: "d", columns: { d: { type: "date", label: "Day" }, n: { type: "number", label: "N", format: ",.0f", across: "sum", overTime: "last" } } }, { d: ["2026-01-01"], n: [1] });
+    const draw = (menu: object) => dashboard(element, { title: "T", table: made, views: [{ kind: "number", title: "N", value: "n" }], menu });
+    document.documentElement.dataset.downloads = "on";
+    await draw({ downloads: false });
+    const shown = [...element.shadowRoot!.querySelectorAll(".menu li:not([hidden])")].map(i => i.textContent);
+    const why = async (menu: object) => { try { await draw(menu); return ""; } catch (error) { return (error as Error).message; } };
+    return { shown, wrong: await why({ downloads: "no" }), unknown: await why({ copies: false }) };
+  });
+  assert.deepEqual(found.shown, ["Copy picture", "Copy table", "Copy as Markdown", "Check 508"]);
+  assert.equal(found.wrong, 'The menu\'s downloads is "no". Use true or false.');
+  assert.match(found.unknown, /copies/);
+  await page.close();
+});

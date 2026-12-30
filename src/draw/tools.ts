@@ -13,13 +13,16 @@ export type Needs = {
   /** What the Info panel says, as names and text. */
   info(): [string, string][];
   /** Menu choices. Each one returns what happened, in words. */
-  actions: [name: string, act: () => string | Promise<string>][];
+  actions: [name: string, act: () => string | Promise<string>, isDownload?: boolean][];
   /** Shows the table in place of the chart, or the chart again. */
   showTable(on: boolean): void;
   check(): Result[];
   /** Says something in the dashboard's one status line. */
   say(text: string): void;
 };
+
+/** What the Menu may offer. Copying is always there. */
+export type Offers = { downloads: boolean; check: boolean };
 
 export class Tools {
   /** Goes beside the title. */
@@ -32,6 +35,8 @@ export class Tools {
   private results: HTMLElement;
   private infoButton: HTMLButtonElement;
   private menuButton: HTMLButtonElement;
+  private downloads: HTMLElement[] = [];
+  private checkItem: HTMLElement;
   private done = html("span", { class: "soft", "aria-hidden": "true" });
 
   constructor(needs: Needs) {
@@ -40,9 +45,13 @@ export class Tools {
     // Clicking a panel's text puts focus in it, so Escape still closes it.
     this.info = html("div", { class: "panel", id: ids[0], role: "region", tabindex: -1, "aria-label": `Info: ${title}`, hidden: true });
     this.results = html("div", { class: "panel", role: "region", tabindex: -1, "aria-label": `508 check: ${title}`, hidden: true });
-    this.menu = html("ul", { class: "menu", id: ids[1], "aria-label": `Menu: ${title}`, hidden: true },
-      ...actions.map(([name, act]) => html("li", {}, button(() => void this.run(act), {}, name))),
-      html("li", {}, button(() => this.showCheck(), {}, "Check 508")));
+    const items = actions.map(([name, act, isDownload]) => {
+      const item = html("li", {}, button(() => void this.run(act), {}, name));
+      if (isDownload) this.downloads.push(item);
+      return item;
+    });
+    this.checkItem = html("li", {}, button(() => this.showCheck(), {}, "Check 508"));
+    this.menu = html("ul", { class: "menu", id: ids[1], "aria-label": `Menu: ${title}`, hidden: true }, ...items, this.checkItem);
     const opens = (word: string, picture: Element, id: string, act: () => void) => button(act, { class: "icon", title: word, "aria-label": `${word}: ${title}`, "aria-expanded": "false", "aria-controls": id }, picture);
     this.infoButton = opens("Info", INFO(), ids[0], () => this.open(this.info.hidden ? this.info : undefined));
     this.menuButton = opens("Menu", DOTS(), ids[1], () => this.open(this.menu.hidden ? this.menu : undefined));
@@ -64,6 +73,15 @@ export class Tools {
     this.bar.addEventListener("focusout", () => setTimeout(() => {
       if (!this.menu.hidden && !this.bar.contains((this.bar.getRootNode() as ShadowRoot).activeElement)) this.open();
     }));
+  }
+
+  /** Shows only the choices the app and its page allow. */
+  offer({ downloads, check }: Offers) {
+    const isSame = this.checkItem.hidden === !check && this.downloads.every(item => item.hidden === !downloads);
+    if (isSame) return;
+    this.open(); // Focus can't stay on a choice that's going away.
+    this.checkItem.hidden = !check;
+    for (const item of this.downloads) item.hidden = !downloads;
   }
 
   /** Keeps the Info panel in step with the chart. An old 508 check goes away, because the chart has changed. */

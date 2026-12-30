@@ -88,6 +88,8 @@ Both are ordinary buttons, reached and closed by keyboard. Focus returns to the 
 - Copy the picture, the table or Markdown, and download a PNG, SVG or CSV. Each one carries the title, dates, source and active filters.
 - Check 508. It runs the checker on that chart and shows what passed, what was fixed, and what needs a person.
 
+**An app or its page can leave out the downloads, the 508 check, or both,** for every chart at once. Robert asked for this on December 30. Copying and the table stay.
+
 ## Built: a stronger 508 checker
 
 It keeps a record of every fix, measures again each time, checks what filters add, moves focus to every control that's showing, and fails a chart it can't measure. [HOW_IT_WORKS.md](HOW_IT_WORKS.md) lists what it checks and what it doesn't.
@@ -132,7 +134,7 @@ Robert asked for minimum and maximum targets or a range, differences on trend li
 
 - **The limits say which way is better.** A minimum alone means higher, a maximum alone means lower, and both mean in between.
 - **Only like with like.** Measuring a percentage against a count, or one month against a whole year, is refused. That's easier to loosen later than to tighten.
-- **`compare` is a column's name.** Comparisons with an earlier period, in step 2, will use an object, so the two can't be confused.
+- **`compare` is a column's name.** Comparisons with an earlier period, in stage A, will use an object, so the two can't be confused.
 
 ## To decide: ranges for several rows together
 
@@ -156,11 +158,61 @@ Robert asked for it on December 29, and had it put online the same day. It has f
 - It has a share picture, an icon and a dated "What's new" list, and links to its page and privacy notes on awrylabs.com. Add to the list when people can see something new.
 - Search engines may list it, since December 30, when Robert said yes. The repository stays private.
 
+## Next: more ways to see it
+
+Robert's list from December 30, in the order to build it. Each stage ends with something to try on the playground, and a full review. **Gauges and maps were left out of the first idea, and they're in now. Pie charts stay out,** because they waste space and are hard to read. The overlap donut stays, because it shows what groups share, and not slices of a whole.
+
+### A. Read and compare what's there now
+- **Color palettes.** A few built in, adapted from a set of card themes Robert uses, such as blue-green, landscape, seasons, navy and gray. An app can also send its own. Each color is adjusted until it passes, in light and dark, and lines keep their dashes.
+- **Two kinds of tooltip,** and the app picks one:
+  - **One thing:** its name, a description from a text column, the number, and its target or difference.
+  - **Everything at one point:** slide along the axis, and every line's number changes together.
+- **Five lines at most on a trend,** counting "All others". Beyond that, they're too hard to follow. Today it's five and "All others".
+- **Bars across or upright.** Upright bars suit short names and periods.
+- **A number with its change** from the period before, or the same period a year earlier.
+
+### B. One number and its target
+- **A gauge,** with its target, the earlier period, or both.
+- **A level:** a simple picture of how far a number is from its target. It could be a tank that fills to a line, or a builder's level with a bubble. Sketch both for Robert first.
+
+### C. The shape of the data
+- **A distribution:** a real curve of how values spread. It isn't bars with another name.
+- **A field:** where two numbers meet, drawn as shaded density for up to three categories. Only outliers are single dots. The goal is the trend and the outliers, and not every dot.
+
+### D. Flows
+- **A Sankey chart,** from one category to the next, with the smallest flows grouped.
+
+### E. Maps
+- **Boundaries for countries, and for states or regions,** and nothing smaller. An app can bring its own.
+- **Fill an area** when the data names one, or **place dots** when it has a latitude and longitude.
+- **Color or size** by category or by a scale.
+- **On a globe, not a flat map.** The view is always centered on the places in the data with 10% to spare around them, so a place's size doesn't depend on a projection.
+- **Insets,** such as Alaska and Hawaii in their own boxes.
+- **Regions pulled apart,** such as the US in four parts with small gaps between them.
+- **Tiles** in hexagons, circles or squares. They start from where places are on the map, or go in sorted order when the data isn't about places.
+
+### Rules for all of them
+- **Everything a tooltip says can be reached by keyboard and by touch,** and is in the table. Escape closes it, and the pointer can move onto it. For the sliding kind, an ordinary slider does the same job.
+- **A description shows only when every row behind the mark has the same one.** Otherwise there's no honest way to pick.
+- **Change in a rate is in points,** not percent. When the earlier number is zero or below, the chart gives the difference and no percent.
+- **Linear or logarithmic is picked from all the data, once.** It doesn't change with a filter, or the same color would mean two things. The key always says which it is, and an app can choose. Zero or below rules out logarithmic.
+- **A curve never runs past where values can be,** such as below zero for ages.
+- **Insets say that their scale is different.**
+- **Boundary data is a separate file,** so a page without a map never loads it.
+
+### For Robert to decide, before the stage that needs it
+- **C: outliers can be people.** A single dot far from the rest may point to one person, such as the highest paid in a small office. The safe start is to draw dots only when the app says what one dot is and asks for them. This belongs with hidden small counts, above.
+- **E: a globe shows only half the world.** For data from everywhere, use two globes side by side, or one that turns. Two is the better start, because it also works in print and without a mouse.
+- **E: whose boundaries.** Natural Earth is free to use and covers countries and states, but any set takes a side on disputed borders. The Info panel should name the source.
+
+### The largest unknown
+Today, rows that match are added up, and that's why it's fast. A distribution or a field needs separate values, so stage C starts with a speed test on 5 million rows.
+
 ## Step 2: The table
 
 Step 1 uses the final shapes of the table, the question and the answer, but fills in only `sum`, `last` and rates. Step 2 adds:
 
 - `lowest`, `highest`, `average` and `none`, with a rule for every pair of across and over time. Keep the rules in one typed list, so that leaving one out is an error instead of a silent sum.
-- Comparisons with an earlier period, and fiscal years.
+- Fiscal years. Comparisons with an earlier period moved to stage A, above.
 - The rest of the format codes, and an error message for everything the table can't answer.
 - Whatever is decided about hidden small counts.

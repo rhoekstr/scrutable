@@ -21,6 +21,8 @@ export type DashboardSpec = {
   /** Category or groups columns that get their own menu. */
   filters?: string[];
   look?: Look;
+  /** What every chart's Menu leaves out. The page can leave these out too, with data-downloads="off" or data-check="off". */
+  menu?: { downloads?: boolean; check?: boolean };
   /** The address of scrutable-worker.js. Without it, the counting runs in the page. */
   worker?: string;
   /** The heading level for the title, from 1 to 5. */
@@ -53,11 +55,13 @@ const MOST_CHOICES = 10_000;
 
 export async function dashboard(element: HTMLElement, spec: DashboardSpec): Promise<Dashboard> {
   if (typeof element?.attachShadow !== "function") fail("The dashboard needs an element that's on the page to go in.");
-  onlyThese(spec, ["title", "table", "views", "filters", "look", "worker", "level"], "The dashboard");
+  onlyThese(spec, ["title", "table", "views", "filters", "look", "menu", "worker", "level"], "The dashboard");
   if (typeof spec.title !== "string" || !spec.title.trim()) fail("The dashboard needs a title.");
   if (!spec.table?.coded) fail("The dashboard needs a table. Make one with table().");
   if (!Array.isArray(spec.views) || !spec.views.length) fail("The dashboard needs at least one view.");
   if (spec.level !== undefined && ![1, 2, 3, 4, 5].includes(spec.level)) fail("The dashboard's level must be a whole number from 1 to 5.");
+  onlyThese(spec.menu ?? {}, ["downloads", "check"], "The dashboard's menu");
+  for (const [name, on] of Object.entries(spec.menu ?? {})) if (on !== undefined && typeof on !== "boolean") fail(`The menu's ${name} is "${on}". Use true or false.`);
   makeTheme(spec.look, "light"); // Finds mistakes in the look before anything is drawn.
   const call = ++calls, menus = spec.filters ?? [], questions = spec.views.map(v => questionFor(v, spec.table));
   spec = { ...spec, table: slim(spec.table, questions, menus) };
@@ -140,13 +144,15 @@ class Board {
 
     const recolor = () => { this.color(); this.views.forEach(v => v.redraw()); this.checker.repair(); };
     this.color();
+    this.offer();
     this.show();
     this.showFilters();
     this.checker.repair();
     // The device and the page can both change their minds while the charts are showing.
-    const asked = Object.values(this.device), page = new MutationObserver(recolor);
+    const asked = Object.values(this.device), page = new MutationObserver(recolor), offers = new MutationObserver(() => this.offer());
     asked.forEach(a => a.addEventListener("change", recolor));
     page.observe(document.documentElement, { attributeFilter: ["data-contrast", "data-motion", "data-textures"] });
+    offers.observe(document.documentElement, { attributeFilter: ["data-downloads", "data-check"] });
     let width = 0;
     const resize = new ResizeObserver(([board]) => {
       if (board!.contentRect.width === width) return; // Opening a panel only changes the height.
@@ -166,7 +172,7 @@ class Board {
       get background() { return counter.background; },
       remove: () => {
         this.removed = true;
-        clearTimeout(this.repairing); resize.disconnect(); page.disconnect(); asked.forEach(a => a.removeEventListener("change", recolor)); counter.stop(); this.board.remove();
+        clearTimeout(this.repairing); resize.disconnect(); page.disconnect(); offers.disconnect(); asked.forEach(a => a.removeEventListener("change", recolor)); counter.stop(); this.board.remove();
         if (boards.get(element) === this.api) boards.delete(element);
       },
     };
@@ -186,6 +192,13 @@ class Board {
     this.board.style.colorScheme = mode;
     this.checker.reset();
     fixes.forEach(f => this.checker.note(f));
+  }
+
+  /** The app and its page can each leave a choice out of every Menu. Neither can bring back what the other left out. */
+  private offer() {
+    const { menu = {} } = this.spec, page = document.documentElement.dataset;
+    const offers = { downloads: menu.downloads !== false && page.downloads !== "off", check: menu.check !== false && page.check !== "off" };
+    this.views.forEach(v => v.offer(offers));
   }
 
   // Changing the filters. Every change is checked before anything on the page moves.
