@@ -1,6 +1,6 @@
 # Contributing to Scrutable
 
-Scrutable draws accessible charts that filter each other, from one plain table. It's early, and it has no license yet, so please open an issue before you write any code.
+Scrutable draws accessible charts that filter each other, from one plain table. It has no license yet, so please open an issue before you write any code.
 
 ## What fits
 
@@ -15,6 +15,16 @@ Scrutable draws accessible charts that filter each other, from one plain table. 
 - Anything that sends data somewhere, or loads code, fonts or styles from another site.
 - Forecasting. Scrutable shows projections that come with the data, and doesn't make its own.
 - Claims that a page is "508 compliant". No automatic check can know that.
+
+## Versions
+
+Every change that people can notice gets a new version and an entry in [CHANGELOG.md](CHANGELOG.md):
+
+- **A fix** raises the last number, such as 1.0.0 to 1.0.1.
+- **Something new** raises the middle one, such as 1.0.0 to 1.1.0.
+- **A change that breaks code already using Scrutable** raises the first one, such as 1.4.2 to 2.0.0.
+
+The number is in `package.json`, `package-lock.json`, the README and the playground.
 
 ## Build and test
 
