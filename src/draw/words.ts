@@ -17,6 +17,8 @@ export function whyEmpty({ values, status }: Answer, filtered: boolean) {
   return filtered ? "Nothing matches these filters." : "There is no data.";
 }
 
+/** True when a line breaks because the data has no rows there. It may be missing, or there may never have been any. */
+export const someEmpty = ({ status }: Answer) => status.includes(STATUS.noRows);
 export const someMissing = ({ status }: Answer) => status.some(s => s === STATUS.partial || s === STATUS.missing);
 export const readSource = ({ source, asOf }: TableSpec) => `${source.replace(/\.$/, "")}. Data as of ${readDate(asOf)}.`;
 

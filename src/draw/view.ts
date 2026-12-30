@@ -14,7 +14,7 @@ import { overlap } from "./overlap.ts";
 import { copyPicture, toPng, toSvg } from "./picture.ts";
 import { Tools } from "./tools.ts";
 import { trend } from "./trend.ts";
-import { nameItem, readPeriod, readSource, readValue, someMissing, whyEmpty } from "./words.ts";
+import { nameItem, readPeriod, readSource, readValue, someEmpty, someMissing, whyEmpty } from "./words.ts";
 
 /** `value` is a number column or a rate, and `by` is the category or groups column to split it by. */
 export type ViewSpec = { title: string; value: string } & (
@@ -130,7 +130,7 @@ export class View {
     this.chart.draw(this.shown);
     const empty = whyEmpty(answer, filters.length > 0);
     this.summary.dataset.summary = empty && "empty";
-    this.summary.textContent = empty || [this.chart.summary(this.shown), someMissing(answer) && "Some of the numbers behind this are missing."].filter(Boolean).join(" ");
+    this.summary.textContent = empty || [this.chart.summary(this.shown), someMissing(answer) && "Some of the numbers behind this are missing.", this.hasBreaks && "Some dates have no data."].filter(Boolean).join(" ");
     this.summary.hidden = !this.summary.textContent;
     this.tableIsOld = true;
     if (this.details.open) this.fillTable();
@@ -142,6 +142,8 @@ export class View {
 
   private labelOf(column: string) { return this.source.columns[column]!.label; }
   private get period() { return readPeriod(this.shown.answer, c => this.labelOf(c)); }
+
+  private get hasBreaks() { return KINDS[this.spec.kind].eachDate && someEmpty(this.shown.answer); }
 
   /** Where the number comes from, for the Info panel. */
   private info(): [string, string][] {
@@ -156,7 +158,7 @@ export class View {
       ["Dates", `${this.period}.`],
       ["Filters in use", (this.filters.join("; ") || "None") + (kept.size ? `. This chart ignores its own ${by} filter, so you can compare your choices with the rest.` : ".")],
       ...(others ? [["Not shown", `${kept.size ? `Your choices and the next largest are shown, ${shown} in all` : `The ${shown} largest are shown`}. The other ${others.others} are added up as "All others".`] as [string, string]] : []),
-      ["Missing numbers", someMissing(answer) ? "Some are missing. They're left out, and never counted as zero." : "None."],
+      ["Missing numbers", [someMissing(answer) && "Some are missing. They're left out, and never counted as zero.", this.hasBreaks && "Some dates have no rows in the data, so the line breaks there."].filter(Boolean).join(" ") || "None."],
     ];
   }
 

@@ -33,7 +33,7 @@ Every column needs the same number of rows.
 
 **For a large table,** send a column as `{ codes, names }`, where each code points into the list of names, and send numbers as a `Float64Array`. In a `Float64Array`, write a missing number as `NaN`. JavaScript turns `null` into 0 there, and Scrutable can't tell that it was missing.
 
-**Missing is never zero.** It shows as "No data", and a line breaks there. When some of the numbers behind a value are missing, the chart and the table say so. A rate with missing parts is only approximate, because its two halves may be missing different rows.
+**Missing is never zero.** It shows as "No data", and a line breaks there. Send a missing number as `null`, and don't leave its row out. Scrutable can say that a line has no rows for a date, but a total can't tell that a row was left out. When some of the numbers behind a value are missing, the chart and the table say so. A rate with missing parts is only approximate, because its two halves may be missing different rows.
 
 **A chart with nothing to show says why:** the filters match nothing, the numbers are missing, or it would divide by zero.
 

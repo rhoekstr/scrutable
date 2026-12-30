@@ -258,3 +258,18 @@ test("high contrast reaches the lines, and fixes come back after a resize", asyn
   assert.deepEqual(await colors(), [true, true]);
   await page.close();
 });
+
+test("a line that breaks for lack of rows says so, and Info does too", async () => {
+  const { page } = await browser.open("/try"), months = ["2026-01", "2026-02", "2026-03"];
+  const lines = { kind: "trend", title: "Trend", value: "n", by: "c" } as const, sentence = () => page.locator("#charts [data-summary]").first().textContent();
+  const data = { month: [...months, ...months], c: ["A", "A", "A", "B", "B", "B"], n: [1, 2, 3, 4, 5, 6] };
+  await show(page, { data, views: [lines, bars] });
+  assert.doesNotMatch((await sentence())!, /no data/);
+  const without = <T>(all: T[]) => all.filter((_, i) => i !== 4);
+  await show(page, { data: { month: without(data.month), c: without(data.c), n: without(data.n) }, views: [lines, bars] });
+  assert.match((await sentence())!, /Some dates have no data\.$/);
+  await page.locator("#charts .view").first().getByRole("button", { name: /Info/ }).click();
+  await page.getByText("Some dates have no rows in the data, so the line breaks there.").waitFor();
+  assert.doesNotMatch((await page.locator("#charts [data-summary]").nth(1).textContent())!, /no data/, "bars have no line to break");
+  await page.close();
+});

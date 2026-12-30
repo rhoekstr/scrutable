@@ -100,6 +100,10 @@ The last of the first four charts. It shows how much two or three groups share, 
 - Labels never cover each other or run off the picture. One that can't fit is left out, and a number is never cut short. The button always has both.
 - Not built yet: the shrink and grow animation from the original idea.
 
+## To decide: lines through incomplete totals
+
+When only some of the numbers behind a point are missing, the line is drawn through what's there, so it can dip. The sentence and the table say that some are missing, but the line looks like a real drop. Breaking the line would be clearer for one large gap, and would shatter a line where a few numbers are always missing. Marking those points is the middle way.
+
 ## Online: a playground at scrutable.awrylabs.com
 
 Robert asked for it on December 29, and had it put online the same day. It has three made-up samples that anyone can filter, add charts to, recolor and check. It uses the real build, not pictures of it, and follows light and dark mode.
