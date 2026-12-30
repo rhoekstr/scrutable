@@ -476,7 +476,15 @@ export class Answers {
     const isLast = (part: string) => (this.spec.columns[part] as NumberSpec | undefined)?.overTime === "last", isMoment = (part: string) => isLast(part) || !own.includes(part) && own.some(isLast);
     const joined = across ? undefined : joinDates(dates, asked, this.small.dates), all = across ? this.small.coded[across]!.names : joined!.columns.map(c => c.name), wide = all.length;
     /** Every date's totals, put into this many columns. Something counted at a moment uses only the last date in each. */
-    const join = (part: string, wide: number, columnOf: (d: number) => number) => regroup(kept.now.get(part)!, names.length * wide, at => { const d = Math.floor(at / names.length), column = columnOf(d); return isMoment(part) && d + 1 < dates.length && columnOf(d + 1) === column ? -1 : at % names.length * wide + column; });
+    const join = (part: string, wide: number, columnOf: (d: number) => number) => {
+      const { sum, marks } = kept.now.get(part)!, tall = names.length, all: Totals = { sum: new Float64Array(tall * wide), marks: new Uint8Array(tall * wide) }, isLastOnly = isMoment(part);
+      dates.forEach((_, d) => {
+        const column = columnOf(d);
+        if (isLastOnly && d + 1 < dates.length && columnOf(d + 1) === column) return;
+        for (let k = 0, at = d * tall; k < tall; k++, at++) if (marks[at]) { const cell = k * wide + column; all.sum[cell]! += sum[at]!; all.marks[cell]! |= marks[at]!; }
+      });
+      return all;
+    };
     const cellsOf = (part: string) => joined ? join(part, wide, d => joined.places[d]!) : this.pairCells(index, part, names.length, wide), wholeOf = (part: string) => joined ? join(part, 1, () => 0) : this.collapse(index, 0, part);
     const cells = own.map(cellsOf), whole = own.map(wholeOf), rows: Question = { value, by }, counts = floor ? wholeOf(floor) : undefined, gone = counts && this.tooFew(rows, [whole], counts, [0], names.length);
     let thin: Uint8Array | undefined;
@@ -542,13 +550,17 @@ export class Answers {
       if (!isDone) continue;
       // Totals that are hidden too don't give anything away. They share one place on the map.
       const none = tall + width, isKnown = rows.map((row, k) => !isGone[0]![k] && (scale.length === width || inRow(row).some(cell => marks[cell] && !hidden[cell]))), gone = [...hidden.keys()].filter(cell => hidden[cell] && marks[cell]! & HAS_NUMBER), touched = new Set<number>();
-      const alone = bridges(gone.map(cell => { const k = Math.floor(cell / width), a = cell % width; return [apart[a] || !isKnown[k] ? none : k, isGone[1]![a] ? none : tall + a]; }), none + 1);
+      const ends = (cell: number): [number, number] => { const k = Math.floor(cell / width), a = cell % width; return [apart[a] || !isKnown[k] ? none : k, isGone[1]![a] ? none : tall + a]; }, joins = gone.map(ends), alone = bridges(joins, none + 1);
       for (const i of alone) {
         const a = gone[i]! % width, row = gone[i]! - a, key = apart[a] ? tall + a : row / width;
         if (!touched.has(key) && [apart[a] ? [] : inRow(row), inColumn(a)].some(cells => hide(smallest(cells)))) { touched.add(key); isDone = false; }
       }
       // Its question and its answer have nothing left to hide, so it's the smallest one anywhere.
-      if (alone.length && isDone) isDone = !hide(smallest(rows.flatMap(inRow)));
+      if (!alone.length || !isDone) continue;
+      const rest = rows.flatMap(inRow).filter(cell => !hidden[cell] && marks[cell]! & HAS_NUMBER);
+      // When every one that's left still couldn't cover for it, they'd all go, so they go at once. One at a time takes seconds in a large table.
+      if (scale.length === width && bridges([...joins, ...rest.map(ends)], none + 1).some(i => i < joins.length)) { for (const cell of rest) hide(cell); isDone = !rest.length; }
+      else isDone = !hide(smallest(rest));
     }
     return hidden;
   }

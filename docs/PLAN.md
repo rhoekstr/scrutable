@@ -79,10 +79,12 @@ Can it be fast enough on a slower computer, and can linked charts be clear and u
 | 5 million, nothing adds up, with 4 Sankey charts | 90 ms | 0.4 s |
 | The same, with small counts hidden | 92 ms | 0.5 s |
 | The same with 100,000 | 31 ms | Under 0.1 s |
-| 5 million, nothing adds up, with heat tables | 89 ms | 0.4 s |
-| The same with 100,000 | 33 ms | Under 0.1 s |
+| 5 million, nothing adds up, with heat tables | 62 ms | 0.4 s |
+| The same with 100,000 | 24 ms | Under 0.1 s |
 
 Those 8 bar charts split by 5 columns, so some share their totals. With 8 different columns and small counts hidden, it would probably miss 150 ms. So would Sankey charts of columns with hundreds of names: 4 of them, with 4 columns of 250 to 400 names each, took about 305 ms.
+
+**A heat table opened to 400 names is slower than its goal.** With 100,000 rows of data, a filter takes about 45 to 110 ms there, and the goal is 50. It's for someone who pressed "Show more" until the end, and it starts with 10. Skipping rows that aren't on screen (`content-visibility`) would fix the time, but Chromium then leaves most of them out of what screen readers get, so don't.
 
 Not measured: a real laptop, Safari or Firefox. If a real laptop misses 300 ms, splitting the dates across several workers cut the counting to about a quarter in a trial, but it adds a lot of code.
 

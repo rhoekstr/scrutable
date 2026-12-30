@@ -59,8 +59,12 @@ export function heat({ title, scale: asked, across }: AnyView): Chart {
   // The roles look like they repeat what a table already is. But some browsers forget that when CSS shows it as blocks, as it does on a narrow screen.
   const caption = html("caption", {}, title), corner = html("th", { scope: "col", role: "columnheader" }), heads = html("tr", { role: "row" }), body = html("tbody", { role: "rowgroup" });
   const element = html("div", { class: "heat" }, html("table", { role: "table" }, caption, html("thead", { role: "rowgroup" }, heads), body)), key = keyList(), rows = new Map<string, Row>(), choices = new Map<string, HTMLElement>(), shade = shader(asked);
-  let shown: Settled | undefined, shading: Shading | undefined, marked: number | undefined;
-  const mark = () => { for (const row of [heads, ...body.children]) [...row.children].forEach((cell, a) => cell.classList.toggle("now", marked !== undefined && a === marked + 1)); };
+  let shown: Settled | undefined, shading: Shading | undefined, marked: number | undefined, last: number | undefined;
+  const mark = () => {
+    if (marked === undefined && last === undefined) return;
+    last = marked;
+    for (const row of [heads, ...body.children]) [...row.children].forEach((cell, a) => cell.classList.toggle("now", marked !== undefined && a === marked + 1));
+  };
   const build = (act?: () => void): Row => { const text = html("span"), name = choice("ask", act, tick(), text); return { item: html("tr", { role: "row" }, html("th", { scope: "row", role: "rowheader" }, name)), name, text, cells: [] }; };
 
   return {
@@ -109,16 +113,20 @@ export function heat({ title, scale: asked, across }: AnyView): Chart {
       [...heads.children].slice(1).forEach((head, a) => { (head as HTMLElement).style.width = isTight ? `${least[a]! + ROOM.gap * rem}px` : ""; });
       const isMoving = moves && items.length * names.length <= MOST_MOVING;
       for (const key of rows.keys()) if (!all.some(item => keyOf(item) === key)) rows.delete(key);
+      // All the asking comes before any change, or the browser would work out the styles again for each cell.
+      const shades = read.map(row => names.map((_, a) => shadeOf(row.value(a), shading)));
+      const befores = isMoving ? items.map((item, k) => rows.get(keyOf(item))?.cells.map(({ element }, a) => a < names.length && element.dataset.shade !== shades[k]![a] ? getComputedStyle(element).backgroundColor : undefined)) : [];
       arrange(body, items.map((item, k) => {
-        const key = keyOf(item), row = rows.get(key) ?? build(pick && (() => pick(key))), isNew = !rows.has(key);
+        const key = keyOf(item), row = rows.get(key) ?? build(pick && (() => pick(key)));
         rows.set(key, row);
         write(row.text, nameItem(item));
         if (pick) row.name.setAttribute("aria-pressed", String(kept.has(key)));
         row.cells = names.map((_, a) => row.cells[a] ?? cell());
         row.cells.forEach(({ element, what, amount }, a) => {
-          const shade = shadeOf(read[k]!.value(a), shading), before = isMoving && !isNew && element.dataset.shade !== shade ? getComputedStyle(element).backgroundColor : undefined;
+          const shade = shades[k]![a]!, before = befores[k]?.[a];
           write(what, names[a]!); write(amount, amounts[k]![a]!);
-          element.dataset.shade = shade; element.style.backgroundColor = shade ? `var(--${shade})` : ""; element.classList.toggle("none", Number.isNaN(read[k]!.value(a)));
+          if (element.dataset.shade !== shade) { element.dataset.shade = shade; element.style.backgroundColor = shade ? `var(--${shade})` : ""; }
+          element.classList.toggle("none", Number.isNaN(read[k]!.value(a)));
           if (before) moves!.add(() => () => moveFrom(element, { backgroundColor: before }, SHIFT));
         });
         arrange(row.item, [row.name.parentElement!, ...row.cells.map(c => c.element)]);

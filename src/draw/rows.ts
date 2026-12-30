@@ -13,7 +13,7 @@ export const piece = (...children: Node[]): Piece => { const what = html("span",
 /** The least width of each column, in pixels, for its heading and its longest number. */
 export function widthsFor(element: Element, heads: string[], amounts: string[][], size = 1) {
   const rem = remOf(), pen = measure(element);
-  return heads.map((head, i) => 1 + Math.ceil(Math.max(longest(head, word => pen(word, ROOM.small * rem, 600)), ...amounts.map(a => pen(a[i]!.replace(/\d/g, "0"), size * rem, 600)))));
+  return heads.map((head, i) => 1 + Math.ceil(Math.max(longest(head, word => pen(word, ROOM.small * rem, 600)), ...[...new Set(amounts.map(a => a[i]!.replace(/\d/g, "0")))].map(text => pen(text, size * rem, 600)))));
 }
 /** How wide the longest word is. */
 const longest = (text: string, wide: (word: string) => number) => text.split(" ").reduce((most, word) => Math.max(most, wide(word)), 0);
