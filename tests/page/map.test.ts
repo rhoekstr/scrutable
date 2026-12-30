@@ -141,6 +141,37 @@ test("a view chooses its small maps, and Info says how to read the shades", asyn
   await page.close();
 });
 
+test("zero has a fill of its own, and a place inside another shows", async () => {
+  const { page } = await browser.open("/try"), ring = (x: number, w: number) => [[x, x], [x + w, x], [x + w, x + w], [x, x + w], [x, x]];
+  await show(page, [MAP], { cells: { Virginia: -7, Texas: 7, Ohio: 0 } });
+  assert.notEqual(await place(page, "Ohio").locator("path").evaluate(p => getComputedStyle(p).fill), "rgb(0, 0, 0)");
+  // Both rings go the same way around, which GeoJSON files often do.
+  const own = { type: "FeatureCollection", features: [["Zone", [ring(0, 4), ring(1, 2)]], ["Core", [ring(1, 2)]]].map(([name, coordinates]) => ({ type: "Feature", properties: { name }, geometry: { type: "Polygon", coordinates } })) };
+  await show(page, [MAP], { own, cells: { Zone: 1, Core: 9 } });
+  await place(page, "Core").locator("path").click();
+  assert.equal(await place(page, "Core").getAttribute("aria-pressed"), "true");
+  await page.close();
+});
+
+test("a tap filters by a place, and says its number", async () => {
+  const { page } = await browser.open("/try", { hasTouch: true, viewport: { width: 390, height: 800 } });
+  await show(page, [MAP], { cells: { Texas: 6, Ohio: 9, Maine: 1 } });
+  for (const [name, n] of [["Texas", 6], ["Ohio", 9]] as const) {
+    await place(page, name).locator("path").tap(); await page.waitForTimeout(400);
+    assert.equal(await place(page, name).getAttribute("aria-pressed"), "true");
+    assert.match(await page.locator("#charts .tip:not([hidden])").innerText(), new RegExp(`${name}\\s+Grants\\s+${n}`));
+  }
+  await page.close();
+});
+
+test("the checker fixes a label that can't be read on its place", async () => {
+  const { page } = await browser.open("/try");
+  await show(page, [MAP], { cells: { Texas: 6, Ohio: 9, Maine: 1 } });
+  await place(page, "Texas").locator("path").evaluate(p => { (p as SVGElement).style.fill = "#000"; });
+  assert.match((await page.evaluate(() => window.board!.check().filter(r => r.rule === "Text contrast").map(r => `${r.result}: ${r.detail}`))).join(), /^fixed: .*"TX" was 1\.\d+ to 1/);
+  await page.close();
+});
+
 test("the picture has the map, and its table has every number", async () => {
   const { page } = await browser.open("/try");
   await show(page, [MAP]);

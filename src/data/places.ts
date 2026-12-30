@@ -21,6 +21,8 @@ export type Places = {
 const RADIANS = Math.PI / 180;
 /** Longer steps than this, in degrees, get points between them, so a border along a parallel bends the way it does on a globe. */
 const STEP = 1;
+/** More points than this freeze a page, and many more crash it. The US states have about 7,000. A small file can ask for far more, because long steps get points between them. */
+const MOST_POINTS = 1_000_000;
 export type Vector = [x: number, y: number, z: number];
 const onGlobe = ([lon, lat]: Point): Vector => { const a = lon * RADIANS, b = lat * RADIANS, c = Math.cos(b); return [c * Math.cos(a), c * Math.sin(a), Math.sin(b)]; };
 const plus = (a: Vector, b: Vector): Vector => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -33,24 +35,27 @@ export type Place = { name: string; code?: string; rings: Vector[][]; /** Which 
 export type Atlas = { places: Place[]; /** The place for a name or a code, however its letters are written. */ find(name: string): Place | undefined };
 
 const made = new WeakMap<Places, Atlas>();
-const plain = (name: string) => name.trim().toLowerCase();
+const plain = (name: string) => name.trim().normalize().toLowerCase();
 /** Reads the lines once for each set of places. */
 export function atlasOf(places: Places): Atlas {
   const before = made.get(places);
   if (before) return before;
+  let total = 0;
+  const count = (more: number) => { if (!((total += more) <= MOST_POINTS)) fail(`The shapes have more than ${MOST_POINTS.toLocaleString("en")} points, or numbers that aren't places on a globe. Simplify them first.`); };
   const { each } = places, lines = places.lines.split("|").map(line => {
     const steps = line.split(" ").map(Number), points: Point[] = [];
     for (let i = 0, lon = 0, lat = 0; i < steps.length; i += 2) {
       const from = [lon, lat] as const;
       lon += steps[i]! / each; lat += steps[i + 1]! / each;
       const many = i ? Math.ceil(Math.max(Math.abs(lon - from[0]), Math.abs(lat - from[1])) / STEP) : 1;
+      count(many);
       for (let n = 1; n <= many; n++) points.push([from[0] + (lon - from[0]) * n / many, from[1] + (lat - from[1]) * n / many]);
     }
     return points.map(onGlobe);
   });
   const all = places.places.map(({ name, code, shapes }): Place => {
     // Lines meet at a point, and each ring has it once.
-    const rings = shapes.flat().map(ring => ring.flatMap(at => (at < 0 ? lines[~at]!.toReversed() : lines[at]!).slice(1))), sizes = rings.map(areaOf);
+    const rings = shapes.flat().map(ring => ring.flatMap(at => { const line = lines[at < 0 ? ~at : at]!; count(line.length); return (at < 0 ? line.toReversed() : line).slice(1); })), sizes = rings.map(areaOf);
     return { name, ...(code !== undefined && { code }), rings, main: sizes.indexOf(Math.max(...sizes)) };
   });
   // A name always wins over another place's code. A code that two places have finds neither, because either could be wrong.
@@ -104,6 +109,15 @@ function pointAt(middle: Vector, x: number, y: number): Vector {
 /** Whether places are farther apart than one side of the globe, which is the most a view from above can show. */
 export const isTooWide = (places: Place[]) => { const { at } = cameraFor(places); return places.some(p => p.rings[p.main]!.some(point => !at(point)[2])); };
 
+/** Whether every part is there and is what it should be, because an app can build places by hand or load them from a file. */
+export function isPlaces(given: unknown): given is Places {
+  const { source, what, apart = [], each, lines, places } = (given ?? {}) as Partial<Places>, areWords = (all: unknown) => Array.isArray(all) && all.every(word => typeof word === "string");
+  if (typeof source !== "string" || typeof what !== "string" || !areWords(apart) || !(each! > 0) || typeof lines !== "string" || !Array.isArray(places)) return false;
+  const many = lines.split("|").length;
+  return places.every(place => areWords([place?.name, place?.code ?? "", ...[place?.also ?? []].flat()]) && Array.isArray(place.shapes) && place.shapes.flat().length > 0
+    && place.shapes.every(polygon => Array.isArray(polygon) && polygon.every(Array.isArray)) && place.shapes.flat(2).every(at => Number.isInteger(at) && (at < 0 ? ~at : at) < many));
+}
+
 type Feature = { properties?: Record<string, unknown> | null; geometry?: { type: string; coordinates?: unknown } | null };
 /** Steps in a degree, for an app's own shapes. One is about 10 cm, so even a city block keeps its corners. */
 const FINE = 1e6;
@@ -116,17 +130,25 @@ export function placesFrom({ data, name, code, also = [], source, what, apart }:
   if (code !== undefined && (typeof code !== "string" || !code)) fail(`placesFrom() has a code that isn't the name of a property. Use code: "...", or leave it out.`);
   for (const [key, words] of Object.entries({ also, apart })) if (words !== undefined && !(Array.isArray(words) && words.every(w => typeof w === "string"))) fail(`placesFrom() has ${key === "also" ? "an also that isn't a list of properties" : "an apart that isn't a list of names"}. Use ${key}: ["...", "..."].`);
   const each = FINE, lines: string[] = [], unnamed: number[] = [], add = (ring: Point[]) => {
-    let x = 0, y = 0;
-    lines.push(ring.flatMap(([lon, lat]) => { const [toX, toY] = [Math.round(lon * each), Math.round(lat * each)], step = [toX - x, toY - y]; x = toX; y = toY; return step; }).join(" "));
+    const [first, last] = [ring[0]!, ring.at(-1)!], isClosed = first[0] === last[0] && first[1] === last[1], around = 360 * each;
+    let x = 0, y = 0, turn = 0;
+    lines.push((isClosed ? ring : [...ring, first]).flatMap(([lon, lat], i) => {
+      const far = Math.round(lon * each) + turn - x;
+      // A step of more than half the way around is a short one across the 180° line.
+      if (i && Math.abs(far) > around / 2 && Math.abs(far) < around) turn -= Math.sign(far) * around;
+      const toX = Math.round(lon * each) + turn, toY = Math.round(lat * each), step = [toX - x, toY - y];
+      x = toX; y = toY;
+      return step;
+    }).join(" "));
     return [lines.length - 1];
   };
-  const places = features.flatMap(({ geometry, properties }, at) => {
-    const own = properties?.[name], polygons = geometry?.type === "Polygon" ? [geometry.coordinates] : geometry?.type === "MultiPolygon" ? geometry.coordinates : undefined;
+  const places = features.flatMap((feature, at) => {
+    const { geometry, properties } = feature ?? {}, own = properties?.[name], polygons = geometry?.type === "Polygon" ? [geometry.coordinates] : geometry?.type === "MultiPolygon" ? geometry.coordinates : undefined;
     if (!polygons) return []; // Points and lines have no area to fill.
     if (typeof own !== "string" && typeof own !== "number") { unnamed.push(at + 1); return []; }
-    const rings = (polygons as Point[][][]).filter(polygon => polygon?.[0]?.length);
+    const rings = (polygons as Point[][][]).filter(polygon => polygon?.[0]?.length).map(polygon => polygon.filter(ring => ring?.length));
     if (!rings.length) return []; // An empty shape has nothing to fill either.
-    if (rings.flat(2).some(p => !Array.isArray(p) || !p.slice(0, 2).every(Number.isFinite) || Math.abs(p[0]) > 360 || Math.abs(p[1]) > 90)) fail(`The shape of "${own}" has numbers that aren't a longitude and a latitude. GeoJSON always uses degrees, so change it from another projection first.`);
+    if (rings.flat(2).some(p => !Array.isArray(p) || p.length < 2 || !p.slice(0, 2).every(Number.isFinite) || Math.abs(p[0]) > 360 || Math.abs(p[1]) > 90)) fail(`The shape of "${own}" has numbers that aren't a longitude and a latitude. GeoJSON always uses degrees, so change it from another projection first.`);
     const wordsIn = (keys: string[]) => keys.map(key => properties![key]).filter(v => v !== undefined && v !== null).map(String), [short] = code === undefined ? [] : wordsIn([code]);
     return [{ name: String(own), ...(short && { code: short }), also: wordsIn(also), shapes: rings.map(polygon => polygon.map(add)) }];
   });

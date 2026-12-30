@@ -7,6 +7,8 @@ Something new raises the middle number, and a fix raises the last one.
 - **Maps** (`map`): places filled with a stronger shade for a larger number, as they look from above a globe. Alaska, Hawaii and the territories have small maps of their own, and a line says they aren't to scale. Choosing a place filters the other charts. Arrow keys go from place to place, and typing the start of a name goes straight to it.
 - **The US states come with it,** in `us-states.js`, a file of its own that a page without a map never loads. `placesFrom()` makes places from an app's own GeoJSON.
 - **The 508 checker follows the keys inside a map,** and reports a place that they can't reach.
+- **A heat table's columns stay side by side when they fit.** It was saving room for a checkmark next to every number, so five columns of pay took two rows in half of a laptop's width.
+- **What has focus keeps it when a chart puts its parts in a new order,** and its tooltip stays open.
 
 ## 1.6.0, December 30, 2026
 

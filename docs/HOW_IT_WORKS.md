@@ -254,6 +254,7 @@ Then use `places: districts` in the view.
 - **A name wins over another place's code.** A code that two places share finds neither of them, and it's listed at the bottom as not on the map.
 - `source` says who made the shapes, for Info, and `what` is what one of them is called.
 - `apart` lists the ones that get small maps, unless a view says otherwise.
+- **Shapes with more than a million points are refused,** because they'd freeze the page. A few hundred thousand can already take a second or two, so simplify detailed shapes first.
 - **Each place needs one entry,** in a list of shapes (a FeatureCollection). Two entries with the same name are refused, so put a place with several parts in one entry, as a MultiPolygon.
 - **It fills areas only,** so points and lines are skipped. It needs longitudes and latitudes, as GeoJSON always has. Simplify very detailed shapes first, because every point is drawn.
 - **Every border is someone's choice.** Scrutable comes with the US states, from the US Census Bureau, and Info always names the source of the shapes.
@@ -574,7 +575,7 @@ Either one is enough, and the Menus change as soon as an attribute does. Copying
 
 **Full size** makes one chart as large as the window, and draws it again to fit. Filtering by its names, its tooltip, table, Info and Menu all still work. The same button or Escape puts it back, and focus stays on the button. If Info, the Menu or the 508 results are open, the first Escape closes those. When a chart has more than fits, such as a long table or large text, the window scrolls.
 
-**Info** starts with the summary. It also says how to read a distribution and its box plot, a density field, a Sankey chart, a survey or a heat table, where the numbers come from, who made the shapes on a map, how the numbers were made, whether the chart shortened them, which dates and filters are in use, and whether anything is missing.
+**Info** starts with the summary. It also says how to read a distribution and its box plot, a density field, a Sankey chart, a survey, a heat table or a map, where the numbers come from, who made the shapes on a map, how the numbers were made, whether the chart shortened them, which dates and filters are in use, and whether anything is missing.
 
 | Menu choice | What you get |
 | --- | --- |

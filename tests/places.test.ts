@@ -1,7 +1,7 @@
 // Where places are: their shapes, how they look from above a globe, and where labels go.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { atlasOf, cameraFor, isTooWide, placesFrom } from "../src/data/places.ts";
+import { atlasOf, cameraFor, isPlaces, isTooWide, placesFrom } from "../src/data/places.ts";
 import { roomIn } from "../src/draw/map.ts";
 import { usStates } from "../src/places/us-states.ts";
 
@@ -77,9 +77,35 @@ test("a name wins over another place's code, and a code that two places have fin
   assert.deepEqual([one!.code, seek("d1"), seek("7")], ["D1", one, one]);
 });
 
+test("your own shapes are read however they're written", () => {
+  const square = box(0, 0, 1, 1)[0]!;
+  assert.equal(atlasOf(made(shapes(["Open", [square.slice(0, -1)]]))).places[0]!.rings[0]!.length, 4, "a ring that isn't closed keeps its first corner");
+  const { box: b } = cameraFor(atlasOf(made(shapes(["Cross", [[[178, 0], [-178, 0], [-178, 3], [178, 3], [178, 0]]]]))).places);
+  assert.ok(b.right - b.left < 0.1, "it goes the short way across the date line");
+  assert.ok(atlasOf(made(shapes(["Sa\u0303o", box(0, 0, 1, 1)]))).find("S\u00e3o"));
+  const { features } = shapes(["A", box(0, 0, 1, 1)]);
+  assert.equal(made({ features: [null, ...features] }).places.length, 1);
+});
+
+test("shapes from somewhere else can't freeze a page, or lose a place without saying so", () => {
+  // Under a megabyte of long steps would be tens of millions of points.
+  const zigzag = [Array.from({ length: 12_000 }, (_, i) => [i % 2 ? 90 : -89, 9])];
+  assert.throws(() => atlasOf(made(shapes(["A", zigzag]))), /more than 1,000,000 points/);
+  assert.throws(() => made(shapes(["A", [[[], [], []]]])), /aren't a longitude and a latitude/);
+  const one = { source: "Test", what: "district", each: 1, lines: "0 0 1 0 0 1 -1 -1", places: [{ name: "A", shapes: [[[0]]] }] };
+  assert.ok(isPlaces(one) && isPlaces(usStates) && isPlaces(JSON.parse(JSON.stringify(usStates))));
+  for (const lines of ["0 0 1e308 0", "0 0 1e999 0", "0 0 x 0"]) assert.throws(() => atlasOf({ ...one, lines }), /more than 1,000,000 points/);
+  assert.throws(() => atlasOf({ ...one, places: [{ name: "A", shapes: [[Array(300_000).fill(0)]] }] }), /more than 1,000,000 points/);
+  const place = { name: "A", shapes: [[[0]]] };
+  for (const wrong of [{ source: undefined }, { what: 1 }, { each: 0 }, { each: NaN }, { lines: 1 }, { apart: "Alaska" }, { places: [null] }, ...[{ name: 5 }, { code: 5 }, { also: [5] }, { shapes: undefined }, { shapes: [] }, { shapes: [0] }, { shapes: [[[1]]] }].map(part => ({ places: [{ ...place, ...part }] }))]) assert.equal(isPlaces({ ...one, ...wrong }), false, JSON.stringify(wrong));
+  assert.ok(![null, "x", 5].some(isPlaces));
+});
+
 test("a label goes where it fits, and never outside its place", () => {
   assert.deepEqual(roomIn([[0, 0], [100, 0], [100, 100], [0, 100]], 20, 10), [50, 50]);
   assert.equal(roomIn([[0, 0], [100, 0], [100, 8], [0, 8]], 20, 10), undefined);
+  const [, below] = roomIn([[0, 0], [100, 0], [100, 100], [0, 100]], 20, 10, [[[25, 25], [75, 25], [75, 75], [25, 75]]])!;
+  assert.ok(below < 25 || below > 75, "not in a hole");
   // An L has nothing in the middle of its box.
   const [x, y] = roomIn([[0, 0], [30, 0], [30, 70], [100, 70], [100, 100], [0, 100]], 20, 10)!;
   assert.ok(x - 10 >= 0 && y + 5 <= 100 && (x + 10 <= 30 || y - 5 >= 70), `${x}, ${y}`);

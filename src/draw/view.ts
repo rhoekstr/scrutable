@@ -19,7 +19,7 @@ import type { Ink } from "./inks.ts";
 import { KINDS, kindsThat, listOf, refuse, SETTINGS, type Kind } from "./kinds.ts";
 import { heat } from "./heat.ts";
 import { findPlaces, map, splitApart } from "./map.ts";
-import { atlasOf, type Places } from "../data/places.ts";
+import { atlasOf, isPlaces, type Places } from "../data/places.ts";
 import { level } from "./level.ts";
 import type { Moves } from "./motion.ts";
 import { number } from "./number.ts";
@@ -284,7 +284,7 @@ function checkHeat({ title, by, across, order, each }: AnyView, table: Table) {
 
 function checkMap({ title, by, places: given, apart }: AnyView, { coded, spec }: Table) {
   const places = given as Places; // Checked right here, because specs can come from anywhere.
-  if (typeof places !== "object" || !places || !Array.isArray(places.places) || typeof places.lines !== "string") fail(`"${title}" needs places, the shapes to fill. Use usStates, which comes with Scrutable, or make your own with placesFrom().`);
+  if (!isPlaces(places)) fail(`"${title}" needs places, the shapes to fill. Use usStates, which comes with Scrutable, or make your own with placesFrom().`);
   const column = Object.hasOwn(coded, by!) ? coded[by!]! : undefined;
   if (!column) return; // It's refused later, with the ones to choose from.
   if (spec.columns[by!]!.type === "groups") fail(`"${title}" is split by "${by}", a groups column, and a row can be in only one ${places.what}. Use a category column.`);

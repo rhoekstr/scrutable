@@ -17,7 +17,7 @@ const HEIGHT = 30, LEAST = 10, APART = 7;
 /** The size of a label, and the space between two small maps, in rem. */
 const SMALL = 0.8125, GAP = 0.5;
 
-type Drawn = { path: string; /** Its largest ring, for its label. */ ring: [number, number][]; box: Box };
+type Drawn = { path: string; /** Its largest ring, for its label, and the others, which can be holes in it. */ ring: [number, number][]; others: [number, number][][]; box: Box };
 
 /** The names that are on the map, and those that aren't. Two ways to write one place would need one color for two numbers. */
 export function findPlaces(title: string, by: string, names: string[], places: Places) {
@@ -42,11 +42,11 @@ export function splitApart(title: string, all: Place[], places: Places, own = pl
 }
 
 /** Where a label this wide and high fits inside a ring with the most room around it, or nowhere. The middle of a place's box can be in the sea. */
-export function roomIn(ring: [number, number][], wide: number, high: number): [x: number, y: number] | undefined {
+export function roomIn(ring: [number, number][], wide: number, high: number, others: [number, number][][] = []): [x: number, y: number] | undefined {
   const box = boxOf(ring), { left, right, top, bottom } = box, [midX, midY] = middleOf(box);
   if (right - left < wide || bottom - top < high) return;
   // Long straight edges get points along them, so one can't pass through a label without being noticed.
-  const edge = ring.flatMap(([x, y], i) => { const [u, v] = ring[(i + 1) % ring.length]!, many = Math.max(1, Math.ceil(Math.hypot(u - x, v - y) / 3)); return Array.from({ length: many }, (_, n) => [x + (u - x) * n / many, y + (v - y) * n / many] as const); });
+  const rings = [ring, ...others], edge = rings.flatMap(ring => ring.flatMap(([x, y], i) => { const [u, v] = ring[(i + 1) % ring.length]!, many = Math.max(1, Math.ceil(Math.hypot(u - x, v - y) / 3)); return Array.from({ length: many }, (_, n) => [x + (u - x) * n / many, y + (v - y) * n / many] as const); }));
   let best: [number, number] | undefined, most = -Infinity;
   for (let i = 1; i < TRIES; i++) for (let j = 1; j < TRIES; j++) {
     const x = left + (right - left) * i / TRIES, y = top + (bottom - top) * j / TRIES;
@@ -54,7 +54,7 @@ export function roomIn(ring: [number, number][], wide: number, high: number): [x
     const off = Math.hypot(x - midX, y - midY) / 10;
     let room = Infinity;
     for (const [u, v] of edge) if ((room = Math.min(room, Math.max(Math.abs(u - x) - wide / 2, Math.abs(v - y) - high / 2) - off)) < Math.max(most, -off)) break;
-    if (room >= -off && room > most && isInside(ring, x, y)) { most = room; best = [x, y]; }
+    if (room >= -off && room > most && rings.filter(r => isInside(r, x, y)).length % 2) { most = room; best = [x, y]; }
   }
   return best;
 }
@@ -131,7 +131,7 @@ export function map({ title, by, places, scale: asked, names, apart: own }: AnyV
     const camera = cameraFor(main), most = HEIGHT * tall * rem, high = Math.max(LEAST * rem, Math.min(most, wide * highOf(camera.box) / wideOf(camera.box))), large = fit(camera, { left: 0, right: wide, top: 0, bottom: high });
     const drawPlace = (place: Place, { at, box }: Camera): Drawn | undefined => {
       const rings = place.rings.map(ring => { const points = ring.map(at), near = points.some(p => p[2]) ? points.map(([x, y]) => [x, y] as [number, number]) : []; return cutTo(box, near); }), main = rings[place.main]!;
-      return rings.some(ring => ring.length) ? { path: rings.filter(r => r.length).map(r => `M${r.map(([x, y]) => `${px(x)} ${px(y)}`).join("L")}Z`).join(""), ring: main, box: boxOf(main) } : undefined;
+      return rings.some(ring => ring.length) ? { path: rings.filter(r => r.length).map(r => `M${r.map(([x, y]) => `${px(x)} ${px(y)}`).join("L")}Z`).join(""), ring: main, others: rings.filter(r => r !== main && r.length), box: boxOf(main) } : undefined;
     };
     const result = new Map<Place, Drawn>(), put = (some: Place[], part: Camera) => { for (const place of some) { const made = drawPlace(place, part); if (made) result.set(place, made); } };
     // The land around them is only there to show where they are, so it stops at the edge.
@@ -162,7 +162,7 @@ export function map({ title, by, places, scale: asked, names, apart: own }: AnyV
         laid = size;
         const { result, frames, high } = lay(wide, tall, rem);
         drawn = result;
-        labels = new Map([...found.keys()].map(place => { const made = result.get(place); return [place, made && roomIn(made.ring, pen(labelFor(place), SMALL * rem, 700), SMALL * rem)]; }));
+        labels = new Map([...found.keys()].map(place => { const made = result.get(place); return [place, made && roomIn(made.ring, pen(labelFor(place), SMALL * rem, 700), SMALL * rem, made.others)]; }));
         picture.setAttribute("viewBox", `0 0 ${px(wide)} ${px(high)}`); picture.style.height = `${px(high)}px`;
         back.replaceChildren(...behind.flatMap(p => drawn.has(p) ? [svg("path", { class: "land", "data-decoration": true, d: drawn.get(p)!.path })] : []), ...frames.map(b => svg("rect", { class: "frame", "data-decoration": true, x: px(b.left + 0.5), y: px(b.top + 0.5), width: px(wideOf(b) - 1), height: px(highOf(b) - 1), rx: 6 })));
       }

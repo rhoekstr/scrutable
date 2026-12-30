@@ -75,6 +75,14 @@ export function arrange(parent: Element, items: Element[]) {
   if (items.length === parent.children.length && items.every((item, i) => parent.children[i] === item)) return;
   const focused = (parent.getRootNode() as ShadowRoot).activeElement as HTMLElement | null;
   const place = focused ? [...parent.children].findIndex(item => item.contains(focused)) : -1;
+  const held = focused ? items.findIndex(item => item.parentElement === parent && item.contains(focused)) : -1;
+  // What has focus stays where it is, and the others move around it. Moving it would take its focus and close its tooltip.
+  if (held >= 0) {
+    const wanted = new Set(items);
+    for (const child of [...parent.children]) if (!wanted.has(child)) child.remove();
+    items[held]!.before(...items.slice(0, held)); items[held]!.after(...items.slice(held + 1));
+    return;
+  }
   parent.replaceChildren(...items);
   if (!focused || place < 0) return;
   const nearest = () => [...items.slice(0, place + 1).reverse(), ...items.slice(place + 1)].map(item => item.matches("[tabindex], button") ? item as SVGElement : item.querySelector("button")).find(Boolean);

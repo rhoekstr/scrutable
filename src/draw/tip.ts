@@ -65,7 +65,8 @@ export class Tip {
     this.element.addEventListener("pointerleave", leave);
     this.element.addEventListener("pointerenter", () => clearTimeout(this.closing));
     chart.addEventListener("focusin", event => { if (!quiet.isOn && (event.target as Element).matches(":focus-visible")) this.open(event.target as Element); });
-    chart.addEventListener("focusout", () => this.close());
+    // A press opens it before focus moves to the same thing.
+    chart.addEventListener("focusout", event => { if (!this.from?.place || !chart.contains((event as FocusEvent).relatedTarget as Node | null)) this.close(); });
     at.slider?.addEventListener("input", () => { this.tell(); this.open(at.slider!); });
   }
 
