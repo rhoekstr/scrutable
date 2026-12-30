@@ -2,6 +2,10 @@
 
 Something new raises the middle number, and a fix raises the last one.
 
+## 1.1.1, December 30, 2026
+
+- **Pop-ups open right beside what they're about, and never cover it,** on every kind of chart and at full size. They also stay out of the way when someone slides along a trend or down a list of bars.
+
 ## 1.1.0, December 30, 2026
 
 - **A play button** at the lower right of every chart over time. A bar goes through the dates on all of them together, and every other chart shows that date's numbers. It can pause on any date.

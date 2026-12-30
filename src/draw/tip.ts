@@ -1,28 +1,26 @@
 // The box that opens over a chart when someone points at it, taps it or moves to it with the keyboard.
 // WCAG 1.4.13 asks for three things: Escape closes it, the pointer can move onto it, and it stays until people move on.
 import { html, newId } from "./dom.ts";
+import { cornersOf, GAP, middleOf, placeBeside, type Kind, type Point } from "./place.ts";
 
-/** What it points at. Without `k`, it's every name on that date. The rest are places on the screen. It opens under `bottom`, or over `top` when there's no room. With `beside`, it opens next to `x` when there's room, so it isn't in the way of a pointer moving up or down. */
-export type Spot = { d: number; k?: number; /** One of the marks there, such as a target. */ mark?: MarkName; x: number; top: number; bottom: number; beside?: boolean };
+/** What it points at. Without `k`, it's every name on that date. `shape` is what the box must never cover, and `at` is the pointer. */
+export type Spot = { d: number; k?: number; /** One of the marks there, such as a target. */ mark?: MarkName; shape: Point[]; at?: Point | undefined; kind?: Kind; /** Another place that's worth keeping in sight. */ clear?: Point };
 /** Which setting a mark comes from. An earlier period is something to compare with. */
 export type MarkName = "min" | "max" | "compare" | "before";
-type Place = { x: number; y: number };
-/** The spot for a name, from the part of the chart that stands for it. With a pointer, it's beside that. */
-export function spotFor(part: Element, place?: Place, d = 0): Spot {
-  const { left, width, top, bottom } = part.getBoundingClientRect(), item = part.parentElement!;
-  return { d, k: [...item.parentElement!.children].indexOf(item), beside: !!place, x: place?.x ?? left + width / 2, top, bottom };
+/** The spot for a name, from its row in a list. The rows over and under it are other names, so the box goes to a side. */
+export function spotFor(part: Element, at?: Point, d = 0): Spot {
+  const item = part.parentElement!;
+  return { d, k: [...item.parentElement!.children].indexOf(item), shape: cornersOf(part.getBoundingClientRect()), at, kind: "name" };
 }
 /** For a chart whose only parts to point at are its marks. */
-export const findMark = (target: Element, place?: Place): Spot | undefined => {
+export const findMark = (target: Element, at?: Point): Spot | undefined => {
   const mark = target.closest<SVGElement>("[data-mark]");
-  if (!mark) return;
-  const { left, width, top, bottom } = mark.getBoundingClientRect();
-  return { d: 0, k: 0, mark: mark.dataset.mark as MarkName, beside: true, x: place?.x ?? left + width / 2, top, bottom };
+  return mark ? { d: 0, k: 0, mark: mark.dataset.mark as MarkName, shape: cornersOf(mark.getBoundingClientRect()), at } : undefined;
 };
 /** What a chart needs so people can point at it. */
 export type Pointed = {
   /** What's here, if anything. Without a place, the target has focus. */
-  find(target: Element, place: Place | undefined, isAll: boolean): Spot | undefined;
+  find(target: Element, place: Point | undefined, isAll: boolean): Spot | undefined;
   /** Marks the spot on the chart, or takes the mark away. */
   mark?(spot?: Spot): void;
   /** Moves along the dates. It's the keyboard's way to every number. */
@@ -35,7 +33,7 @@ export type Words = { title: string; about?: string; lines: { name: string; valu
 
 const keyOf = ({ d, k, mark }: Spot) => `${d} ${k} ${mark}`;
 /** Time to move the pointer from the chart onto the box, in milliseconds. */
-const LINGER = 250, GAP = 4, BESIDE = 14;
+const LINGER = 250;
 
 export class Tip {
   readonly element = html("div", { class: "tip", role: "tooltip", hidden: true });
@@ -47,7 +45,7 @@ export class Tip {
   private isAll: boolean;
   private closing = 0;
   /** What it was opened from, to find the same thing again when the numbers change. */
-  private from?: { target: Element; place?: Place };
+  private from?: { target: Element; place?: Point };
   /** What Escape closed. It stays closed until people move to something else. */
   private closed = "";
   private showing = "";
@@ -71,7 +69,7 @@ export class Tip {
     at.slider?.addEventListener("input", () => { this.tell(); this.open(at.slider!); });
   }
 
-  private open(target: Element, place?: Place) {
+  private open(target: Element, place?: Point) {
     const spot = this.at.find(target, place, this.isAll || target === this.at.slider);
     if (!spot) { this.closeSoon(); return; }
     clearTimeout(this.closing);
@@ -98,11 +96,8 @@ export class Tip {
     // It never leaves the dashboard, and stays on the screen when it can.
     const card = element.offsetParent!, box = card.getBoundingClientRect(), scale = box.width / (card as HTMLElement).offsetWidth || 1, board = card.closest(".board")!.getBoundingClientRect();
     element.style.left = "0"; element.style.top = "0"; // Its width depends on where it is.
-    const { width, height } = element.getBoundingClientRect(), above = spot.top - height - GAP * scale, below = spot.bottom + GAP * scale;
-    // It must never cover what's being pointed at, or a tap would land on it instead.
-    const side = spot.beside && [spot.x + BESIDE, spot.x - BESIDE - width].find(left => left >= board.left && left + width <= board.right), isBeside = typeof side === "number";
-    const left = isBeside ? side : Math.max(board.left, Math.min(spot.x - width / 2, board.right - width));
-    const top = isBeside ? Math.max(0, Math.min((spot.top + spot.bottom - height) / 2, innerHeight - height)) : below + height > innerHeight && above >= 0 ? above : below;
+    const { left, top } = placeBeside(spot.shape, element.getBoundingClientRect(), spot.at ?? middleOf(spot.shape),
+      { left: Math.max(0, board.left), right: Math.min(document.documentElement.clientWidth, board.right), top: 0, bottom: innerHeight }, { kind: spot.kind, clear: spot.clear, gap: GAP * scale });
     element.style.left = `${(left - box.left) / scale - card.clientLeft}px`; element.style.top = `${(top - box.top) / scale - card.clientTop}px`;
   }
   private describe(target?: Element, by: string[] = []) {
@@ -146,7 +141,7 @@ export class Tip {
   private tell() {
     const { slider } = this.at;
     if (!slider || slider.hidden) return;
-    const { title, lines, more } = this.read({ d: Number(slider.value), x: 0, top: 0, bottom: 0 });
+    const { title, lines, more } = this.read({ d: Number(slider.value), shape: [] });
     slider.setAttribute("aria-valuetext", [title, ...lines.map(({ name, value, note }) => `${name}: ${value}${note ? `, ${note}` : ""}`), ...more.map(([name, value]) => `${name}: ${value}`)].join(". "));
   }
 }

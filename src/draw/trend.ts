@@ -4,6 +4,7 @@ import { arrange, choice, html, remOf, svg, tick, writePair } from "./dom.ts";
 import type { Extras } from "./extras.ts";
 import { moveFrom, partsThatMove, SHIFT, type Moves } from "./motion.ts";
 import { textured } from "./texture.ts";
+import { cornersOf, type Kind, type Point as Place } from "./place.ts";
 import { spotFor, type Spot } from "./tip.ts";
 import type { Chart, Shown } from "./view.ts";
 import { isHidden, keyOf, lower, nameItem, readValue } from "./words.ts";
@@ -21,6 +22,8 @@ const MANY = 5_000;
 
 /** The size of the dot on whatever is being pointed at. */
 export const DOT = 5;
+/** The most a date reaches to each side of its place, in pixels, for pointing at it. */
+const REACH = 40;
 /** `inside` is the marks that run along the middle of a line, as in `INSIDES`. */
 export type LineLook = { color: string; inside: string };
 /** A line that hasn't happened yet is hollow. */
@@ -57,7 +60,8 @@ export function trend({ title, kind }: { title: string; kind: string }): Chart {
         if (place && !picture.contains(target)) return;
         const { at, spotAt } = within(picture, wide, place), d = at ? nearest(dates.length, d => Math.abs(x(d) - at.x)) : Number(slider.value);
         // It goes under the lines, so it never hides one, and moving down reaches it.
-        const spot = spotAt(d, x(d), top, bottom);
+        // A date reaches halfway to the ones beside it, so a pointer gets to the next one before it gets to the pop-up.
+        const half = Math.max(DOT + 2, Math.min(REACH, dates.length > 1 ? (x(1) - x(0)) / 2 : 0)), spot = spotAt(d, x(d) - half, x(d) + half, top, bottom, "column");
         if (isAll || !at) return spot;
         // A missing number is never the nearest, unless they all are.
         return { ...spot, k: nearest(items.length, k => Math.abs(y(values[d * items.length + k]!, k) - at.y)) };
@@ -242,11 +246,12 @@ function nowBar() {
   };
 }
 /** Where a pointer is in a picture, and where something in the picture is on the screen. */
-export function within(picture: Element, wide: number, place?: { x: number; y: number }) {
+export function within(picture: Element, wide: number, place?: Place) {
   const box = picture.getBoundingClientRect(), scale = box.width / wide || 1;
   return {
     at: place && { x: (place.x - box.left) / scale, y: (place.y - box.top) / scale },
-    spotAt: (d: number, x: number, top: number, bottom: number): Spot => ({ d, x: box.left + x * scale, top: box.top + top * scale, bottom: box.top + bottom * scale }),
+    /** Something in the picture that a pop-up is about. */
+    spotAt: (d: number, left: number, right: number, top: number, bottom: number, kind?: Kind): Spot => ({ d, at: place, ...(kind && { kind }), shape: cornersOf({ left: box.left + left * scale, right: box.left + right * scale, top: box.top + top * scale, bottom: box.top + bottom * scale }) }),
   };
 }
 /** A dot on every line, or only on one. */

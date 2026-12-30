@@ -3,7 +3,9 @@ import { isOthers, STATUS, type Answer } from "../data/answer.ts";
 import { keyList, px as n } from "./dial.ts";
 import { arrange, choice, html, measure, newId, remOf, svg, tick, writePair } from "./dom.ts";
 import { GROW, moveFrom, SHIFT } from "./motion.ts";
+import { cornersOf, edgeOf, middleOf } from "./place.ts";
 import { RIM, rim, textured } from "./texture.ts";
+import { spotFor } from "./tip.ts";
 import type { Chart } from "./view.ts";
 import { nameItem, readValue, upper } from "./words.ts";
 
@@ -210,8 +212,10 @@ export function overlap({ title, groups, list: hasList }: { title: string; group
       find(target, place) {
         const row = target.closest(".line-name"), slice = target.closest<SVGElement>("[data-set]"), k = row ? [...list.children].indexOf(row.parentElement!) : slice ? shown.sets.indexOf(Number(slice.dataset.set)) : -1;
         if (k < 0) return;
-        const { left, width, top, bottom } = (row ?? slice!).getBoundingClientRect();
-        return { d: 0, k, beside: !!place, x: place?.x ?? left + width / 2, top: place?.y ?? top, bottom: place?.y ?? bottom };
+        if (row) return { ...spotFor(row, place), k };
+        // The piece and its label, because a pointer can be on either.
+        const label = slice!.querySelector(".press"), clear = middleOf(cornersOf(picture.getBoundingClientRect()));
+        return { d: 0, k, at: place, ...(shown.sets[k] !== all && { clear }), shape: [...edgeOf(slice!.querySelector<SVGPathElement>(".piece")!), ...(label ? cornersOf(label.getBoundingClientRect()) : [])] };
       },
     },
     draw({ answer, format, kept, pick, ink, tall }, moves) {

@@ -7,6 +7,7 @@ import type { Cell } from "./export.ts";
 import { OTHERS } from "./inks.ts";
 import { GROW, moveFrom, REVEAL, SHIFT } from "./motion.ts";
 import { textured } from "./texture.ts";
+import { edgeOf } from "./place.ts";
 import { spotFor, type Words } from "./tip.ts";
 import { within } from "./trend.ts";
 import type { Chart, Settled, Shown } from "./view.ts";
@@ -38,8 +39,8 @@ export function sankey({ title, tooltip }: { title: string; tooltip?: "one" | "a
         const { links } = shown.answer.flow!, name = target.closest<HTMLElement>("[data-name]"), band = target === slider ? bands.get(Number(slider.value)) && slider : target.closest<SVGElement>("[data-link]");
         if (name) return spotFor(name, place, links.length + Number(name.dataset.name));
         if (!band) return;
-        const d = target === slider ? Number(slider.value) : Number((band as SVGElement).dataset.link), { x, top, bottom } = bands.get(d)!;
-        return { ...within(picture, picture.clientWidth).spotAt(d, x, top, bottom), ...(place && { beside: true, x: place.x, top: place.y, bottom: place.y }) };
+        const d = target === slider ? Number(slider.value) : Number((band as SVGElement).dataset.link), { x, top, bottom } = bands.get(d)!, path = picture.querySelector<SVGPathElement>(`path[data-link="${d}"]`);
+        return path?.getTotalLength() ? { d, at: place, shape: edgeOf(path) } : within(picture, picture.clientWidth, place).spotAt(d, x, x, top, bottom);
       },
       /** One band, or every band of a name. */
       mark(spot) {

@@ -55,8 +55,8 @@ export function density({ title }: { title: string }): Chart {
         const { at, spotAt } = within(picture, wide, place);
         const away = (i: number) => Math.hypot(dots[i]!.x - at!.x, dots[i]!.y - at!.y), closest = at && dots.length ? nearest(dots.length, away) : -1;
         const d = !at ? Number(slider.value) : closest >= 0 && away(closest) <= NEAR ? ranges + closest : Math.max(0, Math.min(ranges - 1, starts.findLastIndex(s => x(s) <= at.x)));
-        if (d >= ranges) { const { x, y } = dots[d - ranges]!; return { ...spotAt(d, x, y - DOT, y + DOT), k: far[d - ranges]!.k, beside: !!at }; }
-        const spot = spotAt(d, x((starts[d]! + starts[d + 1]!) / 2), top, bottom);
+        if (d >= ranges) { const { x, y } = dots[d - ranges]!; return { ...spotAt(d, x - DOT - 2, x + DOT + 2, y - DOT - 2, y + DOT + 2), k: far[d - ranges]!.k }; }
+        const spot = spotAt(d, x(starts[d]!), x(starts[d + 1]!), top, bottom, "column");
         return isAll || !at ? spot : { ...spot, k: nearest(answer.items.length, k => Math.abs(y(middles[(k * ranges + d) * 3 + 1]!) - at.y)) };
       },
       mark(spot) {

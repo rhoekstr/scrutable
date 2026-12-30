@@ -44,8 +44,12 @@ export function distribution({ title, boxplot }: { title: string; boxplot?: bool
         if (place && !picture.contains(target)) return;
         const { at, spotAt } = within(picture, wide, place);
         const d = !at ? Number(slider.value) : boxes.length && at.y < top - SPACE.over * remOf() / 2 ? WHOLE : Math.max(0, places.findLastIndex(p => p.from <= at.x));
-        if (d === WHOLE) { const spot = spotAt(d, at?.x ?? wide / 2, 0, top); return isAll || !at ? spot : { ...spot, k: nearest(boxes.length, k => Math.abs(boxes[k]! - at.y)) }; }
-        const { from, to, step, bars } = places[d]!, spot = spotAt(d, (from + to) / 2, top, bottom);
+        if (d === WHOLE) {
+          if (isAll || !at) return spotAt(d, 0, wide, 0, top);
+          const k = nearest(boxes.length, k => Math.abs(boxes[k]! - at.y)), half = SPACE.box * remOf() / 2;
+          return { ...spotAt(d, 0, wide, boxes[k]! - half, boxes[k]! + half), k };
+        }
+        const { from, to, step, bars } = places[d]!, spot = spotAt(d, from, to, top, bottom, "column");
         return isAll || !at ? spot : { ...spot, k: nearest(curves.length, k => bars ? Math.abs(bars[k]! - at.x) : Math.abs((curves[k]?.(step!) ?? NaN) - at.y)) };
       },
       mark(spot) {

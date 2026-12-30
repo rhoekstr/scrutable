@@ -52,7 +52,7 @@ export function bars({ upright: wantsUpright, width }: { upright?: boolean; widt
         const bar = target.closest(".bar");
         if (!bar) return;
         const mark = target.closest<HTMLElement>(".goal")?.dataset.mark as MarkName | undefined;
-        return { ...spotFor(bar, wasUpright ? undefined : place), ...(mark && { mark }) };
+        return { ...spotFor(bar, place), kind: "row", ...(mark && { mark }) }; // A bar can be as wide as its card.
       },
     },
     draw(shown, moves) {
