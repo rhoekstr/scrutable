@@ -50,16 +50,16 @@ export function measurer() {
     return backs.get(e);
   };
   /** The filled shapes in each picture. Looking for the fill first skips long lines, which are slow to measure. */
-  const filled = new Map<SVGSVGElement, SVGGeometryElement[]>();
+  const filled = new Map<SVGSVGElement, { shape: SVGGeometryElement; box: DOMRect }[]>();
   const shapesIn = (picture: SVGSVGElement) => {
-    if (!filled.has(picture)) filled.set(picture, [...picture.querySelectorAll<SVGGeometryElement>(":is(path, rect, circle, ellipse, polygon):not(.texture)")].filter(s => getComputedStyle(s).fill !== "none" && isShown(s)));
+    if (!filled.has(picture)) filled.set(picture, [...picture.querySelectorAll<SVGGeometryElement>(":is(path, rect, circle, ellipse, polygon):not(.texture)")].filter(s => getComputedStyle(s).fill !== "none" && isShown(s)).map(shape => ({ shape, box: shape.getBoundingClientRect() })));
     return filled.get(picture)!;
   };
   /** What's under a piece of SVG text at three points along it, counting the filled shapes drawn before it. */
   const under = (text: SVGTextElement, page: RGB): (RGB | undefined)[] => {
-    const shapes = shapesIn(text.ownerSVGElement!).filter(s => s.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING);
+    // Most shapes on a map are nowhere near, and their boxes say so quickly.
+    const box = text.getBoundingClientRect(), shapes = shapesIn(text.ownerSVGElement!).filter(({ shape: s, box: b }) => b.left <= box.right && b.right >= box.left && b.top <= box.bottom && b.bottom >= box.top && s.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING).map(({ shape }) => shape);
     if (!shapes.length) return [page];
-    const box = text.getBoundingClientRect();
     return [0.1, 0.5, 0.9].map(part => shapes.reduce<RGB | undefined>((back, shape) => {
       const color = readColor(getComputedStyle(shape).fill), place = shape.getScreenCTM();
       if (!back || !place || !shape.isPointInFill(new DOMPoint(box.left + box.width * part, box.top + box.height / 2).matrixTransform(place.inverse()))) return back;

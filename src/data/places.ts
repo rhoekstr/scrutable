@@ -107,7 +107,7 @@ function pointAt(middle: Vector, x: number, y: number): Vector {
   return sized([0, 1, 2].map(i => middle[i]! * depth + east[i]! * x - north[i]! * y) as Vector);
 }
 /** Whether places are farther apart than one side of the globe, which is the most a view from above can show. */
-export const isTooWide = (places: Place[]) => { const { at } = cameraFor(places); return places.some(p => p.rings[p.main]!.some(point => !at(point)[2])); };
+export const isTooWide = (places: Place[], { at } = cameraFor(places)) => places.some(p => p.rings[p.main]!.some(point => !at(point)[2]));
 
 /** Whether every part is there and is what it should be, because an app can build places by hand or load them from a file. */
 export function isPlaces(given: unknown): given is Places {

@@ -244,7 +244,7 @@ export class Checker {
   /** Words in a picture that leave their chart, or cover each other. */
   private crowded(): string[] {
     return this.shown(this.root, "[data-view]").flatMap(chart => {
-      const card = chart.getBoundingClientRect(), words = this.shown(chart, "svg text").map(e => ({ e, box: e.getBoundingClientRect() }));
+      const card = chart.getBoundingClientRect(), words = this.shown(chart, "svg text:not(:empty)").map(e => ({ e, box: e.getBoundingClientRect() }));
       return words.flatMap(({ e, box }, i) => [
         ...(box.left < card.left - 1 || box.right > card.right + 1 ? [`${describe(e)} leaves its chart`] : []),
         // A line of text is taller than its letters, so a little overlap is only space.
