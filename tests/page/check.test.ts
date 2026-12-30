@@ -1,4 +1,5 @@
 // The 508 checker: what it fixes, what it catches, and whether an outside checker agrees.
+import { SAMPLES } from "../../playground/samples.ts";
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
@@ -138,9 +139,9 @@ for (const [name, { width, scale, ...more }] of Object.entries(ZOOMS)) test(`eve
   // What a 1,280-pixel window does when it's zoomed: fewer pixels for the page, and each one drawn larger.
   const { page, complaints } = await browser.open("/playground/", { viewport: { width, height: 900 / scale }, deviceScaleFactor: scale });
   if ("text" in more) await page.evaluate(size => { document.documentElement.style.fontSize = size; }, more.text);
-  for (const sample of await page.locator("input[name=sample]").all()) {
-    await sample.check();
-    await page.waitForFunction(title => document.querySelector("#charts")!.shadowRoot!.querySelector(".title")!.textContent !== title, "");
+  for (const { title } of SAMPLES) {
+    await page.locator("#samples label", { hasText: SAMPLES.find(s => s.title === title)!.name }).click();
+    await page.waitForFunction(title => document.querySelector("#charts")!.shadowRoot!.querySelector(".title")!.textContent === title, title);
     await page.waitForTimeout(150); // The charts are drawn again once they know their new width.
     assert.deepEqual(await crowded(page), []);
     assert.ok(await page.evaluate(() => { const charts = document.querySelector("#charts")!; return charts.scrollWidth <= charts.clientWidth && charts.getBoundingClientRect().right <= innerWidth; }), "nothing needs sideways scrolling");
@@ -233,5 +234,17 @@ test("on a page drawn smaller, buttons grow until they're 24 pixels on the scree
   const results = await page.evaluate(() => window.board.check().filter(r => r.rule === "Target size").map(r => r.result));
   assert.ok(!results.includes("failed"), results.join());
   assert.ok((await heights()).every(h => h >= 24 && h < 26), (await heights()).join());
+  await page.close();
+});
+
+test("motion of Scrutable's own that takes too long is a failure too", async () => {
+  const { page } = await browser.open("/", { reducedMotion: "no-preference" });
+  const rule = () => page.evaluate(() => window.board.check().find(r => r.rule === "Nothing keeps moving")!.result);
+  assert.equal(await rule(), "passed");
+  for (const iterations of [1, Infinity]) {
+    await page.evaluate(iterations => { document.querySelector("#charts")!.shadowRoot!.querySelector(".bar")!.animate([{ opacity: 1 }, { opacity: 0.9 }], { id: "scrutable", duration: 5000, iterations }); }, iterations);
+    assert.equal(await rule(), "failed");
+    await page.evaluate(() => document.querySelector("#charts")!.shadowRoot!.getAnimations().forEach(a => a.cancel()));
+  }
   await page.close();
 });

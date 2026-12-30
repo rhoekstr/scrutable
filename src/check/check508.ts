@@ -1,6 +1,6 @@
 // The 508 checker. It fixes what it can, measures what is really on the page, and says what a person still has to test.
 import { remOf } from "../draw/dom.ts";
-import { settle } from "../draw/motion.ts";
+import { lasts, settle } from "../draw/motion.ts";
 import { contrast, nudge, writeHex } from "../look/color.ts";
 import { SHAPE, type Fix } from "../look/theme.ts";
 import { isShown, measurer, parentOf, readColor, shapePaints, textPaints, type Measured, type Paint, type Property } from "./measure.ts";
@@ -45,7 +45,7 @@ const STANDARDS = {
   "The rest of the page": "Section 508, E205",
   "Charts are showing": "Section 508, E205",
 } as const;
-type Rule = keyof typeof STANDARDS;
+export type Rule = keyof typeof STANDARDS;
 
 /** WCAG added these after 2.0, the version Section 508 uses. */
 const LATER = ["1.4.10", "1.4.11", "1.4.12", "2.5.3", "2.5.8", "4.1.3"];
@@ -101,6 +101,7 @@ export class Checker {
 
   /** Measures everything again, for one chart or the whole dashboard. */
   inspect(view?: Element): Result[] {
+    const slow = this.root.getAnimations().filter(a => lasts(a) > 1000).map(a => (a.effect as KeyframeEffect | null)?.target);
     settle(this.root); // What's still on its way is measured where it's going.
     // Focus opens tooltips, so it's tried before anything is measured.
     const { stuck, faded, tested } = this.tryFocus(this.shown(view ?? this.root).filter(isControl));
@@ -156,8 +157,7 @@ export class Checker {
     report("Heading order", headings.filter((_, i) => i && levels[i]! > levels[i - 1]! + 1).map(describe), `${count(headings.length, "heading")}, with no level skipped.`);
     report("Labels that point somewhere", this.brokenLabels(all), "Every label points to something real.");
     report("Language", (scope instanceof Element ? scope : root.firstElementChild!).closest("[lang]") ? [] : ["The language isn't set"], "The charts say what language they're in.");
-    const moving = root.getAnimations().map(a => (a.effect as KeyframeEffect | null)?.target).filter(t => t && all.includes(t as HTMLElement)) as Element[];
-    report("Nothing keeps moving", moving.map(describe), root.querySelector("[data-still]") ? "Nothing moves." : "Charts move for less than a second when they load or change, and then stop.");
+    report("Nothing keeps moving", slow.flatMap(t => t && all.includes(t as HTMLElement) ? [describe(t)] : []), root.querySelector("[data-still]") ? "Nothing moves." : "Charts move for less than a second when they load or change, and then stop.");
     if (!view) {
       const places = root.querySelectorAll("[role=status], [aria-live]").length;
       report("Announcements", places === 1 ? [] : [`There are ${places} places for announcements, and there should be 1`], "Changes are announced from one place.");

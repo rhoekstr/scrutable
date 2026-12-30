@@ -18,7 +18,7 @@ Updated December 30, 2026, with Robert's answers. [PRD.md](PRD.md) is where the 
 
 ## Still to discuss
 
-**Hidden small counts.** Public data often says "fewer than 5" to protect people. On December 30, Robert decided that choosing what to show is up to whoever provides the data, and asked for a floor that hides any count below a number such as 5. **A floor isn't full protection.** Someone can still compare two sets of filters and subtract, and the numbers are in the page. Data that has to be protected needs that done before it's sent.
+**Hidden small counts.** Public data often says "fewer than 5" to protect people. On December 30, Robert decided that choosing what to show is up to whoever provides the data, and asked for a floor that hides any count below a number such as 5. **A floor isn't full protection.** Someone can still compare two sets of filters and subtract, and the numbers are in the page. Data that has to be protected needs that done before it's sent. **It's built.** See "Small counts" in [HOW_IT_WORKS.md](HOW_IT_WORKS.md).
 
 **Choices made so far, for Robert to confirm or change:**
 - Picking "Safety" means anyone in Safety. People in no other group show as "Safety only".
@@ -103,7 +103,7 @@ The last of the first four charts. It shows how much two or three groups share, 
 - Rows in none of the groups aren't drawn. The summary says what they add up to.
 - Numbers below zero can't be drawn as areas, so the summary points to the table.
 - Labels never cover each other or run off the picture. One that can't fit is left out, and a number is never cut short. The button always has both.
-- Not built yet: the shrink and grow animation from the original idea.
+- It opens when it loads, and its pieces shift when a filter changes. The original two steps, shrinking on the old scale and then growing back, aren't built.
 
 ## Built: the look
 
@@ -165,7 +165,7 @@ Robert's list from December 30, in the order to build it. Each stage ends with s
 ### Built: asked for later on December 30
 - **Hide small counts.** The table can ask for a floor, such as 5, and every number from fewer than that is hidden.
 - **Compare with an earlier period.** A chart can ask for the same dates a year earlier, and shows the change. January to March is compared with January to March, and never with a full year.
-- **Motion that can be turned off.** Bars grow to their size, lines grow across, and a gauge speeds up to its number. When a filter changes, things shift from where they were.
+- **Motion that can be turned off.** Bars grow to their size, lines run across, and a donut opens. A gauge will speed up to its number when it's built. When a filter changes, things shift from where they were.
 - **Moving downloads,** as a GIF or an SVG.
 - **A zoom test** in the 508 checker and in the browser tests.
 
@@ -222,4 +222,3 @@ Step 1 uses the final shapes of the table, the question and the answer, but fill
 - `lowest`, `highest`, `average` and `none`, with a rule for every pair of across and over time. Keep the rules in one typed list, so that leaving one out is an error instead of a silent sum.
 - Fiscal years. Comparisons with an earlier period moved to stage A, above.
 - The rest of the format codes, and an error message for everything the table can't answer.
-- Whatever is decided about hidden small counts.

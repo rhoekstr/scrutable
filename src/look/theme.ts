@@ -1,6 +1,7 @@
 // The one list of colors. The charts are drawn with it, and the 508 checker reads what was drawn.
 import { fail, onlyThese } from "../data/error.ts";
 import { contrast, mix, nudge, onTop, readHex } from "./color.ts";
+import type { Rule } from "../check/check508.ts";
 import { readPalette, type PaletteName } from "./palettes.ts";
 
 export type Mode = "light" | "dark";
@@ -20,7 +21,7 @@ export type Look = {
   textures?: boolean;
 };
 /** Something Scrutable changed so that it meets the standard. */
-export type Fix = { rule: string; detail: string; /** The chart it's in. Left out when it's the whole dashboard. */ view?: Element };
+export type Fix = { rule: Rule; detail: string; /** The chart it's in. Left out when it's the whole dashboard. */ view?: Element };
 
 export const TEXT = 4.5, SHAPE = 3, HIGH = 7;
 /** The name Scrutable gives its own copy of Inter, so it never mixes with one the page has. */

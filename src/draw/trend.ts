@@ -1,4 +1,4 @@
-import { isOthers, type Answer } from "../data/answer.ts";
+import { isOthers, STATUS, type Answer } from "../data/answer.ts";
 import { readDate, type Format } from "../data/format.ts";
 import { DASHES } from "../look/theme.ts";
 import { arrange, choice, html, remOf, svg, tick } from "./dom.ts";
@@ -172,9 +172,10 @@ export function trend({ title }: { title: string }): Chart {
         if (Object.entries(from).some(([p, value]) => value !== place(part, p))) moves.add(() => () => moveFrom(part, from, SHIFT));
       }
     },
-    summary({ answer: { dates, items, values, largerInOthers, projected }, format, label }) {
+    summary({ answer: { dates, items, values, status, largerInOthers, projected }, format, label }) {
       const width = items.length, last = projected - 1, start = readDate(dates[0]!), end = readDate(dates[last]!);
       const now = values[last * width]!, before = values[0]!; // The largest comes first.
+      if (status[last * width] === STATUS.hidden) return `The number for ${end} is hidden.`;
       if (Number.isNaN(now)) return `There is no data for ${end}.`;
       const name = nameItem(items[0]!), who = name ? `${name} is highest${largerInOthers ? " of those shown" : ""}, with ` : `${label}: `;
       let change = "";
@@ -266,10 +267,10 @@ function explain(answer: Answer, { min, max, compare, ranges }: Extras, format: 
   ];
   if (!isAlone) return target;
   return [
-    entry(`${label}: ${format.short(values[latest]!)}`, line("")),
+    entry(`${label}: ${readValue(answer, latest, format)}`, line("")),
     ...(compare ? [entry(`${compare.label}: ${format.short(compare.at(latest))}`, sample("goal")), entry(`Above ${lower(compare.label)}`, fill("over")), entry(`Below ${lower(compare.label)}`, ...striped(box))] : []),
     ...target,
-    ...(projected < dates.length ? [entry(`Projected: ${format.short(values.at(-1)!)}`, line(AHEAD))] : []),
+    ...(projected < dates.length ? [entry(`Projected: ${readValue(answer, values.length - 1, format)}`, line(AHEAD))] : []),
     ...ranges.flatMap(range => isKnown(range, answer) ? [entry(`${range.level}% range`, fill(rangeClass(range.isInner)))] : []),
   ];
 }

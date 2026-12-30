@@ -43,8 +43,9 @@ Every column needs the same number of rows.
 
 **What a chart shows is the choice of whoever provides the data.** A bar with a count of 1 may be a person, and Scrutable can't know that. It can hide small counts when the table asks:
 
-- `hide: { below: 5, count: "employees" }` hides every number that comes from fewer than 5 employees, including 0. That covers averages, targets and plans too, and it follows the filters. `below` is 2 or more. Without `count`, each row you send is one.
-- **When only one number in a chart is small, the next smallest is hidden too.** Otherwise, the total minus the rest would give it away. On a trend, this is worked out for each date. Hidden names are listed last, by name.
+- `hide: { below: 5, count: "employees" }` hides every number that comes from fewer than 5 employees, including 0. That covers averages, targets and plans too, and it follows the filters. `below` is 2 or more. `count` is a number column. Without it, each row you send counts as one, so set it if your rows are already totals.
+- **Counts add up over dates too.** On a number that adds up every date, one person with a row for each month counts as 12 in a year. To count people, use a column with `overTime: "last"`.
+- **When only one number in a chart is small, the next smallest is hidden too.** Otherwise, people could subtract the others from the total and find it. On a trend, this is worked out for each date. Hidden names come after the rest, in alphabetical order, so their order doesn't say which is larger. "All others" is still last.
 - A name with no rows says "No data", because nothing was counted.
 - Hidden numbers read "Hidden" in the chart, the table and the files. The summary and Info say what the rule is.
 
@@ -87,18 +88,18 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 | --- | --- |
 | `"one"` | One thing: its name, date and number, with its target or difference. On a trend, it's the nearest line. This is what you get without the setting |
 | `"all"` | Every line's number on that date, changing together as people slide along. Bars and donuts have one number at each point, so there it's the same as `"one"` |
-| `"none"` | Nothing |
+| `"none"` | Nothing. A trend loses its keyboard slider too, so people read its numbers in the table |
 
 `description: "note"` adds words from a `text` or `category` column. **They show only when every row behind a mark has the same ones,** because there's no honest way to pick. For bars and donuts, that means every row with that name. For a trend, it's every row with that name on that date. Filters don't change it. A hidden number has no description. The table and the CSV have the words too.
 
-- **By keyboard,** Tab to a bar or a name and its tooltip opens. Each trend also has a slider over its lines, which is invisible until it has focus. The arrow keys move it a date at a time, Home and End go to the first and last, and it says every line's number.
+- **By keyboard,** Tab to a bar or a name and its tooltip opens. Unless the tooltip is `"none"`, a trend with more than one date also has a slider over its lines, which is invisible until it has focus. The arrow keys move it a date at a time, Home and End go to the first and last, and it says every line's number.
 - **By touch,** tap or slide sideways. Tapping somewhere else closes it. A tap on a bar or a name filters by it too.
 - **Escape closes it** without moving the pointer, and the pointer can move onto it.
 - It says the same as the table, in the same words.
 
 ### Targets, comparisons and projections
 
-These go on a view. A view can have a target or a comparison, but not both. A single number can have a target and an earlier period.
+These go on a view. A view can have one of `target`, `compare` or `earlier`. The exception is a single number, which can have a `target` and `earlier` together. `earlier` can't go with a `projection`. None of these go on a donut.
 
 | Setting | On | What it shows |
 | --- | --- | --- |
@@ -109,8 +110,9 @@ These go on a view. A view can have a target or a comparison, but not both. A si
 
 - **A target can be a number or a column.** A column adds up with the filters, so it's always the right size. One fixed number isn't, unless the value is a rate. So on a total, the whole target is hidden when a filter changes what the total covers, and the summary says so. That means a filter on another column. For bars or a number that adds up every date, it also means a date filter. On a trend with a line for each name, the target has to be one number.
 - **Compare like with like.** A rate can't be measured against an amount. On bars and numbers, both need the same `overTime`, or one would be a single month and the other a whole year.
-- **An earlier period is the same part of the year.** January to March 2026 is compared with January to March 2025. If the dates showing cover more than a year, it goes back as many years as it takes not to overlap, and says so. If the data doesn't go back that far, there's no comparison, and the summary says why. For daily data, a day that isn't there uses the last one in the week before it.
-- **Amounts change by percent, and rates by points.** There's no percent when the earlier number is zero, or when either one is below zero.
+- **An earlier period is the same part of the year.** January to March 2026 is compared with January to March 2025. If the dates showing cover more than a year, it goes back as many years as it takes not to overlap, and says so. If the data doesn't go back that far, bars and numbers have no comparison, and the summary says why. A trend compares the dates it can, and the table says "No data" for the rest. For daily data, a day that isn't there uses the last one in the week before it.
+- **Choose dates first for a trend or a total.** Every date is showing when a dashboard loads, so there's nothing earlier to compare with. Call `board.dates("2026-01", "2026-12")` after it loads, or let people choose. Bars and numbers that use only the latest date compare right away.
+- **Amounts change by percent. Rates change by the difference:** points for a percentage, such as 2.1 points, and the plain amount for anything else, such as $518. There's no percent when the earlier number is zero, or when either one is below zero.
 - **A month that isn't over** is compared with a full month. Scrutable says so when `asOf` is before the month's end.
 - **Projections come from your data.** Scrutable doesn't work them out. Give the later dates their own rows, with `null` in the real columns. Those dates show only in views with a `projection`, and aren't in the date menus. So another chart of a plan that runs into the future stops at the last real date too. That's `asOf`, or later if the projection's own `value` has real numbers after it.
 - **A projection shows only while To is the latest date.**
@@ -157,6 +159,7 @@ Each chart is a rounded card on a tinted background, two across where there's ro
 | `americana` | Blue, red, gray, sky and maroon |
 
 - **Or send up to 5 of your own,** such as `palette: ["#0F6E56", "#286EA9"]`. Scrutable's own colors fill in the rest.
+- `import { PALETTES } from "./scrutable.js"` gives you every palette's colors before they're adjusted, for a menu of choices.
 - The first color is the accent, unless `accent` says otherwise.
 - **Each color gets darker or lighter until it can be seen,** in light, dark and high contrast. For your own colors, the 508 checker's report says what changed.
 - In `navy` and `gray`, some colors look much alike, and in high contrast some are the same. Each line still has its own dashes, and its name beside it.
@@ -187,7 +190,7 @@ An app can leave choices out of every chart's Menu:
 
 | Left out | In `dashboard()` | As an attribute on the page's `<html>` |
 | --- | --- | --- |
-| Downloads: PNG, SVG and CSV | `menu: { downloads: false }` | `data-downloads="off"` |
+| Downloads: PNG, SVG, GIF and CSV | `menu: { downloads: false }` | `data-downloads="off"` |
 | Check 508 | `menu: { check: false }` | `data-check="off"` |
 
 Either one is enough, and the Menus change as soon as an attribute does. Copying stays, and so does the table. **This tidies the Menu. It doesn't protect the data,** because the numbers are still in the page. The app can still run `board.check()`, and Scrutable still fixes what it can.
@@ -202,7 +205,7 @@ Either one is enough, and the Menus change as soon as an attribute does. Copying
 | Copy table | A real table for documents and email |
 | Copy as Markdown | The same table as text |
 | Download picture (PNG or SVG) | The chart or table as it looks now, light or dark. A long table has only the rows that are showing, and says so |
-| Download moving picture (GIF or SVG) | The chart as it grows, once, then the finished chart. Only for charts that move, and only while motion is on |
+| Download moving picture (GIF or SVG) | The chart as it grows, once, then the finished chart. Not for a single number, while the table is showing, or with less movement |
 | Download numbers (CSV) | Full numbers, not shortened ones, and every row. A missing number is empty |
 | Check 508 | The checker's results for that chart |
 
@@ -243,8 +246,8 @@ Each file and copy carries the title, dates, filters, summary and source. In a C
 | **Keyboard** | It moves focus to every control that's showing. Each one must take it, and show it clearly. The order must follow the page |
 | **Controls** | Names, names that match the words shown, and size |
 | **Structure** | Heading order, labels, reading order, and one place for announcements |
-| **Zoom and small screens** | For an instant it draws the dashboard as it would be at 200% zoom, with only the text at twice the size, at 320 pixels wide (400% zoom in a 1,280-pixel window), and with wider letter spacing. Each time, it looks for anything cut off, and for words in a picture that leave their chart or cover each other. The doubled text is skipped where there's less room than the 320-pixel check gives |
-| **Motion** | Nothing keeps moving. Charts stop within a second of loading or changing |
+| **Zoom and small screens** | For an instant it draws the dashboard as it would be at 200% zoom, with only the text at twice the size, at 320 pixels wide (400% zoom in a 1,280-pixel window), and with wider letter spacing. Each time, it looks for anything cut off, and for words in a picture that leave their chart or cover each other. It skips the doubled text when the dashboard is narrower than 640 pixels at the usual text size, because the 320-pixel check is already harder |
+| **Motion** | Nothing runs for longer than a second. Charts stop within that after they load or change |
 
 The colors are in `src/look/theme.ts` and `src/look/palettes.ts`. The checker measures what the browser drew, so the two can't drift apart.
 

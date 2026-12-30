@@ -42,7 +42,9 @@ export function carryOn(old: Element, next: Element) {
   running.set(next, carried);
 }
 /** Puts everything where it's going. */
-export const settle = (root: DocumentOrShadowRoot) => { for (const a of ours(root.getAnimations())) a.finish(); };
+export const settle = (root: DocumentOrShadowRoot) => { for (const a of ours(root.getAnimations())) if (lasts(a) < Infinity) a.finish(); };
+/** How many milliseconds it runs for, in all. */
+export const lasts = (a: Animation) => Number(a.effect?.getComputedTiming().endTime ?? 0);
 
 /** Two lines can turn into each other only when they have the same steps. */
 const steps = (d: string) => d.replace(/[^A-Za-z]+/g, "");

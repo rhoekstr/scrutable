@@ -29,7 +29,7 @@ export type TableSpec = {
   date: string;
   columns: Record<string, ColumnSpec>;
   rates?: Record<string, RateSpec>;
-  /** Hides every number that comes from fewer than this many. `count` is the number column that says how many. Without it, each row sent is one. */
+  /** Hides every number that comes from fewer than this many. `count` is the number column that says how many. Without it, each row sent is one. Counts add up over dates, unless the column's overTime is "last". */
   hide?: { below: number; count?: string };
 };
 

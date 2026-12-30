@@ -110,7 +110,7 @@ export class Tools {
   private async run(act: () => string | Promise<string>) {
     this.open();
     let said: string;
-    try { said = await act(); } catch { said = "That didn't work. The browser may not allow it here"; }
+    try { said = await act(); } catch (error) { console.error(error); said = "That didn't work. The browser may not allow it here"; }
     this.needs.say(said);
     this.done.textContent = said;
   }
@@ -122,7 +122,7 @@ export class Tools {
     const list = (all: Result[]) => html("ul", {}, ...all.map(r => html("li", {}, html("strong", {}, r.rule), `. ${r.detail} `, html("span", { class: "soft" }, `${r.standard}${r.in508 ? "" : ", beyond Section 508"}`))));
     this.results.replaceChildren(
       html("p", {}, html("strong", {}, "508 check: "), kinds.map(({ kind, all }) => `${all.length} ${words[kind].toLowerCase()}`).join(", "), "."),
-      html("p", { class: "soft" }, "This checks one chart. It leaves out narrow screens, wider text and announcements, which take the whole dashboard. Passing doesn't prove that a chart meets Section 508. People still have to test it."),
+      html("p", { class: "soft" }, "This checks one chart. It leaves out zoom, narrow screens, wider text and announcements, which take the whole dashboard. Passing doesn't prove that a chart meets Section 508. People still have to test it."),
       ...kinds.map(({ kind, all }) => html("details", { open: kind !== "passed" }, html("summary", {}, `${words[kind]} (${all.length})`), list(all))),
       this.closeButton());
     this.open(this.results);

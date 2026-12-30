@@ -7,8 +7,8 @@ import type { TableSpec } from "../data/table.ts";
 export const keyOf = (item: Item) => isOthers(item) ? "" : item.name;
 export const nameItem = (item: Item) => isOthers(item) ? `All others (${item.others})` : item.name;
 
-export function readValue({ values, status }: Answer, at: number, format: Format) {
-  return status[at] === STATUS.dividedByZero ? "Can't divide by 0" : status[at] === STATUS.hidden ? "Hidden" : format.short(values[at]!);
+export function readValue({ values, status }: Answer, at: number, format: Format, isSpoken = false) {
+  return status[at] === STATUS.dividedByZero ? "Can't divide by 0" : status[at] === STATUS.hidden ? "Hidden" : format[isSpoken ? "spoken" : "short"](values[at]!);
 }
 
 export const upper = (text: string) => text.slice(0, 1).toUpperCase() + text.slice(1);
@@ -18,7 +18,7 @@ export const lower = (text: string) => /^\p{Lu}\p{Ll}/u.test(text) ? text[0]!.to
 /** Why a chart has nothing to show, or nothing at all when it does. */
 export function whyEmpty({ values, status }: Answer, filtered: boolean) {
   if (!values.every(Number.isNaN)) return "";
-  if (status.includes(STATUS.hidden)) return "This is hidden, because it comes from too few.";
+  if (status.includes(STATUS.hidden)) return "There's nothing to show, because the count behind it is too small.";
   if (status.includes(STATUS.missing)) return "The numbers are missing from the data.";
   if (status.includes(STATUS.dividedByZero)) return "This can't be worked out, because it would divide by zero.";
   return filtered ? "Nothing matches these filters." : "There is no data.";

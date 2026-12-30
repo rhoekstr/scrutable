@@ -2,11 +2,11 @@
 
 Scrutable is a JavaScript library for accessible charts that filter each other. Every chart works from the keyboard and comes with a real data table.
 
-An app hands over one plain table. Scrutable draws the charts and links their filters, which is often called cross-filtering. It also checks itself against part of WCAG 2.2 AA, and fixes what it can, such as a color that would be hard to see. That goes further than Section 508, which uses WCAG 2.0 A and AA.
+An app hands over one plain table. Scrutable draws the charts and links their filters, which is often called cross-filtering. It also checks itself against part of WCAG 2.2 AA, and fixes what it can, such as a color that would be hard to see. A few of those checks go further than Section 508, which uses WCAG 2.0 A and AA. No automatic check covers all of Section 508, so people still have to test it.
 
 Every chart can say where its numbers came from, and can be saved as a picture or a spreadsheet file.
 
-**Early.** The code is private for now, and the playground is public. So far there's a trend, bars, a number, an overlap donut, linked filters, targets, comparisons, projections, tooltips, seven color palettes, a high contrast setting, a table, Info and Menu on every chart, and the 508 checker. [The plan](docs/PLAN.md) says what comes next. The goal is a chart you can read in five seconds, and that hasn't been tested with people. Nobody who uses a screen reader every day has tested it either.
+**Early.** The code is private for now, and the playground is public. So far there's a trend, bars, a number, an overlap donut, linked filters, targets, comparisons, changes from a year earlier, projections, hidden small counts, charts that move and can be saved moving, tooltips, seven color palettes, a high contrast setting, a table, Info and Menu on every chart, and the 508 checker. [The plan](docs/PLAN.md) says what comes next. The goal is a chart you can read in five seconds, and that hasn't been tested with people. Nobody who uses a screen reader every day has tested it either.
 
 ![Four linked charts about made-up city jobs: employees now, average pay now, a line chart of employees over time, and a bar chart of the largest departments.](playground/share.png)
 

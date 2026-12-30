@@ -86,7 +86,7 @@ export const SAMPLES: Sample[] = [
       { kind: "bars", title: "Busiest branches", value: "busy", by: "branch", description: "about" },
       { kind: "bars", title: "Loans by time of day", value: "loans", by: "time", upright: true },
     ],
-    ideas: ["Slide across Visits each month to read every line at once. With the keyboard, Tab to the chart and use the arrow keys.", "Point at a bar in Busiest branches to read about that branch.", "Choose Lakeview. Its line has a gap, because nobody counted during repairs. A missing number is never shown as zero.", "Set From and To to 2026. Every total then covers only those months, and says so.",
+    ideas: ["Slide across Visits each month to read every line at once. With the keyboard, Tab to the chart and use the arrow keys.", "Point at a bar in Busiest branches to read about that branch.", "Choose Lakeview. Its line has a gap, because nobody counted during repairs. A missing number is never shown as zero.", "Set From to Jan 2026. Every total then covers only that year, and says so.",
       "Pick Evening from the Time of day menu, and see which branch gets busier."],
   },
   {

@@ -37,7 +37,7 @@ export type Shown = {
   answer: Answer;
   label: string;
   format: Format;
-  /** A rate changes by points, and not by percent. */
+  /** A rate's change is a difference, and not a percent. */
   isRate: boolean;
   /** The names in this chart that its own filter keeps. Empty when that filter is off. */
   kept: ReadonlySet<string>;
@@ -96,7 +96,7 @@ function checkWords({ kind, title, upright, tooltip, description }: Parameters<t
   if (upright !== undefined && typeof upright !== "boolean") fail(`"${title}" has upright: "${upright}". Use true or false.`);
   if (upright && kind !== "bars") fail(`"${title}" can't be upright. Only bars can.`);
   if (tooltip !== undefined && !["one", "all", "none"].includes(tooltip)) fail(`"${title}" has the tooltip "${tooltip}". Use one, all or none.`);
-  if (description !== undefined && kind === "number") fail(`"${title}" is one number, so there's nowhere to show a description.`);
+  for (const [name, setting] of Object.entries({ description, tooltip })) if (setting !== undefined && kind === "number") fail(`"${title}" is one number, so there's nowhere to show a ${name}.`);
 }
 
 /** How many rows of a table show at first, and how many more each press adds. */
@@ -204,7 +204,7 @@ export class View {
     this.chart.draw(this.shown, this.tableBox.hidden ? moves : undefined);
     const empty = whyEmpty(answer, filters.length > 0);
     this.summary.dataset.summary = empty && "empty";
-    this.summary.textContent = empty || [this.chart.summary(this.shown), ...this.sayExtras(), someMissing(answer) && "Some of the numbers behind this are missing.", this.hasBreaks && "Some dates have no data.", someHidden(answer) && sayHidden(source)].filter(Boolean).join(" ");
+    this.summary.textContent = empty ? [empty, someHidden(answer) && sayHidden(source)].filter(Boolean).join(" ") : [this.chart.summary(this.shown), ...this.sayExtras(), someMissing(answer) && "Some of the numbers behind this are missing.", this.hasBreaks && "Some dates have no data.", someHidden(answer) && sayHidden(source)].filter(Boolean).join(" ");
     this.summary.hidden = !this.summary.textContent;
     this.tableIsOld = true;
     if (!this.tableBox.hidden) this.fillTable();
@@ -265,7 +265,7 @@ export class View {
   }
 
   /** The one number this view shows, in words. Only for number views. */
-  get spoken() { return this.spec.kind === "number" ? `${this.meaning.label}: ${this.meaning.format.spoken(this.shown.answer.values[0]!)}` : ""; }
+  get spoken() { return this.spec.kind === "number" ? `${this.meaning.label}: ${readValue(this.shown.answer, 0, this.meaning.format, true)}` : ""; }
 
   private labelOf(name: string) { return specOf(this.source, name).label; }
   private get period() { return readPeriod(this.shown.answer, c => this.labelOf(c)); }

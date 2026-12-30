@@ -206,7 +206,8 @@ export class Answers {
     const from = yearsBefore(dates[first]!, years), to = yearsBefore(dates[this.to]!, years);
     if (q.eachDate) {
       const places = placesOf(dates, dates.slice(this.from, this.to + 1).map(date => yearsBefore(date, years))), found = places.filter(place => place >= 0);
-      return found.length ? { years, from, to, places, start: found[0]!, last: found.at(-1)!, first: () => found[0]! } : null;
+      // The dates it really has, which may be fewer than were asked for.
+      return found.length ? { years, from: dates[found[0]!]!, to: dates[found.at(-1)!]!, places, start: found[0]!, last: found.at(-1)!, first: () => found[0]! } : null;
     }
     const isLast = (part: string) => this.firstDate(part, q) === this.to && this.from < this.to || first === this.to;
     const last = dates.findLastIndex(date => date <= to), start = parts.every(isLast) ? last : dates.findIndex(date => date >= from);

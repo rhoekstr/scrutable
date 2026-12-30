@@ -61,6 +61,7 @@ export function bars({ upright: wantsUpright }: { upright?: boolean } = {}): Cha
         const isFirst = !end, isSame = sides.every(side => end?.[side] === goal[side]), mine = row;
         row.end = value ? goal : none;
         if (value && !isSame) moves?.add(() => () => moveFrom(bar, from, isFirst ? GROW : SHIFT));
+        if (!moves) row.place = undefined; // It may be somewhere else by the next time it moves.
         moves?.add(() => {
           const now = { x: whole.offsetLeft - element.offsetLeft, y: whole.offsetTop - element.offsetTop }, was = mine.place;
           mine.place = now;
