@@ -81,7 +81,7 @@ test("an outline says how many are really inside, how far it goes and its slope,
   const one = view(page, "Pay by branch"), said = (await one.locator("[data-summary]").textContent())!;
   await one.locator(".tools button[aria-label^=Table]").click();
   const rows = await one.locator("table.first tr").evaluateAll(all => all.map(r => [...(r as HTMLTableRowElement).cells].map(c => c.textContent!)));
-  assert.equal(rows.length, 4); assert.deepEqual(rows[0]!.slice(-2), ["Slope, for every 1 of years worked", "Outliers"]);
+  assert.equal(rows.length, 4); assert.deepEqual(rows[0]!.slice(-2), ["Slope, for each 1 more in years worked", "Outliers"]);
   for (const [name, many, share, , , low, high, slope, far] of rows.slice(1)) {
     assert.match(far!, /^\d+(, most with .+)?$/); assert.ok(said.split(`${name}: `)[1]!.includes(`${parseInt(far!)} outliers`), said);
     assert.ok(Math.abs(Number(many) / 5 - parseInt(share!)) <= 1, `${many} of 500 is ${share}`);
@@ -98,7 +98,7 @@ test("an outline says how many are really inside, how far it goes and its slope,
   const waiting = page.waitForEvent("download");
   await one.getByRole("button", { name: "Download numbers (CSV)" }).click();
   const file = await readFile(await (await waiting).path(), "utf8");
-  assert.match(file, /\r\n\r\nOutlines\r\nBranch,[^\r]*"Slope, for every 1 of years worked",Outliers\r\n(Main|Hill|River),/);
+  assert.match(file, /\r\n\r\nOutlines\r\nBranch,[^\r]*"Slope, for each 1 more in years worked",Outliers\r\n(Main|Hill|River),/);
   // With small counts hidden, a slope would say more than the ranges do.
   await show(page, VIEWS, { hide: { below: 5 } });
   assert.doesNotMatch((await one.locator("[data-summary]").textContent())!, /goes up by/);
@@ -302,10 +302,10 @@ test("with small counts hidden, a field's words and table never give a count", a
 test("a slope's unit is one the scale can say, and a slope that rounds to something has its number", async () => {
   const { page } = await browser.open("/try"), age = Array.from({ length: 800 }, (_, i) => i * 7919 % 400 / 100 + 1);
   const said = async (size: number[], format: string, age: number[]) => { await draw(page, [{ ...crowd, by: "team" }], { size, age, team: age.map(() => "One") }, { format }); return (await view(page, "Crowd").locator("[data-summary]").textContent())!; };
-  assert.match(await said(age.map(a => a * 0.97), ",.0f", age), /goes up by about 1 for every/);
+  assert.match(await said(age.map(a => a * 0.97), ",.0f", age), /goes up by about 1 for each/);
   await draw(page, [{ ...crowd, value: "age", along: "size", by: "team" }], { size: age.map(a => 1.5e6 + a * 2e5), age: age.map(a => a * 1e4), team: age.map(() => "One") }, { format: "$,.1f millions" });
   const words = (await view(page, "Crowd").locator("[data-summary]").textContent())!;
-  assert.match(words, /for every/); assert.doesNotMatch(words, /less than/);
+  assert.match(words, /for each/); assert.doesNotMatch(words, /less than/);
   await page.close();
 });
 

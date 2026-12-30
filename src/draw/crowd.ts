@@ -118,7 +118,7 @@ export function sayCrowds(shown: Settled): string {
     if (!crowd) return [];
     const { outline: { loops, x, y }, trend } = crowd, slope = slopeOf(crowd, run, format), about = field.isEven ? "about " : "";
     const where = `${who ? `${who}: the` : "The"} outline ${loops.length > 1 ? `has ${loops.length} parts and ` : ""}holds ${about}${readInside(crowd)}, with ${across} from ${readReach(field.x, x, along!.format, true)} and ${up} from ${readReach(field.y, y, format, true)}.`;
-    const way = slope && (slope.isUp ? "goes up" : "goes down"), by = slope?.amount ? ` by about ${format.gap(Math.abs(slope.amount), true)} for every ${readRun(run, along!, true)} that ${across} goes up` : ` as ${across} goes up`;
+    const way = slope && (slope.isUp ? "goes up" : "goes down"), by = slope?.amount ? ` by about ${format.gap(Math.abs(slope.amount), true)} for each ${readRun(run, along!, true)} more in ${across}` : ` as ${across} goes up`;
     return [where, ...(slope ? [`${label} ${way}${by}. They go together ${slope.how}.`] : !trend ? [] : [{ few: "There are too few to say how they go together.", none: "There's no clear trend.", curved: `${label} doesn't change at a steady rate, so it has no slope.` }[trend.kind as keyof typeof NO_SLOPE]]), ...(crowd.outliers.many ? [sayOutliers(crowd, shown)] : [])];
   }).join(" ");
 }
@@ -127,13 +127,13 @@ export function pairsOf(shown: Settled, k: number): [string, string][] {
   const { answer, label, along, format } = shown, field = answer.field!, crowds = crowdsOf(answer), crowd = crowds[k], run = runOf(crowds, field, shown);
   if (!crowd) return [];
   return [["In the outline", `${field.isEven ? "About " : ""}${readInside(crowd)}`], [along!.label, readReach(field.x, crowd.outline.x, along!.format)], [label, readReach(field.y, crowd.outline.y, format)],
-    ...(crowd.trend ? [[`Slope, for every ${readRun(run, along!)}`, readSlope(crowd, run, format)] as [string, string]] : []), ...(crowd.outliers.many ? [["Outliers", readOutliers(crowd, shown)] as [string, string]] : [])];
+    ...(crowd.trend ? [[`Slope, for each ${readRun(run, along!)} more`, readSlope(crowd, run, format)] as [string, string]] : []), ...(crowd.outliers.many ? [["Outliers", readOutliers(crowd, shown)] as [string, string]] : [])];
 }
 /** A row for each name. A file gets the counts in full. */
 export function crowdRows(shown: Settled, isFile: boolean): Cell[][] {
   const { answer, label, along, counted, format, splits } = shown, { items } = answer, field = answer.field!, crowds = crowdsOf(answer), run = runOf(crowds, field, shown), hasSlopes = crowds.some(c => c?.trend), hasOutliers = field.far.length > 0;
   const end = (axis: Axis, step: number, format: Format): Cell => isFile ? roundStep(axis, step, format) : readStep(axis, step, format);
-  return [[splits[0]?.label ?? "Name", ...(field.isEven ? [] : [`${counted!.label} in the outline`]), "Share in the outline", `${along!.label}, from`, `${along!.label}, to`, `${label}, from`, `${label}, to`, ...(hasSlopes ? [`Slope, for every ${readRun(run, along!)} of ${lower(along!.label)}`] : []), ...(hasOutliers ? ["Outliers"] : [])],
+  return [[splits[0]?.label ?? "Name", ...(field.isEven ? [] : [`${counted!.label} in the outline`]), "Share in the outline", `${along!.label}, from`, `${along!.label}, to`, `${label}, from`, `${label}, to`, ...(hasSlopes ? [`Slope, for each ${readRun(run, along!)} more in ${lower(along!.label)}`] : []), ...(hasOutliers ? ["Outliers"] : [])],
     ...items.flatMap((item, k): Cell[][] => {
       const crowd = crowds[k];
       if (!crowd) return [];
