@@ -258,7 +258,10 @@ class Board {
   }
   private show() {
     const hadFocus = this.root.activeElement, filters = this.filtersOn.map(f => f.words);
-    this.answers.forEach((answer, i) => this.views[i]!.show(answer, this.keptIn(this.spec.views[i]!.by), filters));
+    this.answers.forEach((answer, i) => {
+      const { by } = this.spec.views[i]!;
+      this.views[i]!.show(answer, this.keptIn(by), filters, { names: [...this.chosen.keys()].some(c => c !== by), dates: !!this.rangeText });
+    });
     if (hadFocus && !this.root.activeElement) {
       this.board.focus({ preventScroll: true });
       this.checker.note({ rule: "Focus isn't lost", detail: "The control with focus went away, so focus moved to the dashboard" });

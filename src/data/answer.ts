@@ -14,6 +14,10 @@ export type Question = {
   eachDate?: boolean;
   /** Keep this many of the largest, and add the rest up as "All others". */
   most?: number;
+  /** Other columns or rates to add up the same way, such as a target. With `alone`, one is left out wherever it would mix several rows. */
+  also?: { value: string; alone?: boolean }[];
+  /** For dates after the day the data describes, use this column in place of `value`. Needs `eachDate`. */
+  ahead?: string;
 };
 
 /** What's behind a value, so a chart never has to guess why a number is absent. */
@@ -27,6 +31,8 @@ export const STATUS = {
   noRows: 3,
   /** A rate whose bottom number is zero. */
   dividedByZero: 4,
+  /** Several rows went in, and this kind of number can't be added up. */
+  mixed: 5,
 } as const;
 
 /** One name, or everything that didn't fit, with how many names that is. */
@@ -45,7 +51,12 @@ export type Answer = {
   covers: { column: string; from: string; to: string }[];
   /** True when "All others" includes a name with a larger number than any shown. It only happens when people choose many. */
   largerInOthers: boolean;
+  /** One for each of the question's `also`, laid out like `values`. */
+  also: Numbers[];
+  /** The place of the first projected date in `dates`. Without any, it's how many dates there are. */
+  projected: number;
 };
+export type Numbers = { values: Float64Array; status: Uint8Array };
 
 /** Totals for each date and name. Marks say whether numbers, gaps or both went in, and 0 means no rows did. */
 type Totals = { sum: Float64Array; marks: Uint8Array };
@@ -56,6 +67,8 @@ const MOST_CELLS = 20_000_000;
 
 export class Answers {
   readonly small: SmallTable;
+  /** The dates people can choose. Projected ones aren't in it. */
+  readonly dates: string[];
   private spec: TableSpec;
   private questions: Question[];
   private bits = new Map<string, number>();
@@ -77,9 +90,16 @@ export class Answers {
     this.questions = questions;
     const { categories, numbers } = columnsFor(table, questions, filters);
     categories.forEach((name, i) => this.bits.set(name, 1 << i));
-    this.small = shrink(table, categories, numbers);
+    // Counts the rows behind a number that can't be added up.
+    const counted = questions.flatMap(q => q.also ?? []).filter(a => a.alone).map(a => a.value);
+    this.small = shrink({ ...table, numbers: { ...table.numbers, ...Object.fromEntries(counted.map(c => [rowsIn(c), Float64Array.from(table.numbers[c]!, v => Number.isNaN(v) ? 0 : 1)])) } }, categories, [...numbers, ...new Set(counted.map(rowsIn))]);
+    const { dates } = this.small, isPast = (date: string) => date.slice(0, table.spec.asOf.length) <= table.spec.asOf;
+    // Without projections, a later date only counts when it has a real number.
+    const isAhead = questions.some(q => q.ahead), last = dates.findLastIndex((date, d) => isPast(date) || !isAhead && this.hasNumber(d));
+    this.dates = last < 0 && !isAhead ? dates : dates.slice(0, last + 1);
+    if (!this.dates.length) fail(`Every date is after ${table.spec.asOf}, the day the data describes, so there's nothing but projections. Check asOf.`);
     this.fails = new Uint8Array(this.small.rows);
-    this.to = this.small.dates.length - 1;
+    this.to = this.dates.length - 1;
     this.longest = this.small.dates.reduce((most, _, d) => Math.max(most, this.small.starts[d + 1]! - this.small.starts[d]!), 0);
   }
 
@@ -87,7 +107,7 @@ export class Answers {
 
   /** Changes any number of filters, then counts once. A view whose answer can't have changed gets null. */
   filter(...filters: Filter[]): (Answer | null)[] {
-    const checked = filters.map(f => checkFilter(f, this.small)); // All of them, before changing anything.
+    const checked = filters.map(f => checkFilter(f, { dates: this.dates, coded: this.small.coded })); // All of them, before changing anything.
     const changed = new Set<string>();
     for (const f of checked) {
       if (f.kind === "keep") { this.mark(f.column, f.names); changed.add(f.column); continue; }
@@ -112,17 +132,26 @@ export class Answers {
 
   private answer(q: Question, index: number): Answer {
     const names = q.by ? this.small.coded[q.by]!.names : [""], columns = partsOf(this.spec, q.value)!;
-    const parts = this.totals[index]!;
-    const dates = q.eachDate ? this.small.dates.slice(this.from, this.to + 1) : [this.small.dates[this.to]!];
-    const { items, codes, largerInOthers } = this.choose(q, parts, names, dates.length);
+    const all = [...this.totals[index]!], next = (value: string) => all.splice(0, partsOf(this.spec, value)!.length);
+    const parts = next(q.value), dates = q.eachDate ? this.small.dates.slice(this.from, this.end(q) + 1) : [this.small.dates[this.to]!];
+    const projected = q.ahead ? Math.min(this.to - this.from + 1, dates.length) : dates.length;
+    const { items, codes, largerInOthers } = this.choose(q, parts, names, projected);
 
-    const values = new Float64Array(dates.length * items.length), status = new Uint8Array(values.length);
-    for (let d = 0, at = 0; d < dates.length; d++) for (const group of codes) {
-      const cell = read(parts, group, d * names.length);
-      values[at] = cell.value; status[at++] = cell.status;
-    }
+    const readAll = (parts: Totals[], start = 0, into: Numbers = { values: new Float64Array(dates.length * items.length), status: new Uint8Array(dates.length * items.length) }) => {
+      for (let d = start, at = start * items.length; d < dates.length; d++) for (const group of codes) {
+        const cell = read(parts, group, d * names.length);
+        into.values[at] = cell.value; into.status[at++] = cell.status;
+      }
+      return into;
+    };
+    const { values, status } = readAll(parts), also = (q.also ?? []).map(({ value, alone }) => {
+      const numbers = readAll(next(value));
+      if (alone) readAll(all.splice(0, 1)).values.forEach((rows, at) => { if (rows > 1) { numbers.values[at] = NaN; numbers.status[at] = STATUS.mixed; } });
+      return numbers;
+    });
+    if (q.ahead) readAll(next(q.ahead), projected, { values, status });
     const covers = columns.map(column => ({ column, from: this.small.dates[this.firstDate(column, q)]!, to: this.small.dates[this.to]! }));
-    return { dates, items, values, status, covers, largerInOthers };
+    return { dates, items, values, status, covers, largerInOthers, also, projected };
   }
 
   /** Something counted at a moment uses only the last date, unless the view shows every date. */
@@ -130,14 +159,27 @@ export class Answers {
     return !q.eachDate && (this.spec.columns[part] as NumberSpec).overTime === "last" ? this.to : this.from;
   }
 
+  /** Whether any view has a number of its own on this date. */
+  private hasNumber(d: number) {
+    const { starts, numbers } = this.small;
+    return this.questions.some(q => partsOf(this.spec, q.value)!.some(name => {
+      const { marks } = numbers[name]!;
+      for (let r = starts[d]!; r < starts[d + 1]!; r++) if (!marks || marks[r]! & HAS_NUMBER) return true;
+      return false;
+    }));
+  }
+
+  /** The last date a view shows. Projections only follow the newest real date. */
+  private end(q: Question) { return q.ahead && this.to === this.dates.length - 1 ? this.small.dates.length - 1 : this.to; }
+
   /** Adds up everything the needed views ask for, a date at a time. Views that heed the same filters share one list of the rows that pass. */
   private count(needed: boolean[]) {
     const { starts, numbers, coded } = this.small, lists = new Map<number, { rows: Uint32Array; length: number }>();
     let cells = 0;
     const jobs = this.questions.flatMap((q, index) => {
       if (!needed[index]) return [];
-      const split = q.by ? coded[q.by] : undefined, width = split?.names.length ?? 1, height = q.eachDate ? this.to - this.from + 1 : 1, size = height * width;
-      const parts = partsOf(this.spec, q.value)!;
+      const split = q.by ? coded[q.by] : undefined, width = split?.names.length ?? 1, last = this.end(q), height = q.eachDate ? last - this.from + 1 : 1, size = height * width;
+      const parts = [q.value, ...(q.also ?? []).flatMap(a => a.alone ? [a.value, rowsIn(a.value)] : [a.value]), ...(q.ahead ? [q.ahead] : [])].flatMap(value => partsOf(this.spec, value) ?? [value]);
       if ((cells += size * parts.length) > MOST_CELLS) fail(`${height} dates by ${width} names is too much to chart. Group some of the names or dates first.`);
       const heeds = this.active & ~(q.by ? this.bits.get(q.by)! : 0), list = lists.get(heeds) ?? { rows: new Uint32Array(this.longest), length: 0 };
       lists.set(heeds, list);
@@ -145,13 +187,13 @@ export class Answers {
       return parts.map(part => {
         const { values, marks } = numbers[part]!, totals = { sum: new Float64Array(size), marks: new Uint8Array(size) };
         this.totals[index]!.push(totals);
-        return { list, codes: split?.codes, values, marks, totals, step: q.eachDate ? width : 0, first: this.firstDate(part, q), add: marks ? split ? addMarkedSplit : addMarkedAll : split ? addSplit : addAll };
+        return { list, codes: split?.codes, values, marks, totals, step: q.eachDate ? width : 0, first: this.firstDate(part, q), last, add: marks ? split ? addMarkedSplit : addMarkedAll : split ? addSplit : addAll };
       });
     });
-    for (let d = Math.min(...jobs.map(j => j.first)); d <= this.to; d++) {
+    for (let d = Math.min(...jobs.map(j => j.first)); d <= Math.max(...jobs.map(j => j.last)); d++) {
       for (const [heeds, list] of lists) list.length = passing(this.fails, heeds, starts[d]!, starts[d + 1]!, list.rows);
-      for (const { list, codes, values, marks, totals, step, first, add } of jobs)
-        if (d >= first) add(list.rows, list.length, values, (d - this.from) * step, totals, codes, marks);
+      for (const { list, codes, values, marks, totals, step, first, last, add } of jobs)
+        if (d >= first && d <= last) add(list.rows, list.length, values, (d - this.from) * step, totals, codes, marks);
     }
   }
 
@@ -192,6 +234,9 @@ function read(parts: Totals[], codes: number[], base: number): Cell {
   return { value: top.value / bottom.value, status: Math.max(top.status, bottom.status) };
 }
 
+/** The name of the count of rows behind a number. It starts with a null, so it never matches a real column. */
+const rowsIn = (column: string) => `\0${column}`;
+
 /** The columns behind a value: itself, or the two halves of a rate. */
 export function partsOf({ columns, rates = {} }: TableSpec, value: string): string[] | undefined {
   if (Object.hasOwn(rates, value)) return rates[value]!.divide;
@@ -208,10 +253,13 @@ export function slim(table: Table, questions: Question[], filters: string[]): Ta
 /** Checks what the views ask for, and lists the columns that takes. */
 function columnsFor({ spec, coded }: Table, questions: Question[], filters: string[]) {
   const { columns, rates = {} } = spec, categories = new Set(filters), numbers = new Set<string>();
-  for (const { by, value } of questions) {
+  for (const { by, value, also = [], ahead } of questions) {
     if (by !== undefined) categories.add(by);
-    const parts = partsOf(spec, value) ?? fail(`"${value}" isn't a number column or a rate. Choose one of: ${list([...Object.keys(columns).filter(c => columns[c]!.type === "number"), ...Object.keys(rates)])}.`);
-    for (const part of parts) numbers.add(part);
+    for (const name of [value, ...also.map(a => a.value), ...(ahead === undefined ? [] : [ahead])]) {
+      const parts = partsOf(spec, name) ?? fail(`"${name}" isn't a number column or a rate. Choose one of: ${list([...Object.keys(columns).filter(c => columns[c]!.type === "number"), ...Object.keys(rates)])}.`);
+      for (const part of parts) numbers.add(part);
+    }
+    for (const { value, alone } of also) if (alone && Object.hasOwn(rates, value)) fail(`"${value}" is a rate, and a range needs number columns.`);
   }
   const usable = Object.keys(coded).filter(c => c !== spec.date);
   for (const name of categories) if (!usable.includes(name)) fail(`"${name}" isn't a category or groups column, so views can't split or filter by it. These are: ${list(usable)}.`);

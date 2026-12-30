@@ -42,7 +42,7 @@ export async function startCounter(table: Table, questions: Question[], filters:
 function inPage(table: Table, questions: Question[], filters: string[]): Counter {
   const answers = new Answers(table, questions, filters);
   return {
-    dates: answers.small.dates, rows: answers.small.rows, first: answers.all(), background: false,
+    dates: answers.dates, rows: answers.small.rows, first: answers.all(), background: false,
     filter: async changes => answers.filter(...changes),
     stop() {},
   };

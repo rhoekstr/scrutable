@@ -3,14 +3,15 @@ import { arrange, choice, html, measure, tick } from "./dom.ts";
 import type { Chart } from "./view.ts";
 import { nameItem, readValue } from "./words.ts";
 
-type Row = { item: HTMLElement; body: HTMLElement; name: HTMLElement; amount: HTMLElement; bar: HTMLElement };
+type Row = { item: HTMLElement; body: HTMLElement; name: HTMLElement; amount: HTMLElement; bar: HTMLElement; goals: HTMLElement[] };
 
 export function bars(): Chart {
   const element = html("ul", { class: "bars" }), rows = new Map<string, Row>();
   return {
     element,
-    draw({ answer, format, kept, pick }) {
-      const { items, values } = answer, known = [...values].filter(v => !Number.isNaN(v));
+    draw({ answer, format, kept, pick, extras }) {
+      const { items, values } = answer, marks = [extras.min, extras.max, extras.compare?.at];
+      const known = [...values, ...marks.flatMap(m => m ? items.map((_, k) => m(k)) : [])].filter(v => !Number.isNaN(v));
       const low = Math.min(0, ...known), size = Math.max(0, ...known) - low || 1;
       const amounts = items.map((_, k) => readValue(answer, k, format));
       // Every amount gets the same room, so the bars line up. Digits are all as wide as a zero here, and a chosen row is bold.
@@ -27,6 +28,12 @@ export function bars(): Chart {
         row.bar.hidden = !value;
         row.bar.style.width = `max(2px, ${part(Math.abs(value) / size)})`;
         row.bar.style.marginInlineStart = low < 0 ? part((Math.min(value, 0) - low) / size) : "";
+        // "All others" adds up many names, so one name's target isn't right for it.
+        row.goals.forEach((goal, i) => {
+          const at = others ? NaN : marks[i]?.(k) ?? NaN;
+          goal.hidden = Number.isNaN(at);
+          if (!goal.hidden) goal.style.insetInlineStart = part((at - low) / size);
+        });
         if (!others && pick) row.body.setAttribute("aria-pressed", String(kept.has(key)));
         return row.item;
       }));
@@ -45,6 +52,7 @@ export function bars(): Chart {
 function build(others: boolean, act?: () => void): Row {
   const name = html("span"), amount = html("span", { class: "amount" });
   const bar = html("span", { class: others ? "fill others" : "fill", "data-texture": others ? "others" : "series-1" });
-  const body = choice("bar", act, html("span", { class: "label" }, tick(), name), html("span", { class: "track", "data-decoration": true }, bar), amount);
-  return { item: html("li", {}, body), body, name, amount, bar };
+  const goals = [0, 1, 2].map(() => html("span", { class: "goal", hidden: true }));
+  const body = choice("bar", act, html("span", { class: "label" }, tick(), name), html("span", { class: "track", "data-decoration": true }, bar, ...goals), amount);
+  return { item: html("li", {}, body), body, name, amount, bar, goals };
 }

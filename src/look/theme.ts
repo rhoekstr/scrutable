@@ -1,6 +1,6 @@
 // The one list of colors. The charts are drawn with it, and the 508 checker reads what was drawn.
 import { fail, onlyThese } from "../data/error.ts";
-import { mix, nudge, onTop, readHex } from "./color.ts";
+import { contrast, mix, nudge, onTop, readHex } from "./color.ts";
 
 export type Mode = "light" | "dark";
 export type Look = {
@@ -47,9 +47,11 @@ export function makeTheme(look: Look | undefined = {}, mode: Mode, isHigh = look
   const fit = (color: string, least: number, ...more: string[]) => [ground, background, track, ...more].reduce((c, under) => nudge(c, under, least), color);
   // The wash is behind anything chosen.
   const wash = mix(fit(accent, shape), background, 0.14), lines = [accent, ...LINES].map(color => fit(color, shape, wash)), main = lines[0]!;
+  // Behind the inner range of a projection. It's as strong as it can be while the line on top still stands out.
+  const tint = [0.35, 0.3, 0.25, 0.2].map(part => mix(main, background, part)).find(color => contrast(readHex(main), readHex(color)) >= shape) ?? wash;
   const fixes: Fix[] = !look.accent || main === accent.toLowerCase() ? [] : [{ rule: "Accent color", detail: `${accent} became ${main}, to reach a contrast of ${shape} to 1 against the background` }];
   const colors: Record<string, string> = {
-    ground, background, track, line, wash, focus: main, accent: fit(main, text, wash),
+    ground, background, track, line, wash, tint, focus: main, accent: fit(main, text, wash),
     ink: fit(base.ink, text, wash), soft: fit(base.soft, text), edge: fit(base.edge, shape), others: fit(BASE[mode].edge, shape),
   };
   lines.forEach((color, i) => { colors[`series-${i + 1}`] = color; });

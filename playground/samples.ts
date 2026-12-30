@@ -39,6 +39,23 @@ function trails(): Input {
   };
 }
 
+const ROUTES = ["Airport", "Crosstown", "Harbor", "University"], AHEAD = 12;
+function buses(): Input {
+  // The last 12 months are projections, so they have no real numbers yet.
+  const past = months(36), dates = [...past, ...past.slice(-AHEAD).map(d => `${Number(d.slice(0, 4)) + 1}${d.slice(4)}`)], next = random(21), rows = [...every(dates, ROUTES)];
+  const usual = (d: number, route: number) => [42, 88, 31, 60][route]! * 1000 * (1 + d * [0.006, 0.002, 0.009, 0.003][route]!) * (1 + 0.08 * Math.sin((d % 12 - 2) / 12 * 2 * Math.PI));
+  const real = <T>(make: (d: number, route: number) => T) => rows.map(([d, route]) => d < past.length ? make(d, route!) : null), ahead = (make: (d: number, route: number) => number) => rows.map(([d, route]) => d < past.length ? null : Math.round(make(d, route!)));
+  const trips = real((_, route) => [1200, 2600, 900, 1700][route]!), late = [0.05, 0.14, 0.08, 0.1];
+  // Ranges get wider the further ahead they look.
+  const spread = (d: number, route: number, times: number) => usual(d, route) * 0.025 * times * Math.sqrt(d - past.length + 1);
+  return {
+    month: rows.map(r => dates[r[0]]!), route: rows.map(r => ROUTES[r[1]!]!), trips,
+    onTime: real((d, route) => Math.round([1200, 2600, 900, 1700][route]! * (1 - late[route]! * (1.35 - d / 60) * (0.7 + next() * 0.6)))),
+    riders: real((d, route) => Math.round(usual(d, route) * (0.94 + next() * 0.12))), plan: real((d, route) => Math.round([43, 90, 32, 62][route]! * 1000 * (1 + d * 0.0035))),
+    expected: ahead(usual), low80: ahead((d, r) => usual(d, r) - spread(d, r, 1.28)), high80: ahead((d, r) => usual(d, r) + spread(d, r, 1.28)), low95: ahead((d, r) => usual(d, r) - spread(d, r, 1.96)), high95: ahead((d, r) => usual(d, r) + spread(d, r, 1.96)),
+  };
+}
+
 const month = { type: "date", label: "Month" } as const, sums = { type: "number", across: "sum", overTime: "sum" } as const;
 export const SAMPLES: Sample[] = [
   {
@@ -83,5 +100,24 @@ export const SAMPLES: Sample[] = [
     ],
     ideas: ["One repair can have several reasons. Pick Safety from the Reasons menu to keep every repair that includes it.", "Set Reasons back to All, then choose Safety only in the donut, for repairs with no other reason.",
       "Choose a trail, open the Menu on a chart, and download it. The file says which filters were on."],
+  },
+  {
+    name: "Bus service", title: "How the buses are doing", data: buses, filters: ["route"],
+    spec: {
+      source: "Made-up bus data", asOf: "2026-12-31", date: "month",
+      columns: {
+        month, route: { type: "category", label: "Route" }, trips: { ...sums, label: "Trips", format: ",.0f" }, onTime: { ...sums, label: "Trips on time", format: ",.0f" }, riders: { ...sums, label: "Riders", format: ",.0f" }, plan: { ...sums, label: "Plan", format: ",.0f" },
+        expected: { ...sums, label: "Riders expected", format: ",.0f" }, low80: { ...sums, label: "80% low", format: ",.0f" }, high80: { ...sums, label: "80% high", format: ",.0f" }, low95: { ...sums, label: "95% low", format: ",.0f" }, high95: { ...sums, label: "95% high", format: ",.0f" },
+      },
+      rates: { punctual: { label: "On time", format: ".1%", divide: ["onTime", "trips"] } },
+    },
+    views: [
+      { kind: "trend", title: "Buses on time each month", value: "punctual", target: { min: 0.9 } },
+      { kind: "bars", title: "Buses on time by route", value: "punctual", by: "route", target: { min: 0.9 } },
+      { kind: "trend", title: "Riders against the plan", value: "riders", compare: "plan" },
+      { kind: "trend", title: "Riders expected next year", value: "riders", projection: { value: "expected", ranges: [{ level: 80, low: "low80", high: "high80" }, { level: 95, low: "low95", high: "high95" }] } },
+    ],
+    ideas: ["Choose Harbor. The projection gets its 80% and 95% ranges, which can't be added up across routes.", "The shaded side of a target is where the line should be.",
+      "Show Riders against the plan as a table to see the difference for each month."],
   },
 ];

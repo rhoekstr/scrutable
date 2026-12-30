@@ -11,6 +11,8 @@ export type Format = {
   spoken(value: number): string;
   /** For a chart's header, such as "millions of dollars". Empty when there's nothing to add. */
   unit: string;
+  /** The size of a difference, such as "+$0.3M" or "+2.1 points". In sentences, the sign is left out. */
+  gap(difference: number, isSpoken?: boolean): string;
   /** The smallest difference this format can show. */
   step: number;
 };
@@ -32,9 +34,15 @@ export function format(code: string): Format {
     return tiny ? `${value < 0 ? "between 0 and −" : "less than "}${text}` : value < 0 ? `−${text}` : text;
   };
   const word = scale && ` ${scale.slice(0, -1)}`;
+  const short = (value: number) => write(value, n => percent ? `${n}%` : `${dollar}${n}${letter}`), spoken = (value: number) => write(value, n => percent ? `${n} percent` : `${n}${word}${dollar && " dollars"}`).replace("−", "minus ");
   return {
-    short: value => write(value, n => percent ? `${n}%` : `${dollar}${n}${letter}`),
-    spoken: value => write(value, n => percent ? `${n} percent` : `${n}${word}${dollar && " dollars"}`).replace("−", "minus "),
+    gap(difference, isSpoken) {
+      if (Number.isNaN(difference)) return "No data";
+      const size = Math.abs(difference), sign = isSpoken || !difference ? "" : difference < 0 ? "−" : "+";
+      // The difference between 40% and 42% is 2 points, and not 2%.
+      return sign + (percent ? write(size, n => `${n} points`) : (isSpoken ? spoken : short)(size));
+    },
+    short, spoken,
     unit: scale && [scale, dollar && "dollars"].filter(Boolean).join(" of "),
     step: 10 ** -places * (percent ? 0.01 : size),
   };

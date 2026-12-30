@@ -29,10 +29,15 @@ test("every color passes in light, dark and high contrast, and a pale accent is 
   for (const mode of ["light", "dark"] as const) for (const contrast of ["auto", "high"] as const) {
     const { colors } = makeTheme({ contrast }, mode), isHigh = contrast === "high";
     const surfaces = ["ground", "background", "track"], chosen = [...surfaces, "wash"]; // The wash is behind anything chosen.
-    for (const [name, color] of Object.entries(colors)) if (![...chosen, "line"].includes(name)) {
+    for (const [name, color] of Object.entries(colors)) if (![...chosen, "line", "tint"].includes(name)) {
       const isText = name.startsWith("on-") || ["ink", "soft", "accent"].includes(name);
       const under = name.startsWith("on-") ? [name.slice(3)] : /^(ink|accent|series.*)$/.test(name) ? chosen : surfaces; // Some text is drawn on top of a color.
       for (const surface of under) assert.ok(ratio(color, colors[surface]!) >= (isHigh ? HIGH : isText ? TEXT : SHAPE), `${mode} ${contrast} ${name} on ${surface}`);
+    }
+    // Only these two are drawn on the darker shading, and a pale accent mustn't disappear there either.
+    for (const accent of [undefined, "#ffe680", "#808080"]) {
+      const { colors } = makeTheme({ contrast, accent }, mode);
+      for (const name of ["ink", "series-1"]) assert.ok(ratio(colors[name]!, colors.tint!) >= (isHigh ? HIGH : SHAPE), `${mode} ${contrast} ${name} on tint with ${accent}`);
     }
   }
   const { fixes, colors } = makeTheme({ accent: "#ffe680" }, "light");

@@ -122,6 +122,20 @@ Robert asked for three: respect a page's own reduced motion tag, a high contrast
 - **Patterns are off unless asked for.** They're drawn over the color, so the color still passes on its own.
 - **Reduced motion changes nothing yet,** because nothing moves. The shrink and grow animation has to follow it if it's built.
 
+## Built: targets, comparisons and projections
+
+Robert asked for minimum and maximum targets or a range, differences on trend lines, and projections with confidence levels. A chart shows a target or a comparison, and never both.
+
+- **The limits say which way is better.** A minimum alone means higher, a maximum alone means lower, and both mean in between.
+- **Tables start with 10 rows,** and a button shows 50 more at a time. Menu can copy a picture, a table or Markdown, and download a PNG, SVG or CSV, of the chart or its table.
+
+## To decide: ranges for several rows together
+
+A projection for one department can show its 95% range. The range for all departments together isn't the sum of theirs, so it's hidden. Three ways forward:
+1. **Leave it hidden,** as it is now.
+2. **Let the app say that errors are independent.** Scrutable could then combine the ranges properly. If they aren't independent, the result looks surer than it is.
+3. **Let the app send ranges for each total it needs.** This is the most accurate, and the most work for the app.
+
 ## To decide: lines through incomplete totals
 
 When only some of the numbers behind a point are missing, the line is drawn through what's there, so it can dip. The sentence and the table say that some are missing, but the line looks like a real drop. Breaking the line would be clearer for one large gap, and would shatter a line where a few numbers are always missing. Marking those points is the middle way.

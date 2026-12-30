@@ -35,9 +35,10 @@ button { cursor: pointer; text-align: start; } button:hover { background: var(--
 .number { font-size: 2.5rem; line-height: 1.2; font-weight: 500; letter-spacing: -.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .bars { display: grid; gap: .25rem; }
 .bar { display: grid; grid-template-columns: 8.5rem 1fr var(--room); gap: .125rem .75rem; align-items: center; width: calc(100% + .75rem); min-height: max(24px, 2rem); margin-inline: -.375rem; padding: .125rem .375rem; border-color: transparent; }
-.bar .label { overflow-wrap: anywhere; } .bar .track { display: block; background: var(--track); border-radius: .25rem; overflow: hidden; }
-.bar .fill { display: block; height: .875rem; background: var(--series-1); }
-.bar .track:has([hidden]) { height: .875rem; }
+.bar .label { overflow-wrap: anywhere; } .bar .track { position: relative; display: block; background: var(--track); border-radius: .25rem; }
+.bar .fill { display: block; height: .875rem; border-radius: .25rem; background: var(--series-1); }
+.bar .goal { position: absolute; inset-block: -.1875rem; width: 3px; margin-inline-start: -1.5px; background: var(--ink); box-shadow: 0 0 0 1px var(--background); }
+.bar .track:has(.fill[hidden]) { height: .875rem; }
 .bar .fill.others { background: var(--others); } .bar .amount { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
 [aria-pressed=true] { border-color: var(--accent); background: var(--wash); font-weight: 600; }
 .tick { display: none; } [aria-pressed=true] .tick { display: inline; }
@@ -52,7 +53,9 @@ button { cursor: pointer; text-align: start; } button:hover { background: var(--
 .board[data-textures] .fill { background-image: repeating-linear-gradient(-45deg, transparent 0 4.16px, var(--background) 4.16px 5.66px); }
 .board[data-textures] .fill.others { background-image: repeating-linear-gradient(90deg, transparent 0 6.5px, var(--background) 6.5px 8px); }
 .overlap .lines { max-width: 11.5rem; } .overlap .line-name svg { width: 1.5rem; height: 1.5rem; }
-.grid { stroke: var(--line); stroke-width: 1; } .area { fill: var(--wash); } .mark { fill: var(--series-1); stroke: var(--background); stroke-width: 1.5; } .path { fill: none; stroke-width: 2.25; stroke-linejoin: round; }
+.grid { stroke: var(--line); stroke-width: 1; } .area, .good, .range { fill: var(--wash); } .future { fill: var(--ground); } .range { stroke: var(--series-1); stroke-width: 1; } .range.inner, .over { fill: var(--tint); } .under { fill: var(--edge); } .texture.on { display: inline; stroke: none; }
+.goal { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 10 4; } .trend svg .note { fill: var(--ink); paint-order: stroke; stroke: var(--background); stroke-width: 4; stroke-linejoin: round; }
+ .mark { fill: var(--series-1); stroke: var(--background); stroke-width: 1.5; } .path { fill: none; stroke-width: 2.25; stroke-linejoin: round; }
 .lines { display: grid; gap: .25rem; max-width: 13rem; } .line-name { display: flex; gap: .5rem; align-items: center; width: 100%; font-size: .875rem; min-height: max(24px, 1.875rem); padding: .125rem .5rem; }
 button.line-name:not(:hover, [aria-pressed=true]) { background: var(--ground); } button.line-name:not([aria-pressed=true]) { border-color: transparent; }
 .line-name svg { width: 1.75rem; height: .75rem; flex: none; }
@@ -61,12 +64,12 @@ button.line-name:not(:hover, [aria-pressed=true]) { background: var(--ground); }
 table { width: 100%; border-collapse: collapse; font-size: .875rem; font-variant-numeric: tabular-nums; } 
 /* It repeats the name and dates above it, so only screen readers get it. */
 caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-th, td { padding: .25rem .75rem .25rem 0; border-bottom: 1px solid var(--line); text-align: end; } tr > :first-child { text-align: start; } th { font-weight: 500; } thead th { color: var(--soft); }
+th, td { padding: .25rem .75rem .25rem 0; border-bottom: 1px solid var(--line); text-align: end; } tr > :first-child { text-align: start; } th { font-weight: 500; } thead th { color: var(--soft); } .dated th { white-space: nowrap; }
 .foot { margin-top: 1.25rem; }
 [data-high] .view { border-color: var(--edge); } [data-high] .path { stroke-width: 3; } [data-high] .line-name path:not(.on) { fill: var(--track) !important; stroke: var(--line) !important; } [data-high] :focus-visible { outline-width: 4px; } [data-high] [aria-pressed=true] { border-width: 2px; }
 /* Nothing moves now. This keeps it that way for people who ask, whatever is added later. */
 [data-still] *, [data-still] ::before, [data-still] ::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 @container (max-width: 34rem) { .trend, .overlap { grid-template-columns: 1fr; } .trend .lines, .overlap .lines { max-width: none; } .bar { grid-template-columns: 1fr auto; } .bar .track { grid-area: 2 / 1 / 3 / 3; } }
-@media (forced-colors: active) { .bar .fill { forced-color-adjust: none; background: CanvasText !important; } .path { stroke: CanvasText !important; } .area { fill: none; } .trend circle, .trend svg text, .overlap svg text { fill: CanvasText !important; }
+@media (forced-colors: active) { .bar .fill { forced-color-adjust: none; background: CanvasText !important; } .path { stroke: CanvasText !important; } .area, .good, .future { fill: none; } .good { stroke: GrayText; stroke-dasharray: 1 5; } .range, .goal { stroke: CanvasText; } .range { fill: none; } .over { fill: Highlight; } .bar .goal { forced-color-adjust: none; background: Highlight; box-shadow: 0 0 0 1px Canvas; } .trend circle, .trend svg text, .overlap svg text { fill: CanvasText !important; }
   .overlap path:not(.texture) { fill: Canvas !important; stroke: CanvasText !important; } .overlap .texture, .patterns path { stroke: CanvasText; } .overlap svg text { stroke: Canvas !important; } .overlap .line-name .on { fill: Highlight !important; } .piece.chosen { stroke: Highlight !important; stroke-width: 6; } }
 `;

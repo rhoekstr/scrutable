@@ -181,3 +181,41 @@ test("numbers read the same way everywhere", () => {
   assert.equal(readDate("2026-10"), "Oct 2026");
   assert.equal(readDate("2026-10-31"), "Oct 31, 2026");
 });
+
+test("other columns are added up with the same filters, and ranges are left out where rows mix", () => {
+  const extra: TableSpec = { ...small, columns: { ...small.columns, goal: { ...people, label: "Goal" }, low: { ...people, label: "Low" } } };
+  const answers = new Answers(table(extra, { ...input, goal: [10, 20, 30, 40, 50], low: [1, null, 3, 4, 5] }), [
+    { value: "people", by: "team", eachDate: true, also: [{ value: "goal" }, { value: "low", alone: true }] }, { value: "people", eachDate: true, also: [{ value: "goal" }, { value: "low", alone: true }] }]);
+  const [split, whole] = answers.all() as [Answer, Answer], sum = (all: Iterable<number>) => [...all].reduce((a, b) => a + (Number.isNaN(b) ? 0 : b), 0);
+  assert.equal(sum(split.also[0]!.values), 150);
+  assert.equal(sum(whole.also[0]!.values), 150);
+  whole.dates.forEach((date, d) => {
+    const rows = input.month.map((m, i) => ({ m, low: [1, null, 3, 4, 5][i] })).filter(r => r.m === date && r.low !== null);
+    if (rows.length > 1) { assert.ok(Number.isNaN(whole.also[1]!.values[d]!)); assert.equal(whole.also[1]!.status[d], STATUS.mixed); }
+    else assert.equal(whole.also[1]!.values[d], rows[0]?.low ?? NaN);
+  });
+});
+
+test("projections come after the day the data describes, and only the views that ask see them", () => {
+  const extra: TableSpec = { ...small, asOf: "2026-02-28", columns: { month: small.columns.month!, team: small.columns.team!, people, guess: { ...people, label: "Guess" } } };
+  const data = { month: ["2026-01", "2026-02", "2026-03", "2026-04", "2026-04"], team: ["A", "A", "A", "A", "B"], people: [5, 6, null, null, null], guess: [99, 99, 7, 8, 1] };
+  const answers = new Answers(table(extra, data), [{ value: "people", eachDate: true, ahead: "guess" }, { value: "people" }, { value: "people", eachDate: true }], ["team"]);
+  const [ahead, now, plain] = answers.all() as [Answer, Answer, Answer];
+  assert.deepEqual(answers.dates, ["2026-01", "2026-02"]);
+  assert.deepEqual([[...ahead.values], ahead.projected, ahead.dates.length], [[5, 6, 7, 9], 2, 4]);
+  assert.deepEqual([[...now.values], now.dates], [[6], ["2026-02"]]);
+  assert.deepEqual([...plain.values], [5, 6]);
+  // A filter reaches the projections too, and an earlier end date hides them.
+  assert.deepEqual([...answers.filter({ kind: "keep", column: "team", names: ["A"] })[0]!.values], [5, 6, 7, 8]);
+  const [early] = answers.filter({ kind: "dates", from: "2026-01", to: "2026-01" }) as [Answer];
+  assert.deepEqual([[...early.values], early.projected], [[5], 1]);
+  assert.throws(() => new Answers(table({ ...extra, asOf: "2025-12-31" }, data), [{ value: "people", eachDate: true, ahead: "guess" }]), /nothing but projections/);
+});
+
+test("later dates without a real number are left off, even when nothing shows a projection", () => {
+  const data = { month: ["2026-01", "2026-02", "2026-03"], team: ["A", "A", "A"], spare: ["x", "x", "x"], topics: [[], [], []] };
+  const datesOf = (people: (number | null)[]) => new Answers(table(small, { ...data, people }), [{ value: "people", eachDate: true }]).dates.length;
+  assert.equal(datesOf([1, 2, null]), 2);
+  assert.equal(datesOf([1, 2, 3]), 3, "a real number is never hidden");
+  assert.equal(datesOf([1, null, null]), 2, "a gap before the data ends is still shown");
+});

@@ -11,7 +11,7 @@ page.onmessage = ({ data: ask }) => {
     if (ask.kind === "load") {
       if (ask.build !== BUILD) throw new Error("The worker is from a different version, so the page has to count.");
       answers = new Answers(ask.table, ask.questions, ask.filters);
-      page.postMessage({ kind: "loaded", dates: answers.small.dates, rows: answers.small.rows, answers: answers.all() });
+      page.postMessage({ kind: "loaded", dates: answers.dates, rows: answers.small.rows, answers: answers.all() });
     } else page.postMessage({ kind: "filtered", answers: answers!.filter(...ask.filters) });
   } catch (error) {
     page.postMessage({ kind: error instanceof SpecError ? "mistake" : "crashed", message: (error as Error).message });

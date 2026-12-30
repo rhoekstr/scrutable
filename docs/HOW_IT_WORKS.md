@@ -64,6 +64,23 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 | `overlap` | `title`, `value`, and `by`, a groups column with 2 or 3 groups. `value` can't be a rate, because the pieces of a rate don't add up | A donut with a piece for each group alone and each overlap. Rows in no group aren't drawn, but they have a button and are in the summary. If any number is below zero, there's no donut, only the buttons and the table |
 | `number` | `title`, `value` | One number |
 
+### Targets, comparisons and projections
+
+These go on a view. A view can have a target or a comparison, but not both.
+
+| Setting | On | What it shows |
+| --- | --- | --- |
+| `target: { min, max }` | `trend`, `bars`, `number` | `min` alone means at least that much, `max` alone means at most, and both mean staying between them. A number right on the edge meets it |
+| `compare: "plan"` | `trend` without `by`, `bars`, `number` | The difference from another column or rate. On a trend, the space between the lines is solid above and striped below |
+| `projection: { value, ranges }` | `trend` | What's expected after the table's `asOf` date. `ranges` has one or two, such as `{ level: 95, low: "low95", high: "high95" }`, and needs a trend without `by` |
+
+- **A target can be a number or a column.** A column adds up with the filters, so it's always the right size. One fixed number isn't, unless the value is a rate. So on a total it's hidden while filters are on, and the summary says so. On a trend with a line for each name, the target has to be one number.
+- **Projections come from your data.** Scrutable doesn't work them out. Give the later dates their own rows, with `null` in the real columns. Dates after `asOf` then show only in views with a `projection`, and aren't in the date menus.
+- **Ranges can't be added up.** The 95% range for two departments isn't the sum of their ranges. Where several rows are combined, the range is hidden and the summary says why.
+- **Being above a plan isn't called good or bad,** because that depends on what's counted.
+
+The summary, the table and the CSV have all of it in words and numbers.
+
 **Dates:** bars, numbers and donuts use the latest date for `"last"` columns, and add up every date showing for `"sum"` columns. A rate can have one of each. The line under the title says which dates.
 
 **Order:** largest first, by the latest number. Rates are ordered by the rate itself, so a very small group can come first.
