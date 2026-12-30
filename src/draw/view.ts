@@ -4,14 +4,14 @@ import { isOthers, partsOf, STATUS, type Answer, type Question } from "../data/a
 import { fail, onlyThese } from "../data/error.ts";
 import { format, readDate, type Format } from "../data/format.ts";
 import { groupsIn } from "../data/filter.ts";
-import type { NumberSpec, Table, TableSpec } from "../data/table.ts";
+import { isUsable, type NumberSpec, type Table, type TableSpec } from "../data/table.ts";
 import { bars } from "./bars.ts";
 import { button, html, newId, tableParts } from "./dom.ts";
 import { copyMarkdown, copyPng, copyTable, download, toCsv, type Cell } from "./export.ts";
 import { askFor, extraColumns, readExtras, sayAhead, sayChange, sayCount, sayDates, sayNow, type Column, type Extras, type ExtraSpec } from "./extras.ts";
 import type { Notes } from "../data/notes.ts";
 import { gauge } from "./gauge.ts";
-import { KINDS, kindOf, listOf, refuse, SETTINGS } from "./kinds.ts";
+import { KINDS, kindsThat, refuse, SETTINGS, type Kind } from "./kinds.ts";
 import { level } from "./level.ts";
 import { settle, type Moves } from "./motion.ts";
 import { number } from "./number.ts";
@@ -31,13 +31,13 @@ export type ViewSpec = { title: string; value: string } & (
   | ({ by?: undefined } & Omit<ExtraSpec, "projection"> & (
     | { kind: "number" }
     /** Half a ring that fills up to the number. */
-    | { kind: "gauge"; scale?: Scale }
+    | { kind: "gauge" } & Pick<OneSpec, "scale">
     /** A builder's level. Its bubble shows how far the number is from its target, or from what it's compared with. */
-    | { kind: "level"; reach?: number })));
+    | { kind: "level" } & Pick<OneSpec, "reach">)));
 type OneSpec = {
-  /** Where a gauge starts and ends. It starts at 0 and ends at a round number without this, or at 100% for a percent. It gets longer when a number wouldn't fit. */
+  /** Where a gauge starts and ends. It starts at 0 and ends at a round number without this, or at 100% for a percent. It starts below 0 when a number is. It gets longer when a number wouldn't fit. */
   scale?: Scale;
-  /** How far each end of a level is from its target. A tenth of the target without this. It gets longer when a number wouldn't fit. */
+  /** How far each end of a level is from its target. A tenth of the target without this, or a quarter of a target range if that's more. It gets longer when a number wouldn't fit. */
   reach?: number;
 };
 export type Scale = { from?: number; to?: number };
@@ -69,7 +69,8 @@ export type Chart = {
   element: Element;
   /** `moves` collects what should move. Without it, everything is simply where it belongs. */
   draw(shown: Shown, moves?: Moves): void;
-  summary(shown: Shown): string;
+  /** Missing when the chart speaks for itself, as a single number does. */
+  summary?(shown: Shown): string;
   /** True when it has to be drawn again at a new width. */
   fitsWidth?: true;
   /** How people point at its parts. */
@@ -80,14 +81,15 @@ const MAKE: Record<ViewSpec["kind"], (spec: AnyView & { groups: string[] }) => C
 
 /** Checks a view, and says what it needs to know. */
 export function questionFor(view: AnyView, { spec, coded }: Table): Question {
-  if (!Object.hasOwn(KINDS, view?.kind)) fail(`"${view?.kind}" isn't a kind of chart. Use ${listOf(Object.keys(KINDS))}.`);
-  const { eachDate, most, by, takes } = kindOf(view.kind);
+  if (!Object.hasOwn(KINDS, view?.kind)) fail(`"${view?.kind}" isn't a kind of chart. Use ${kindsThat(() => true)}.`);
+  const { eachDate, most, by, takes }: Kind = KINDS[view.kind];
   if (typeof view.title !== "string" || !view.title.trim()) fail(`Every chart needs a title. Add one to the ${view.kind} of "${view.value}".`);
   if (by === "never" && view.by) fail(`"${view.title}" is ${KINDS[view.kind].name}, so it can't be split by "${view.by}". Use bars instead.`);
-  onlyThese(view, ["kind", "title", "value", "by", ...SETTINGS], `"${view.title}"`);
-  for (const setting of SETTINGS) if (view[setting] !== undefined && view[setting] !== false && !takes.includes(setting)) fail(`"${view.title}" ${refuse(view.kind, setting)}`);
+  for (const setting of SETTINGS) if ((view[setting] ?? false) !== false && !takes.includes(setting)) fail(`"${view.title}" ${refuse(view.kind, setting)}`);
+  // One that's there but off, such as upright: false, does no harm on any kind.
+  onlyThese(view, ["kind", "title", "value", "by", ...SETTINGS.filter(setting => takes.includes(setting) || setting in view)], `"${view.title}"`);
   checkSettings(view);
-  if (view.kind === "bars" && !view.by) fail(`"${view.title}" needs by: "...", the category to compare.`);
+  if (by === "always" && !view.by) fail(`"${view.title}" needs by: "...", the category to compare.`);
   if (view.kind === "overlap") {
     const column = coded[view.by ?? ""], groups = column ? groupsIn(column).length : 0;
     if (!groups) fail(`"${view.title}" needs by: "...", a groups column.`);
@@ -110,10 +112,10 @@ function checkSettings({ kind, title, upright, tooltip, scale, reach, target, co
   if (tooltip !== undefined && !["one", "all", "none"].includes(tooltip)) fail(`"${title}" has the tooltip "${tooltip}". Use one, all or none.`);
   if (scale !== undefined) {
     onlyThese(scale, ["from", "to"], `The scale of "${title}"`);
-    for (const end of [scale.from, scale.to]) if (end !== undefined && !Number.isFinite(end)) fail(`The scale of "${title}" has "${end}". Use numbers.`);
+    for (const end of [scale.from, scale.to]) if (end !== undefined && !isUsable(end)) fail(`The scale of "${title}" has "${end}". Use numbers.`);
     if ((scale.from ?? 0) >= (scale.to ?? Infinity)) fail(`The scale of "${title}" has to end above where it starts, which is ${scale.from ?? 0}.`);
   }
-  if (reach !== undefined && !(Number.isFinite(reach) && reach > 0)) fail(`"${title}" has the reach "${reach}". Use a number above zero.`);
+  if (reach !== undefined && !(isUsable(reach) && reach > 0)) fail(`"${title}" has the reach "${reach}". Use a number above zero.`);
   if (kind === "level" && !target && compare === undefined && !earlier) fail(`"${title}" is a level, so it needs something to be level with. Add a target, compare or earlier.`);
 }
 
@@ -202,7 +204,7 @@ export class View {
         ["Download numbers (CSV)", () => save(toCsv(this.layOut(true), this.notes()), "csv"), "download"],
       ],
     });
-    this.table.classList.toggle("dated", kindOf(spec.kind).eachDate);
+    this.table.classList.toggle("dated", KINDS[spec.kind].eachDate);
     this.element = html("section", { class: "view", "data-view": spec.kind, "aria-labelledby": id },
       html("div", { class: "head" }, this.title, this.tools.bar), this.tools.panels, this.about, drawn, this.tableBox, this.more, this.summary, this.tip?.element);
     this.more.hidden = true;
@@ -220,7 +222,7 @@ export class View {
     this.chart.draw(this.shown, this.tableBox.hidden ? moves : undefined);
     const empty = whyEmpty(answer, filters.length > 0);
     this.summary.dataset.summary = empty && "empty";
-    this.summary.textContent = empty ? [empty, someHidden(answer) && sayHidden(source)].filter(Boolean).join(" ") : [this.chart.summary(this.shown), ...this.sayExtras(), someMissing(answer) && "Some of the numbers behind this are missing.", this.hasBreaks && "Some dates have no data.", someHidden(answer) && sayHidden(source)].filter(Boolean).join(" ");
+    this.summary.textContent = empty ? [empty, someHidden(answer) && sayHidden(source)].filter(Boolean).join(" ") : [this.chart.summary?.(this.shown), ...this.sayExtras(), someMissing(answer) && "Some of the numbers behind this are missing.", this.hasBreaks && "Some dates have no data.", someHidden(answer) && sayHidden(source)].filter(Boolean).join(" ");
     this.summary.hidden = !this.summary.textContent;
     this.tableIsOld = true;
     if (!this.tableBox.hidden) this.fillTable();
@@ -260,13 +262,14 @@ export class View {
     return against || (projected < dates.length ? `. Projected to ${readDate(dates.at(-1)!)}` : "");
   }
   private sayExtras() {
-    const { answer, extras, format, isRate } = this.shown, { items, values, projected, dates, also } = answer, last = projected - 1, { eachDate: isTrend, isOne } = this.kind;
+    const { answer, extras, format, isRate } = this.shown, { items, values, projected, dates, also } = answer, last = projected - 1, { eachDate: isTrend, isOne, saysDistance } = this.kind;
     return [
       ...(!isTrend && !isOne || items.length > 1 ? [sayCount(answer, extras, isTrend ? "line" : "bar", format)]
-        : [(!extras.before || extras.min || extras.max) && sayNow(values[last]!, last, extras, format, isTrend ? ` in ${readDate(dates[last]!)}` : "", this.spec.kind === "level"), sayChange(values[last]!, last, isTrend && extras.before ? { ...extras, before: { ...extras.before, from: extras.before.to } } : extras, format, isRate), last > 0 && sayDates(answer, extras)]),
+        : [(!extras.before || extras.min || extras.max) && sayNow(values[last]!, last, extras, format, isTrend ? ` in ${readDate(dates[last]!)}` : "", saysDistance), sayChange(values[last]!, last, isTrend && extras.before ? { ...extras, before: { ...extras.before, from: extras.before.to } } : extras, format, isRate), last > 0 && sayDates(answer, extras)]),
       extras.isTooEarly && "The data doesn't go back far enough to compare with an earlier period. Choose later or fewer dates.",
       extras.before && this.isUnfinished && `${readDate(dates.at(-1)!)} isn't over in this data, so it's compared with a full month.`,
       sayAhead(answer, extras, format),
+      extras.isCrossed && "Where a minimum is above its maximum, there's no target to meet.",
       extras.isPaused && "The target is for the total without these filters, so it's hidden.",
       extras.hasGaps && `Some of the numbers behind the ${extras.compare ? `comparison with ${lower(extras.compare.label)}` : "target"} are missing.`,
       also.some(a => a.status.includes(STATUS.mixed)) && "Ranges can't be added up, so they're hidden where several rows are combined.",
@@ -279,7 +282,7 @@ export class View {
     this.tools.offer({ ...offers, moving: offers.moving && this.kind.moves && this.tableBox.hidden === true });
   }
 
-  private get kind() { return kindOf(this.spec.kind); }
+  private get kind(): Kind { return KINDS[this.spec.kind]; }
   /** The one number this view shows, in words. Empty when it shows more. */
   get spoken() { return this.kind.isOne ? `${this.meaning.label}: ${readValue(this.shown.answer, 0, this.meaning.format, true)}` : ""; }
 
@@ -300,7 +303,7 @@ export class View {
     const parts = partsOf(source, spec.value)!, isLast = parts.some(p => (source.columns[p] as NumberSpec).overTime === "last");
     const others = answer.items.find(isOthers), shown = answer.items.length - (others ? 1 : 0);
     const made = parts.length > 1 ? `${this.labelOf(parts[0]!)} divided by ${this.labelOf(parts[1]!)}. Each is added up first.` : `${label}, added up from the rows that match.`;
-    const when = kindOf(spec.kind).eachDate ? " There's one for each date." : isLast ? " Things counted at a moment use only the latest date." : " Every date showing is included.";
+    const when = KINDS[spec.kind].eachDate ? " There's one for each date." : isLast ? " Things counted at a moment use only the latest date." : " Every date showing is included.";
     return [
       ["Source", readSource(source)],
       ["How it's made", made + when],

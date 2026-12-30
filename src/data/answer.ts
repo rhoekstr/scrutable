@@ -226,10 +226,11 @@ export class Answers {
   }
   /** For each name, 1 if someone chose it. */
   private sidesOf(q: Question, width: number) { const chosen = q.by && this.chosen.get(q.by); return Uint8Array.from(chosen ? keeps(this.small.coded[q.by!]!, chosen) : new Uint8Array(width), Number); }
-  /** Whether another view adds up the dates this one shows. */
+  /** Whether another view adds up the dates this one shows, as its own number or as a target or comparison. */
   private addsDates(q: Question) {
-    const own = partsOf(this.spec, q.value)!.filter(part => (this.spec.columns[part] as NumberSpec).overTime === "sum");
-    return !!q.eachDate && this.questions.some(o => !o.eachDate && partsOf(this.spec, o.value)!.some(part => own.includes(part)));
+    const partsIn = ({ value, also = [] }: Question) => [value, ...also.map(a => a.value)].flatMap(name => partsOf(this.spec, name)!);
+    const own = partsIn(q).filter(part => (this.spec.columns[part] as NumberSpec).overTime === "sum");
+    return !!q.eachDate && this.questions.some(o => !o.eachDate && partsIn(o).some(part => own.includes(part)));
   }
   /** Takes the hidden numbers out. "All others" goes too when it would tell some hidden names from the rest, or when those in it are too few together. */
   private hideSmall(q: Question, all: Numbers[], hidden: Uint8Array, counts: Totals, bases: number[], codes: number[][], width: number) {

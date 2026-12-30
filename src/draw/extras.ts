@@ -2,7 +2,8 @@
 import { isOthers, STATUS, type Answer, type Question } from "../data/answer.ts";
 import { fail, onlyThese } from "../data/error.ts";
 import { growth, readDate, readGrowth, type Format } from "../data/format.ts";
-import { kindOf } from "./kinds.ts";
+import { isUsable } from "../data/table.ts";
+import { KINDS, kindsThat, type Kind } from "./kinds.ts";
 import type { ViewSpec } from "./view.ts";
 import { lower, readRange, upper } from "./words.ts";
 
@@ -34,17 +35,19 @@ export type Extras = {
   hasGaps: boolean;
   /** True when a target with a fixed number is put away, because filters changed what the total covers. */
   isPaused: boolean;
+  /** True when columns put a minimum above its maximum somewhere. Fixed numbers like that are refused. */
+  isCrossed: boolean;
 };
 
 type Spec = { kind: ViewSpec["kind"]; title: string; by?: string } & ExtraSpec;
 /** Checks these settings, and says which columns they need. What a kind can't show at all is refused before this. */
 export function askFor({ kind, title, by, target, compare, projection, earlier }: Spec): Pick<Question, "also" | "ahead" | "earlier"> {
-  const also: { value: string; alone?: boolean }[] = [], where = `"${title}"`, { isOne, eachDate } = kindOf(kind), isSplit = eachDate && by;
+  const also: { value: string; alone?: boolean }[] = [], where = `"${title}"`, { isOne, eachDate }: Kind = KINDS[kind], isSplit = eachDate && by;
   if (earlier !== undefined && typeof earlier !== "boolean") fail(`${where} has earlier: "${earlier}". Use true or false.`);
   if (earlier) {
     if (compare !== undefined) fail(`${where} can be compared with "${compare}" or an earlier period, and not both.`);
     if (projection) fail(`${where} can show projections or an earlier period, and not both.`);
-    if (target && !isOne) fail(`${where} can show a target or an earlier period, and not both. A number, a gauge or a level can.`);
+    if (target && !isOne) fail(`${where} can show a target or an earlier period, and not both. Use ${kindsThat(k => k.isOne)} for that.`);
     if (isSplit) fail(`${where} has a line for each name, so there's no room for an earlier period. Leave out by, or use bars.`);
   }
   if (target && compare !== undefined) fail(`${where} can show a target or a comparison, and not both.`);
@@ -54,7 +57,7 @@ export function askFor({ kind, title, by, target, compare, projection, earlier }
     if (!limits.length) fail(`The target of ${where} needs a min, a max or both.`);
     for (const limit of limits) {
       if (typeof limit === "string") also.push({ value: limit });
-      else if (!Number.isFinite(limit)) fail(`The target of ${where} is "${limit}". Use a number, or the name of a column.`);
+      else if (!isUsable(limit)) fail(`The target of ${where} is "${limit}". Use a number, or the name of a column.`);
     }
     if (typeof target.min === "number" && typeof target.max === "number" && target.min > target.max) fail(`The target of ${where} has a min above its max.`);
     if (isSplit && also.length) fail(`${where} has a line for each name, so its target has to be one number for all of them. Leave out by, or use bars.`);
@@ -88,8 +91,9 @@ export function readExtras(spec: Spec, answer: Answer, labelOf: (value: string) 
   const statuses = { min: target?.min, max: target?.max, compare }, statusOf = (from: keyof typeof statuses) => { const name = statuses[from]; return typeof name === "string" ? numbers(name).status : from === "compare" ? earlier?.status : undefined; };
   const besides = (["min", "max", "compare"] as const).flatMap(from => statusOf(from)?.subarray(0, projected * items.length) ?? []);
   const before = earlier ? { label: earlier.years === 1 ? "The year before" : `${earlier.years} years before`, at: (at: number) => earlier.values[at]!, from: earlier.from, to: earlier.to } : undefined;
+  const min = limit(target?.min), max = limit(target?.max);
   return {
-    isPaused, min: limit(target?.min), max: limit(target?.max), before, isTooEarly: earlier === null,
+    isPaused, min, max, isCrossed: !!min && !!max && answer.values.some((_, at) => min(at) > max(at)), before, isTooEarly: earlier === null,
     compare: compare !== undefined ? { label: labelOf(compare), at: column(compare) } : target ? undefined : before,
     isPartial: (from, at) => statusOf(from)?.[at] === STATUS.partial,
     hasGaps: !isPaused && besides.some(status => status.some(s => s === STATUS.partial || s === STATUS.missing)),
@@ -107,16 +111,16 @@ function gap(value: number, other: number) {
   const difference = value - other;
   return Math.abs(difference) <= 1e-12 * Math.max(Math.abs(value), Math.abs(other)) ? 0 : difference;
 }
-/** Whether a number is where it should be, or how it sits beside what it's compared with. Nothing when either is missing: with no limits at all, they add up to NaN. */
+/** Whether a number is where it should be, or how it sits beside what it's compared with. Nothing when either is missing, or when nothing could be right. With no limits at all, they add up to NaN. */
 export function judge(value: number, { min, max, compare }: Extras, at: number): Verdict | undefined {
   const least = (min ?? compare?.at)?.(at) ?? -Infinity, most = (max ?? compare?.at)?.(at) ?? Infinity;
-  if (Number.isNaN(value + least + most)) return;
+  if (Number.isNaN(value + least + most) || least > most) return;
   return gap(value, least) < 0 ? "below" : gap(value, most) > 0 ? "above" : "met";
 }
-/** The limit a number is on the wrong side of, when both are written the same way. "90% is below 90%" needs explaining. */
-function tooClose(value: number, verdict: Verdict | undefined, { min, max }: Extras, at: number, say: (v: number) => string) {
+/** True when a number is on the wrong side of a limit, and both are written the same way. "90% is below 90%" needs explaining. */
+function isTooClose(value: number, verdict: Verdict | undefined, { min, max }: Extras, at: number, say: (v: number) => string) {
   const limit = verdict === "below" ? min : verdict === "above" ? max : undefined;
-  return limit && say(limit(at)) === say(value) ? limit(at) : undefined;
+  return !!limit && say(limit(at)) === say(value);
 }
 const nameTarget = ({ min, max }: Extras) => min && max ? "target range" : min ? "minimum" : "maximum";
 /** How far a number is from the limit it's on the wrong side of, or has to spare. Nothing inside a range, where there are two answers. */
@@ -133,12 +137,12 @@ function readTarget(extras: Extras, at: number, say: (v: number) => string) {
 
 /** How one number compares, in a sentence. `at` is its place in the answer. `isExact` says how far it is from its target too. */
 export function sayNow(value: number, at: number, extras: Extras, format: Format, when = "", isExact = false): string {
-  const verdict = judge(value, extras, at), { max, compare } = extras, limit = tooClose(value, verdict, extras, at, format.spoken);
+  const verdict = judge(value, extras, at), { max, compare } = extras;
   if (!verdict) return "";
-  const far = isExact && !compare ? distance(value, extras, at) : undefined;
-  if (far && verdict !== "met" || limit !== undefined) return `${upper(format.gap(far || value - limit!, true))} ${verdict} ${readTarget(extras, at, format.spoken)}${when}.`;
-  if (!compare) return `${{ met: max ? "Within" : "Meets", below: "Below", above: "Above" }[verdict]} ${readTarget(extras, at, format.spoken)}${when}${far ? `, with ${format.gap(far, true)} to spare` : ""}.`;
-  return `${verdict === "met" ? "The same as" : `${upper(format.gap(value - compare.at(at), true))} ${verdict}`} ${lower(compare.label)}${when}.`;
+  if (compare) return `${verdict === "met" ? "The same as" : `${upper(format.gap(value - compare.at(at), true))} ${verdict}`} ${lower(compare.label)}${when}.`;
+  const far = distance(value, extras, at), target = `${readTarget(extras, at, format.spoken)}${when}`;
+  if (verdict !== "met" && (isExact || isTooClose(value, verdict, extras, at, format.spoken))) return `${upper(format.gap(far!, true))} ${verdict} ${target}.`;
+  return `${{ met: max ? "Within" : "Meets", below: "Below", above: "Above" }[verdict]} ${target}${isExact && far ? `, with ${format.gap(far, true)} to spare` : ""}.`;
 }
 
 /** How a number changed, such as "Up 5.2% from 1,182 in Dec 2025." A rate changes by points. */
@@ -193,7 +197,7 @@ export function extraColumns(value: At, extras: Extras, format: Format, isAhead:
   const { min, max, before, ranges } = extras, compare = extras.compare ?? before;
   /** Real dates have no range. */
   const ahead = (limit: At, isMixed: (at: number) => boolean) => (at: number) => !isAhead(at) ? "" : isMixed(at) ? "Can't be added up" : limit(at);
-  const target = (at: number) => { const verdict = judge(value(at), extras, at); return `${tooClose(value(at), verdict, extras, at, format.short) === undefined ? "" : "just "}${verdict ?? ""}`; };
+  const target = (at: number) => { const verdict = judge(value(at), extras, at); return `${isTooClose(value(at), verdict, extras, at, format.short) ? "just " : ""}${verdict ?? ""}`; };
   return [
     ...(min ? [{ label: "Minimum", cell: min, from: "min" as const }] : []), ...(max ? [{ label: "Maximum", cell: max, from: "max" as const }] : []),
     ...(min || max ? [{ label: "Target", cell: (at: number) => upper(target(at)) }] : []),

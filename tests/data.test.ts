@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Answers, STATUS, type Answer } from "../src/data/answer.ts";
+import { Answers, STATUS, type Answer, type Question } from "../src/data/answer.ts";
 import { format, readDate } from "../src/data/format.ts";
 import { table, type Input, type TableSpec } from "../src/data/table.ts";
 import { madeUp, spec } from "./made-up.ts";
@@ -252,6 +252,15 @@ test("small counts hide everything that goes with them", () => {
   assert.equal(each!.values[0], 110);
   assert.deepEqual([each!.earlier!.values[0], each!.earlier!.status[0]], [NaN, STATUS.hidden]);
   assert.deepEqual([[...both!.values], [...both!.also[0]!.values]], [[NaN, 990], [NaN, 110]]);
+});
+
+test("a total of the dates in a trend doesn't give a hidden one away, even as a target or comparison", () => {
+  const t = table({ ...small, asOf: "2026-04-30", hide: { below: 5, count: "people" }, columns: { month: small.columns.month!, people: { ...people, overTime: "sum" }, other: { ...people, label: "Other", overTime: "sum" } } }, { month: ["2026-01", "2026-02", "2026-03", "2026-04"], people: [40, 3, 50, 60], other: [40, 40, 40, 40] });
+  const hidden = (trend: Question, total: Question) => [...new Answers(t, [{ ...trend, eachDate: true }, total]).all()[0]!.status].filter(s => s === STATUS.hidden).length;
+  assert.equal(hidden({ value: "people" }, { value: "other" }), 1);
+  assert.equal(hidden({ value: "people" }, { value: "people" }), 2);
+  assert.equal(hidden({ value: "people" }, { value: "other", also: [{ value: "people" }] }), 2);
+  assert.equal(hidden({ value: "other", also: [{ value: "people" }] }, { value: "people" }), 2);
 });
 
 test("a rule for hiding is checked", () => {

@@ -18,7 +18,7 @@ const spec: TableSpec = {
 
 /** "spread" gives every row its own mix, so nothing can be added up. "typical" repeats mixes, as real records do. "missing" is spread, with 1 number in 10 left out. */
 type Kind = "spread" | "typical" | "missing";
-/** "bars" is eight bar charts with a target from a column, and "hidden" also hides small counts. "extras" has targets, a comparison, and projections with two ranges for the last 12 months. */
+/** "bars" is eight bar charts with a target from a column, and "hidden" also hides small counts. "extras" has targets, a gauge, a comparison, and projections with two ranges for the last 12 months. */
 type Charts = "linked" | "bars" | "hidden" | "extras";
 function make(rows: number, kind: Kind, charts: Charts) {
   const next = random(11), dates = 250, column = <T>(make: () => T, into: { [i: number]: T }) => { for (let i = 0; i < rows; i++) into[i] = make(); };
@@ -56,7 +56,7 @@ const VIEWS: Record<Charts, DashboardSpec["views"]> = {
   extras: [
     { kind: "trend", title: "Against the goal", value: "hires", compare: "goal" },
     { kind: "trend", title: "Expected", value: "people", projection: { value: "guess", ranges: [{ level: 80, low: "low80", high: "high80" }, { level: 95, low: "low95", high: "high95" }] } },
-    ...["department", "place", "job", "age", "courses"].map(by => bar("hires", by)), { kind: "number", title: "Hires", value: "hires", compare: "goal" },
+    ...["department", "place", "job", "age", "courses"].map(by => bar("hires", by)), { kind: "gauge", title: "Hires", value: "hires", compare: "goal" },
   ],
 };
 

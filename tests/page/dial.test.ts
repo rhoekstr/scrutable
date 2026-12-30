@@ -11,13 +11,13 @@ after(() => browser.stop());
 
 type Data = Record<string, (number | null)[]>;
 /** Two areas, a year apart. Everything in South is ten times what's in North, except the rate. */
-const NORTH: Data = { n: [80, 88], of: [100, 100], money: [3.1e6, 4.2e6], net: [12, -35], none: [null, null] };
+const NORTH: Data = { n: [80, 88], of: [100, 100], money: [3.1e6, 4.2e6], net: [12, -35], none: [null, null], few: [30, 40] };
 const show = (page: Page, views: object[], north: Data = NORTH, hide?: object) => page.evaluate(async ({ views, north, hide }) => {
   const { table, dashboard } = window.scrutable, number = (label: string, format = ",.0f") => ({ type: "number", label, format, across: "sum", overTime: "last" }) as const;
   try {
     window.board = await dashboard(document.getElementById("charts")!, { title: "Dials", views: views as DashboardSpec["views"], filters: ["area"],
-      table: table({ source: "Test", asOf: "2026-04-30", date: "day", ...hide, columns: { day: { type: "date", label: "Day" }, area: { type: "category", label: "Area" }, n: number("Cases"), of: number("Out of"), money: number("Budget", "$,.1f millions"), net: number("Net change"), none: number("Empty") },
-        rates: { rate: { label: "On time", format: ".1%", divide: ["n", "of"] } } } as Parameters<typeof table>[0],
+      table: table({ source: "Test", asOf: "2026-04-30", date: "day", ...hide, columns: { day: { type: "date", label: "Day" }, area: { type: "category", label: "Area" }, n: number("Cases"), of: number("Out of"), money: number("Budget", "$,.1f millions"), net: number("Net change"), none: number("Empty"), few: number("Few") },
+        rates: { rate: { label: "On time", format: ".1%", divide: ["n", "of"] }, low: { label: "Late", format: ".1%", divide: ["few", "of"] } } } as Parameters<typeof table>[0],
       { day: ["2025-04", "2026-04", "2025-04", "2026-04"], area: ["North", "North", "South", "South"], ...Object.fromEntries(Object.entries(north).map(([name, values]) => [name, [...values, ...values.map(v => v === null ? null : v * 10)]])) }) });
     await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
     return "";
@@ -40,6 +40,7 @@ const near = (a: number, b: number, by = 0.01) => assert.ok(Math.abs(a - b) < by
 test("a gauge starts at zero, and is always long enough for every number on it", async () => {
   const { page } = await browser.open("/try");
   for (const [view, from, to, ends] of [
+    [{ value: "low" }, 0, 0.4, ["0.0%", "100.0%"]],
     [{ value: "rate" }, 0, 0.88, ["0.0%", "100.0%"]], [{ value: "rate", scale: { from: 0.5 } }, 0, 0.76, ["50.0%", "100.0%"]],
     [{ value: "net" }, 0.23, 1, ["−500", "0"]], // Starts from zero, and fills to the left.
     [{ value: "net", earlier: true }, 115 / 650, 500 / 650, ["−500", "150"]],
@@ -55,13 +56,16 @@ test("a gauge starts at zero, and is always long enough for every number on it",
 
 test("the bubble is between the lines exactly when the target is met", async () => {
   const { page } = await browser.open("/try");
-  for (const target of [{ min: 90 }, { max: 90 }, { min: 80, max: 95 }, { min: 88, max: 88 }]) for (const n of [20, 79, 80, 88, 89, 90, 91, 95, 96, 400]) {
+  for (const target of [{ min: 90 }, { max: 90 }, { min: 80, max: 95 }, { min: 88, max: 88 }]) for (const n of [20, 79, 79.99, 80, 88, 89, 89.99, 90, 90.01, 91, 95, 96, 400]) {
     assert.equal(await show(page, [{ ...level, value: "n", target: { ...target } }], { ...NORTH, n: [1, n / 11] }), "");
     const { left, right, lines, tube } = await bubble(page), { min = -Infinity, max = Infinity } = target as { min?: number; max?: number };
     const [low, high] = min === -Infinity ? [-Infinity, lines[0]!] : max === Infinity ? [lines[0]!, Infinity] : [lines[0]!, lines[1]!];
     assert.equal(left > low && right < high, n >= min && n <= max, `${n} with ${JSON.stringify(target)}`);
     assert.ok(left >= tube[0] && right <= tube[1], `${n} is inside the tube`);
     assert.match((await says(page))!, n >= min && n <= max ? /^(Meets|Within)/ : n < min ? /below the/ : /above the/);
+    // What's shaded is what meets it, up to the lines or the round ends.
+    const good = await page.locator("#charts .level .good").evaluate(g => { const b = g.getBoundingClientRect(); return [b.left, b.right]; });
+    near(good[0]!, min === -Infinity ? tube[0] : lines[0]!, 1.5); near(good[1]!, max === Infinity ? tube[1] : lines.at(-1)!, 1.5);
   }
   await page.close();
 });
@@ -92,7 +96,8 @@ test("without the numbers it needs, each one says why and draws only what's true
   const { page } = await browser.open("/try"), shapes = (kind: string) => page.locator(`#charts .${kind} > svg:not([hidden]) .value`).count();
   await show(page, [{ ...gauge, value: "none", target: { min: 5 } }]);
   assert.equal(await shapes("gauge"), 0);
-  assert.equal(await page.locator("#charts .key").textContent(), "Minimum: 5");
+  assert.equal(await page.locator("#charts .marks").textContent(), "Minimum: 5");
+  assert.equal(await page.locator("#charts .marks .limit").count(), 1);
   assert.match((await says(page))!, /missing/);
   await show(page, [{ ...level, value: "none", target: { min: 5 } }]);
   assert.equal(await shapes("level"), 0);
@@ -101,10 +106,15 @@ test("without the numbers it needs, each one says why and draws only what's true
   await page.evaluate(() => window.board.filter("area", ["North"]));
   assert.equal(await shapes("gauge"), 1); assert.equal(await shapes("level"), 0);
   assert.match((await says(page))!, /target is for the total without these filters/);
+  assert.equal(await page.locator("#charts .level .marks").textContent(), "", "the key names only what's drawn");
+  // Columns can put a minimum above its maximum, and then nothing meets it.
+  await show(page, [{ ...gauge, value: "n", target: { min: "of", max: "few" } }, { ...level, value: "n", target: { min: "of", max: "few" } }]);
+  assert.equal(await shapes("level"), 0); assert.equal(await page.locator("#charts .good").count(), 0);
+  assert.equal(await says(page), "Where a minimum is above its maximum, there's no target to meet.");
   await show(page, both, { ...NORTH, n: [0, 0] }, { hide: { below: 5, count: "n" } });
   assert.deepEqual(await page.locator("#charts .number").allTextContents(), ["Hidden", "Hidden"]);
   assert.equal(await shapes("gauge") + await shapes("level"), 0);
-  assert.doesNotMatch((await page.locator("#charts .key").first().textContent())!, /year before/);
+  assert.doesNotMatch((await page.locator("#charts .marks").first().textContent())!, /year before/);
   await page.close();
 });
 
@@ -172,15 +182,29 @@ test("both start at the earlier number, and carry on from wherever they are", as
   assert.ok(half[0] < 0.96 && half[0] > 0.88);
   await act(page, `window.board.filter("area", ["North"])`);
   await stopAt(page, 0);
-  near((await ring(page)).to, half[0]);
+  near((await ring(page)).to, half[0]); near((await bubble(page)).middle, half[1], 1);
   await page.close();
 });
 
-test("a filter's announcement says the new number", async () => {
+test("the two ends never run into each other, and marks point where they should", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 320, height: 700 } });
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  await show(page, both);
+  for (const kind of ["gauge", "level"]) {
+    const [first, last] = await page.locator(`#charts .${kind} > svg text`).evaluateAll(all => all.map(t => { const { left, right, top, bottom } = t.getBoundingClientRect(); return { left, right, top, bottom }; }));
+    assert.ok(first!.right <= last!.left || first!.bottom <= last!.top + 4, `${kind}: ${JSON.stringify([first, last])}`);
+  }
+  // The triangle's tip is the closest part of it to the middle of the ring.
+  const [tip, base] = await page.locator("#charts .gauge > svg .before").evaluate(path => { const m = (path as SVGPathElement).getCTM()!, svg = (path as SVGPathElement).ownerSVGElement!.getCTM?.() ?? new DOMMatrix(), at = (x: number, y: number) => { const p = new DOMPoint(x, y).matrixTransform(m).matrixTransform(svg.inverse()); return Math.hypot(p.x, p.y); }; return [at(0, -6), at(5, -15)]; });
+  assert.ok(tip! < base!, `${tip} ${base}`);
+  await page.close();
+});
+
+test("a filter's announcement says the new number, once", async () => {
   const { page } = await browser.open("/try");
   await show(page, both);
   await page.evaluate(() => window.board.filter("area", ["North"]));
   await page.waitForFunction(() => /On time: 88\.0 percent/.test(document.querySelector("#charts")!.shadowRoot!.querySelector("[role=status]")!.textContent!));
-  assert.match((await said(page))!, /On time/);
+  assert.equal((await said(page))!.match(/On time/g)!.length, 1);
   await page.close();
 });

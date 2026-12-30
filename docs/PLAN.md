@@ -18,7 +18,7 @@ Updated December 30, 2026, with Robert's answers. [PRD.md](PRD.md) is where the 
 
 ## Still to discuss
 
-**Hidden small counts.** Public data often says "fewer than 5" to protect people. On December 30, Robert decided that choosing what to show is up to whoever provides the data, and asked for a floor that hides any count below a number such as 5. **A floor isn't full protection.** Someone can still compare two sets of filters and subtract, and the numbers are in the page. Data that has to be protected needs that done before it's sent. **It's built.** See "Small counts" in [HOW_IT_WORKS.md](HOW_IT_WORKS.md).
+**Hidden small counts.** Public data often says "fewer than 5" to protect people. On December 30, Robert decided that choosing what to show is up to whoever provides the data, and asked for a floor that hides any count below a number such as 5. **A floor isn't full protection.** Someone can still compare two sets of filters and subtract, and the numbers are in the page. Data that has to be protected needs that done before it's sent. **It's built.** See "Hide small counts" in [HOW_IT_WORKS.md](HOW_IT_WORKS.md).
 
 **Choices made so far, for Robert to confirm or change:**
 - Picking "Safety" means anyone in Safety. People in no other group show as "Safety only".
@@ -133,7 +133,7 @@ Robert asked for three: respect a page's own reduced motion attribute, a high co
 
 ## Built: targets, comparisons and projections
 
-Robert asked for minimum and maximum targets or a range, differences on trend lines, and projections with confidence levels. A chart shows a target or a comparison, and never both.
+Robert asked for minimum and maximum targets or a range, differences on trend lines, and projections with confidence levels. A chart shows a target or a comparison, and never both. A number, a gauge or a level can have a target and an earlier period.
 
 - **The limits say which way is better.** A minimum alone means higher, a maximum alone means lower, and both mean in between.
 - **Only like with like.** Measuring a percentage against a count, or one month against a whole year, is refused. That's easier to loosen later than to tighten.
@@ -168,7 +168,7 @@ Robert's list from December 30, in the order to build it. Each stage ends with s
 ### Built: asked for later on December 30
 - **Hide small counts.** The table can ask for a floor, such as 5, and every number from fewer than that is hidden.
 - **Compare with an earlier period.** A chart can ask for the same dates a year earlier, and shows the change. January to March is compared with January to March, and never with a full year.
-- **Motion that can be turned off.** Bars grow to their size, lines run across, and a donut opens. A gauge will speed up to its number when it's built. When a filter changes, things shift from where they were.
+- **Motion that can be turned off.** Bars grow to their size, lines run across, and a donut opens. A gauge fills up to its number, and a level's bubble slides. When a filter changes, things shift from where they were.
 - **Moving downloads,** as a GIF or an SVG.
 - **A zoom test** in the 508 checker and in the browser tests.
 

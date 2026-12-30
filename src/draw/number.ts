@@ -16,4 +16,4 @@ export function figure(note: (shown: Shown) => string = ({ answer, extras, forma
     },
   };
 }
-export const number = (): Chart => ({ ...figure(), summary: () => "" }); // The number speaks for itself.
+export const number = (): Chart => figure();

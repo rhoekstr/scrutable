@@ -11,30 +11,35 @@ export type Kind = {
   /** Has a place for every date. The others add the dates up, or use the latest. */
   eachDate: boolean;
   /** The most names it shows, counting "All others". */
-  most?: number;
+  most: number | undefined;
   by: "never" | "maybe" | "always";
   /** Moves when it loads or changes, so there are moving pictures of it. */
   moves: boolean;
+  /** Its summary says how far the number is from its target, and not only which side it's on. */
+  saysDistance: boolean;
   takes: Setting[];
 };
+/** Each kind can take only what its own type in `ViewSpec` has. */
+type Kinds = { [K in ViewSpec["kind"]]: Kind & { takes: (Setting & keyof Extract<ViewSpec, { kind: K }>)[] } };
 
-const ONE = { isOne: true, eachDate: false, by: "never" } as const, SPLIT = { isOne: false, eachDate: false, by: "always" } as const, POINTED = ["tooltip", "description"] as const;
-export const KINDS = {
+const ONE = { isOne: true, eachDate: false, most: undefined, by: "never", saysDistance: false } as const, SPLIT = { isOne: false, eachDate: false, by: "always", moves: true, saysDistance: false } as const, POINTED = ["tooltip", "description"] as const;
+export const KINDS: Kinds = {
   // Past this many lines there are no more dashes to tell them apart.
-  trend: { name: "a trend", isOne: false, eachDate: true, most: DASHES.length, by: "maybe", moves: true, takes: ["target", "compare", "earlier", "projection", ...POINTED] },
-  bars: { ...SPLIT, name: "a bar chart", most: 12, moves: true, takes: ["target", "compare", "earlier", "upright", ...POINTED] },
-  overlap: { ...SPLIT, name: "a donut", moves: true, takes: [...POINTED] },
+  trend: { name: "a trend", isOne: false, eachDate: true, most: DASHES.length, by: "maybe", moves: true, saysDistance: false, takes: ["target", "compare", "earlier", "projection", ...POINTED] },
+  bars: { ...SPLIT, name: "a bar chart", most: 12, takes: ["target", "compare", "earlier", "upright", ...POINTED] },
+  overlap: { ...SPLIT, name: "a donut", most: undefined, takes: [...POINTED] },
   number: { ...ONE, name: "one number", moves: false, takes: ["target", "compare", "earlier"] },
   gauge: { ...ONE, name: "a gauge", moves: true, takes: ["target", "compare", "earlier", "scale"] },
-  level: { ...ONE, name: "a level", moves: true, takes: ["target", "compare", "earlier", "reach"] },
-} satisfies Record<ViewSpec["kind"], Kind>;
-export const kindOf = (name: ViewSpec["kind"]): Kind => KINDS[name];
+  level: { ...ONE, name: "a level", moves: true, saysDistance: true, takes: ["target", "compare", "earlier", "reach"] },
+};
+/** The kinds that can do something, for a message. */
+export const kindsThat = (can: (kind: Kind) => boolean) => listOf(Object.entries(KINDS).filter(([, kind]) => can(kind)).map(([name]) => name));
 
 const WORDS: Record<Setting, string> = {
   target: "a target", compare: "a comparison", earlier: "an earlier period", projection: "projections", upright: "upright bars", tooltip: "a tooltip", description: "a description", scale: "a scale", reach: "a reach",
 };
 export const SETTINGS = Object.keys(WORDS) as Setting[];
-export const listOf = (names: string[], word = "or") => names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} ${word} ${names.at(-1)}`;
+const listOf = (names: string[]) => names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`;
 /** Such as: is a donut, which can't have a target. Use trend, bars, number, gauge or level. */
 export const refuse = (kind: ViewSpec["kind"], setting: Setting) =>
-  `is ${KINDS[kind].name}, which can't have ${WORDS[setting]}. Use ${listOf(Object.keys(KINDS).filter(name => kindOf(name as "bars").takes.includes(setting)))}.`;
+  `is ${KINDS[kind].name}, which can't have ${WORDS[setting]}. Use ${kindsThat(kind => kind.takes.includes(setting))}.`;

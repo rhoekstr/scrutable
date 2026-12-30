@@ -12,18 +12,18 @@ Every chart can say where its numbers came from, and can be saved as a picture o
 
 ## What it does
 
-- **Charts:** a trend (line chart), bars across or upright (column chart), an overlap donut, which is like a Venn diagram that counts, single numbers, a gauge, and a builder's level for how far a number is from its target.
+- **Charts:** a trend (line chart), bars across or upright (column chart), single numbers, a gauge, a builder's level that shows how far a number is from its target, and an overlap donut, which works like a Venn diagram with numbers.
 - **Linked filters:** choosing a name in one chart filters the others.
 - **Comparisons:** targets, plans, the same dates a year earlier (year-over-year), and projections with confidence ranges.
 - **Tooltips** that work with a mouse, touch or the keyboard.
 - **A table for every chart,** and a summary in words.
-- **A 508 checker** on every chart, which also checks zoom.
+- **A 508 checker** for each chart, and for the whole dashboard, where it also checks zoom.
 - **Exports** as PNG, SVG, animated GIF or CSV, with the filters and source in the file.
 - **The reader's own settings:** light and dark, high contrast, patterns on colors, forced colors, and less movement (`prefers-reduced-motion`).
 - **Seven color palettes,** or your own colors, adjusted to a contrast of at least 3 to 1.
 - **Hidden small counts,** when the data asks for it. People can still work out some hidden numbers, and the numbers are still in the page, so [read the limits](docs/HOW_IT_WORKS.md#hide-small-counts).
 
-**When to use it:** you have one table, up to about 5 million rows, and people need to explore it with a keyboard, a screen reader, a mouse or touch.
+**When to use it:** you have one table, and people need to explore it by keyboard, mouse or touch, with a table and a summary for screen readers. It's been timed with up to 5 million rows, on one fast Mac.
 
 **When not to:** you need a map or a scatter plot, or you need to be sure it works in Safari or Firefox. So far it's been tested only in Chromium, which Chrome and Edge are built on. There's no license or npm package yet.
 

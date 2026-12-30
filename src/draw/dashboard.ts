@@ -317,7 +317,7 @@ class Board {
   /** Says once what the filters did. */
   private say() {
     const on = [...[...this.chosen.values()].map(s => [...s].join(", ")), this.rangeText].filter(Boolean);
-    const numbers = this.views.map(v => v.spoken).filter(Boolean).slice(0, 2);
+    const numbers = [...new Set(this.views.map(v => v.spoken).filter(Boolean))].slice(0, 2);
     this.status.textContent = `${on.length ? `Filtered to ${on.join("; ")}` : "Showing everything"}. ${numbers.length ? numbers.join(". ") : `${this.views.length} chart${this.views.length === 1 ? "" : "s"} updated`}.`;
   }
 }

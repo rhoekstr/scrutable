@@ -127,6 +127,8 @@ function checkHide({ hide, columns }: TableSpec) {
 
 /** Millions of numbers this large still add up without overflowing. */
 const LARGEST = 1e290;
+/** Whether a number in the settings can be used in math. */
+export const isUsable = (value: unknown): value is number => Number.isFinite(value) && Math.abs(value as number) <= LARGEST;
 const show = (value: unknown) => typeof value === "bigint" ? `${value}n` : JSON.stringify(value) ?? String(value);
 
 function readNumbers(name: string, data: ArrayLike<unknown>) {

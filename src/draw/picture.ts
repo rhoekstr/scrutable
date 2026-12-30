@@ -29,7 +29,7 @@ export function copyPicture(blocks: Element[], background: string, title: string
     const x = left - EDGE * scale, top = box.top - y * scale, growing = new Map<Element, Grow>();
     for (const element of [block, ...block.querySelectorAll("*")]) if (isShown(element)) {
       const whole = element.closest("[data-grow]"), copied = copy(element, x, top, scale);
-      if (whole && !growing.has(whole)) { const b = whole.getBoundingClientRect(); growing.set(whole, { way: whole.getAttribute("data-grow") as "across", by: number(whole, "data-by"), x: (b.left - x) / scale, y: (b.top - top) / scale, width: b.width / scale, height: b.height / scale }); }
+      if (whole && !growing.has(whole)) { const b = whole.getBoundingClientRect(); growing.set(whole, { way: whole.getAttribute("data-grow") as "across", by: number(whole, "data-by") * ((whole as SVGGraphicsElement).getScreenCTM?.()?.a ?? 1) / scale, x: (b.left - x) / scale, y: (b.top - top) / scale, width: b.width / scale, height: b.height / scale }); }
       marks.push(...whole ? copied.map(mark => ({ ...mark, grow: growing.get(whole)! })) : copied);
     }
     width = Math.max(width, (box.right - left) / scale); y += box.height / scale + GAP;

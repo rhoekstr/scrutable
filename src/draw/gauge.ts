@@ -1,6 +1,6 @@
 // Half a ring that fills up to the number, with its target and the earlier period marked on it.
 import type { Format } from "../data/format.ts";
-import { keyOfMarks, limit, marksOf, pointer, px, roundUp } from "./dial.ts";
+import { endLabels, keyOfMarks, limit, marksOf, pointer, px, roundUp } from "./dial.ts";
 import { html, measure, remOf, svg } from "./dom.ts";
 import { GROW, moveFrom, SHIFT } from "./motion.ts";
 import { figure } from "./number.ts";
@@ -13,9 +13,9 @@ const WIDEST = 20, THICK = 1.5, EDGE = 1.125, ENDS = 1.5;
 const STEPS = 12;
 
 /** Where it starts and ends. It's always long enough for every number on it, so nothing is cut off. */
-export function reachOf(numbers: number[], { from = 0, to }: Scale, format: Format) {
-  const end = to ?? (format.isPercent ? 1 : 0), low = Math.min(...numbers), high = Math.max(...numbers);
-  const first = low >= from ? from : low < 0 ? -roundUp(-low * 1.1, format) : 0, last = high <= end ? end : roundUp(high * 1.1, format);
+export function endsOf(numbers: number[], { from = 0, to }: Scale, format: Format) {
+  const end = to ?? (format.isPercent ? 1 : 0), low = Math.min(...numbers), high = Math.max(...numbers), noise = 1e-9 * Math.max(Math.abs(low), Math.abs(high));
+  const first = low >= from - noise ? from : low < 0 ? -roundUp(-low * 1.1, format) : 0, last = high <= end + noise ? end : high > 0 ? roundUp(high * 1.1, format) : 0;
   return { first, last: last > first ? last : first + roundUp(Math.abs(first) / 10, format) };
 }
 
@@ -36,32 +36,31 @@ export function gauge({ scale = {} }: { scale?: Scale }): Chart {
       if (!numbers.length) return;
 
       const rem = remOf(), wide = Math.min(Math.max(element.clientWidth, 160), WIDEST * rem), outer = wide / 2 - EDGE * rem, hole = outer - THICK * rem;
-      const { first, last } = reachOf(numbers, scale, format), turn = (v: number) => Math.PI * (Math.min(Math.max((v - first) / (last - first), 0), 1) - 1), zero = Math.min(Math.max(0, first), last);
+      const { first, last } = endsOf(numbers, scale, format), turn = (v: number) => Math.PI * (Math.min(Math.max((v - first) / (last - first), 0), 1) - 1), zero = Math.min(Math.max(0, first), last);
       const at = (r: number, angle: number) => `${px(r * Math.cos(angle))} ${px(r * Math.sin(angle))}`;
       const band = (a: number, b: number) => { const [from, to] = [turn(Math.min(a, b)), turn(Math.max(a, b))]; return `M${at(hole, from)}L${at(outer, from)}A${px(outer)} ${px(outer)} 0 0 1 ${at(outer, to)}L${at(hole, to)}A${px(hole)} ${px(hole)} 0 0 0 ${at(hole, from)}Z`; };
-      const { min, max } = shown.extras, good = (min || max) && band(min?.(0) ?? first, max?.(0) ?? last), ring = Number.isNaN(value) ? "" : band(zero, value);
-      const fill = ring ? [svg("path", { class: "value", d: ring }), textured("series-1", ring)] : [], below = 1.1 * rem;
-      picture.setAttribute("viewBox", `${px(-wide / 2)} ${px(-wide / 2)} ${px(wide)} ${px(wide / 2 + ENDS * rem)}`);
+      const { min, max } = shown.extras, from = min?.(0) ?? first, to = max?.(0) ?? last, good = (min || max) && from <= to ? band(from, to) : "", ring = Number.isNaN(value) ? "" : band(zero, value);
+      const fill = ring ? [svg("path", { class: "value", d: ring }), textured("series-1", ring)] : [], pen = measure(element), { labels, more } = endLabels([format.short(first), format.short(last)], -outer, outer, 1.1 * rem, rem, pen);
+      picture.setAttribute("viewBox", `${px(-wide / 2)} ${px(-wide / 2)} ${px(wide)} ${px(wide / 2 + ENDS * rem + more)}`);
       picture.style.width = `${px(wide)}px`;
-      picture.replaceChildren(svg("path", { class: "rail", d: band(first, last), "data-decoration": true }), ...good && !good.includes("NaN") ? [svg("path", { class: "good", d: good, "data-decoration": true })] : [],
+      picture.replaceChildren(svg("path", { class: "rail", d: band(first, last), "data-decoration": true }), ...good ? [svg("path", { class: "good", d: good, "data-decoration": true })] : [],
         svg("g", { "data-grow": value < zero ? "back" : "across" }, ...fill),
         ...marks.flatMap(({ at: v, isBefore }) => { const angle = turn(v), [x, y] = [Math.cos(angle), Math.sin(angle)]; return isBefore ? [pointer(`translate(${at(outer, angle)}) rotate(${px(angle * 180 / Math.PI + 90)})`)] : limit((hole - 4) * x, (hole - 4) * y, (outer + 4) * x, (outer + 4) * y); }),
-        svg("text", { x: px(-outer), y: px(below) }, format.short(first)), svg("text", { x: px(outer), y: px(below), "text-anchor": "end" }, format.short(last)));
+        ...labels);
 
       // The number sits inside the ring when it fits there, and under it when it doesn't.
-      const pen = measure(element), size = (e: Element, rems: number, weight: number) => (e as HTMLElement).hidden ? 0 : pen(e.textContent!, rems * rem, weight), high = 3 + ((change as HTMLElement).hidden ? 0 : 1.7);
-      words.classList.toggle("inside", Math.max(size(amount, 2.5, 500), size(change, 1.125, 600)) < 2 * Math.sqrt(Math.max(hole ** 2 - (high * rem) ** 2, 0)) - rem);
+      const size = (e: Element, rems: number, weight: number) => (e as HTMLElement).hidden ? 0 : pen(e.textContent!, rems * rem, weight), high = 3 + ((change as HTMLElement).hidden ? 0 : 1.7);
+      words.classList.toggle("inside", !more && Math.max(size(amount, 2.5, 500), size(change, 1.125, 600)) < 2 * Math.sqrt(Math.max(hole ** 2 - (high * rem) ** 2, 0)) - rem);
 
       now = { value, ring: fill[0], read(d) {
         const [, , ax, ay, , , , , , bx, by] = d.match(/-?[\d.]+(e-?\d+)?/g)!.map(Number) as number[], [a, b] = [[ax, ay], [bx, by]].map(([x, y]) => last - (last - first) * Math.abs(Math.atan2(y!, x!)) / Math.PI);
         return Math.abs(a! - zero) > Math.abs(b! - zero) ? a! : b!;
       } };
       if (!moves || !ring) return;
-      const midway = was?.ring && moves.midway(was.ring, "d"), start = was && !Number.isNaN(was.value), from = midway ? was.read(midway) : start ? was.value : marks.find(m => m.isBefore)?.at ?? zero;
-      if (from === value) return;
-      const frames = Array.from({ length: STEPS }, (_, i) => ({ offset: i / STEPS, d: `path("${band(zero, from + (value - from) * i / STEPS)}")` }));
+      const midway = was?.ring && moves.midway(was.ring, "d"), start = was && !Number.isNaN(was.value), begin = midway ? was.read(midway) : start ? was.value : marks.find(m => m.isBefore)?.at ?? zero;
+      if (begin === value) return;
+      const frames = Array.from({ length: STEPS }, (_, i) => ({ offset: i / STEPS, d: `path("${band(zero, begin + (value - begin) * i / STEPS)}")` }));
       moves.add(() => () => { for (const shape of fill) moveFrom(shape, frames, start ? SHIFT : GROW); });
     },
-    summary: () => "",
   };
 }

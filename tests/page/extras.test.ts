@@ -272,6 +272,8 @@ for (const [name, options] of SCREENS)
 
 test("settings that can't work are refused, with a way to fix them", async () => {
   const { page } = await browser.open("/try");
+  assert.equal(await show(page, [{ ...bars, value: "n", projection: null }, { ...trend, value: "n", upright: false }]), "", "a setting that's off does no harm");
+  assert.match(await show(page, [{ ...bars, value: "n", upright: true, goal: 5 }]), /It can have: kind, title, value, by, target, compare, earlier, upright, tooltip, description\./);
   const range = { level: 95, low: "low", high: "high" };
   for (const [view, words] of [
     [{ ...trend, value: "n", target: { min: 1 }, compare: "plan" }, /a target or a comparison, and not both/], [{ ...trend, value: "n", target: {} }, /needs a min, a max or both/],

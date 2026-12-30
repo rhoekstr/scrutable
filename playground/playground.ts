@@ -106,7 +106,7 @@ adding.addEventListener("submit", event => {
   const split = { trend: `${plain} over time by ${name(by).toLowerCase()}`, bars: `${plain} by ${name(by).toLowerCase()}`, upright: `${plain} by ${name(by).toLowerCase()}`, number: plain, gauge: plain, level: `${plain} against the year before`, overlap: `How ${name(by).toLowerCase()} overlap, by ${plain.toLowerCase()}` };
   const chosen = kind.value as keyof typeof split;
   const chart = { kind: chosen === "upright" ? "bars" : chosen, title: split[chosen], value: value.value, ...(!ONE.includes(chosen) && { by: by.value }), ...(chosen === "upright" && { upright: true }), ...(chosen === "level" && { earlier: true }) } as DashboardSpec["views"][number];
-  void draw([...wanted, chart], `Added ${split[chosen]}, at the end. The filters are off again.`);
+  void draw([...wanted, chart], `Added ${split[chosen]}, at the end. The filters are off again.${chosen === "level" ? " If it has nothing to compare with, choose a later From date." : ""}`);
 });
 get("reset").addEventListener("click", () => { void draw([...sample.views], "The sample is back to how it started."); });
 
