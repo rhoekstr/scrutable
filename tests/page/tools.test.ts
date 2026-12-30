@@ -177,10 +177,13 @@ test("a picture is the same however large the page is drawn", async () => {
     return [Number(/width="(\d+)"/.exec(text)![1]), ...[...text.matchAll(/matrix\(([^)]+)\)/g)].slice(0, 12).flatMap(m => m[1]!.split(" ").map(Number))];
   };
   const usual = await picture();
-  await page.evaluate(() => { document.querySelector<HTMLElement>("#charts")!.style.transform = "scale(.6)"; });
-  const small = await picture();
-  assert.equal(small.length, usual.length);
-  small.forEach((v, i) => assert.ok(Math.abs(v - usual[i]!) < 2, `${i}: ${v} and ${usual[i]}`));
+  // Any smaller than this, and buttons are made bigger so they're still easy to press.
+  for (const scale of [0.8, 1.5]) {
+    await page.evaluate(scale => { document.querySelector<HTMLElement>("#charts")!.style.transform = `scale(${scale})`; }, scale);
+    const other = await picture();
+    assert.equal(other.length, usual.length);
+    other.forEach((v, i) => assert.ok(Math.abs(v - usual[i]!) < 2, `at ${scale}, ${i}: ${v} and ${usual[i]}`));
+  }
   await page.close();
 });
 

@@ -195,3 +195,14 @@ test("checking one dashboard leaves the others, and every scroll position, alone
   assert.equal(await page.evaluate(() => [...document.querySelectorAll("div")].map(d => d.shadowRoot?.activeElement?.textContent).find(Boolean)), "Other");
   await page.close();
 });
+
+test("on a page drawn smaller, buttons grow until they're 24 pixels on the screen", async () => {
+  const { page } = await browser.open();
+  const heights = () => page.evaluate(() => [...document.querySelector("#charts")!.shadowRoot!.querySelectorAll(".bar")].map(b => b.getBoundingClientRect().height));
+  await page.evaluate(() => { document.querySelector<HTMLElement>("#charts")!.style.transform = "scale(.6)"; });
+  assert.ok((await heights()).every(h => h < 24));
+  const results = await page.evaluate(() => window.board.check().filter(r => r.rule === "Target size").map(r => r.result));
+  assert.ok(!results.includes("failed"), results.join());
+  assert.ok((await heights()).every(h => h >= 24 && h < 26), (await heights()).join());
+  await page.close();
+});

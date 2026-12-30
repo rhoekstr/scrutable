@@ -84,10 +84,12 @@ export class Checker {
     };
     recolor("Text contrast", textPaints(all));
     recolor("Shape contrast", shapePaints(all));
-    for (const control of all.filter(isControl)) {
+    for (const control of all.filter(isControl) as HTMLElement[]) {
       const { width, height } = control.getBoundingClientRect(), detail = `${describe(control)} was ${Math.round(width)} by ${Math.round(height)} pixels, and is at least 24 by 24 now`;
-      if (width < 24) fix("Target size", control, detail, "minWidth", "24px");
-      if (height < 24) fix("Target size", control, detail, "minHeight", "24px");
+      // A page can draw everything smaller. At half size, it takes 48 pixels here to be 24 on the screen.
+      const enough = (size: number, before: number) => `${Math.ceil(24 * (size && before ? before / size : 1))}px`;
+      if (width < 24) fix("Target size", control, detail, "minWidth", enough(width, control.offsetWidth));
+      if (height < 24) fix("Target size", control, detail, "minHeight", enough(height, control.offsetHeight));
     }
   }
   /** Takes the fixes back, for when every color is about to change. The record stays. */
