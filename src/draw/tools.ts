@@ -1,0 +1,102 @@
+// The Info button and the Menu on every chart.
+import type { Result } from "../check/check508.ts";
+import { button, html, newId } from "./dom.ts";
+
+export type Needs = {
+  title: string;
+  /** What the Info panel says, as names and text. */
+  info(): [string, string][];
+  /** Menu choices. Each one returns what happened, in words. */
+  actions: [name: string, act: () => string | Promise<string>][];
+  check(): Result[];
+  /** Says something in the dashboard's one status line. */
+  say(text: string): void;
+};
+
+export class Tools {
+  /** Goes beside the title. */
+  readonly bar: HTMLElement;
+  /** Goes under the title. */
+  readonly panels: HTMLElement;
+  private needs: Needs;
+  private info: HTMLElement;
+  private menu: HTMLElement;
+  private results: HTMLElement;
+  private infoButton: HTMLButtonElement;
+  private menuButton: HTMLButtonElement;
+  private done = html("span", { class: "soft", "aria-hidden": "true" });
+
+  constructor(needs: Needs) {
+    this.needs = needs;
+    const { title, actions } = needs, ids = [newId(), newId()] as const;
+    this.info = html("div", { class: "panel", id: ids[0], role: "region", "aria-label": `Info: ${title}`, hidden: true });
+    this.results = html("div", { class: "panel", role: "region", tabindex: -1, "aria-label": `508 check: ${title}`, hidden: true });
+    this.menu = html("ul", { class: "menu", id: ids[1], "aria-label": `Menu: ${title}`, hidden: true },
+      ...actions.map(([name, act]) => html("li", {}, button(() => void this.run(act), {}, name))),
+      html("li", {}, button(() => this.showCheck(), {}, "Check 508")));
+    const opens = (word: string, id: string, act: () => void) => button(act, { class: "small", "aria-label": `${word}: ${title}`, "aria-expanded": "false", "aria-controls": id }, word);
+    this.infoButton = opens("Info", ids[0], () => this.open(this.info.hidden ? this.info : undefined));
+    this.menuButton = opens("Menu", ids[1], () => this.open(this.menu.hidden ? this.menu : undefined));
+    this.bar = html("div", { class: "tools" }, this.done, this.infoButton, this.menuButton, this.menu);
+    this.panels = html("div", { class: "panels" }, this.info, this.results);
+
+    for (const part of [this.bar, this.panels]) part.addEventListener("keydown", event => {
+      if (event.key !== "Escape" || [this.info, this.menu, this.results].every(p => p.hidden)) return;
+      event.stopPropagation();
+      const back = this.info.hidden ? this.menuButton : this.infoButton;
+      this.open();
+      back.focus();
+    });
+    // The menu lies over the chart, so it closes once people move on. Waiting a moment lets a click inside it land first.
+    this.bar.addEventListener("focusout", () => setTimeout(() => {
+      if (!this.menu.hidden && !this.bar.contains((this.bar.getRootNode() as ShadowRoot).activeElement)) this.open();
+    }));
+  }
+
+  /** Keeps the Info panel in step with the chart. An old 508 check goes away, because the chart has changed. */
+  update() {
+    this.done.textContent = "";
+    if (!this.results.hidden) this.open();
+    if (!this.info.hidden) this.fillInfo();
+  }
+
+  /** Shows one panel and hides the others. With none, it hides them all. */
+  private open(panel?: HTMLElement) {
+    const { activeElement } = this.bar.getRootNode() as ShadowRoot, leaving = [this.info, this.menu, this.results].find(p => p !== panel && p.contains(activeElement));
+    if (panel === this.info) this.fillInfo();
+    this.done.textContent = "";
+    for (const p of [this.info, this.menu, this.results]) p.hidden = p !== panel;
+    this.infoButton.setAttribute("aria-expanded", String(panel === this.info));
+    this.menuButton.setAttribute("aria-expanded", String(panel === this.menu));
+    if (leaving) (leaving === this.info ? this.infoButton : this.menuButton).focus({ preventScroll: true });
+  }
+
+  private closeButton() { return button(() => this.open(), { class: "small" }, "Close"); }
+
+  private fillInfo() {
+    this.info.replaceChildren(html("dl", {}, ...this.needs.info().map(([name, text]) => html("div", {}, html("dt", {}, name), html("dd", {}, text)))), this.closeButton());
+  }
+
+  private async run(act: () => string | Promise<string>) {
+    this.open();
+    let said: string;
+    try { said = await act(); } catch { said = "That didn't work. The browser may not allow it here"; }
+    this.needs.say(said);
+    this.done.textContent = said;
+  }
+
+  private showCheck() {
+    this.open();
+    const found = this.needs.check(), words = { failed: "Failed", person: "For a person to test", fixed: "Fixed", passed: "Passed" } as const;
+    const kinds = (Object.keys(words) as Result["result"][]).map(kind => ({ kind, all: found.filter(r => r.result === kind) })).filter(k => k.all.length);
+    const list = (all: Result[]) => html("ul", {}, ...all.map(r => html("li", {}, html("strong", {}, r.rule), `. ${r.detail} `, html("span", { class: "soft" }, `${r.standard}${r.in508 ? "" : ", beyond Section 508"}`))));
+    this.results.replaceChildren(
+      html("p", {}, html("strong", {}, "508 check: "), kinds.map(({ kind, all }) => `${all.length} ${words[kind].toLowerCase()}`).join(", "), "."),
+      html("p", { class: "soft" }, "Passing doesn't prove that a chart meets Section 508. People still have to test it."),
+      ...kinds.map(({ kind, all }) => html("details", { open: kind !== "passed" }, html("summary", {}, `${words[kind]} (${all.length})`), list(all))),
+      this.closeButton());
+    this.open(this.results);
+    this.results.focus({ preventScroll: true });
+    this.results.scrollIntoView({ block: "nearest" });
+  }
+}

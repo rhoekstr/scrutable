@@ -11,7 +11,7 @@ after(() => browser.stop());
 /** The control that has focus, inside the charts or out. */
 const focused = (page: Page) => page.evaluate(() => {
   const outer = document.activeElement!, inner = outer.shadowRoot?.activeElement ?? outer, box = inner.getBoundingClientRect(), style = getComputedStyle(inner);
-  return { name: (inner.getAttribute("aria-label") ?? inner.textContent ?? "").trim(), tag: inner.tagName, inCharts: inner !== outer, ring: style.outlineStyle === "solid" && parseFloat(style.outlineWidth) >= 2, onScreen: box.width > 0 && box.bottom > 0 && box.top < innerHeight };
+  return { name: (inner.getAttribute("aria-label") ?? inner.textContent ?? "").replace("✓", "").trim(), tag: inner.tagName, inCharts: inner !== outer, ring: style.outlineStyle === "solid" && parseFloat(style.outlineWidth) >= 2, onScreen: box.width > 0 && box.bottom > 0 && box.top < innerHeight };
 });
 async function tabTo(page: Page, wanted: RegExp) {
   for (let i = 0; i < 80; i++) { await page.keyboard.press("Tab"); const f = await focused(page); if (wanted.test(f.name)) return f; }
@@ -68,7 +68,7 @@ test("dates filter every chart, and crossed dates move together", async () => {
   const { page } = await browser.open();
   await page.locator("#charts select").nth(1).selectOption("2023-06");
   await settle(page, /Jan 2022 to Jun 2023/);
-  assert.deepEqual(await page.locator("#charts .view .soft:first-of-type").allTextContents().then(t => t.map(x => /2023/.test(x))), Array(6).fill(true));
+  assert.deepEqual(await page.locator("#charts .view > .soft").allTextContents().then(t => t.map(x => /2023/.test(x))), Array(6).fill(true));
   await page.locator("#charts select").first().selectOption("2024-01");
   await settle(page, /^Filtered to Jan 2024\./);
   await page.close();

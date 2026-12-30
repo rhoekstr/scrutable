@@ -1,14 +1,18 @@
 // What every chart has: a name, a summary, and the same numbers as a table.
-import { STATUS, type Answer, type Question } from "../data/answer.ts";
+import type { Result } from "../check/check508.ts";
+import { isOthers, partsOf, STATUS, type Answer, type Question } from "../data/answer.ts";
 import { fail, onlyThese } from "../data/error.ts";
 import { format, readDate, type Format } from "../data/format.ts";
 import type { NumberSpec, TableSpec } from "../data/table.ts";
 import { DASHES } from "../look/theme.ts";
 import { bars } from "./bars.ts";
 import { html, newId } from "./dom.ts";
+import { copyTable, download, toCsv, type Cell } from "./export.ts";
 import { number } from "./number.ts";
+import { copyPicture, toPng, toSvg } from "./picture.ts";
+import { Tools } from "./tools.ts";
 import { trend } from "./trend.ts";
-import { nameItem, readPeriod, readValue, whyEmpty } from "./words.ts";
+import { nameItem, readPeriod, readSource, readValue, someMissing, whyEmpty } from "./words.ts";
 
 /** `value` is a number column or a rate, and `by` is the category or groups column to split it by. */
 export type ViewSpec = { title: string; value: string } & (
@@ -46,6 +50,15 @@ export function questionFor(view: { kind: ViewSpec["kind"]; title: string; value
   return { value: view.value, by: view.by, eachDate, most: view.by ? most : undefined };
 }
 
+/** What a chart gets from the dashboard it's in. */
+export type Around = {
+  level: number;
+  /** Called when someone clicks a name. */
+  pick?: (name: string) => void;
+  check(view: View): Result[];
+  say(text: string): void;
+};
+
 export class View {
   readonly element: HTMLElement;
   readonly spec: ViewSpec;
@@ -59,8 +72,12 @@ export class View {
   private source: TableSpec;
   private meaning: { label: string; format: Format };
   private pick?: (name: string) => void;
+  private tools: Tools;
+  private title: HTMLElement;
+  /** The filters that are on, in words. */
+  private filters: string[] = [];
 
-  constructor(spec: ViewSpec, table: TableSpec, level: number, pick?: (name: string) => void) {
+  constructor(spec: ViewSpec, table: TableSpec, { level, pick, check, say }: Around) {
     this.spec = spec; this.source = table; this.pick = pick;
     const { label, format: code } = table.rates?.[spec.value] ?? table.columns[spec.value] as NumberSpec;
     this.meaning = { label, format: format(code) };
@@ -70,24 +87,82 @@ export class View {
     this.details = html("details", {}, html("summary", {}, "Show as a table"),
       html("div", { class: "scroll", tabindex: 0, role: "region", "aria-label": `Table: ${spec.title}` }, this.table));
     this.details.addEventListener("toggle", () => this.fillTable());
+    this.title = html(`h${level}` as "h3", { class: "name", id }, spec.title);
+    const save = (file: Blob, ending: string) => { download(file, spec.title, table.asOf, ending); return `The ${ending.toUpperCase()} file is ready`; };
+    this.tools = new Tools({
+      title: spec.title, say, info: () => this.info(), check: () => { this.fillTable(); return check(this); },
+      actions: [
+        ["Download picture (PNG)", async () => save(await toPng(this.picture()), "png")],
+        ["Download picture (SVG)", () => save(toSvg(this.picture()), "svg")],
+        ["Download numbers (CSV)", () => save(toCsv(this.numbers(), this.notes()), "csv")],
+        ["Copy table", async () => { await copyTable(this.rows(), this.notes()); return "Table copied"; }],
+      ],
+    });
     this.element = html("section", { class: "view", "data-view": spec.kind, "aria-labelledby": id },
-      html(`h${level}` as "h3", { class: "name", id }, spec.title), this.about, this.chart.element, this.summary, this.details);
+      html("div", { class: "head" }, this.title, this.tools.bar), this.tools.panels, this.about, this.chart.element, this.summary, this.details);
   }
 
-  show(answer: Answer, kept: ReadonlySet<string>, filtered: boolean) {
+  /** `filters` lists what's on, in words. */
+  show(answer: Answer, kept: ReadonlySet<string>, filters: string[]) {
     const { label, format } = this.meaning;
     this.shown = { answer, label, format, kept, pick: this.pick };
-    this.about.textContent = `${label}${format.unit && `, in ${format.unit}`}. ${readPeriod(answer, c => this.source.columns[c]!.label)}`;
+    this.filters = filters;
+    this.about.textContent = `${label}${format.unit && `, in ${format.unit}`}. ${this.period}`;
     this.chart.draw(this.shown);
-    const partial = answer.status.includes(STATUS.partial) && "Some of the numbers behind this are missing.";
-    this.summary.textContent = [whyEmpty(answer, filtered) || this.chart.summary(this.shown), partial].filter(Boolean).join(" ");
+    this.summary.textContent = whyEmpty(answer, filters.length > 0) || [this.chart.summary(this.shown), someMissing(answer) && "Some of the numbers behind this are missing."].filter(Boolean).join(" ");
     this.summary.hidden = !this.summary.textContent;
     this.tableIsOld = true;
     if (this.details.open) this.fillTable();
+    this.tools.update();
   }
 
   /** The one number this view shows, in words. Only for number views. */
   get spoken() { return this.spec.kind === "number" ? `${this.meaning.label}: ${this.meaning.format.spoken(this.shown.answer.values[0]!)}` : ""; }
+
+  private labelOf(column: string) { return this.source.columns[column]!.label; }
+  private get period() { return readPeriod(this.shown.answer, c => this.labelOf(c)); }
+
+  /** Where the number comes from, for the Info panel. */
+  private info(): [string, string][] {
+    const { answer, label, kept } = this.shown, { spec, source } = this, by = spec.by && this.labelOf(spec.by);
+    const parts = partsOf(source, spec.value)!, isLast = parts.some(p => (source.columns[p] as NumberSpec).overTime === "last");
+    const others = answer.items.find(isOthers), shown = answer.items.length - (others ? 1 : 0);
+    const made = parts.length > 1 ? `${this.labelOf(parts[0]!)} divided by ${this.labelOf(parts[1]!)}. Each is added up first.` : `${label}, added up from the rows that match.`;
+    const when = spec.kind === "trend" ? " There's one for each date." : isLast ? " Things counted at a moment use only the latest date." : " Every date showing is included.";
+    return [
+      ["Source", readSource(source)],
+      ["How it's made", made + when],
+      ["Dates", `${this.period}.`],
+      ["Filters in use", (this.filters.join("; ") || "None") + (kept.size ? `. This chart still shows every choice in ${by}, so you can compare them.` : ".")],
+      ...(others ? [["Not shown", `${kept.size ? `Your choices and the next largest are shown, ${shown} in all` : `The ${shown} largest are shown`}. The other ${others.others} are added up as "All others".`] as [string, string]] : []),
+      ["Missing numbers", someMissing(answer) ? "Some are missing. They're left out, and never counted as zero." : "None."],
+    ];
+  }
+
+  /** What every file and copy carries with it. */
+  private notes(): [string, string][] {
+    return [["Title", this.spec.title], ["Shows", this.about.textContent!], ["Filters", this.filters.join("; ") || "None"],
+      ...(this.summary.textContent ? [["Summary", this.summary.textContent] as [string, string]] : []),
+      ["Source", readSource(this.source)]];
+  }
+
+  private picture() {
+    const notes = this.notes(), text = (name: string) => `${name}: ${notes.find(([n]) => n === name)![1]}`;
+    const foot = html("p", { class: "soft" }, `${text("Filters")}. ${text("Source")}`);
+    this.element.append(foot); // Laid out with the chart for an instant, and never seen.
+    try {
+      return copyPicture([this.title, this.about, this.chart.element, this.summary, foot], getComputedStyle(this.element.closest(".board")!).backgroundColor, this.spec.title, notes.slice(1).map(([name]) => text(name)).join(" "));
+    } finally { foot.remove(); }
+  }
+
+  /** The numbers in full, and dates as they are in the data. Missing ones are empty. */
+  private numbers(): Cell[][] {
+    const { answer: { dates, items, values } } = this.shown, width = items.length, byDate = this.spec.kind === "trend";
+    const exact = (at: number): Cell => Number.isNaN(values[at]!) ? "" : Number(values[at]!.toPrecision(15));
+    const [head] = this.rows();
+    return [head!, ...(byDate ? dates.map((date, d) => [date, ...items.map((_, k) => exact(d * width + k))])
+      : items.map((item, k) => [nameItem(item) || dates[0]!, exact(k)]))];
+  }
 
   /** The same numbers as the chart, in rows. The first row holds the column names. */
   rows(): string[][] {

@@ -14,9 +14,21 @@ await cp(join(here, "proof/notebook.ipynb"), join(folder, "proof/notebook.ipynb"
 await cp(join(here, "dist/notebook.js"), join(folder, "dist/notebook.js"));
 const lab = spawn(process.env.JUPYTER ?? "jupyter", ["lab", "--no-browser", "--ServerApp.ip=127.0.0.1", `--port=${port}`, "--ServerApp.port_retries=0", `--ServerApp.root_dir=${folder}`],
   { env: { ...process.env, JUPYTER_TOKEN: token }, cwd: folder, stdio: "ignore", detached: true });
-const browser = await chromium.launch();
-let page;
+/** Stops JupyterLab and clears up. It can run code, so it must never be left behind. */
+let cleaning;
+const clean = () => cleaning ??= (async () => {
+  const ended = new Promise(done => lab.once("exit", done)), running = () => lab.exitCode === null && lab.signalCode === null;
+  const stop = signal => { try { process.kill(-lab.pid, signal); } catch { /* It already stopped. */ } };
+  if (running()) { stop("SIGTERM"); await Promise.race([ended, new Promise(r => setTimeout(r, 5000))]); }
+  if (running()) stop("SIGKILL");
+  await rm(folder, { recursive: true, force: true });
+})();
+for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => void clean().finally(() => process.exit(1)));
+lab.once("error", () => { console.error("JupyterLab isn't installed, or JUPYTER points to the wrong place."); void rm(folder, { recursive: true, force: true }).finally(() => process.exit(1)); });
+
+let browser, page;
 try {
+  browser = await chromium.launch();
   const home = `http://127.0.0.1:${port}`;
   for (let i = 0; !await fetch(`${home}/api`).then(r => r.ok, () => false); i++) { if (i > 200) throw new Error("JupyterLab didn't start."); await new Promise(r => setTimeout(r, 500)); }
   page = await browser.newPage({ viewport: { width: 1300, height: 1400 } });
@@ -33,11 +45,7 @@ try {
   await page.getByText(/^Filtered to Water\. Employees: 134\.$/).waitFor();
   console.log(`Works in JupyterLab: ${before} employees, then ${await number.textContent()} after choosing Water.`);
 } catch (error) { console.error(String(error.message).split("\n")[0]); process.exitCode = 1; } finally {
-  if (process.argv[2]) await page?.screenshot({ path: process.argv[2] });
-  await browser.close();
-  const ended = new Promise(done => lab.once("exit", done));
-  process.kill(-lab.pid, "SIGTERM");
-  await Promise.race([ended, new Promise(r => setTimeout(r, 5000))]);
-  if (lab.exitCode === null && lab.signalCode === null) process.kill(-lab.pid, "SIGKILL");
-  await rm(folder, { recursive: true, force: true });
+  await clean();
+  if (process.argv[2]) await page?.screenshot({ path: process.argv[2] }).catch(() => {});
+  await browser?.close();
 }

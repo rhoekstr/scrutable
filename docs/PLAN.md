@@ -18,9 +18,14 @@ Updated December 29, 2026, with Robert's answers. [PRD.md](PRD.md) is where the 
 
 ## Still to discuss
 
-**Hidden small counts.** Public data often says "fewer than 5" to protect people. A total that includes one is only a minimum, and linked filters can narrow a table down to one person. Robert agrees that it needs an answer. Until then, Scrutable treats these as missing, and says when a total has missing parts.
+**Hidden small counts.** Public data often says "fewer than 5" to protect people. A total that includes one is only a minimum, and linked filters can narrow a table down to one person. Robert agrees that it needs an answer. Until then, the app sends these as `null`, and Scrutable says when a total has missing parts.
 
-**Smaller questions:** whether picking "Safety" means anyone in Safety (assumed yes), whether the first four charts are right (assumed yes), and the license.
+**Choices made so far, for Robert to confirm or change:**
+- Picking "Safety" means anyone in Safety. People in no other group show as "Safety only".
+- Rates are ranked by the rate itself, so a very small group can top the list.
+- A rate can mix periods, such as a year of hires divided by employees now. The chart shows the dates for each half.
+- The first four charts are the trend, bars, number and overlap donut.
+- There's no license yet.
 
 ## Step 1: Prove it
 
@@ -37,7 +42,7 @@ Can it be fast enough on a slower computer, and can linked charts be clear and u
 - **One list of colors** feeds both the drawing and the checking, so they can't drift apart.
 - **Fix before drawing.** A color that misses its contrast keeps its hue and gets darker or lighter until it passes.
 - **Then check the real page:** names, contrast, tables, headings, keyboard reach, focus and target size.
-- **Report three results:** passed, fixed, or needs a person. It never says a page is "508 compliant", because no automatic check can know that.
+- **Report four results:** passed, fixed, failed, or needs a person. It never says a page is "508 compliant", because no automatic check can know that.
 
 ### Linked charts
 - A trend, bars, a number and a date filter, with a real table for each chart.
@@ -52,10 +57,22 @@ Can it be fast enough on a slower computer, and can linked charts be clear and u
 | **Keyboard** | Every task works without a mouse, and focus is always visible |
 | **508 checker** | Bad colors are fixed, and planted problems are caught. An outside checker, axe, finds nothing either |
 | **Security** | It runs under strict security rules, with nothing blocked |
-| **Jupyter** | It works in a notebook, with or without the worker |
-| **Numbers** | Every total matches DuckDB |
+| **Jupyter** | It works in a notebook. Tested without the worker only |
+| **Numbers** | Every total matches DuckDB, including "All others" |
 
-## Next: an info button and a menu on every chart
+**Speed on December 29, 2026,** on Robert's M4 Mac in Chromium. Times are from the choice to the new charts on screen.
+
+| Rows | 95 of 100 within | Loads in |
+| --- | --- | --- |
+| 100,000 | 4 ms | Under 0.1 s |
+| 1 million | 14 ms | 0.1 s |
+| 5 million, much of it adds up | 20 ms | 0.3 s |
+| 5 million, nothing adds up | 63 ms | 0.3 s |
+| 5 million, nothing adds up, 1 number in 10 missing | 67 ms | 0.4 s |
+
+Not measured: a real laptop, Safari or Firefox. If a real laptop misses 300 ms, splitting the dates across several workers cut the counting to about a quarter in a trial, but it adds a lot of code.
+
+## Built: an info button and a menu on every chart
 
 Both are ordinary buttons, reached and closed by keyboard. Focus returns to the button on closing.
 
@@ -69,16 +86,9 @@ Both are ordinary buttons, reached and closed by keyboard. Focus returns to the 
 - Download as PNG, SVG or CSV, and copy the table. Each one carries the title, dates, source and active filters.
 - Check 508. It runs the checker on that chart and shows what passed, what was fixed, and what needs a person.
 
-## Next: a stronger 508 checker
+## Built: a stronger 508 checker
 
-The first version covers only part of WCAG 2.2 AA. The step 1 review found these gaps, and closing them is our work, not the app's:
-
-- **Keep a record of every fix,** including the ones made while the page loads. Today those show up later as "passed".
-- **Measure again after each fix,** and report anything still wrong as failed.
-- **Check what filters add.** Today it runs on load, on a light or dark change, and when asked.
-- **Test keyboard use for real:** reach every control, see its focus, and notice when focus is lost. Today it only looks for obvious signs.
-- **Notice charts it can't measure,** instead of passing them.
-- **Cover more of WCAG 2.2 AA,** and list what it doesn't cover.
+It keeps a record of every fix, measures again each time, checks what filters add, tries every control with the keyboard, and fails a chart it can't measure. [HOW_IT_WORKS.md](HOW_IT_WORKS.md) lists what it checks and what it doesn't.
 
 ## Step 2: The table
 

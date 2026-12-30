@@ -1,10 +1,12 @@
 # Scrutable
 
-Accessible charts that work together, and that anyone can read in five seconds.
+Accessible charts that work together, made to be read in five seconds.
 
-An app hands over one plain table. Scrutable draws the charts, links their filters, gives each one a real table, and checks itself against WCAG 2.2 AA. When a color would be hard to see, it fixes it.
+An app hands over one plain table. Scrutable draws the charts, links their filters, and gives each chart a real table. It also checks itself against part of WCAG 2.2 AA, and fixes what it can, such as a color that would be hard to see.
 
-**Early and private.** Step 1 of [the plan](docs/PLAN.md) works: a trend, bars, a number, linked filters and the 508 checker. Nobody who uses a screen reader every day has tested it yet.
+Every chart can say where its numbers came from, and can be saved as a picture or a spreadsheet file.
+
+**Early and private.** So far there's a trend, bars, a number, linked filters and the 508 checker. [The plan](docs/PLAN.md) says what comes next. Nobody who uses a screen reader every day has tested it yet.
 
 ## Try it
 
@@ -22,8 +24,10 @@ Then open http://127.0.0.1:8010.
 
 ## Use it
 
-```ts
-import { dashboard, table } from "scrutable";
+Scrutable isn't on npm yet. Run `npm run build`, then copy `dist/scrutable.js` and `dist/scrutable-worker.js` into your site. The page needs an empty `<div id="charts"></div>`, and this in a module script:
+
+```js
+import { dashboard, table } from "./scrutable.js";
 
 const board = await dashboard(document.getElementById("charts"), {
   title: "Who works for the city",

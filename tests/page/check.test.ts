@@ -106,7 +106,7 @@ test("each kind of problem is caught by its own rule", async () => {
 
 test("checking leaves the page and the focus as they were", async () => {
   const { page } = await browser.open();
-  await page.locator("#charts button").nth(3).focus();
+  await page.locator("#charts .bar").nth(3).focus();
   const state = () => page.evaluate(() => { const root = document.querySelector("#charts")!.shadowRoot!; return [root.activeElement!.textContent, root.adoptedStyleSheets.length, root.host.clientWidth, scrollY]; });
   const before = await state();
   await check(page);

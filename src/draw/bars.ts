@@ -1,9 +1,9 @@
 import { isOthers } from "../data/answer.ts";
-import { arrange, choice, html } from "./dom.ts";
+import { arrange, choice, html, tick } from "./dom.ts";
 import type { Chart } from "./view.ts";
 import { nameItem, readValue } from "./words.ts";
 
-type Row = { item: HTMLElement; body: HTMLElement; label: HTMLElement; amount: HTMLElement; bar: HTMLElement };
+type Row = { item: HTMLElement; body: HTMLElement; name: HTMLElement; amount: HTMLElement; bar: HTMLElement };
 
 export function bars(): Chart {
   const element = html("ul", { class: "bars" }), rows = new Map<string, Row>();
@@ -20,7 +20,7 @@ export function bars(): Chart {
         const others = isOthers(item), key = others ? "" : item.name, value = values[k]!;
         let row = rows.get(key);
         if (!row) rows.set(key, row = build(others, others || !pick ? undefined : () => pick(key)));
-        row.label.textContent = nameItem(item);
+        row.name.textContent = nameItem(item);
         row.amount.textContent = amounts[k]!;
         // Bars start at zero, so ones below zero run the other way.
         row.bar.hidden = !value;
@@ -42,8 +42,8 @@ export function bars(): Chart {
 }
 
 function build(others: boolean, act?: () => void): Row {
-  const label = html("span", { class: "label" }), amount = html("span", { class: "amount" });
+  const name = html("span"), amount = html("span", { class: "amount" });
   const bar = html("span", { class: others ? "fill others" : "fill" });
-  const body = choice("bar", act, label, html("span", { class: "track" }, bar, amount));
-  return { item: html("li", {}, body), body, label, amount, bar };
+  const body = choice("bar", act, html("span", { class: "label" }, tick(), name), html("span", { class: "track" }, bar, amount));
+  return { item: html("li", {}, body), body, name, amount, bar };
 }

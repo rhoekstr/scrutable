@@ -1,6 +1,7 @@
 // How answers read in words, the same in every chart, table and export.
 import { isOthers, STATUS, type Answer, type Item } from "../data/answer.ts";
 import { readDate, type Format } from "../data/format.ts";
+import type { TableSpec } from "../data/table.ts";
 
 export const nameItem = (item: Item) => isOthers(item) ? `All others (${item.others})` : item.name;
 
@@ -15,6 +16,9 @@ export function whyEmpty({ values, status }: Answer, filtered: boolean) {
   if (status.includes(STATUS.dividedByZero)) return "This can't be worked out, because it would divide by zero.";
   return filtered ? "Nothing matches these filters." : "There is no data.";
 }
+
+export const someMissing = ({ status }: Answer) => status.some(s => s === STATUS.partial || s === STATUS.missing);
+export const readSource = ({ source, asOf }: TableSpec) => `${source.replace(/\.$/, "")}. Data as of ${readDate(asOf)}.`;
 
 export const readRange = (from: string, to: string) => from === to ? readDate(from) : `${readDate(from)} to ${readDate(to)}`;
 

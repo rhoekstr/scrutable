@@ -1,6 +1,6 @@
 # Scrutable plan
 
-Written by PM on December 29, 2026, from Robert's decisions that week. **It's a recommendation, not a specification.** Robert will give more direction, and what he says wins over anything here. The repository is private until he decides otherwise.
+**This is the original idea, from December 29, 2026, and parts of it are out of date.** [PLAN.md](PLAN.md) wins where they differ, such as on keyboard use. [HOW_IT_WORKS.md](HOW_IT_WORKS.md) says what works today.
 
 **Accessible charts that work together, and that anyone can read in five seconds.** An app hands over one plain table. Scrutable draws the charts, links their filters, and gives every chart a real table, full keyboard use and words a screen reader can say. Data goes in the same way every time, a predictable box comes out, and only the display changes.
 
@@ -20,7 +20,7 @@ Written by PM on December 29, 2026, from Robert's decisions that week. **It's a 
 - **The overlap donut is the design for two and three overlapping categories.** The working sketch comes with this plan.
 - **It's seen mostly in browsers,** and from Python mostly in Jupyter, with everything still interactive.
 
-Everything below is PM's proposal unless it says otherwise.
+Everything below is a proposal unless it says otherwise.
 
 ## Who it's for
 
@@ -45,7 +45,7 @@ A chart for ranges of a number, such as ages or prices, comes next. Everything e
 
 ## What an app writes
 
-This is the shape to aim for, not a final design.
+This was the first sketch, and it doesn't run. The real settings are in [HOW_IT_WORKS.md](HOW_IT_WORKS.md).
 
 ```ts
 const data = table({
@@ -202,11 +202,11 @@ Robert's design: the scale stays on the view the whole time. **First the numbers
 
 **The standard:** 5 million rows, 8 linked visuals, under 300 ms, from the choice to the finished numbers on screen. The animation starts right away, and its length doesn't count.
 
-**Measured on an ordinary office laptop,** not a developer's. PM's trial on an M4 Mac took about 98 ms for the counting in the heaviest case, without drawing. A laptop three times slower would use the whole 300 ms on counting alone, so this has to be tested early on a real one.
+**Measured on an ordinary office laptop,** not a developer's. An early trial on an M4 Mac took about 98 ms for the counting in the heaviest case, without drawing. A laptop three times slower would use the whole 300 ms on counting alone, so this has to be tested early on a real one.
 
 How to get there:
 
-- **Columns of plain numbers.** Categories are stored as small numbers with a list of names. In PM's trials this mattered far more than the choice of language.
+- **Columns of plain numbers.** Categories are stored as small numbers with a list of names. In early trials this mattered far more than the choice of language.
 - **Count in the background,** in a separate worker, so the page never freezes.
 - **Remember which filters each row fails.** Changing one filter then touches only that filter, and one pass updates every view.
 - **Medians come a moment later,** because they take longer.

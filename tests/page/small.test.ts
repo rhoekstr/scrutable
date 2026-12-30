@@ -116,7 +116,7 @@ test("menus and marks say what's really chosen", async () => {
   await show(page, { data: { g: [["Safety"], ["Safety", "Training"], ["Wages"], []], n: [1, 2, 4, 8] }, views: [{ ...bars, by: "g" }, number], filters: ["g"] });
   const menu = page.locator("#charts select").last(), state = async () => ({
     menu: await menu.evaluate(s => (s as HTMLSelectElement).selectedOptions[0]!.text),
-    on: (await texts(page, "[aria-pressed=true] .label")).sort(), total: (await texts(page, ".number"))[0],
+    on: (await texts(page, "[aria-pressed=true] .label > :last-child")).sort(), total: (await texts(page, ".number"))[0],
   });
   const settled = async (total: string) => { await page.locator("#charts .number", { hasText: new RegExp(`^${total}$`) }).waitFor(); return state(); };
   assert.deepEqual(await state(), { menu: "All", on: [], total: "15" });

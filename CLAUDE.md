@@ -1,6 +1,6 @@
 # Scrutable
 
-A 508-ready framework for charts that work together.
+A framework for accessible charts that work together, built toward Section 508.
 
 Read `docs/PLAN.md` before changing anything. It holds Robert's decisions, and it wins over `docs/PRD.md`.
 

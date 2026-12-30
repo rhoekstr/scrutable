@@ -21,6 +21,9 @@ export function button(act: () => void, props: Props, ...children: Child[]) {
 export const choice = (name: string, act: (() => void) | undefined, ...children: Child[]) =>
   act ? button(act, { class: name, "aria-pressed": "false" }, ...children) : html("div", { class: name }, ...children);
 
+/** The check mark on a chosen name. It's real text, so pictures have it too. Screen readers already hear "pressed". */
+export const tick = () => html("span", { class: "tick", "aria-hidden": "true" }, "✓ ");
+
 let made = 0;
 export const newId = () => `scrutable-${++made}`;
 

@@ -10,7 +10,7 @@ import { makeTheme, type Look, type Mode } from "../look/theme.ts";
 import { STYLE } from "../look/style.ts";
 import { button, html } from "./dom.ts";
 import { questionFor, View, type ViewSpec } from "./view.ts";
-import { readRange } from "./words.ts";
+import { readRange, readSource } from "./words.ts";
 
 export type DashboardSpec = {
   title: string;
@@ -82,7 +82,7 @@ class Board {
 
   constructor(element: HTMLElement, spec: DashboardSpec, counter: Counter, menus: string[]) {
     this.spec = spec; this.counter = counter; this.range = this.allDates;
-    const { columns, source, asOf } = spec.table.spec, level = Math.min(5, Math.max(1, spec.level ?? 2)), { dates } = counter;
+    const { columns } = spec.table.spec, level = Math.min(5, Math.max(1, spec.level ?? 2)), { dates } = counter;
     for (const column of [...menus, ...spec.views.map(v => v.by)]) if (column) this.coded[column] = spec.table.coded[column]!;
 
     const menu = (label: string, options: [string, string][], change: () => void) => {
@@ -101,12 +101,15 @@ class Board {
       return label;
     });
 
-    this.views = spec.views.map(v => new View(v, spec.table.spec, level + 1, v.by ? name => this.toggle(v.by!, name) : undefined));
+    this.views = spec.views.map(v => new View(v, spec.table.spec, {
+      level: level + 1, pick: v.by ? name => this.toggle(v.by!, name) : undefined,
+      check: view => { this.checker.repair(); return this.checker.inspect(view.element); }, say: text => { this.status.textContent = `${v.title}: ${text}.`; },
+    }));
     this.board = html("div", { class: "board", lang: "en", tabindex: -1 },
       html(`h${level}` as "h2", { class: "title" }, spec.title),
       html("div", { class: "filters", role: "group", "aria-label": "Filters" }, from.label, to.label, ...others, this.active),
       html("div", { class: "views" }, ...this.views.map(v => v.element)),
-      html("p", { class: "soft foot" }, `Source: ${source}. Data as of ${readDate(asOf)}.`), this.status);
+      html("p", { class: "soft foot" }, `Source: ${readSource(spec.table.spec)}`), this.status);
 
     this.root = element.shadowRoot ?? element.attachShadow({ mode: "open" });
     const style = new CSSStyleSheet();
@@ -153,6 +156,11 @@ class Board {
   private get rangeText() {
     const { from, to } = this.allDates;
     return this.range.from === from && this.range.to === to ? "" : readRange(this.range.from, this.range.to);
+  }
+  /** Every filter that's on, in words. */
+  private get filterWords() {
+    const { columns } = this.spec.table.spec;
+    return [...[...this.chosen].map(([column, names]) => `${columns[column]!.label}: ${[...names].join(", ")}`), ...(this.rangeText ? [this.rangeText] : [])];
   }
   private change(...filters: Filter[]) {
     const checked = filters.map(f => checkFilter(f, { dates: this.counter.dates, coded: this.coded }));
@@ -210,9 +218,8 @@ class Board {
     this.say();
   }
   private show(answers: Answer[]) {
-    const filtered = this.chosen.size > 0 || !!this.rangeText;
     const hadFocus = this.root.activeElement;
-    answers.forEach((answer, i) => this.views[i]!.show(answer, this.keptIn(this.spec.views[i]!.by), filtered));
+    answers.forEach((answer, i) => this.views[i]!.show(answer, this.keptIn(this.spec.views[i]!.by), this.filterWords));
     if (hadFocus && !this.root.activeElement) {
       this.board.focus({ preventScroll: true });
       this.checker.note({ rule: "Focus isn't lost", detail: "The control with focus went away, so focus moved to the dashboard" });

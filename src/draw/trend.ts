@@ -1,7 +1,7 @@
 import { isOthers, type Answer } from "../data/answer.ts";
 import { readDate, type Format } from "../data/format.ts";
 import { DASHES } from "../look/theme.ts";
-import { arrange, choice, html, svg } from "./dom.ts";
+import { arrange, choice, html, svg, tick } from "./dom.ts";
 import type { Chart } from "./view.ts";
 import { nameItem, readValue } from "./words.ts";
 
@@ -37,10 +37,10 @@ export function trend(): Chart {
         let label = labels.get(key);
         if (!label) {
           const sample = svg("svg", { "aria-hidden": "true" }, svg("line", { class: "path", x1: 1, x2: 27, y1: 6, y2: 6 }));
-          labels.set(key, label = html("li", {}, choice("line-name", pick && !others ? () => pick(key) : undefined, sample, html("span"))));
+          labels.set(key, label = html("li", {}, choice("line-name", pick && !others ? () => pick(key) : undefined, tick(), sample, html("span", { class: "text" }))));
         }
         paint(label.querySelector("line")!, look[k]!);
-        label.querySelector("span")!.textContent = `${nameItem(item)}: ${readValue(answer, latest + k, format)}`;
+        label.querySelector(".text")!.textContent = `${nameItem(item)}: ${readValue(answer, latest + k, format)}`;
         if (pick && !others) label.firstElementChild!.setAttribute("aria-pressed", String(kept.has(key)));
         return label;
       }));
