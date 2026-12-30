@@ -90,6 +90,10 @@ test("full size keeps focus, closes only itself, and puts the page back as it wa
   // Filters still work, and what they did is still said inside.
   await view(page, "Trend").locator("button.line-name", { hasText: "West" }).click();
   await page.waitForFunction(() => /West/.test(document.querySelector("#charts")!.shadowRoot!.querySelector("dialog [role=status]")?.textContent ?? ""));
+  // The pointer is still on that name, so its tooltip is open and closes first.
+  assert.equal(await page.locator("#charts .tip:not([hidden])").count(), 1);
+  await page.keyboard.press("Escape");
+  assert.deepEqual([await isOpen(page), await page.locator("#charts .tip:not([hidden])").count()], [true, 0]);
   await page.keyboard.press("Escape");
   assert.deepEqual([await isOpen(page), await focus(), await button.getAttribute("aria-pressed")], [false, "Full size: Trend", "false"]);
   assert.match((await said(page))!, /West/);

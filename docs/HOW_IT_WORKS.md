@@ -254,7 +254,7 @@ Then use `places: districts` in the view.
 - **A name wins over another place's code.** A code that two places share finds neither of them, and it's listed at the bottom as not on the map.
 - `source` says who made the shapes, for Info, and `what` is what one of them is called.
 - `apart` lists the ones that get small maps, unless a view says otherwise.
-- **Shapes with more than a million points are refused,** because they'd freeze the page. A few hundred thousand can already take a second or two, so simplify detailed shapes first.
+- **Up to about 500 places and 100,000 points in all works well.** Filters stay fast with more, but loading, resizing, full size and the 508 checker slow down. More than a million points is refused, because it would freeze the page.
 - **Each place needs one entry,** in a list of shapes (a FeatureCollection). Two entries with the same name are refused, so put a place with several parts in one entry, as a MultiPolygon.
 - **It fills areas only,** so points and lines are skipped. It needs longitudes and latitudes, as GeoJSON always has. Simplify very detailed shapes first, because every point is drawn.
 - **Every border is someone's choice.** Scrutable comes with the US states, from the US Census Bureau, and Info always names the source of the shapes.
