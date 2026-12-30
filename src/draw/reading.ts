@@ -205,6 +205,7 @@ export class Reading {
       ...(points ? [["In short", points] as [string, string]] : []),
       ...(this.chart.own ? [["How to read it", this.chart.own.about(this.shown)] as [string, string]] : []),
       ["Source", readSource(source)],
+      ...(spec.places ? [["Map shapes", `${spec.places.source}.`] as [string, string]] : []),
       ["How it's made", (this.chart.own?.made?.(this.shown) ?? made) + when],
       ...(this.shorts?.some((s, k) => s !== this.meaning.formats![k]) ? [["Rounding", "The chart shortens its numbers so they fit. The table has them in full."] as [string, string]] : !this.shorts && this.short !== this.meaning.format ? [["Rounding", `The chart ${this.short.unit === this.meaning.format.unit ? "leaves out some decimals" : `counts in ${this.short.unit}`}, so its numbers fit. The table has them in full.`] as [string, string]] : []),
       ["Dates", `${this.period}.`],

@@ -5,7 +5,7 @@
     "strict": true, "noUnusedLocals": true, "noUnusedParameters": true, "noImplicitOverride": true,
     "erasableSyntaxOnly": true, "verbatimModuleSyntax": true,
     "allowImportingTsExtensions": true, "noEmit": true, "skipLibCheck": true,
-    "paths": { "scrutable": ["./src/index.ts"] }
+    "paths": { "scrutable": ["./src/index.ts"], "scrutable/us-states": ["./src/places/us-states.ts"] }
   },
   "include": ["src", "tests", "proof/*.ts", "playground"]
 }

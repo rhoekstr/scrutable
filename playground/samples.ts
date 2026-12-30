@@ -1,5 +1,6 @@
 // The playground's sample dashboards. All of the data is made up, and the same every time.
 import type { DashboardSpec, Input, TableSpec } from "scrutable";
+import { usStates } from "../src/places/us-states.ts";
 import { madeUp, months, random, spec as city } from "../tests/made-up.ts";
 
 export type Sample = { name: string; title: string; spec: TableSpec; data(): Input; filters: string[]; views: DashboardSpec["views"]; ideas: string[] };
@@ -41,6 +42,13 @@ function trails(): Input {
     month: rows.map(r => dates[r[0]]!), trail: rows.map(r => TRAILS[r[1]!]!), reasons: rows.map(r => REASONS[r[2]!]!), open, finished,
     cost: finished.map(n => Math.round(n * (400 + next() * 1500))),
   };
+}
+
+const STATES = usStates.places.map(p => p.name).filter(name => !["Guam", "American Samoa", "Northern Mariana Islands", "US Virgin Islands"].includes(name)), KINDS_OF_TREE = ["Oak", "Maple", "Pine", "Fruit trees"];
+function trees(): Input {
+  const dates = months(24), next = random(33), rows = [...every(dates, STATES, KINDS_OF_TREE)], size = STATES.map(() => 0.3 + 2.2 * next() ** 2), likes = STATES.map(() => KINDS_OF_TREE.map(() => 0.4 + next()));
+  const planted = rows.map(([d, state, tree]) => Math.round(400 * size[state!]! * likes[state!]![tree!]! * (1 + 0.6 * Math.sin((d % 12 - 1) / 12 * 2 * Math.PI)) * (0.8 + next() * 0.4)));
+  return { month: rows.map(r => dates[r[0]]!), state: rows.map(r => STATES[r[1]!]!), tree: rows.map(r => KINDS_OF_TREE[r[2]!]!), planted, alive: planted.map((n, i) => Math.round(n * (0.6 + 0.35 * likes[rows[i]![1]!]![3]! / 1.4))) };
 }
 
 const ROUTES = ["Airport", "Crosstown", "Harbor", "University"], AHEAD = 12;
@@ -176,6 +184,23 @@ export const SAMPLES: Sample[] = [
     ],
     ideas: ["One repair can have several reasons. Pick Safety from the Reasons menu to keep every repair that includes it.", "Set Reasons back to All, then choose the Safety piece in the donut, for repairs with no other reason.",
       "Choose a trail, open the Menu on a chart, and download it. The file says which filters were on.", "This data hides any number that comes from fewer than 5 repairs. Choose the Access piece in the donut, and see which months of the trend are hidden."],
+  },
+  {
+    name: "Tree planting", title: "Trees planted by state", data: trees, filters: ["state", "tree"],
+    spec: {
+      source: "Made-up planting data", asOf: "2026-12-31", date: "month",
+      columns: { month, state: { type: "category", label: "State" }, tree: { type: "category", label: "Tree" }, planted: { ...sums, label: "Trees planted", format: ",.0f" }, alive: { ...sums, label: "Alive a year later", format: ",.0f" } },
+      rates: { share: { label: "Share still alive", format: ".0%", divide: ["alive", "planted"] } },
+    },
+    views: [
+      { kind: "map", title: "Trees planted in each state", value: "planted", by: "state", places: usStates, width: "full" },
+      { kind: "bars", title: "Kinds of tree", value: "planted", by: "tree" },
+      { kind: "trend", title: "Trees planted each month", value: "planted" },
+      { kind: "map", title: "Share still alive", value: "share", by: "state", places: usStates },
+      { kind: "number", title: "All trees", value: "planted" },
+    ],
+    ideas: ["Point at a state to read its number, or choose it to see only its trees in the other charts.", "With the keyboard, Tab to the map. The arrow keys go to the state beside it, and typing the start of a name goes straight there.", "Pick Pine from the Tree menu, and see which states get darker.",
+      "Alaska, Hawaii and Puerto Rico have small maps of their own, and a line says they aren't to scale.", "Press Play under Trees planted each month, and watch the map change with the seasons."],
   },
   {
     name: "Bus service", title: "How the buses are doing", data: buses, filters: ["route"],

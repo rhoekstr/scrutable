@@ -1,11 +1,13 @@
 // What an app that installs the package would write. It only has to pass the type check, against the package's own types.
 import { dashboard, PALETTES, SpecError, table, type Dashboard, type Look, type Result, type SmallSpec, type Table, type ViewSpec } from "@awrylabs/scrutable";
+import { usStates } from "@awrylabs/scrutable/us-states";
 
 const small: SmallSpec = { kind: "gauge", value: "employees", target: { min: 40 } }, look: Look = { font: "Source Sans 3", palette: [...PALETTES.navy.light] };
 const views: ViewSpec[] = [
   { kind: "trend", title: "Employees over time", value: "employees", by: "department", width: "full" },
   { kind: "table", title: "Every department", by: "department", columns: [small, { kind: "number", value: "employees" }] },
   { kind: "multiples", title: "Each department", by: "department", chart: { kind: "trend", value: "employees" } },
+  { kind: "map", title: "By state", value: "employees", by: "department", places: usStates, apart: ["Alaska"] },
 ];
 const city: Table = table({
   source: "City payroll", asOf: "2026-12-31", date: "month",

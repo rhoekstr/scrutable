@@ -1,5 +1,6 @@
 // The playground page. It uses the same built file that an app would, and nothing from inside Scrutable.
 import { dashboard, PALETTES, SpecError, table, type Dashboard, type DashboardSpec, type Look, type Result, type Table } from "scrutable";
+import { usStates } from "scrutable/us-states";
 import { SAMPLES, type Sample } from "./samples.ts";
 
 const MOST_CHARTS = 20, PALE = "#ffe680";
@@ -27,7 +28,7 @@ function settings(views: DashboardSpec["views"]): DashboardSpec {
 
 /** The settings as an app would write them. */
 function showCode() {
-  const write = (o: object) => `{ ${Object.entries(o).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join(", ")} }`;
+  const write = (o: object) => `{ ${Object.entries(o).map(([k, v]) => `${k}: ${k === "places" ? "usStates" : JSON.stringify(v)}`).join(", ")} }`;
   get("code").textContent = `const board = await dashboard(document.getElementById("charts"), {
   title: ${JSON.stringify(sample.title)},
   table: ${sample.name.toLowerCase().replace(/ (.)/, (_, c: string) => c.toUpperCase())}, // Made with table(spec, columns)
@@ -69,6 +70,7 @@ function showSample() {
   then.selectedIndex = Math.min(1, then.length - 1); // The same column twice would be refused.
   // These need two columns to split by.
   for (const option of kind.options) if (PAIRS.includes(option.value)) option.hidden = option.disabled = then.length < 2;
+  for (const option of kind.options) if (option.value === "map") option.hidden = option.disabled = !Object.hasOwn(columns, "state");
   if (kind.selectedOptions[0]!.disabled) kind.value = "bars";
   showFields();
   get("ideas").replaceChildren(...[...sample.ideas, "Choose the grid at the top of a chart to see its table, then again for the chart.", "Put the mouse away. Tab moves, Space and Enter choose, and Escape closes a menu."].map(idea => make("li", {}, idea)));
@@ -121,9 +123,9 @@ adding.addEventListener("submit", event => {
   event.preventDefault();
   if (wanted.length >= MOST_CHARTS) { said.textContent = `That's ${MOST_CHARTS} charts, which is plenty for one page. Choose Start over to clear them.`; return; }
   const name = (select: HTMLSelectElement) => select.selectedOptions[0]!.text, plain = name(value);
-  const split = { trend: `${plain} over time by ${name(by).toLowerCase()}`, bars: `${plain} by ${name(by).toLowerCase()}`, upright: `${plain} by ${name(by).toLowerCase()}`, change: `${plain}, before and after`, multiples: `${plain} over time, for each ${name(by).toLowerCase()}`, number: plain, gauge: plain, level: `${plain} against the prior year`, overlap: `How ${name(by).toLowerCase()} overlap, by ${plain.toLowerCase()}`, distribution: `${plain}, spread out by ${name(by).toLowerCase()}`, density: `${plain} against ${name(along).toLowerCase()}`, dual: `${plain} and ${name(along).toLowerCase()}`, lines: `${plain} and ${name(along).toLowerCase()} on one scale`, sankey: `${plain}, from ${name(by).toLowerCase()} to ${name(then).toLowerCase()}`, heat: `${plain} in each ${name(by).toLowerCase()}`, names: `${plain}, by ${name(by).toLowerCase()} and ${name(then).toLowerCase()}` };
+  const split = { trend: `${plain} over time by ${name(by).toLowerCase()}`, bars: `${plain} by ${name(by).toLowerCase()}`, upright: `${plain} by ${name(by).toLowerCase()}`, change: `${plain}, before and after`, multiples: `${plain} over time, for each ${name(by).toLowerCase()}`, number: plain, gauge: plain, level: `${plain} against the prior year`, overlap: `How ${name(by).toLowerCase()} overlap, by ${plain.toLowerCase()}`, distribution: `${plain}, spread out by ${name(by).toLowerCase()}`, density: `${plain} against ${name(along).toLowerCase()}`, dual: `${plain} and ${name(along).toLowerCase()}`, lines: `${plain} and ${name(along).toLowerCase()} on one scale`, sankey: `${plain}, from ${name(by).toLowerCase()} to ${name(then).toLowerCase()}`, heat: `${plain} in each ${name(by).toLowerCase()}`, map: `${plain} on a map`, names: `${plain}, by ${name(by).toLowerCase()} and ${name(then).toLowerCase()}` };
   const chosen = kind.value as keyof typeof split;
-  const chart = { kind: chosen === "upright" ? "bars" : chosen === "names" ? "heat" : chosen, title: split[chosen], ...(chosen === "dual" || chosen === "lines" ? { values: [value.value, along.value] } : chosen === "multiples" ? { chart: { kind: "trend", value: value.value } } : { value: value.value }), ...(chosen === "sankey" ? { stages: [by.value, then.value] } : !WHOLE.includes(chosen) && { by: by.value }), ...(chosen === "upright" && { upright: true }), ...(chosen === "names" && { across: then.value }), ...(chosen === "density" && { along: along.value }), ...(chosen === "level" && { earlier: true }), ...size("width", "half"), ...size("height", "medium") } as DashboardSpec["views"][number];
+  const chart = { kind: chosen === "upright" ? "bars" : chosen === "names" ? "heat" : chosen, title: split[chosen], ...(chosen === "dual" || chosen === "lines" ? { values: [value.value, along.value] } : chosen === "multiples" ? { chart: { kind: "trend", value: value.value } } : { value: value.value }), ...(chosen === "sankey" ? { stages: [by.value, then.value] } : !WHOLE.includes(chosen) && { by: chosen === "map" ? "state" : by.value }), ...(chosen === "map" && { places: usStates }), ...(chosen === "upright" && { upright: true }), ...(chosen === "names" && { across: then.value }), ...(chosen === "density" && { along: along.value }), ...(chosen === "level" && { earlier: true }), ...size("width", "half"), ...size("height", "medium") } as DashboardSpec["views"][number];
   void draw([...wanted, chart], () => `Added ${split[chosen]}, at the end. The filters are off again.${chosen === "level" ? " If it has nothing to compare with, choose a later From date." : ""}${chosen === "upright" && !get("charts").shadowRoot!.querySelector(".view:last-child .upright") ? " There isn't room here for every name under its own bar, so the bars lie across. Try a wider window, or split by something with fewer or shorter names." : ""}`);
 });
 get("reset").addEventListener("click", () => { void draw([...sample.views], "The sample is back to how it started."); });

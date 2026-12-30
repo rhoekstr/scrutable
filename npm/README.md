@@ -64,6 +64,7 @@ const results = board.check(); // What passed, what was fixed, what failed, and 
 - **Likert charts for survey answers:** a small bar for each answer, or bars on both sides of a line (a diverging stacked bar chart). "Not applicable" is counted apart.
 - **Before and after:** a dumbbell chart (or connected dot plot), with two dots for each name and a line between them.
 - **A heat table** (or heat map table): a real table with shaded cells, for names over time or two categories at once. The number is always in the cell.
+- **A map of places** (a choropleth map): the US states, or your own shapes as GeoJSON. Each place has its name and number for a screen reader, and arrow keys go from one to the next.
 - **A table with sparklines** or other small charts, where every small chart also has its value as text. Clicking one opens all of it.
 - **Small multiples** (also called a trellis chart, or faceted or panel charts): the same small chart, once for each name.
 - **Linked filters:** choosing a name in one chart filters the others.
@@ -81,6 +82,6 @@ const results = board.check(); // What passed, what was fixed, what failed, and 
 
 ## License
 
-MIT. The built-in Inter font has its own license, in `inter-license.txt`. If you copy `scrutable.js` to your site by hand, copy both licenses too.
+MIT. The built-in Inter font has its own license, in `inter-license.txt`. The shapes of the US states have one too, at the top of `us-states.js`. If you copy `scrutable.js` to your site by hand, copy both licenses too.
 
 Made by [Awry Labs](https://awrylabs.com/scrutable.html).

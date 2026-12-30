@@ -81,6 +81,8 @@ Can it be fast enough on a slower computer, and can linked charts be clear and u
 | The same with 100,000 | 31 ms | Under 0.1 s |
 | 5 million, nothing adds up, with heat tables | 62 ms | 0.4 s |
 | The same with 100,000 | 24 ms | Under 0.1 s |
+| 5 million, nothing adds up, with 4 maps of the US states | 44 ms | 0.4 s |
+| The same with 100,000 | 13 ms | 0.1 s |
 
 Those 8 bar charts split by 5 columns, so some share their totals. With 8 different columns and small counts hidden, it would probably miss 150 ms. So would Sankey charts of columns with hundreds of names: 4 of them, with 4 columns of 250 to 400 names each, took about 305 ms.
 
@@ -274,13 +276,18 @@ In version 1.6.0. Robert picked it on December 30:
 ### Then: more ways to compare
 - **On hold: a waterfall.** Robert finds the usual drawing hard to read, and wants to think about it more.
 
-### E. Maps
-- **Boundaries for countries, and for states or regions,** and nothing smaller. An app can bring its own.
-- **Fill an area** when the data names one, or **place dots** when it has a latitude and longitude.
+### E. Maps, the first part built
+In version 1.7.0:
+- **Places filled by a number,** with the heat table's shades.
+- **The US states and territories,** from the Census Bureau, in a file of their own. An app can bring its own places as GeoJSON.
+- **A view from above a globe,** centered on the places in the data with 10% to spare.
+- **Small maps** for places that are far from the rest.
+
+Next, one version at a time:
+- **Countries,** once Robert decides whose borders to use, and states or regions in other countries. Nothing smaller.
+- **Dots** when the data has a latitude and longitude.
 - **Color or size** by category or by a scale.
-- **On a globe, not a flat map.** The view is always centered on the places in the data with 10% to spare around them, so a place's size doesn't depend on a projection.
 - **The whole world, unrolled.** It's open in the middle and curves away at the left and right edges, and people can spin it. Spinning works from the keyboard too.
-- **Insets,** such as Alaska and Hawaii in their own boxes.
 - **Regions pulled apart,** such as the US in four parts with small gaps between them.
 - **Tiles** in hexagons, circles or squares. They start from where places are on the map, or go in sorted order when the data isn't about places.
 

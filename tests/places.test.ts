@@ -1,0 +1,65 @@
+// Where places are: their shapes, how they look from above a globe, and where labels go.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { atlasOf, cameraFor, isTooWide, placesFrom } from "../src/data/places.ts";
+import { roomIn } from "../src/draw/map.ts";
+import { usStates } from "../src/places/us-states.ts";
+
+const box = (west: number, south: number, east: number, north: number) => [[[west, south], [east, south], [east, north], [west, north], [west, south]]];
+const shapes = (...all: [name: string, coordinates: unknown, more?: object][]) => ({ type: "FeatureCollection", features: all.map(([name, coordinates, more]) => ({ type: "Feature", properties: { name, ...more }, geometry: { type: "Polygon", coordinates } })) });
+const made = (data: unknown, more = {}) => placesFrom({ data, name: "name", source: "Test", what: "district", ...more });
+
+test("every state is there, by its name, its letters or its number", () => {
+  const atlas = atlasOf(usStates);
+  assert.equal(atlas.places.length, 56);
+  for (const { name, also } of usStates.places) for (const word of [name, ...also!]) assert.equal(atlas.find(` ${word.toLowerCase()} `)!.name, name);
+  assert.deepEqual([atlas.find("DC")!.name, atlas.find("37")!.name, atlas.find("Narnia")], ["District of Columbia", "North Carolina", undefined]);
+  for (const name of usStates.apart!) assert.ok(atlas.find(name));
+});
+
+test("every shape is closed, and neighbors use the same points", () => {
+  const atlas = atlasOf(usStates), at = (p: readonly number[]) => p.map(v => v.toFixed(9)).join();
+  for (const { name, rings } of atlas.places) for (const ring of rings) {
+    assert.ok(ring.length >= 3, name);
+    // No step is longer than a degree or so, and a ring that didn't close would have one.
+    ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]!; assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 0.03, name); });
+  }
+  const colorado = new Set(atlas.find("CO")!.rings.flat().map(at)), shared = atlas.find("UT")!.rings.flat().filter(p => colorado.has(at(p)));
+  assert.ok(shared.length >= 4);
+});
+
+test("the camera is above the middle of what it shows, and north is up", () => {
+  const atlas = atlasOf(made(shapes(["West", box(-10, 40, 0, 50)], ["East", box(0, 40, 10, 50)]))), { at, box: b } = cameraFor(atlas.places);
+  assert.ok(Math.abs(b.left + b.right) < 1e-6 && Math.abs(b.top + b.bottom) < 1e-6);
+  const point = (lon: number, lat: number) => { const [a, c] = [lon, lat].map(d => d * Math.PI / 180) as [number, number]; return at([Math.cos(c) * Math.cos(a), Math.cos(c) * Math.sin(a), Math.sin(c)]); };
+  assert.ok(point(5, 45)[0] > 0 && point(-5, 45)[0] < 0 && point(0, 50)[1] < point(0, 40)[1]);
+  // Straight up from the middle, a degree is as long as on the globe, and a parallel bends.
+  assert.ok(point(0, 50)[1] > point(10, 50)[1] - 0.02 && point(0, 50)[1] !== point(10, 50)[1]);
+  assert.equal(point(180, -45)[2], false, "the other side of the globe doesn't show");
+});
+
+test("places across the date line stay together, and ones on opposite sides are too far apart", () => {
+  const atlas = atlasOf(made(shapes(["Fiji", box(177, -20, 183, -15)], ["Tonga", box(-176, -22, -173, -18)]))), { box: b } = cameraFor(atlas.places);
+  assert.ok(b.right - b.left < 0.3);
+  assert.equal(isTooWide(atlas.places), false);
+  assert.equal(isTooWide(atlasOf(made(shapes(["Here", box(0, 0, 10, 10)], ["There", box(170, 0, 180, 10)]))).places), true);
+});
+
+test("your own shapes keep their holes, their codes and their numbers", () => {
+  const hole = [...box(0, 0, 4, 4), ...box(1, 1, 2, 2)], places = made(shapes(["Ring", hole, { code: 7 }], ["Island", box(1, 1, 2, 2)]), { also: ["code"] }), atlas = atlasOf(places);
+  assert.equal(atlas.find("7")!.rings.length, 2); assert.equal(atlas.find("7")!.main, 0);
+  const refused = (data: unknown, more: object, why: RegExp) => assert.throws(() => made(data, more), why);
+  refused({ type: "Topology" }, {}, /needs GeoJSON with a list of features/);
+  refused(shapes(["A", box(0, 0, 1, 1)]), { name: "title" }, /have no "title": number 1/);
+  refused(shapes(["A", box(500000, 4e6, 500100, 4000100)]), {}, /aren't a longitude and a latitude/);
+  refused({ features: [{ geometry: { type: "Point", coordinates: [0, 0] }, properties: { name: "A" } }] }, {}, /no polygons/);
+  refused(shapes(["A", box(0, 0, 1, 1)]), { source: "" }, /needs a source/);
+});
+
+test("a label goes where it fits, and never outside its place", () => {
+  assert.deepEqual(roomIn([[0, 0], [100, 0], [100, 100], [0, 100]], 20, 10), [50, 50]);
+  assert.equal(roomIn([[0, 0], [100, 0], [100, 8], [0, 8]], 20, 10), undefined);
+  // An L has nothing in the middle of its box.
+  const [x, y] = roomIn([[0, 0], [30, 0], [30, 70], [100, 70], [100, 100], [0, 100]], 20, 10)!;
+  assert.ok(x - 10 >= 0 && y + 5 <= 100 && (x + 10 <= 30 || y - 5 >= 70), `${x}, ${y}`);
+});

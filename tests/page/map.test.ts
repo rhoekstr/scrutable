@@ -1,0 +1,137 @@
+// Maps: their places, their shades, what they say, and how a keyboard moves through them.
+import { after, before, test } from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import type { Page } from "playwright";
+import type { DashboardSpec } from "../../src/index.ts";
+import { axe, failed, SCREENS, start, view } from "./open.ts";
+
+let browser: Awaited<ReturnType<typeof start>>;
+before(async () => { browser = await start(); });
+after(() => browser.stop());
+
+const MAP = { kind: "map", title: "Grants", value: "n", by: "state" }, SOME = { Maryland: 10, "District of Columbia": 20, Virginia: 30, Delaware: 40, "North Carolina": 70, Alaska: 50, Hawaii: 60 };
+type Options = { cells?: Record<string, number | null>; hide?: number; look?: object; own?: object };
+/** A number for each state. Gives back why, when the views are refused. */
+const show = (page: Page, views: object[], { cells = SOME, hide, look, own }: Options = {}) => page.evaluate(async ({ views, cells, hide, look, own }) => {
+  const { table, dashboard, placesFrom, usStates } = window.scrutable, names = Object.keys(cells), many = names.length;
+  try {
+    const places = own ? placesFrom({ data: own, name: "name", source: "City of Test", what: "district" }) : usStates;
+    window.board = await dashboard(document.getElementById("charts")!, { title: "Map", views: views.map(v => "kind" in v && v.kind === "map" ? { places, ...v } : v) as DashboardSpec["views"], filters: ["state"], look: { motion: "reduced", ...look }, table: table({ source: "Test", asOf: "2026-12-31", date: "month", ...(hide && { hide: { below: hide, count: "n" } }),
+      columns: { month: { type: "date", label: "Month" }, state: { type: "category", label: "State" }, n: { type: "number", label: "Grants", format: ",.0f", across: "sum", overTime: "sum" } } }, { month: Array(many).fill("2026-12"), state: names, n: Object.values(cells) }) });
+    return "";
+  } catch (error) { return (error as Error).message; }
+}, { views, cells, hide, look, own });
+const place = (page: Page, name: string, title = "Grants") => view(page, title).locator(`.place[aria-label^="${name}"]`);
+const now = (page: Page) => page.evaluate(() => document.querySelector("#charts")!.shadowRoot!.activeElement?.getAttribute("aria-label")?.split(/[,:]/)[0]);
+const shade = (page: Page, name: string) => place(page, name).locator("path").getAttribute("data-shade");
+
+test("every place has a stronger shade for more, a name, and its number", async () => {
+  const { page, complaints } = await browser.open("/try");
+  assert.equal(await show(page, [MAP]), "");
+  assert.deepEqual(await view(page, "Grants").locator(".place").evaluateAll(all => all.map(p => p.getAttribute("aria-label")!.replace(/, [A-Z]{2}:/, ":"))), ["Alaska: 50", "Delaware: 40", "District of Columbia: 20", "Hawaii: 60", "Maryland: 10", "North Carolina: 70", "Virginia: 30"]);
+  const all = await Promise.all(Object.keys(SOME).sort((a, b) => SOME[a as keyof typeof SOME] - SOME[b as keyof typeof SOME]).map(name => shade(page, name))), steps = all.map(s => Number(s!.split("-").at(-1)));
+  assert.deepEqual(steps, steps.toSorted((a, b) => a - b)); assert.deepEqual([steps[0], steps.at(-1)], [1, 7]);
+  const text = await view(page, "Grants").innerText();
+  assert.match(text, /Not to scale: Alaska and Hawaii\./); assert.match(text, /No data/, "the states without a number are there too");
+  assert.equal(await view(page, "Grants").locator("[data-summary]").textContent(), "Highest: North Carolina, at 70. Lowest: Maryland, at 10. Not to scale: Alaska and Hawaii.");
+  await view(page, "Grants").getByRole("button", { name: /^Info/ }).click();
+  assert.match(await view(page, "Grants").innerText(), /US Census Bureau, 2017/);
+  assert.deepEqual(complaints, []);
+  await page.close();
+});
+
+test("choosing a place filters the other charts, and the map keeps every place", async () => {
+  const { page } = await browser.open("/try");
+  await show(page, [MAP, { kind: "number", title: "All", value: "n" }]);
+  const before = await place(page, "Virginia").locator("path").getAttribute("d");
+  await place(page, "North Carolina").click();
+  assert.match(await view(page, "All").innerText(), /\b70\b/);
+  assert.equal(await place(page, "North Carolina").getAttribute("aria-pressed"), "true");
+  assert.equal(await view(page, "Grants").locator(".place").count(), 7);
+  assert.equal(await place(page, "Virginia").locator("path").getAttribute("d"), before, "nothing moves");
+  await page.keyboard.press("Enter");
+  assert.match(await view(page, "All").innerText(), /\b280\b/);
+  await page.close();
+});
+
+test("one place is in the Tab order, and keys reach every other one", async () => {
+  const { page } = await browser.open("/try");
+  await show(page, [MAP]);
+  assert.equal(await view(page, "Grants").locator(".place[tabindex='0']").count(), 1);
+  await view(page, "Grants").locator(".place[tabindex='0']").focus();
+  const seen = new Set<string>();
+  for (let i = 0; i < 7; i++) { seen.add((await now(page))!); await page.keyboard.press("PageDown"); }
+  assert.equal(seen.size, 7); assert.equal(await now(page), "Alaska", "it goes around");
+  await page.keyboard.press("End"); assert.equal(await now(page), "Virginia");
+  await page.keyboard.press("ArrowDown"); assert.equal(await now(page), "North Carolina");
+  await page.keyboard.press("ArrowUp"); assert.notEqual(await now(page), "North Carolina");
+  await page.keyboard.type("dis"); assert.equal(await now(page), "District of Columbia");
+  await page.waitForTimeout(850);
+  await page.keyboard.press("d"); assert.equal(await now(page), "Delaware"); await page.keyboard.press("d"); assert.equal(await now(page), "District of Columbia");
+  await page.keyboard.press("Tab"); assert.notEqual(await now(page), "Hawaii");
+  // Its outline is over its neighbors.
+  await page.keyboard.press("Shift+Tab"); assert.equal(await now(page), "District of Columbia");
+  assert.equal(await view(page, "Grants").locator(".focus").getAttribute("d"), await place(page, "District of Columbia").locator("path").getAttribute("d"));
+  await page.close();
+});
+
+test("pointing at a place says its number, and so does focus", async () => {
+  const { page } = await browser.open("/try"), tip = page.locator("#charts .tip:not([hidden])"), text = async () => (await tip.innerText()).replace(/\s+/g, " ");
+  await show(page, [MAP]);
+  await place(page, "North Carolina").locator("path").hover();
+  assert.equal(await text(), "North Carolina Grants 70");
+  await page.mouse.move(0, 0);
+  await place(page, "Alaska").focus();
+  assert.equal(await text(), "Alaska Grants 50");
+  await page.close();
+});
+
+test("missing, hidden and unknown places say so", async () => {
+  const { page } = await browser.open("/try");
+  await show(page, [MAP], { cells: { Maryland: null, Virginia: 30, Delaware: 40, Overseas: 5 } });
+  assert.equal(await place(page, "Maryland").getAttribute("aria-label"), "Maryland, MD: No data");
+  assert.match(await view(page, "Grants").innerText(), /Not on the map: Overseas: 5\./);
+  await show(page, [MAP], { hide: 5, cells: { Maryland: 3, Virginia: 30, Delaware: 40, "North Carolina": 50 } });
+  assert.match((await place(page, "Maryland").getAttribute("aria-label"))!, /: Hidden$/);
+  assert.equal(await shade(page, "Maryland"), "");
+  await page.close();
+});
+
+test("your own shapes work, and anything it can't draw is refused with a reason", async () => {
+  const { page } = await browser.open("/try"), square = (name: string, x: number) => ({ type: "Feature", properties: { name }, geometry: { type: "Polygon", coordinates: [[[x, 10], [x + 1, 10], [x + 1, 11], [x, 11], [x, 10]]] } });
+  const own = { type: "FeatureCollection", features: [square("Harbor", 0), square("Hill", 1)] };
+  assert.equal(await show(page, [MAP], { own, cells: { Harbor: 1, Hill: 2 } }), "");
+  assert.deepEqual(await view(page, "Grants").locator(".place text").allTextContents(), ["Harbor", "Hill"]);
+  assert.match(await show(page, [MAP], { cells: { Mordor: 1, Gondor: 2 } }), /can't find any names from "state" on its map, such as Gondor, Mordor\./);
+  assert.match(await show(page, [MAP], { cells: { NC: 1, "North Carolina": 2 } }), /"NC" and "North Carolina" in "state", which are the same state/);
+  assert.match(await show(page, [{ ...MAP, places: undefined }]), /needs places, the shapes to fill/);
+  assert.match(await show(page, [{ ...MAP, apart: ["Narnia"] }]), /puts places apart that aren't on its map: Narnia/);
+  assert.match(await show(page, [{ kind: "bars", title: "Bars", value: "n", by: "state", places: {} }]), /places/);
+  await page.close();
+});
+
+test("the picture has the map, and its table has every number", async () => {
+  const { page } = await browser.open("/try");
+  await show(page, [MAP]);
+  const chart = view(page, "Grants");
+  await chart.getByRole("button", { name: /^Menu/ }).click();
+  const [svg] = await Promise.all([page.waitForEvent("download"), chart.getByRole("button", { name: "Download picture (SVG)" }).click()]), picture = await readFile(await svg.path(), "utf8");
+  assert.ok((await place(page, "Alaska").locator("path").getAttribute("d"))!.length > 200); assert.match(picture, />NC</); assert.match(picture, /Not to scale/);
+  assert.equal(await chart.getByRole("button", { name: /moving picture/i }).count(), 0);
+  await chart.getByRole("button", { name: /^Menu/ }).click();
+  const [csv] = await Promise.all([page.waitForEvent("download"), chart.getByRole("button", { name: /Download.*CSV/ }).click()]);
+  assert.match(await readFile(await csv.path(), "utf8"), /North Carolina,70\r?\n/);
+  await page.close();
+});
+
+test("a map passes the checks on every screen, in every look", async () => {
+  for (const [name, screen] of SCREENS) {
+    const { page, complaints } = await browser.open("/try", screen);
+    for (const look of [{}, { contrast: "high" }, { textures: true }]) {
+      await show(page, [MAP], { look });
+      assert.deepEqual([await axe(page), await failed(page), complaints], [[], [], []], `${name} ${JSON.stringify(look)}`);
+    }
+    await page.close();
+  }
+});

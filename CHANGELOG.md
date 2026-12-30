@@ -2,6 +2,12 @@
 
 Something new raises the middle number, and a fix raises the last one.
 
+## 1.7.0, December 30, 2026
+
+- **Maps** (`map`): places filled with a stronger shade for a larger number, as they look from above a globe. Alaska, Hawaii and the territories have small maps of their own, and a line says they aren't to scale. Choosing a place filters the other charts. Arrow keys go from place to place, and typing the start of a name goes straight to it.
+- **The US states come with it,** in `us-states.js`, a file of its own that a page without a map never loads. `placesFrom()` makes places from an app's own GeoJSON.
+- **The 508 checker follows the keys inside a map,** and reports a place that they can't reach.
+
 ## 1.6.0, December 30, 2026
 
 - **Heat tables** (`heat`): a real table with a stronger shade for a larger number. Its columns are dates, or the names of a second category with `across`. It joins dates into months, quarters or years when there isn't room for each one.

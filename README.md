@@ -6,7 +6,7 @@ An app hands over one plain table. Scrutable draws the charts and links their fi
 
 Every chart can say where its numbers came from, and can be saved as a picture or a spreadsheet file.
 
-**Version 1.6.0.** [What changed in each version](CHANGELOG.md). The code is private for now, and the playground is public. The goal is a chart you can read in five seconds, and that hasn't been tested with people. Nobody who uses a screen reader every day has tested it either. [The plan](docs/PLAN.md) says what comes next.
+**Version 1.7.0.** [What changed in each version](CHANGELOG.md). The code is private for now, and the playground is public. The goal is a chart you can read in five seconds, and that hasn't been tested with people. Nobody who uses a screen reader every day has tested it either. [The plan](docs/PLAN.md) says what comes next.
 
 ![Two linked charts about made-up city jobs: a gauge that shows 94.2% of jobs filled, past a target of 90%, and a line chart of employees over time by department.](playground/share.png)
 
@@ -18,6 +18,7 @@ Every chart can say where its numbers came from, and can be saved as a picture o
 - **Likert charts for survey answers:** a small bar for each answer, or bars on both sides of a line (a diverging stacked bar chart), with neutral across the middle and "Not applicable" counted apart.
 - **Before and after:** a dumbbell chart (also called a dumbbell plot or a connected dot plot), with two dots for each name, a line between them and every number beside it.
 - **A heat table** (also called a heat map table or a highlight table): a real table with shaded cells, for names over time or two categories at once. The numbers are always there, so nothing depends on telling shades apart.
+- **A map of places** (a choropleth map), with a stronger shade for a larger number. The US states come with it, or bring your own shapes as GeoJSON. Every place has its name and number for a screen reader, and arrow keys go from one to the next.
 - **A table with sparklines,** or with small bars, before and after charts, gauges, levels, distributions or surveys, where every small chart also has its value as text. Clicking one opens all of it, as large as the window.
 - **Small multiples** (also called a trellis chart, or faceted or panel charts): the same small chart, once for each name.
 - **Your layout:** each chart can be a third, half or all of a row wide, and short, medium or tall. People can make any chart as large as the window.
@@ -35,7 +36,7 @@ Every chart can say where its numbers came from, and can be saved as a picture o
 
 **When to use it:** you have one table, and people need to explore it by keyboard, mouse or touch, with a table and a summary for screen readers. It's been timed with up to 5 million rows, on one fast Mac.
 
-**When not to:** you need a map, or a scatter plot with every dot, or you need to be sure it works in Safari or Firefox. So far it's been tested only in Chromium, which Chrome and Edge are built on. There's no npm package yet.
+**When not to:** you need a map with streets, or a scatter plot with every dot, or you need to be sure it works in Safari or Firefox. So far it's been tested only in Chromium, which Chrome and Edge are built on. There's no npm package yet.
 
 ## Try it
 
@@ -101,4 +102,4 @@ How it works, and every setting: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 
 ## License
 
-[MIT](LICENSE). The built-in Inter font has its own license.
+[MIT](LICENSE). The built-in Inter font has its own license, and so do the shapes of the US states.

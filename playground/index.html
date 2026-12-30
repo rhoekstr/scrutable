@@ -89,7 +89,7 @@
     <fieldset>
       <legend>Add a chart</legend>
       <div class="row">
-        <label class="field">Kind <select id="kind"><option value="bars">Bars</option><option value="upright">Upright bars</option><option value="change">Before and after</option><option value="trend">Trend</option><option value="dual">Two numbers, two scales</option><option value="lines">Two numbers, one scale</option><option value="distribution">Distribution</option><option value="density">Density field</option><option value="overlap">Overlap donut</option><option value="sankey">Sankey</option><option value="heat">Heat table, over time</option><option value="names">Heat table, two categories</option><option value="multiples">Small multiples</option><option value="number">One number</option><option value="gauge">Gauge</option><option value="level">Level, against the prior year</option></select></label>
+        <label class="field">Kind <select id="kind"><option value="bars">Bars</option><option value="upright">Upright bars</option><option value="change">Before and after</option><option value="trend">Trend</option><option value="dual">Two numbers, two scales</option><option value="lines">Two numbers, one scale</option><option value="distribution">Distribution</option><option value="density">Density field</option><option value="overlap">Overlap donut</option><option value="sankey">Sankey</option><option value="heat">Heat table, over time</option><option value="names">Heat table, two categories</option><option value="map">Map of the states</option><option value="multiples">Small multiples</option><option value="number">One number</option><option value="gauge">Gauge</option><option value="level">Level, against the prior year</option></select></label>
         <label class="field">Showing <select id="value"></select></label>
         <label class="field" id="across" hidden><span id="joined">Against</span> <select id="along"></select></label>
         <label class="field" id="split">Split by <select id="by"></select></label>
@@ -117,10 +117,11 @@
 
   <section aria-labelledby="new">
     <h2 id="new">What's new</h2>
-    <p>This is version 1.6.0. More is on the way.</p>
+    <p>This is version 1.7.0. More is on the way.</p>
     <ul>
       <li><time datetime="2026-12-30">December 30, 2026</time>:
         <ul>
+          <li>Maps: places filled with a stronger shade for more, as they look from above a globe. They come with the US states, and an app can bring shapes of its own. Pick Tree planting above to try one.</li>
           <li>Heat tables: a real table with a stronger shade for a larger number. The columns are dates, or the names of a second category. City jobs has "Employees in each department" and "Average pay, by department and area", and you can add your own.</li>
           <li>Before and after: two dots for each name, with a line from where it was to where it is now. City jobs has one, called "Jobs filled, before and after", and you can add your own.</li>
           <li>Survey answers, two ways: a small bar for each answer, or bars on both sides of a line. Pick Staff survey above to try both.</li>

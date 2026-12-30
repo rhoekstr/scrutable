@@ -18,6 +18,8 @@ import { gauge } from "./gauge.ts";
 import type { Ink } from "./inks.ts";
 import { KINDS, kindsThat, listOf, refuse, SETTINGS, type Kind } from "./kinds.ts";
 import { heat } from "./heat.ts";
+import { findPlaces, map } from "./map.ts";
+import { atlasOf, type Places } from "../data/places.ts";
 import { level } from "./level.ts";
 import type { Moves } from "./motion.ts";
 import { number } from "./number.ts";
@@ -61,6 +63,8 @@ export type ViewSpec = { title: string } & SizeSpec & (
   | { kind: "survey"; by: string; /** Which names in `by` come first, in order. Without it, they're in order by name. */ questions?: string[] } & SurveySpec & Pick<WordSpec, "tooltip">
   /** A real table with shaded cells. It has a row for each name in `by`. */
   | { kind: "heat"; by: string; /** Where the shades start and end, and whether each step multiplies. Without it, the numbers decide. */ scale?: Scale } & HeatSpec & Pick<WordSpec, "tooltip">
+  /** Places filled with a stronger shade for a larger number. `by` is a category column with their names or codes. */
+  | { kind: "map"; by: string; /** The same as for a heat table. */ scale?: Scale } & MapSpec & Pick<WordSpec, "tooltip">
   | ({ by?: undefined } & Omit<ExtraSpec, "projection"> & SaidSpec & (
     | { kind: "number" }
     /** Half a ring that fills up to the number. */
@@ -94,6 +98,12 @@ type HeatSpec = {
   /** How dates are joined: `month`, `quarter` or `year`, or `date` to keep each one. More than 26 columns are joined further. Without it, they're joined only when there are more than 13. */
   each?: Each;
 };
+type MapSpec = {
+  /** Their shapes: `usStates`, which comes with Scrutable, or your own from `placesFrom()`. */
+  places: Places;
+  /** Which places get a small map of their own, when they're far from the rest. Without it, the places say. An empty list puts them all on one map. */
+  apart?: string[];
+};
 type ScalesSpec = {
   /** `shared` puts every name on one scale, and `separate` gives each its own. Without this, they share one when all of them can still be read on it. */
   scales?: "shared" | "separate";
@@ -116,7 +126,7 @@ type WordSpec = {
 };
 
 /** A view with every setting any kind can have, to check or read one without knowing its kind. */
-export type AnyView = SizeSpec & { kind: ViewSpec["kind"]; title: string; value: string; values?: string[]; by?: string; stages?: string[]; answers?: AnswerSpec; sides?: SurveySpec["sides"]; questions?: string[]; upright?: boolean; list?: boolean; boxplot?: boolean; columns?: AnyView[]; chart?: AnyView; scales?: ScalesSpec["scales"] } & HeatSpec & ExtraSpec & WordSpec & SaidSpec & Omit<OneSpec, "scale"> & { scale?: Scale; count?: string; along?: string; alongScale?: Scale };
+export type AnyView = SizeSpec & { kind: ViewSpec["kind"]; title: string; value: string; values?: string[]; by?: string; stages?: string[]; answers?: AnswerSpec; sides?: SurveySpec["sides"]; questions?: string[]; upright?: boolean; list?: boolean; boxplot?: boolean; columns?: AnyView[]; chart?: AnyView; scales?: ScalesSpec["scales"] } & HeatSpec & Partial<MapSpec> & ExtraSpec & WordSpec & SaidSpec & Omit<OneSpec, "scale"> & { scale?: Scale; count?: string; along?: string; alongScale?: Scale };
 
 /** A column a chart is split by: which of its names the filters keep, how each looks, and what choosing one does. `isColored` is only about Sankey charts, surveys, and before and after charts. */
 export type Split = { label: string; kept: ReadonlySet<string>; isColored(): boolean; ink(item: Item): Ink; pick?(name: string): void };
@@ -191,7 +201,7 @@ export type Chart = {
   };
 };
 
-const MAKE: Record<Exclude<ViewSpec["kind"], "table" | "multiples">, (spec: AnyView & { groups: string[] }) => Chart> = { trend, bars, change, overlap, number, gauge, level, distribution, density, sankey, survey, heat, lines: trend, dual: trend };
+const MAKE: Record<Exclude<ViewSpec["kind"], "table" | "multiples">, (spec: AnyView & { groups: string[]; names: string[] }) => Chart> = { trend, bars, change, overlap, number, gauge, level, distribution, density, sankey, survey, heat, map, lines: trend, dual: trend };
 
 /** A view as the rest of Scrutable reads it. With several numbers, the first is its value. */
 export function readView(view: ViewSpec, table: TableSpec): AnyView {
@@ -270,6 +280,18 @@ function checkHeat({ title, by, across, order, each }: AnyView, table: Table) {
   if (many > MOST_ACROSS) fail(`"${title}" would have ${many} columns, and there's room for ${MOST_ACROSS}. ${order ? "List fewer" : `Use order to say which ones${(namesIn(table, by!)?.length ?? 0) > MOST_ACROSS ? "" : `, or split it by "${across}" and put "${by}" across`}`}.`);
 }
 
+function checkMap({ title, by, places: given, apart }: AnyView, { coded, spec }: Table) {
+  const places = given as Places; // Checked right here, because specs can come from anywhere.
+  if (typeof places !== "object" || !places || !Array.isArray(places.places) || typeof places.lines !== "string") fail(`"${title}" needs places, the shapes to fill. Use usStates, which comes with Scrutable, or make your own with placesFrom().`);
+  const column = Object.hasOwn(coded, by!) ? coded[by!]! : undefined;
+  if (!column) return; // It's refused later, with the ones to choose from.
+  if (spec.columns[by!]!.type === "groups") fail(`"${title}" is split by "${by}", a groups column, and a row can be in only one ${places.what}. Use a category column.`);
+  findPlaces(title, by!, column.names, places);
+  if (apart === undefined) return;
+  const lost = Array.isArray(apart) ? apart.filter(name => !atlasOf(places).find(String(name))) : fail(`"${title}" has an apart that isn't a list of names. Use apart: ["...", "..."].`);
+  if (lost.length) fail(`"${title}" puts places apart that aren't on its map: ${list(lost)}. Check how they're written.`);
+}
+
 /** Every question a view asks. Small charts ask one for each column. */
 export function questionsFor(view: AnyView, table: Table): Question[] {
   const { columns, title, kind, by } = view, question = questionFor(kind === "multiples" ? { ...view, columns: undefined } : view, table);
@@ -313,6 +335,7 @@ export function questionFor(view: AnyView, table: Table): Question {
   }
   if (view.kind === "survey") checkAnswers(view, table);
   if (view.kind === "heat") checkHeat(view, table);
+  if (view.kind === "map") checkMap(view, table);
   const pieces = { overlap: "pieces", sankey: "flows", survey: "answers" }[view.kind as string];
   if (pieces && partsOf(spec, view.value)?.length === 2) fail(`"${view.title}" can't show "${view.value}", because a rate can't be split into ${pieces} that add up. Use bars instead.`);
   // Names that aren't there are refused later, with the ones to choose from.
@@ -354,13 +377,13 @@ export type Around = Shell & {
   /** The name it's about, when it was opened from a small chart. */
   about?: string | undefined;
   /** The columns it's split by, with every group in each. */
-  splits: (Omit<Split, "kept" | "label"> & { groups: string[] })[];
+  splits: (Omit<Split, "kept" | "label"> & { groups: string[]; names: string[] })[];
   /** How anything that isn't a name looks, such as each of several numbers. */
   ink(item: Item): Ink;
 };
 
 /** Makes a chart, before it's drawn. */
-export const makeChart = (spec: AnyView, groups: string[]) => MAKE[spec.kind as keyof typeof MAKE]({ ...spec, groups });
+export const makeChart = (spec: AnyView, groups: string[], names: string[] = []) => MAKE[spec.kind as keyof typeof MAKE]({ ...spec, groups, names });
 
 /** A card with one chart. */
 export class View extends Card {
@@ -371,7 +394,7 @@ export class View extends Card {
   private moment: string | undefined;
 
   constructor(spec: AnyView, table: TableSpec, around: Around) {
-    const chart = makeChart(spec, around.splits[0]?.groups ?? []), reading = new Reading(spec, table, chart, around.notes, around.lastReal, around.about);
+    const chart = makeChart(spec, around.splits[0]?.groups ?? [], around.splits[0]?.names), reading = new Reading(spec, table, chart, around.notes, around.lastReal, around.about);
     super(spec, table, around, { ...chart, read: spot => reading.describe(spot), hasFirst: !!chart.own?.first });
     this.chart = chart; this.contents = reading; this.around = around;
   }

@@ -1,8 +1,9 @@
 // Times a filter change from the choice to the new charts on screen.
 import { dashboard, table, type DashboardSpec, type TableSpec } from "../src/index.ts";
+import { usStates } from "../src/places/us-states.ts";
 import { COURSES, DEPARTMENTS, months, random } from "../tests/made-up.ts";
 
-const JOBS = Array.from({ length: 400 }, (_, i) => `Job ${i + 1}`), STATES = Array.from({ length: 56 }, (_, i) => `Place ${i + 1}`), AGES = Array.from({ length: 10 }, (_, i) => `Age group ${i + 1}`);
+const JOBS = Array.from({ length: 400 }, (_, i) => `Job ${i + 1}`), STATES = usStates.places.map(p => p.name), AGES = Array.from({ length: 10 }, (_, i) => `Age group ${i + 1}`);
 const label = (text: string) => ({ type: "category" as const, label: text });
 const spec: TableSpec = {
   source: "Made-up data", asOf: "2026-12-31", date: "month",
@@ -20,7 +21,7 @@ const spec: TableSpec = {
 /** "spread" gives every row its own mix, so nothing can be added up. "typical" repeats mixes, as real records do. "missing" is spread, with 1 number in 10 left out. */
 type Kind = "spread" | "typical" | "missing";
 /** "bars" is eight bar charts with a target from a column, and "hidden" also hides small counts. "extras" has targets, a gauge, a comparison, and projections with two ranges for the last 12 months. "shapes" has distributions and density fields of every row. "flows" has four Sankey charts, and "hiddenFlows" also hides small counts. */
-type Charts = "linked" | "bars" | "hidden" | "extras" | "shapes" | "flows" | "hiddenFlows" | "surveys" | "changes" | "heats";
+type Charts = "linked" | "bars" | "hidden" | "extras" | "shapes" | "flows" | "hiddenFlows" | "surveys" | "changes" | "heats" | "maps";
 function make(rows: number, kind: Kind, charts: Charts) {
   const next = random(11), dates = 250, column = <T>(make: () => T, into: { [i: number]: T }) => { for (let i = 0; i < rows; i++) into[i] = make(); };
   const pick = (n: number) => () => Math.floor(next() * n), few = kind === "typical";
@@ -80,6 +81,10 @@ const VIEWS: Record<Charts, DashboardSpec["views"]> = {
     ...["department", "place", "job", "age"].map(by => ({ kind: "heat" as const, title: `Hires by ${by}`, value: "hires", by })), { kind: "heat", title: "Pay", value: "average", by: "department", across: "age" }, { kind: "heat", title: "Hires by place and course", value: "hires", by: "place", across: "courses" },
     { kind: "trend", title: "People over time", value: "people", by: "department" }, { kind: "number", title: "People", value: "people" },
   ],
+  maps: [
+    ...["hires", "people", "pay", "average"].map(value => ({ kind: "map" as const, title: `${value} by state`, value, by: "place", places: usStates })),
+    ...["age", "job", "courses"].map(by => ({ kind: "bars" as const, title: `Hires by ${by}`, value: "hires", by })), { kind: "trend", title: "People over time", value: "people", by: "department" },
+  ],
   shapes: [
     { kind: "distribution", title: "Years", value: "years" }, { kind: "distribution", title: "Wages by department", value: "wage", by: "department" }, { kind: "distribution", title: "Years by age", value: "years", by: "age" }, { kind: "distribution", title: "Years by place", value: "years", by: "place" },
     { kind: "density", title: "Wages and years", value: "wage", along: "years" }, { kind: "density", title: "Wages and years by department", value: "wage", along: "years", by: "department" },
@@ -115,7 +120,7 @@ async function measure(rows: number, kind: Kind, charts: Charts) {
   return { rows, kind, charts, kept: board.rows.kept, load, middle: at(ms, 0.5), most: at(ms, 0.95), best: Math.max(...steps.map(([w]) => Math.min(...times.filter(t => t.what === w).map(t => t.ms)))), slowest };
 }
 
-export async function run(tests: [number, Kind, Charts?][] = [[1e5, "spread"], [1e5, "spread", "surveys"], [1e5, "spread", "changes"], [1e5, "spread", "heats"], [1e6, "spread"], [5e6, "typical"], [5e6, "spread"], [5e6, "missing"], [5e6, "spread", "bars"], [5e6, "spread", "hidden"], [5e6, "spread", "extras"], [5e6, "spread", "shapes"], [5e6, "spread", "surveys"], [5e6, "spread", "changes"], [5e6, "spread", "heats"], [5e6, "spread", "flows"], [5e6, "spread", "hiddenFlows"]]) {
+export async function run(tests: [number, Kind, Charts?][] = [[1e5, "spread"], [1e5, "spread", "surveys"], [1e5, "spread", "changes"], [1e5, "spread", "heats"], [1e5, "spread", "maps"], [1e6, "spread"], [5e6, "typical"], [5e6, "spread"], [5e6, "missing"], [5e6, "spread", "bars"], [5e6, "spread", "hidden"], [5e6, "spread", "extras"], [5e6, "spread", "shapes"], [5e6, "spread", "surveys"], [5e6, "spread", "changes"], [5e6, "spread", "heats"], [5e6, "spread", "maps"], [5e6, "spread", "flows"], [5e6, "spread", "hiddenFlows"]]) {
   const results = [];
   for (const [rows, kind, charts = "linked"] of tests) {
     const r = await measure(rows, kind, charts); results.push(r);

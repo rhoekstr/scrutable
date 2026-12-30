@@ -1,0 +1,128 @@
+// Where places are, and how they look from above a globe.
+import { fail, list } from "./error.ts";
+
+export type Point = [lon: number, lat: number];
+/** The shapes of places, such as states. Neighbors share the line between them, so there's never a gap. */
+export type Places = {
+  /** Who made them, for the Info panel. */
+  source: string;
+  /** What one of them is called, such as "state". */
+  what: string;
+  /** The names that get a small map of their own, when others are on the main one. */
+  apart?: string[];
+  /** How many steps of a line are in one degree. */
+  each: number;
+  /** Every line, with a "|" between them. Each is steps east and north, and the first ones start from zero. */
+  lines: string;
+  /** `shapes` has polygons, each with an outside and maybe holes, made of the places of lines. A line that's turned around is `~at`, as in TopoJSON. */
+  places: { name: string; /** Other ways to write it, such as "NC" or "37". */ also?: string[]; shapes: number[][][] }[];
+};
+
+const RADIANS = Math.PI / 180;
+/** Longer steps than this, in degrees, get points between them, so a border along a parallel bends the way it does on a globe. */
+const STEP = 1;
+export type Vector = [x: number, y: number, z: number];
+const onGlobe = ([lon, lat]: Point): Vector => { const a = lon * RADIANS, b = lat * RADIANS, c = Math.cos(b); return [c * Math.cos(a), c * Math.sin(a), Math.sin(b)]; };
+const dot = (a: Vector, b: Vector) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const sized = ([x, y, z]: Vector): Vector => { const size = Math.hypot(x, y, z) || 1; return [x / size, y / size, z / size]; };
+
+/** One place, ready to draw: each ring is points on the globe. */
+export type Place = { name: string; rings: Vector[][]; /** Which ring is the largest, where its label goes. */ main: number };
+export type Atlas = { places: Place[]; /** The place for a name or a code, however its letters are written. */ find(name: string): Place | undefined };
+
+const made = new WeakMap<Places, Atlas>();
+const plain = (name: string) => name.trim().toLowerCase();
+/** Reads the lines once for each set of places. */
+export function atlasOf(places: Places): Atlas {
+  const before = made.get(places);
+  if (before) return before;
+  const { each } = places, lines = places.lines.split("|").map(line => {
+    const steps = line.split(" ").map(Number), points: Point[] = [];
+    for (let i = 0, lon = 0, lat = 0; i < steps.length; i += 2) {
+      const from = [lon, lat] as const;
+      lon += steps[i]! / each; lat += steps[i + 1]! / each;
+      const many = i ? Math.ceil(Math.max(Math.abs(lon - from[0]), Math.abs(lat - from[1])) / STEP) : 1;
+      for (let n = 1; n <= many; n++) points.push([from[0] + (lon - from[0]) * n / many, from[1] + (lat - from[1]) * n / many]);
+    }
+    return points.map(onGlobe);
+  });
+  const all = places.places.map(({ name, shapes }): Place => {
+    // Lines meet at a point, and each ring has it once.
+    const rings = shapes.flat().map(ring => ring.flatMap(at => (at < 0 ? lines[~at]!.toReversed() : lines[at]!).slice(1))), sizes = rings.map(areaOf);
+    return { name, rings, main: sizes.indexOf(Math.max(...sizes)) };
+  });
+  const byName = new Map(all.flatMap((place, i) => [place.name, ...places.places[i]!.also ?? []].map(name => [plain(name), place])));
+  const atlas = { places: all, find: (name: string) => byName.get(plain(name)) };
+  made.set(places, atlas);
+  return atlas;
+}
+/** About how large a ring is. It's only for comparing them. */
+function areaOf(ring: Vector[]) {
+  const total: Vector = [0, 0, 0];
+  ring.forEach(([ax, ay, az], i) => { const [bx, by, bz] = ring[(i + 1) % ring.length]!; total[0] += ay * bz - az * by; total[1] += az * bx - ax * bz; total[2] += ax * by - ay * bx; });
+  return Math.hypot(...total);
+}
+
+/** A camera straight above the middle of what it shows. `at` gives where a point is, with 1 for the radius of the globe, and whether it's on the side that shows. */
+export type Camera = { at(point: Vector): [x: number, y: number, isNear: boolean]; box: Box };
+export type Box = { left: number; right: number; top: number; bottom: number };
+const boxOf = (points: [number, number, ...unknown[]][]): Box => points.reduce((b, [x, y]) => ({ left: Math.min(b.left, x), right: Math.max(b.right, x), top: Math.min(b.top, y), bottom: Math.max(b.bottom, y) }), { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity });
+
+/** Turns the globe until the places are in the middle. */
+export function cameraFor(places: Place[]): Camera {
+  const points = places.flatMap(p => p.rings.flat());
+  // The middle of a box around them, moved until it stays. An average of the points would lean toward the side with the most detailed coast.
+  let middle = sized(points.reduce((sum, p) => [sum[0] + p[0], sum[1] + p[1], sum[2] + p[2]] as Vector, [0, 0, 0] as Vector)), camera = lookAt(middle), box = boxOf(points.map(camera));
+  for (let i = 0; i < 8; i++) {
+    const x = (box.left + box.right) / 2, y = (box.top + box.bottom) / 2;
+    if (Math.hypot(x, y) < 1e-6) break;
+    middle = pointAt(middle, x, y); camera = lookAt(middle); box = boxOf(points.map(camera));
+  }
+  return { at: camera, box };
+}
+/** Which way east and north are, from a point. At a pole, any way would do. */
+function waysFrom(middle: Vector): [east: Vector, north: Vector] {
+  const east = Math.hypot(middle[0], middle[1]) < 1e-9 ? [0, 1, 0] as Vector : sized([-middle[1], middle[0], 0]), [ax, ay, az] = middle, [bx, by, bz] = east;
+  return [east, [ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx]];
+}
+function lookAt(middle: Vector) {
+  const [east, north] = waysFrom(middle);
+  return (point: Vector): [number, number, boolean] => {
+    const x = dot(point, east), y = -dot(point, north), isNear = dot(point, middle) >= 0;
+    if (isNear) return [x, y, true];
+    // What's past the edge of the globe stops at the edge.
+    const far = Math.hypot(x, y) || 1;
+    return [x / far, y / far, false];
+  };
+}
+/** The point on the globe that's at x and y in a picture taken from above `middle`. */
+function pointAt(middle: Vector, x: number, y: number): Vector {
+  const [east, north] = waysFrom(middle), size = Math.min(1, Math.hypot(x, y)), depth = Math.sqrt(Math.max(0, 1 - size ** 2));
+  return sized([0, 1, 2].map(i => middle[i]! * depth + east[i]! * x - north[i]! * y) as Vector);
+}
+/** How far apart places are, as the most of the globe a view from above their middle would need. Half of it is the most a globe can show at once. */
+export const isTooWide = (places: Place[]) => { const { at } = cameraFor(places); return places.some(p => p.rings[p.main]!.some(point => !at(point)[2])); };
+
+type Shape = { type: string; coordinates?: unknown; geometries?: Shape[]; properties?: Record<string, unknown> | null; id?: string | number; geometry?: Shape | null };
+/** Makes places from GeoJSON, such as an app's own districts. `name` is the property with each one's name, and `also` are properties with other ways to write it. */
+export function placesFrom({ data, name, also = [], source, what, apart }: { data: unknown; name: string; also?: string[]; source: string; what: string; apart?: string[] }): Places {
+  const features = (data as { features?: Shape[] } | null)?.features;
+  if (!features || !Array.isArray(features)) return fail("placesFrom() needs GeoJSON with a list of features, which is a FeatureCollection. For TopoJSON, change it with topojson-client first.");
+  if (typeof source !== "string" || !source.trim() || typeof what !== "string" || !what.trim()) fail(`placesFrom() needs a source, which says who made the shapes, and what one of them is called, such as what: "district".`);
+  const each = 1000, lines: string[] = [], unnamed: number[] = [], add = (ring: Point[]) => {
+    let x = 0, y = 0;
+    lines.push(ring.flatMap(([lon, lat]) => { const [toX, toY] = [Math.round(lon * each), Math.round(lat * each)], step = [toX - x, toY - y]; x = toX; y = toY; return step; }).join(" "));
+    return [lines.length - 1];
+  };
+  const places = features.flatMap(({ geometry, properties, id }, at) => {
+    const own = properties?.[name], polygons = geometry?.type === "Polygon" ? [geometry.coordinates] : geometry?.type === "MultiPolygon" ? geometry.coordinates : undefined;
+    if (!polygons) return []; // Points and lines have no area to fill.
+    if (typeof own !== "string" && typeof own !== "number") { unnamed.push(at + 1); return []; }
+    const rings = polygons as Point[][][];
+    if (rings.flat(2).some(p => !Array.isArray(p) || !p.slice(0, 2).every(Number.isFinite) || Math.abs(p[0]) > 360 || Math.abs(p[1]) > 90)) fail(`The shape of "${own}" has numbers that aren't a longitude and a latitude. GeoJSON always uses degrees, so change it from another projection first.`);
+    return [{ name: String(own), also: [...also.map(key => properties![key]), id].filter(v => v !== undefined && v !== null).map(String), shapes: rings.map(polygon => polygon.map(add)) }];
+  });
+  if (unnamed.length) fail(`Some shapes have no "${name}": number ${list(unnamed.map(String))} in the list. Choose the property that has their names.`);
+  if (!places.length) fail("There are no polygons in that GeoJSON, so there's nothing to fill.");
+  return { source, what, each, lines: lines.join("|"), places, ...(apart && { apart }) };
+}

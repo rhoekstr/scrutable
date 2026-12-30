@@ -235,7 +235,7 @@ class Board {
   }
   /** How a chart's names look, and what choosing one does. */
   private splitFor(column: string, chart: number) {
-    return { groups: groupsIn(this.coded[column]!), isColored: () => this.colored.has(column), ink: (item: Item) => this.inks.get(column)!.of(item, chart), pick: (name: string) => this.toggle(column, name) };
+    return { groups: groupsIn(this.coded[column]!), names: this.coded[column]!.names, isColored: () => this.colored.has(column), ink: (item: Item) => this.inks.get(column)!.of(item, chart), pick: (name: string) => this.toggle(column, name) };
   }
   /** Every card people can see. */
   private get cards(): Card[] { return [...this.views, ...(this.opened ? [this.opened.view] : [])]; }

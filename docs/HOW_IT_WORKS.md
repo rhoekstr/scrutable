@@ -108,6 +108,7 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 | `sankey` | `title`, `value`, and `stages`, two to four category or groups columns in order. `value` can't be a rate. See "Follow a total from one column to the next" | A column of names for each stage, with bands between them. Up to 6 names in each. With more names than that, the 5 largest and "Others" |
 | `survey` | `title`, `value`, `by`, the column with the questions, and `answers`. `sides` puts the bars on both sides of a line, and `questions` says which come first. `value` can't be a rate. See "Likert charts for survey answers" | A row for each question, with the share of people who gave each answer. The first 10 questions, and a button for more |
 | `heat` | `title`, `value`, `by`, and `across` for a column for each name in a second category. Without `across`, there's a column for each date. See "Show a heat table" | A real table with shaded cells. The first 10 names, and a button for more. Up to 13 columns, or more dates if you ask for them |
+| `map` | `title`, `value`, `by`, a category column with places, and `places`, their shapes. See "Show places on a map" | Places filled with a stronger shade for more, as they look from above a globe |
 | `number` | `title`, `value` | One number |
 | `gauge` | `title`, `value`. `scale: { from, to }` sets its ends | One number, as half a ring that fills up to it |
 | `level` | `title`, `value`, and `target`, `compare` or `earlier`. `reach` sets how far past the target its ends are | A builder's level. Its bubble shows how far one number is from where it should be |
@@ -216,6 +217,42 @@ A table with a stronger shade for a larger number, often called a heat map table
 - **Give it a whole row when it has more than about 6 columns,** with `width: "full"`. When the columns don't fit, such as on a phone or in half a row, each name has its own block of cells, and each cell says what it is. The names that go across are then buttons under the blocks.
 - **By keyboard,** Tab goes to each name, across the top and then down the side, and Space or Enter filters by it. A name at the side opens a tooltip with its whole row. There's no slider, because every number is already in the table.
 - It can't have a target, a comparison, a projection, a description or a sentence of its own, and it can't be a small chart.
+
+### Show places on a map
+
+A map that fills each place with a stronger shade for a larger number, often called a choropleth map. The shapes are in a file of their own, so a page without a map never loads them:
+
+```js
+import { usStates } from "./us-states.js";
+
+{ kind: "map", title: "Trees planted in each state", value: "planted", by: "state", places: usStates, width: "full" }
+```
+
+- **Choose it** when where things are matters. To compare numbers, bars are easier to read, because a large place looks like more even when its number is small.
+- **`by` is a category column with places.** For `usStates`, a name can be "North Carolina", "NC" or "37", its Census number, in capitals or not. It has the 50 states, the District of Columbia, and 5 territories. Two ways to write the same place in one column are refused, because one place can't have two numbers.
+- **A name that isn't on the map is never lost.** A line at the bottom says its number, and it's in the table.
+- **It's what you'd see from above a globe,** and not a flat map. The view is centered on the places in the data, with 10% to spare around them. So a map of three states shows those three, with their neighbors in outline.
+- **Far places get a small map of their own:** Alaska, Hawaii and the territories. A line says they aren't to scale. `apart: ["Alaska"]` chooses which ones, and `apart: []` puts them all on one map. A map refuses places that are farther apart than one side of the globe.
+- **A place with no number is empty,** and the key says "No data". A hidden one is gray, and the key says "Hidden".
+- **Shades work as they do in a heat table:** 7 of them, with a second color below zero, and a key with both ends.
+- **Each place has its letters where they fit.** Places without a short code have their name.
+- **By keyboard,** the map is one stop for Tab. The arrow keys go to the place beside this one, Page Up and Page Down go through every name in order, and Home and End go to the first and the last. Typing the start of a name goes straight to it. Space or Enter filters by it, and its tooltip says its number.
+- **A small place can be hard to press,** and Rhode Island can be a few pixels wide. It's easier with the arrow keys, at full size, or from a menu, so add `by` to the dashboard's `filters`.
+- It can't have a target, a comparison, a projection, a description or a sentence of its own, and it can't be a small chart.
+
+**Your own places,** such as districts, come from GeoJSON:
+
+```js
+import { placesFrom } from "./scrutable.js";
+
+const districts = placesFrom({ data: await (await fetch("districts.json")).json(), name: "DISTRICT", also: ["CODE"], source: "City of Example, 2026", what: "district" });
+```
+
+- `name` is the property with each one's name, and `also` lists others that your data might use in place of it.
+- `source` says who made the shapes, for Info, and `what` is what one of them is called.
+- `apart` lists the ones that get small maps, unless a view says otherwise.
+- **It fills areas only,** so points and lines are skipped. It needs longitudes and latitudes, as GeoJSON always has. Simplify very detailed shapes first, because every point is drawn.
+- **Every border is someone's choice.** Scrutable comes with the US states, from the US Census Bureau, and Info always names the source of the shapes.
 
 ### Show one number against its target
 
@@ -460,7 +497,7 @@ One dashboard can split and filter by up to 8 columns. Making a second dashboard
 
 **To use your own font,** load it on the page, such as with `@font-face`, and name it: `look: { font: "Your Font" }`. Scrutable never fetches it. Letters it doesn't have come from the reader's own font.
 
-Each chart is a rounded card on a tinted background, two across where there's room. The dashboard paints that background itself, so it looks the same on any page. A line on its own is shaded down to zero, unless it has a target, a comparison or a projection. It has a dot at each date when there are 12 or fewer, and otherwise only at the latest. Every color has to have enough contrast with everything it can appear on: the background, a card, the track behind a bar, and the tint behind anything chosen. The shades of a heat table are the exception, and the number is always there in each cell.
+Each chart is a rounded card on a tinted background, two across where there's room. The dashboard paints that background itself, so it looks the same on any page. A line on its own is shaded down to zero, unless it has a target, a comparison or a projection. It has a dot at each date when there are 12 or fewer, and otherwise only at the latest. Every color has to have enough contrast with everything it can appear on: the background, a card, the track behind a bar, and the tint behind anything chosen. The shades of a heat table and a map are the exception. A heat table has the number in every cell. On a map, every place has an outline, and its number is in its tooltip and the table.
 
 **A chart with lines always has its last date under it, and the first unless the screen is very narrow or the text is very large.** Dates between them, such as every year, appear only when all of them fit with space around each, so a small chart may have none. One too close to the last date is left out.
 
@@ -502,15 +539,15 @@ look: { colors: { department: { Fire: "#b3261e", Parks: "#2e7d32" } } }
 
 | Setting | In `look` | As an attribute on the page's `<html>` | On the device |
 | --- | --- | --- | --- |
-| **High contrast:** black or white backgrounds, thicker lines, and at least 7 to 1 for text, chart lines and shapes, apart from the shades of a heat table | `contrast: "high"` | `data-contrast="high"` | "Increase contrast" or similar |
+| **High contrast:** black or white backgrounds, thicker lines, and at least 7 to 1 for text, chart lines and shapes, apart from the shades of heat tables and maps | `contrast: "high"` | `data-contrast="high"` | "Increase contrast" or similar |
 | **Less movement** | `motion: "reduced"` | `data-motion="reduced"` | "Reduce motion" |
-| **Patterns:** tilted lines on each fill color, apart from the dots of `change` and the shades of a heat table. Lines always have their own marks inside | `textures: true` | `data-textures="on"` | No device has this |
+| **Patterns:** tilted lines on each fill color, apart from the dots of `change` and the shades of heat tables and maps. Lines always have their own marks inside | `textures: true` | `data-textures="on"` | No device has this |
 
 Any one of the three is enough, and none can turn off what another asked for. The charts change as soon as an attribute or the device does, and keep their filters.
 
-**Charts move when they load and when their numbers change.** At first, bars grow, before and after goes from the old number to the new one, distributions stand up from the floor, lines and density fields run across from left to right, a donut opens, a gauge fills, and a level's bubble slides into place. After that, each part shifts from where it was to where it's going. A density field fades to its new shape instead, and a heat table's cells fade to their new shades. A trend with more than 5,000 points changes shape at once, because moving that many would stutter. Nothing repeats, and it all stops in under a second. Only the play button goes on for longer, and people start and pause it themselves. With less movement, the finished chart is simply there, and pictures that move are left out of the Menu.
+**Charts move when they load and when their numbers change.** At first, bars grow, before and after goes from the old number to the new one, distributions stand up from the floor, lines and density fields run across from left to right, a donut opens, a gauge fills, and a level's bubble slides into place. After that, each part shifts from where it was to where it's going. A density field fades to its new shape instead, and heat tables and maps fade to their new shades. A trend with more than 5,000 points changes shape at once, because moving that many would stutter. Nothing repeats, and it all stops in under a second. Only the play button goes on for longer, and people start and pause it themselves. With less movement, the finished chart is simply there, and pictures that move are left out of the Menu.
 
-The page has the finished numbers, words and table from the start, so motion never delays a screen reader, a copy or the 508 checker. Nothing moves in a `number` view, and a heat table doesn't move when it loads. Safari can't change a shape this way, so there the lines, donuts and gauges should go straight to their new places. That hasn't been tested.
+The page has the finished numbers, words and table from the start, so motion never delays a screen reader, a copy or the 508 checker. Nothing moves in a `number` view, and heat tables and maps don't move when they load. Safari can't change a shape this way, so there the lines, donuts and gauges should go straight to their new places. That hasn't been tested.
 
 Patterns are in downloaded pictures too. The middle of a donut stays solid, and so do the small donuts in the key or the list.
 
@@ -541,7 +578,7 @@ Either one is enough, and the Menus change as soon as an attribute does. Copying
 | Copy table | A real table for documents and email |
 | Copy as Markdown | The same table as text |
 | Download picture (PNG or SVG) | The chart or table as it looks now, light or dark. A long table has only the rows that are showing, and says so |
-| Download moving picture (GIF or SVG) | The chart as it grows, once, then the finished chart. Not for a `number` view or a heat table, while the table is showing, or with less movement |
+| Download moving picture (GIF or SVG) | The chart as it grows, once, then the finished chart. Not for a `number` view, a heat table or a map, while the table is showing, or with less movement |
 | Download numbers (CSV) | Full numbers, not shortened ones, and every row. A missing number is empty. A density field's short table comes after its long one, the other way around from the page |
 | Check 508 | The checker's results for that chart |
 
@@ -579,7 +616,7 @@ Each file and copy carries the title, dates, filters and source, and the date th
 | --- | --- |
 | **Seeing** | Contrast of text, shapes, and the borders of buttons and menus. Lines that differ by more than color. Nothing it can't measure, such as an image |
 | **Words** | Every chart has a name, a summary, and a table with a caption and headers. It doesn't compare the table with the chart. The language is set |
-| **Keyboard** | It moves focus to every control that's showing. Each one must take it, and show it clearly. The order must follow the page |
+| **Keyboard** | It moves focus to every control that's showing, and presses the keys that go from place to place on a map. Each one must take it, and show it clearly. The order must follow the page |
 | **Controls** | Names, names that match the words shown, and size |
 | **Structure** | Heading order, labels, reading order, and one place for announcements |
 | **Zoom and small screens** | For an instant it draws the dashboard as it would be at 200% zoom, with only the text at twice the size, at 320 pixels wide (400% zoom in a 1,280-pixel window), and with wider letter spacing. Each time, it looks for anything cut off, and for words in a picture that leave their chart or cover each other. It skips the doubled text when the dashboard is narrower than 640 pixels at the usual text size, because the 320-pixel check is already harder |
@@ -592,7 +629,8 @@ The checker measures what the browser drew, and not a list of colors, so the two
 - Anything that's hidden, such as a closed menu, Info panel or tooltip, or a chart while its table is showing. For a closed table, it checks only the caption and headers. Show it, then run `board.check()`. "Check 508" closes the menu and Info first.
 - Whether a control works when you press a key. It only checks that the control can take focus.
 - Whether filled shapes in different colors also have labels. It asks a person to look.
-- The shades of a heat table against the page. They can't all reach 3 to 1. It does check the number on each one.
+- The shades of a heat table or a map against the page. They can't all reach 3 to 1. It does check the number in each cell, and the letters on each place.
+- The size of places on a map, which can be smaller than 24 by 24 pixels.
 - Valid ARIA.
 
 The browser tests run only in Chromium. They cover ARIA with axe, use the charts by keyboard, and open every playground sample at 200% and 400% zoom and with text at twice the size. Safari and Firefox haven't been tested. Charts that are hidden get one entry, which says to show them and check again.

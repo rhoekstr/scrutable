@@ -107,7 +107,7 @@ export class Checker {
     const slow = this.root.getAnimations().filter(a => lasts(a) > 1000).map(a => (a.effect as KeyframeEffect | null)?.target);
     settle(this.root); // What's still on its way is measured where it's going.
     // Focus opens tooltips, so it's tried before anything is measured.
-    const { stuck, faded, tested } = this.tryFocus(this.shown(view ?? this.root).filter(isControl));
+    const { stuck, faded, tested, walked } = this.tryFocus(this.shown(view ?? this.root).filter(isControl));
     const { root } = this, scope = view ?? root, results: Result[] = [], measure = measurer();
     const all = this.shown(scope), controls = all.filter(isControl), charts = view ? [view] : all.filter(e => e.matches("[data-view]"));
     const add = (result: Result["result"], rule: Rule, detail: string) => {
@@ -143,13 +143,13 @@ export class Checker {
     report("Names match the words shown", controls.filter(c => c.matches("button, a, summary, [role=button]") && !c.textContent!.split("…").every(part => plain(this.nameOf(c)).includes(plain(part)))).map(describe), "What's written on a control is also in its name.");
     report("Target size", controls.filter(c => { const { width, height } = c.getBoundingClientRect(); return width < 24 || height < 24; }).map(describe), "Every control is at least 24 by 24 pixels.");
     const looksClickable = all.filter(e => {
-      if (isControl(e) || e.closest("button, a, summary, label, select, [role=button][tabindex='0']")) return false;
+      if (isControl(e) || walked.has(e.closest("[role=button]")!) || e.closest("button, a, summary, label, select, [role=button][tabindex='0']")) return false;
       const twin = e.closest("[data-twin]")?.getAttribute("data-twin"); // The id of a button that does the same thing. It has to be showing, and turned on.
       if (twin && controls.some(c => c.id === twin && c.matches(":enabled"))) return false;
       const role = e.getAttribute("role") ?? "";
       return e.hasAttribute("onclick") || /^(button|link|menuitem|checkbox|tab|switch)$/.test(role) || getComputedStyle(e).cursor === "pointer";
     });
-    report("Keyboard reach", [...looksClickable.map(e => `${describe(e)} looks clickable, but the keyboard can't reach it`), ...stuck.map(e => `${describe(e)} can't take focus`)], `${count(controls.length, "control")} took focus.`);
+    report("Keyboard reach", [...looksClickable.map(e => `${describe(e)} looks clickable, but the keyboard can't reach it`), ...stuck.map(e => `${describe(e)} can't take focus`)], `${count(new Set([...controls, ...walked]).size, "control")} took focus.`);
     report("Keyboard order", controls.filter(c => c.tabIndex > 0).map(describe), "Focus follows the page's own order.");
     report("Reading order", all.filter(e => { const { order, flexDirection } = getComputedStyle(e); return order !== "0" || flexDirection.endsWith("reverse"); }).map(describe), "Things are read in the order they're shown.");
     if (tested) report("Focus can be seen", faded.map(describe), `${count(tested, "control")} showed a clear outline.`);
@@ -183,12 +183,15 @@ export class Checker {
   private tryFocus(controls: HTMLElement[]) {
     let before = document.activeElement as HTMLElement | null;
     while (before?.shadowRoot?.activeElement) before = before.shadowRoot.activeElement as HTMLElement; // It may be in another dashboard.
-    const stuck: Element[] = [], faded: Element[] = [];
+    const stuck: Element[] = [], faded: Element[] = [], walked = new Set<Element>();
     let tested = 0;
     quiet.isOn = true;
     for (const control of controls) {
       control.focus({ preventScroll: true, focusVisible: true } as FocusOptions);
       if (this.root.activeElement !== control) { if (!(control as HTMLButtonElement).disabled) stuck.push(control); continue; }
+      // A map has one place in the Tab order, and keys go from it to the others. This presses one of them until it's back at the start.
+      const map = control.closest("[data-walk]");
+      for (let at: Element | null = control; map && at && !walked.has(at);) { walked.add(at); at.dispatchEvent(new KeyboardEvent("keydown", { key: "PageDown", bubbles: true, cancelable: true })); at = this.root.activeElement; }
       if (!control.matches(":focus-visible")) continue;
       tested++;
       const { outlineStyle, outlineWidth, outlineColor } = getComputedStyle(control), drawn = control.closest("svg")?.querySelector(".focus"); // A shape's ring is drawn beside it.
@@ -200,7 +203,7 @@ export class Checker {
     quiet.isOn = false;
     (this.root.activeElement as HTMLElement | null)?.blur();
     before?.focus({ preventScroll: true });
-    return { stuck, faded, tested };
+    return { stuck, faded, tested, walked };
   }
 
   /** Tries less room or more text for an instant, looks for anything cut off, and puts it back once at the end. */
