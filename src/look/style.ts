@@ -1,6 +1,7 @@
 // The look of a dashboard. Sizes are in rem, so they follow the reader's own text size.
 export const STYLE = `
-:host { all: initial; display: block; container-type: inline-size; }
+/* The page's own light or dark setting stays, or its styles for this box would change color. */
+:host { all: initial; color-scheme: inherit; display: block; container-type: inline-size; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 .board { font: 1rem/1.5 var(--font); color: var(--ink); background: var(--background); padding: 1rem; }

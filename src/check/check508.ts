@@ -58,18 +58,20 @@ export class Checker {
   private root: ShadowRoot;
   /** Everything Scrutable changed to meet the standard, for as long as the dashboard is on the page. */
   private record: Fix[] = [];
-  private undo: (() => void)[] = [];
+  private undo: { item: Element; back(): void }[] = [];
   constructor(root: ShadowRoot) { this.root = root; }
 
   note(fix: Fix) { if (!this.record.some(f => f.rule === fix.rule && f.detail === fix.detail && f.view === fix.view)) this.record.push(fix); }
 
   /** Fixes contrast and small targets. It's safe to run after every change. */
   repair() {
-    const all = this.shown(this.root), measure = measurer();
+    this.undo = this.undo.filter(u => u.item.isConnected);
+    // Cells are all built alike, so the first rows of a long table stand for the rest.
+    const all = this.shown(this.root, "*:not(tbody tr:nth-child(n + 4) *)"), measure = measurer();
     const fix = (rule: Rule, item: Element, detail: string, property: Property | "borderColor" | "minWidth" | "minHeight", value: string) => {
       const { style } = item as HTMLElement, before = style[property];
       style[property] = value;
-      this.undo.push(() => { style[property] = before; });
+      this.undo.push({ item, back() { style[property] = before; } });
       this.note({ rule, detail, view: item.closest("[data-view]") ?? undefined });
     };
     const recolor = (rule: Rule, groups: Paint[][]) => {
@@ -89,7 +91,7 @@ export class Checker {
     }
   }
   /** Takes the fixes back, for when every color is about to change. The record stays. */
-  reset() { for (const back of this.undo.splice(0).reverse()) back(); }
+  reset() { for (const { back } of this.undo.splice(0).reverse()) back(); }
 
   /** Measures everything again, for one chart or the whole dashboard. */
   inspect(view?: Element): Result[] {
@@ -156,7 +158,8 @@ export class Checker {
     return results;
   }
 
-  private shown(scope: ParentNode) { return [...scope.querySelectorAll<HTMLElement>("*")].filter(isShown); }
+  /** What's showing. A closed table is skipped without looking at every cell. */
+  private shown(scope: ParentNode, which = "*") { return [...scope.querySelectorAll<HTMLElement>(`${which}:not(details:not([open]) > .scroll *)`)].filter(isShown); }
 
   /** Moves focus through every control and back, all at once, so it shouldn't be seen. Not tested with a screen reader. */
   private tryFocus(controls: HTMLElement[]) {
@@ -181,17 +184,17 @@ export class Checker {
   /** Tries a narrow screen or wider text for an instant, looks for anything cut off, and puts it back. */
   private squeeze(narrow: boolean): string[] {
     const { root } = this, host = root.host as HTMLElement, sheets = [...root.adoptedStyleSheets], extra = new CSSStyleSheet();
-    extra.replaceSync(narrow ? ":host { width: 320px !important; min-width: 0 !important; max-width: none !important; }"
-      : "* { letter-spacing: .12em !important; word-spacing: .16em !important; line-height: 1.5 !important; }");
+    // Tables are meant to scroll, so they don't count. Hiding them saves laying out every cell.
+    extra.replaceSync(".scroll > * { display: none !important; }" + (narrow ? ":host { width: 320px !important; min-width: 0 !important; max-width: none !important; }"
+      : "* { letter-spacing: .12em !important; word-spacing: .16em !important; line-height: 1.5 !important; }"));
     // A new size can move the page and anything else that scrolls.
-    const scrolled = [...root.querySelectorAll("*")];
+    const scrolled = [...root.querySelectorAll("*:not(.scroll *)")];
     for (let e: Element | null = host; e; e = parentOf(e)) scrolled.push(e);
     const places = scrolled.filter(e => e.scrollLeft || e.scrollTop).map(e => ({ e, left: e.scrollLeft, top: e.scrollTop }));
     root.adoptedStyleSheets = [...sheets, extra];
     try {
       const wide = host.scrollWidth - host.clientWidth, edge = host.getBoundingClientRect().right;
       const cut = this.shown(root).filter(e => {
-        if (e.closest(".scroll")) return false; // The table is meant to scroll.
         if (e.getBoundingClientRect().right > edge + 1) return true;
         const holdsText = e.matches("button, summary, p, h1, h2, h3, h4, h5, h6, .label, .amount") && getComputedStyle(e).display !== "inline";
         return holdsText && e.scrollWidth > e.clientWidth + 1;

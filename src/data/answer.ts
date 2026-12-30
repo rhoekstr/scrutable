@@ -197,6 +197,13 @@ export function partsOf({ columns, rates = {} }: TableSpec, value: string): stri
   return Object.hasOwn(columns, value) && columns[value]!.type === "number" ? [value] : undefined;
 }
 
+/** The same table with only the columns these questions use, so the page doesn't hold on to the rest. */
+export function slim(table: Table, questions: Question[], filters: string[]): Table {
+  const { categories, numbers } = columnsFor(table, questions, filters);
+  const only = <T>(all: Record<string, T>, names: string[]) => Object.fromEntries(names.map(n => [n, all[n]!]));
+  return { ...table, coded: only(table.coded, [table.spec.date, ...categories]), numbers: only(table.numbers, numbers) };
+}
+
 /** Checks what the views ask for, and lists the columns that takes. */
 function columnsFor({ spec, coded }: Table, questions: Question[], filters: string[]) {
   const { columns, rates = {} } = spec, categories = new Set(filters), numbers = new Set<string>();

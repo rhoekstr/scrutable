@@ -16,6 +16,7 @@ export function bars(): Chart {
       // The longest bar still leaves room for its amount.
       const room = Math.max(...amounts.map(a => a.length)) * 0.62 + 0.75;
       const part = (share: number) => `calc((100% - ${room.toFixed(2)}rem) * ${share.toFixed(4)})`;
+      for (const key of rows.keys()) if (!items.some(item => (isOthers(item) ? "" : item.name) === key)) rows.delete(key);
       arrange(element, items.map((item, k) => {
         const others = isOthers(item), key = others ? "" : item.name, value = values[k]! || 0; // A missing number has no bar, like zero.
         let row = rows.get(key);

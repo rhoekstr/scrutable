@@ -45,13 +45,20 @@ export function measurer() {
     }
     return backs.get(e);
   };
+  /** The filled shapes in each picture. Looking for the fill first skips long lines, which are slow to measure. */
+  const filled = new Map<SVGSVGElement, SVGGeometryElement[]>();
+  const shapesIn = (picture: SVGSVGElement) => {
+    if (!filled.has(picture)) filled.set(picture, [...picture.querySelectorAll<SVGGeometryElement>("path, rect, circle, ellipse, polygon")].filter(s => getComputedStyle(s).fill !== "none" && isShown(s)));
+    return filled.get(picture)!;
+  };
   /** What's under a piece of SVG text at three points along it, counting the filled shapes drawn before it. */
   const under = (text: SVGTextElement, page: RGB): (RGB | undefined)[] => {
+    const shapes = shapesIn(text.ownerSVGElement!).filter(s => s.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING);
+    if (!shapes.length) return [page];
     const box = text.getBoundingClientRect();
-    const shapes = [...text.ownerSVGElement!.querySelectorAll<SVGGeometryElement>("path, rect, circle, ellipse, polygon")].filter(s => isShown(s) && s.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING);
     return [0.1, 0.5, 0.9].map(part => shapes.reduce<RGB | undefined>((back, shape) => {
-      const { fill } = getComputedStyle(shape), color = readColor(fill), place = shape.getScreenCTM();
-      if (!back || fill === "none" || !place || !shape.isPointInFill(new DOMPoint(box.left + box.width * part, box.top + box.height / 2).matrixTransform(place.inverse()))) return back;
+      const color = readColor(getComputedStyle(shape).fill), place = shape.getScreenCTM();
+      if (!back || !place || !shape.isPointInFill(new DOMPoint(box.left + box.width * part, box.top + box.height / 2).matrixTransform(place.inverse()))) return back;
       return color && over(color.rgb, color.alpha * fade(shape), back);
     }, page));
   };

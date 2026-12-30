@@ -1,5 +1,5 @@
 // Puts the charts on the page and keeps their filters in step.
-import type { Answer } from "../data/answer.ts";
+import { slim, type Answer } from "../data/answer.ts";
 import { startCounter, type Counter } from "../data/counter.ts";
 import { fail, onlyThese } from "../data/error.ts";
 import { checkFilter, groupsIn, keeps, type Filter } from "../data/filter.ts";
@@ -30,6 +30,8 @@ export type Dashboard = {
   /** Dates outside the table move to the nearest ones in it. */
   dates(from: string, to: string): Promise<void>;
   clear(): Promise<void>;
+  /** Changes the colors or font, and keeps the filters. For a button that switches light and dark. */
+  look(look: Look): void;
   /** Runs the 508 checker on what is showing now. */
   check(): Result[];
   /** Rows sent, and rows left after adding up the ones that match. */
@@ -55,7 +57,9 @@ export async function dashboard(element: HTMLElement, spec: DashboardSpec): Prom
   if (!Array.isArray(spec.views) || !spec.views.length) fail("The dashboard needs at least one view.");
   if (spec.level !== undefined && ![1, 2, 3, 4, 5].includes(spec.level)) fail("The dashboard's level must be a whole number from 1 to 5.");
   makeTheme(spec.look, "light"); // Finds mistakes in the look before anything is drawn.
-  const call = ++calls, menus = spec.filters ?? [], counter = await startCounter(spec.table, spec.views.map(questionFor), menus, spec.worker);
+  const call = ++calls, menus = spec.filters ?? [], questions = spec.views.map(questionFor);
+  spec = { ...spec, table: slim(spec.table, questions, menus) };
+  const counter = await startCounter(spec.table, questions, menus, spec.worker);
   try {
     if ((drawn.get(element) ?? 0) > call) throw new DOMException("A newer dashboard took this one's place.", "AbortError");
     if (counter.dates.length > MOST_CHOICES) fail(`The table has ${counter.dates.length} dates, and the date menus can list up to ${MOST_CHOICES}. Group them by month or year first.`);
@@ -136,13 +140,20 @@ class Board {
     this.showFilters();
     this.checker.repair();
     dark.addEventListener("change", recolor);
-    const resize = new ResizeObserver(() => { this.views.forEach(v => v.resize()); this.repairSoon(); });
+    let width = 0;
+    const resize = new ResizeObserver(([board]) => {
+      if (board!.contentRect.width === width) return; // Opening a panel only changes the height.
+      width = board!.contentRect.width;
+      this.views.forEach(v => v.resize());
+      this.repairSoon();
+    });
     resize.observe(this.board);
 
     this.api = {
       filter: async (column, names) => this.keep(column, names),
       dates: async (from, to) => this.pickDates(from, to),
       clear: async () => this.clear(),
+      look: look => { makeTheme(look, "light"); this.spec = { ...this.spec, look }; recolor(); },
       check: () => { this.views.forEach(v => v.fillTable()); this.checker.repair(); return this.checker.inspect(); },
       rows: { sent: spec.table.rows, kept: counter.rows },
       get background() { return counter.background; },

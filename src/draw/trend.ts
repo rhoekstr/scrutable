@@ -33,6 +33,7 @@ export function trend(): Chart {
       const { dates, items, values } = answer, width = items.length, latest = (dates.length - 1) * width, look = chooseLooks(answer);
 
       lines.hidden = width === 1 && !nameItem(items[0]!);
+      for (const key of labels.keys()) if (!items.some(item => (isOthers(item) ? "" : item.name) === key)) labels.delete(key);
       arrange(lines, items.map((item, k) => {
         const others = isOthers(item), key = others ? "" : item.name;
         let label = labels.get(key);

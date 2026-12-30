@@ -188,7 +188,11 @@ export class View {
   fillTable() {
     if (!this.tableIsOld) return;
     this.tableIsOld = false;
-    this.table.replaceChildren(...tableParts(`${this.spec.title}. ${this.about.textContent}`, this.rows()));
+    const rows = this.rows(), caption = `${this.spec.title}. ${this.about.textContent}`, old = [...this.table.rows];
+    if (old.length !== rows.length || old.some((row, i) => row.cells.length !== rows[i]!.length)) { this.table.replaceChildren(...tableParts(caption, rows)); return; }
+    // The same shape, so only the words that changed are written.
+    this.table.caption!.textContent = caption;
+    old.forEach((row, i) => [...row.cells].forEach((cell, k) => { if (cell.textContent !== rows[i]![k]) cell.textContent = rows[i]![k]!; }));
   }
   resize() { this.chart.resize?.(this.shown); }
 }
