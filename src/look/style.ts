@@ -29,12 +29,13 @@ button { cursor: pointer; text-align: start; } button:hover { background: var(--
 .icon { display: grid; place-items: center; width: 2.25rem; padding: 0; color: var(--soft); background: none; border-color: transparent; } .icon svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; }
 .icon line { stroke-width: 3; } .icon:is([aria-expanded=true], [aria-pressed=true]) { color: var(--accent); background: var(--wash); }
 .small { font-size: .875rem; min-height: max(24px, 1.75rem); padding: .0625rem .5rem; }
-.menu { position: absolute; z-index: 1; inset: calc(100% + .25rem) 0 auto auto; width: max-content; max-width: 16rem; padding: .25rem; background: var(--background); border: 1px solid var(--edge); border-radius: .5rem; box-shadow: 0 .25rem 1rem rgb(0 0 0 / .2); }
+.menu { position: absolute; z-index: 1; inset: calc(100% + .25rem) 0 auto auto; width: max-content; max-width: min(16rem, 75cqi); padding: .25rem; background: var(--background); border: 1px solid var(--edge); border-radius: .5rem; box-shadow: 0 .25rem 1rem rgb(0 0 0 / .2); }
 .menu button { width: 100%; border-color: transparent; }
 .panel { margin-top: .5rem; padding: .75rem 1rem; background: var(--ground); border-radius: .5rem; font-size: .9375rem; overflow-wrap: anywhere; }
 .panel dl { margin: 0 0 .5rem; display: grid; gap: .5rem; } .panel dt { font-weight: 600; } .panel dd { margin: 0; }
 .panel li { padding: .25rem 0; } .panel > button { margin-top: .5rem; }
 .number { font-size: 2.5rem; line-height: 1.2; font-weight: 500; letter-spacing: -.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.figure { display: flex; flex-wrap: wrap; gap: .25rem .75rem; align-items: baseline; } .change { font-size: 1.125rem; font-weight: 600; color: var(--accent); }
 .bars { display: grid; gap: .25rem; }
 .bar { display: grid; grid-template-columns: 8.5rem 1fr var(--room); gap: .125rem .75rem; align-items: center; width: calc(100% + .75rem); min-height: max(24px, 2rem); margin-inline: -.375rem; padding: .125rem .375rem; border-color: transparent; }
 .bar .label { overflow-wrap: anywhere; } .bar .track { position: relative; display: block; background: var(--track); border-radius: .25rem; }

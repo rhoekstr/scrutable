@@ -1,4 +1,4 @@
-import { isOthers } from "../data/answer.ts";
+import { isOthers, STATUS } from "../data/answer.ts";
 import { arrange, choice, html, measure, tick } from "./dom.ts";
 import type { Chart } from "./view.ts";
 import { keyOf, nameItem, readValue } from "./words.ts";
@@ -38,12 +38,12 @@ export function bars(): Chart {
         return row.item;
       }));
     },
-    summary({ answer: { items, values, largerInOthers }, format }) {
+    summary({ answer: { items, values, status, largerInOthers }, format }) {
       const known = items.map((_, k) => k).filter(k => !isOthers(items[k]!) && !Number.isNaN(values[k]!));
       const say = (k: number) => `${nameItem(items[k]!)}, with ${format.spoken(values[k]!)}`;
       if (!known.length) return "";
-      if (known.length === 1) return `Only ${say(known[0]!)}.`;
-      const some = items.some(isOthers);
+      const some = items.some(isOthers) || status.includes(STATUS.hidden);
+      if (known.length === 1) return `${some ? "Shown:" : "Only"} ${say(known[0]!)}.`;
       return `${largerInOthers ? "Highest shown" : "Highest"}: ${say(known[0]!)}. ${some ? "Lowest shown" : "Lowest"}: ${say(known.at(-1)!)}.`;
     },
   };

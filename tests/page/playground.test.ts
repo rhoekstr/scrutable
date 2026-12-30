@@ -56,7 +56,7 @@ test("anyone can add a chart, check it all and start over, by keyboard", async (
   assert.match((await page.locator("#code").textContent())!, /\{ kind: "trend", title: "Average pay over time by area", value: "averagePay", by: "area" \}/);
   await page.getByRole("button", { name: "Check 508", exact: true }).focus();
   await page.keyboard.press("Enter");
-  assert.match((await page.locator("#results h3").allTextContents()).join(), /For a person to test \(4\)/);
+  assert.match((await page.locator("#results h3").allTextContents()).join(), /For a person to test \(3\)/);
   assert.doesNotMatch((await page.locator("#results").textContent())!, /Failed/);
   await page.locator("#kind").selectOption("overlap");
   await page.getByRole("button", { name: "Add it" }).click();

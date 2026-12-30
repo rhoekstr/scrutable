@@ -1,6 +1,6 @@
 // The overlap donut: how much two or three groups share. The area of every piece matches its number.
-import { isOthers, type Answer } from "../data/answer.ts";
-import { arrange, choice, html, measure, newId, svg, tick } from "./dom.ts";
+import { isOthers, STATUS, type Answer } from "../data/answer.ts";
+import { arrange, choice, html, measure, newId, remOf, svg, tick } from "./dom.ts";
 import { textured, type Texture } from "./texture.ts";
 import type { Chart } from "./view.ts";
 import { nameItem, readValue, upper } from "./words.ts";
@@ -8,8 +8,8 @@ import { nameItem, readValue, upper } from "./words.ts";
 const TURN = 2 * Math.PI;
 /** Shared pieces reach only this much of the way out, by area. So they look different even without color. */
 const SHORT = 0.8;
-/** What a group with no piece of its own says: it's only ever found with others, or its number is missing. */
-const ALONE = "none alone", NO_DATA = "No data";
+/** What a group with no piece of its own says: it's only ever found with others, its number is missing, or it's hidden. */
+const ALONE = "none alone", NO_DATA = "No data", HIDDEN = "Hidden";
 /** Sets are written as bits: 1, 2 and 4 are the groups, 3 is the first two together, and so on. This is their order around the ring. */
 const RING = { 2: [1, 2], 3: [1, 3, 2, 6, 4, 5] }, HOME = { 2: [180, 0], 3: [-150, -90, -30, 30, 90, 150] };
 const isOne = (set: number) => (set & set - 1) === 0;
@@ -142,13 +142,13 @@ const outlines = ({ hole, pieces }: Layout, all: number) => [
 const paint = (set: number, all: number) => set === all ? "ink" : isOne(set) ? `series-${Math.log2(set) + 1}` : "others";
 
 /** The answer, sorted into sets. The picture and the summary both use this, so they always agree. */
-function read({ items, values }: Answer, groups: string[]) {
+function read({ items, values, status }: Answer, groups: string[]) {
   const sets = items.map(item => isOthers(item) ? 0 : (item.groups ?? []).reduce((set, group) => set | 1 << groups.indexOf(group), 0));
-  const amounts = Array.from({ length: 2 ** groups.length }, () => 0), missing = new Set<number>();
-  sets.forEach((set, k) => { if (Number.isNaN(values[k]!)) missing.add(set); else amounts[set] = values[k]!; });
+  const amounts = Array.from({ length: 2 ** groups.length }, () => 0), missing = new Set<number>(), hidden = new Set<number>();
+  sets.forEach((set, k) => { if (status[k] === STATUS.hidden) hidden.add(set); if (Number.isNaN(values[k]!)) missing.add(set); else amounts[set] = values[k]!; });
   // Set 0 is in none of the groups, so it's never drawn.
   const [none, ...inside] = amounts as [number, ...number[]], total = inside.reduce((sum, v) => sum + v, 0), isNegative = inside.some(v => v < 0);
-  return { sets, amounts, missing, none, total, isNegative, canDraw: !isNegative && total > 0 };
+  return { sets, amounts, missing, hidden, none, total, isNegative, canDraw: !isNegative && total > 0 };
 }
 
 /** The picture's height, in rem. */
@@ -175,7 +175,7 @@ export function overlap(groups: string[]): Chart {
     element,
     fitsWidth: true,
     draw({ answer, format, kept, pick }) {
-      const { sets, amounts, missing, canDraw } = read(answer, groups), keys = answer.items.map(nameItem);
+      const { sets, amounts, missing, hidden, canDraw } = read(answer, groups), keys = answer.items.map(nameItem);
       for (const key of rows.keys()) if (!keys.includes(key)) rows.delete(key);
       arrange(list, keys.map((key, k) => {
         let row = rows.get(key);
@@ -192,12 +192,12 @@ export function overlap(groups: string[]): Chart {
       if (!canDraw) return;
 
       // Everything follows the reader's text size, so labels never outgrow the space they're given.
-      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize), wide = Math.max(picture.clientWidth, 160), high = HEIGHT * rem, pen = measure(picture);
+      const rem = remOf(), wide = Math.max(picture.clientWidth, 160), high = HEIGHT * rem, pen = measure(picture);
       const space: Space = { wide, high, rem, width: (text, size, bold) => pen(text, size * rem, bold ? 700 : 400) }, radius = ringSize(groups, space);
       const layout = layOut(amounts, count, radius), amount = (set: number) => format.short(amounts[set]!);
       const labels = placeLabels(layout, {
         name: set => groups[Math.log2(set)] ?? "", amount,
-        gap: set => missing.has(set) ? NO_DATA : amounts.some((v, s) => v > 0 && s & set) ? ALONE : [...missing].some(s => s & set) ? NO_DATA : "none",
+        gap: set => hidden.has(set) ? HIDDEN : missing.has(set) ? NO_DATA : amounts.some((v, s) => v > 0 && s & set) ? ALONE : [...missing].some(s => s & set) ? NO_DATA : "none",
       }, radius, space);
 
       const paths = outlines(layout, all).map(({ set, path }) => {

@@ -49,6 +49,15 @@ export function format(code: string): Format {
   };
 }
 
+/** How much a number grew, as a share of where it started. NaN when a percent would mislead: from zero, or from or to a number below it. */
+export const growth = (now: number, before: number) => before > 0 && now >= 0 ? now / before - 1 : NaN;
+const TENTHS = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+/** "5.2%", with no sign. */
+export function readGrowth(share: number) {
+  const percent = Math.abs(share) * 100;
+  return percent && percent < 0.05 ? "less than 0.1%" : `${TENTHS.format(percent)}%`;
+}
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** "2026-10" reads as "Oct 2026", and "2026-10-31" as "Oct 31, 2026". */
 export function readDate(date: string): string {

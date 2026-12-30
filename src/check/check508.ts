@@ -1,4 +1,5 @@
 // The 508 checker. It fixes what it can, measures what is really on the page, and says what a person still has to test.
+import { remOf } from "../draw/dom.ts";
 import { contrast, nudge, writeHex } from "../look/color.ts";
 import { SHAPE, type Fix } from "../look/theme.ts";
 import { isShown, measurer, parentOf, readColor, shapePaints, textPaints, type Measured, type Paint, type Property } from "./measure.ts";
@@ -50,8 +51,7 @@ const LATER = ["1.4.10", "1.4.11", "1.4.12", "2.5.3", "2.5.8", "4.1.3"];
 const PERSON: [Rule, string][] = [
   ["Screen reader use", "Someone who uses a screen reader every day should try it."],
   ["Summaries make sense", "Read each summary without looking at the chart."],
-  ["Larger text", "Zoom the browser to 200%, and check that nothing is cut off."],
-  ["The rest of the page", "This covers only the charts, and not the page around them."],
+  ["The rest of the page", "This covers only the charts, and not the page around them. Zoom the whole page to 200% and 400%, and check that nothing is cut off."],
 ];
 
 export class Checker {
@@ -59,7 +59,9 @@ export class Checker {
   /** Everything Scrutable changed to meet the standard, for as long as the dashboard is on the page. */
   private record: Fix[] = [];
   private undo: { item: Element; back(): void }[] = [];
-  constructor(root: ShadowRoot) { this.root = root; }
+  private redraw: () => void;
+  /** `redraw` draws the charts again to fit a new size. */
+  constructor(root: ShadowRoot, redraw: () => void) { this.root = root; this.redraw = redraw; }
 
   note(fix: Fix) { if (!this.record.some(f => f.rule === fix.rule && f.detail === fix.detail && f.view === fix.view)) this.record.push(fix); }
 
@@ -155,8 +157,11 @@ export class Checker {
     if (!view) {
       const places = root.querySelectorAll("[role=status], [aria-live]").length;
       report("Announcements", places === 1 ? [] : [`There are ${places} places for announcements, and there should be 1`], "Changes are announced from one place.");
-      report("Fits a narrow screen", this.squeeze(true), "At 320 pixels wide, nothing needs sideways scrolling.");
-      report("Room for wider text", this.squeeze(false), "With wider spacing, no text is cut off.");
+      // Twice the text in less room than this is more than 400% zoom, which the next check covers.
+      const hasRoom = (root.host as HTMLElement).clientWidth >= 40 * remOf();
+      report("Larger text", [...new Set([...this.squeeze("zoomed"), ...(hasRoom ? this.squeeze("doubled") : [])])], `Zoomed to 200%${hasRoom ? ", and with only the text at twice the size" : ""}, nothing is cut off.`);
+      report("Fits a narrow screen", this.squeeze("narrow"), "At 320 pixels wide, which is a 1,280-pixel window zoomed to 400%, nothing needs sideways scrolling.");
+      report("Room for wider text", this.squeeze("spaced"), "With wider spacing, no text is cut off.");
     }
     for (const [rule, detail] of PERSON) add("person", rule, detail);
     return results;
@@ -185,29 +190,47 @@ export class Checker {
     return { stuck, faded, tested };
   }
 
-  /** Tries a narrow screen or wider text for an instant, looks for anything cut off, and puts it back. */
-  private squeeze(narrow: boolean): string[] {
-    const { root } = this, host = root.host as HTMLElement, sheets = [...root.adoptedStyleSheets], extra = new CSSStyleSheet();
+  /** Tries less room or more text for an instant, looks for anything cut off, and puts it back. */
+  private squeeze(how: "zoomed" | "doubled" | "narrow" | "spaced"): string[] {
+    const { root } = this, host = root.host as HTMLElement, sheets = [...root.adoptedStyleSheets], extra = new CSSStyleSheet(), larger = new CSSStyleSheet(), before = [...document.adoptedStyleSheets];
+    // Zoom gives the page half the room, and never less than 320 pixels, which has its own check.
+    const width = how === "narrow" ? 320 : how === "zoomed" ? Math.max(320, Math.floor(host.clientWidth / 2)) : 0;
     // Tables are meant to scroll, so they don't count. Hiding them saves laying out every cell.
-    extra.replaceSync(".scroll > * { display: none !important; }" + (narrow ? ":host { width: 320px !important; min-width: 0 !important; max-width: none !important; }"
-      : "* { letter-spacing: .12em !important; word-spacing: .16em !important; line-height: 1.5 !important; }"));
+    extra.replaceSync(".scroll > * { display: none !important; }" + (width ? `:host { width: ${width}px !important; min-width: 0 !important; max-width: none !important; }`
+      : how === "spaced" ? "* { letter-spacing: .12em !important; word-spacing: .16em !important; line-height: 1.5 !important; }" : ""));
+    if (how === "doubled") larger.replaceSync(`html { font-size: ${2 * remOf()}px !important; }`);
     // A new size can move the page and anything else that scrolls.
     const scrolled = [...root.querySelectorAll("*:not(.scroll *)")];
     for (let e: Element | null = host; e; e = parentOf(e)) scrolled.push(e);
     const places = scrolled.filter(e => e.scrollLeft || e.scrollTop).map(e => ({ e, left: e.scrollLeft, top: e.scrollTop }));
     root.adoptedStyleSheets = [...sheets, extra];
+    document.adoptedStyleSheets = [...before, larger];
     try {
+      this.redraw();
       const wide = host.scrollWidth - host.clientWidth, edge = host.getBoundingClientRect().right;
       const cut = this.shown(root).filter(e => {
         if (e.getBoundingClientRect().right > edge + 1) return true;
         const holdsText = e.matches("button, summary, p, h1, h2, h3, h4, h5, h6, .label, .amount") && getComputedStyle(e).display !== "inline";
         return holdsText && e.scrollWidth > e.clientWidth + 1;
       });
-      return [...(wide > 1 ? [`It's ${wide} pixels too wide`] : []), ...cut.map(e => `${describe(e)} doesn't fit`)];
+      return [...(wide > 1 ? [`It's ${wide} pixels too wide`] : []), ...cut.map(e => `${describe(e)} doesn't fit`), ...this.crowded()];
     } finally {
-      root.adoptedStyleSheets = sheets;
+      root.adoptedStyleSheets = sheets; document.adoptedStyleSheets = before;
+      this.redraw(); this.repair();
       for (const { e, left, top } of places) e.scrollTo({ left, top, behavior: "instant" });
     }
+  }
+
+  /** Words in a picture that leave their chart, or cover each other. */
+  private crowded(): string[] {
+    return this.shown(this.root, "[data-view]").flatMap(chart => {
+      const card = chart.getBoundingClientRect(), words = this.shown(chart, "svg text").map(e => ({ e, box: e.getBoundingClientRect() }));
+      return words.flatMap(({ e, box }, i) => [
+        ...(box.left < card.left - 1 || box.right > card.right + 1 ? [`${describe(e)} leaves its chart`] : []),
+        // A line of text is taller than its letters, so a little overlap is only space.
+        ...words.slice(i + 1).filter(({ box: b }) => Math.min(box.right, b.right) - Math.max(box.left, b.left) > 1 && Math.min(box.bottom, b.bottom) - Math.max(box.top, b.top) > box.height / 3).map(w => `${describe(e)} covers ${describe(w.e)}`),
+      ]);
+    });
   }
 
   private missingWords(chart: Element) {

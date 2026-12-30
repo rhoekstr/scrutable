@@ -298,3 +298,56 @@ test("projected dates count toward the most a dashboard can have", async () => {
   assert.match(why, /^The table has 10001 dates/);
   await page.close();
 });
+
+/** Two years of hires in three areas. East has almost none. */
+const years = (page: Page, views: object[], range: [string, string] | null = ["2026-01", "2026-03"], hide?: object) => page.evaluate(async ({ views, range, hide }) => {
+  const { table, dashboard } = window.scrutable, number = (label: string) => ({ type: "number", label, format: ",.0f", across: "sum", overTime: "sum" }) as const;
+  const rows = ["2025", "2026"].flatMap((y, i) => ["01", "02", "03"].flatMap(m => [["North", 100 + i * 10], ["South", 50 - i * 5], ["East", 1]].map(([a, n]) => [`${y}-${m}`, a, n] as [string, string, number])));
+  try {
+    window.board = await dashboard(document.getElementById("charts")!, { title: "Years", views: views as DashboardSpec["views"], filters: ["area"],
+      table: table({ source: "Test", asOf: "2026-03-31", date: "day", hide: hide as { below: number }, columns: { day: { type: "date", label: "Day" }, area: { type: "category", label: "Area" }, n: number("Hires"), of: number("Applications") }, rates: { rate: { label: "Share", format: ".1%", divide: ["n", "of"] } } },
+        { day: rows.map(r => r[0]), area: rows.map(r => r[1]), n: rows.map(r => r[2]), of: rows.map(() => 200) }) });
+    if (range) await window.board.dates(...range);
+    return "";
+  } catch (error) { return (error as Error).message; }
+}, { views, range, hide });
+const early = { value: "n", earlier: true };
+
+test("a number says how it changed from the same dates a year earlier", async () => {
+  const { page } = await browser.open("/try");
+  await years(page, [{ ...one, ...early }]);
+  assert.equal(await says(page), "Up 3.3% from 453 for Jan 2025 to Mar 2025.");
+  assert.equal(await page.locator("#charts .change").textContent(), "▲ 3.3%");
+  assert.deepEqual((await cells(page))[1], ["Jan 2026 to Mar 2026", "468", "453", "+15", "+3.3%"]);
+  await years(page, [{ ...one, value: "rate", earlier: true, target: { min: 0.2 } }]);
+  assert.equal(await says(page), "Meets the minimum of 20.0 percent. Up 0.8 points from 25.2 percent for Jan 2025 to Mar 2025.");
+  // Two years can't be compared with the two before them, so there's no number that looks like a comparison.
+  await years(page, [{ ...one, ...early }], null);
+  assert.match((await says(page))!, /doesn't go back far enough/);
+  assert.equal(await page.locator("#charts .change").isVisible(), false);
+  await page.close();
+});
+
+test("bars and a line show the year before, and pass both checkers", async () => {
+  for (const [name, screen] of SCREENS) {
+    const { page, complaints } = await browser.open("/try", screen);
+    await years(page, [{ ...one, ...early }, { ...bars, ...early }, { ...trend, ...early }], undefined, { below: 5, count: "n" });
+    assert.deepEqual(await axe(page), [], name);
+    assert.deepEqual(await page.evaluate(() => window.board.check().filter(r => r.result === "failed")), [], name);
+    assert.match((await page.locator("#charts [data-view=bars] p[data-summary]").textContent())!, /^Shown: North, with 330\. .*Hidden: any number from fewer than 5 hires, and any that would give one away\.$/);
+    assert.deepEqual(complaints, []);
+    await page.close();
+  }
+  const { page } = await browser.open("/try");
+  await years(page, [{ ...bars, ...early }], undefined, { below: 5, count: "n" });
+  assert.deepEqual(await cells(page), [["Area", "Hires", "The year before", "Difference", "Change (%)"], ["North", "330", "300", "+30", "+10.0%"], ["East", "Hidden", "Hidden", "Hidden", ""], ["South", "Hidden", "Hidden", "Hidden", ""]]);
+  await page.close();
+});
+
+test("an earlier period is refused where it wouldn't be clear", async () => {
+  const { page } = await browser.open("/try");
+  for (const [view, why] of [
+    [{ ...trend, ...early, by: "area" }, /a line for each name/], [{ ...bars, ...early, target: { min: 5 } }, /a target or an earlier period/], [{ ...trend, ...early, compare: "of" }, /and not both/], [{ ...one, value: "n", earlier: "yes" }, /Use true or false/],
+  ] as const) assert.match(await years(page, [view]), why);
+  await page.close();
+});

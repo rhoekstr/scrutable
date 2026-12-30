@@ -18,7 +18,7 @@ Updated December 30, 2026, with Robert's answers. [PRD.md](PRD.md) is where the 
 
 ## Still to discuss
 
-**Hidden small counts.** Public data often says "fewer than 5" to protect people. A total that includes one is only a minimum, and linked filters can narrow a table down to one person. Robert agrees that it needs an answer. Until then, the app sends these as `null`, and Scrutable says when a total has missing parts.
+**Hidden small counts.** Public data often says "fewer than 5" to protect people. On December 30, Robert decided that choosing what to show is up to whoever provides the data, and asked for a floor that hides any count below a number such as 5. **A floor isn't full protection.** Someone can still compare two sets of filters and subtract, and the numbers are in the page. Data that has to be protected needs that done before it's sent.
 
 **Choices made so far, for Robert to confirm or change:**
 - Picking "Safety" means anyone in Safety. People in no other group show as "Safety only".
@@ -162,6 +162,13 @@ Robert asked for it on December 29, and had it put online the same day. It has f
 
 Robert's list from December 30, in the order to build it. Each stage ends with something to try on the playground, and a full review. **Gauges and maps were left out of the first idea, and they're in now. Pie charts stay out,** because they waste space and are hard to read. The overlap donut stays, because it shows what groups share, and not slices of a whole.
 
+### First: asked for later on December 30
+- **Hide small counts.** The table can ask for a floor, such as 5, and every number from fewer than that is hidden.
+- **Compare with an earlier period.** A chart can ask for the same dates a year earlier, and shows the change. January to March is compared with January to March, and never with a full year.
+- **Motion that can be turned off.** Bars grow to their size, lines grow across, and a gauge speeds up to its number. When a filter changes, things shift from where they were.
+- **Moving downloads,** as a GIF or an SVG.
+- **A zoom test** in the 508 checker and in the browser tests.
+
 ### A. Read and compare what's there now
 - **Color palettes.** A few built in, adapted from a set of card themes Robert uses, such as blue-green, landscape, seasons, navy and gray. An app can also send its own. Each color is adjusted until it passes, in light and dark, and lines keep their dashes.
 - **Two kinds of tooltip,** and the app picks one:
@@ -169,11 +176,10 @@ Robert's list from December 30, in the order to build it. Each stage ends with s
   - **Everything at one point:** slide along the axis, and every line's number changes together.
 - **Five lines at most on a trend,** counting "All others". Beyond that, they're too hard to follow. Today it's five and "All others".
 - **Bars across or upright.** Upright bars suit short names and periods.
-- **A number with its change** from the period before, or the same period a year earlier.
 
 ### B. One number and its target
 - **A gauge,** with its target, the earlier period, or both.
-- **A level:** a simple picture of how far a number is from its target. It could be a tank that fills to a line, or a builder's level with a bubble. Sketch both for Robert first.
+- **A builder's level,** with a bubble that shows how far a number is from its target.
 
 ### C. The shape of the data
 - **A distribution:** a real curve of how values spread. It isn't bars with another name.
@@ -187,6 +193,7 @@ Robert's list from December 30, in the order to build it. Each stage ends with s
 - **Fill an area** when the data names one, or **place dots** when it has a latitude and longitude.
 - **Color or size** by category or by a scale.
 - **On a globe, not a flat map.** The view is always centered on the places in the data with 10% to spare around them, so a place's size doesn't depend on a projection.
+- **The whole world, unrolled.** It's open in the middle and curves away at the left and right edges, and people can spin it. Spinning works from the keyboard too.
 - **Insets,** such as Alaska and Hawaii in their own boxes.
 - **Regions pulled apart,** such as the US in four parts with small gaps between them.
 - **Tiles** in hexagons, circles or squares. They start from where places are on the map, or go in sorted order when the data isn't about places.
@@ -195,18 +202,18 @@ Robert's list from December 30, in the order to build it. Each stage ends with s
 - **Everything a tooltip says can be reached by keyboard and by touch,** and is in the table. Escape closes it, and the pointer can move onto it. For the sliding kind, an ordinary slider does the same job.
 - **A description shows only when every row behind the mark has the same one.** Otherwise there's no honest way to pick.
 - **Change in a rate is in points,** not percent. When the earlier number is zero or below, the chart gives the difference and no percent.
-- **Linear or logarithmic is picked from all the data, once.** It doesn't change with a filter, or the same color would mean two things. The key always says which it is, and an app can choose. Zero or below rules out logarithmic.
+- **Linear or logarithmic is picked once for each column,** from all of its data. It doesn't change with a filter, or the same color would mean two things. Two columns can have different scales. The key always says which it is, and an app can choose. Zero or below rules out logarithmic.
 - **A curve never runs past where values can be,** such as below zero for ages.
 - **Insets say that their scale is different.**
 - **Boundary data is a separate file,** so a page without a map never loads it.
 
+- **What the data shows is the choice of whoever provides it.** An outlier's dot may be a person, and so may a bar with a count of 1. Scrutable draws what it's given, says so in the guide for each kind of chart, and can hide small counts when the table asks it to.
+
 ### For Robert to decide, before the stage that needs it
-- **C: outliers can be people.** A single dot far from the rest may point to one person, such as the highest paid in a small office. The safe start is to draw dots only when the app says what one dot is and asks for them. This belongs with hidden small counts, above.
-- **E: a globe shows only half the world.** For data from everywhere, use two globes side by side, or one that turns. Two is the better start, because it also works in print and without a mouse.
 - **E: whose boundaries.** Natural Earth is free to use and covers countries and states, but any set takes a side on disputed borders. The Info panel should name the source.
 
 ### The largest unknown
-Today, rows that match are added up, and that's why it's fast. A distribution or a field needs separate values, so stage C starts with a speed test on 5 million rows.
+Today, rows that match are added up, and that's why it's fast. A distribution or a field needs separate values, so stage C starts with a speed test on 5 million rows. Robert expects that working things out ahead of time and keeping them will be enough, so try that first. Filters can combine in too many ways to keep every answer.
 
 ## Step 2: The table
 

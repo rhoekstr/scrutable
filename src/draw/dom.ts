@@ -39,6 +39,9 @@ export function measure(like: Element) {
   };
 }
 
+/** The page's text size, in pixels. */
+export const remOf = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
+
 let made = 0;
 export const newId = () => `scrutable-${++made}`;
 

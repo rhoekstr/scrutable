@@ -19,6 +19,7 @@ A filter goes back to step 3. A mistake in the settings stops with a `SpecError`
 | `date` | The name of the date column. There is one |
 | `columns` | What each column is, with a `label` people will read |
 | `rates` | One total divided by another: `{ averagePay: { label: "Average pay", format: "$,.0f", divide: ["pay", "employees"] } }`. Use the name as a view's `value` |
+| `hide` | Hides numbers that come from too few: `{ below: 5, count: "employees" }`. See "Small counts" |
 
 Every column needs the same number of rows.
 
@@ -35,7 +36,18 @@ Every column needs the same number of rows.
 
 **Missing is never zero.** It shows as "No data", and a line breaks there. Send a missing number as `null`, and don't leave its row out. Scrutable can say that a line has no rows for a date, but a total can't tell that a row was left out. When some of the numbers behind a value are missing, the chart and the table say so. A rate with missing parts is only approximate, because its two halves may be missing different rows.
 
-**A chart with nothing to show says why:** the filters match nothing, the numbers are missing, or it would divide by zero.
+**A chart with nothing to show says why:** the filters match nothing, the numbers are missing or hidden, or it would divide by zero.
+
+### Small counts
+
+**What a chart shows is the choice of whoever provides the data.** A bar with a count of 1 may be a person, and Scrutable can't know that. It can hide small counts when the table asks:
+
+- `hide: { below: 5, count: "employees" }` hides every number that comes from fewer than 5 employees, including 0. That covers averages, targets and plans too, and it follows the filters. `below` is 2 or more. Without `count`, each row you send is one.
+- **When only one number in a chart is small, the next smallest is hidden too.** Otherwise, the total minus the rest would give it away. On a trend, this is worked out for each date. Hidden names are listed last, by name.
+- A name with no rows says "No data", because nothing was counted.
+- Hidden numbers read "Hidden" in the chart, the table and the files. The summary and Info say what the rule is.
+
+**This isn't full protection.** Someone can compare two sets of filters and subtract, and the numbers are still in the page for anyone who looks at its code. If the data has to be protected, do that before you send it.
 
 ## Formats
 
@@ -66,22 +78,26 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 
 ### Targets, comparisons and projections
 
-These go on a view. A view can have a target or a comparison, but not both.
+These go on a view. A view can have a target or a comparison, but not both. A single number can have a target and an earlier period.
 
 | Setting | On | What it shows |
 | --- | --- | --- |
 | `target: { min, max }` | `trend`, `bars`, `number` | `min` alone means at least that much, `max` alone means at most, and both mean staying between them. A number right on the edge meets it |
 | `compare: "plan"` | `trend` without `by`, `bars`, `number` | The difference from another column or rate. On a trend, the space between the two lines is solid where the value is higher, and striped where it's lower |
+| `earlier: true` | `trend` without `by`, `bars`, `number` | The change from the same dates a year earlier |
 | `projection: { value, ranges }` | `trend` | What's expected after the last real date. `ranges` is optional. It has one or two, such as `{ level: 95, low: "low95", high: "high95" }`, and needs a trend without `by` |
 
 - **A target can be a number or a column.** A column adds up with the filters, so it's always the right size. One fixed number isn't, unless the value is a rate. So on a total, the whole target is hidden when a filter changes what the total covers, and the summary says so. That means a filter on another column. For bars or a number that adds up every date, it also means a date filter. On a trend with a line for each name, the target has to be one number.
 - **Compare like with like.** A rate can't be measured against an amount. On bars and numbers, both need the same `overTime`, or one would be a single month and the other a whole year.
+- **An earlier period is the same part of the year.** January to March 2026 is compared with January to March 2025. If the dates showing cover more than a year, it goes back as many years as it takes not to overlap, and says so. If the data doesn't go back that far, there's no comparison, and the summary says why. For daily data, a day that isn't there uses the last one in the week before it.
+- **Amounts change by percent, and rates by points.** There's no percent when the earlier number is zero, or when either one is below zero.
+- **A month that isn't over** is compared with a full month. Scrutable says so when `asOf` is before the month's end.
 - **Projections come from your data.** Scrutable doesn't work them out. Give the later dates their own rows, with `null` in the real columns. Those dates show only in views with a `projection`, and aren't in the date menus. So another chart of a plan that runs into the future stops at the last real date too. That's `asOf`, or later if the projection's own `value` has real numbers after it.
 - **A projection shows only while To is the latest date.**
 - **`low` and `high` are number columns,** and not rates.
 - **Ranges can't be added up.** The 95% range for two departments isn't the sum of their ranges. Where several rows are combined, the range is hidden and the summary says why.
 - **Missing numbers behind a target or a plan** are left out, like any others. The summary and the table say when that happens, because the comparison is only approximate.
-- **Being above a plan isn't called good or bad,** because that depends on what's counted.
+- **Being above a plan or the year before isn't called good or bad,** because that depends on what's counted.
 
 The table and the CSV have all the numbers, and the summary has the main ones in words. With two ranges, the summary gives the wider one. On a trend with a line for each name, the table has the target, and the summary says how many lines meet it.
 
@@ -163,7 +179,7 @@ Each file and copy carries the title, dates, filters, summary and source. In a C
 
 ## The 508 checker
 
-`board.check()` returns a list for the whole dashboard. The menu's "Check 508" checks one chart. It leaves out narrow screens, wider text and announcements, which only make sense for the whole dashboard. Each entry has a `result`:
+`board.check()` returns a list for the whole dashboard. The menu's "Check 508" checks one chart. It leaves out zoom, narrow screens, wider text and announcements, which only make sense for the whole dashboard. Each entry has a `result`:
 
 | Result | Means |
 | --- | --- |
@@ -185,19 +201,19 @@ Each file and copy carries the title, dates, filters, summary and source. In a C
 | **Keyboard** | It moves focus to every control that's showing. Each one must take it, and show it clearly. The order must follow the page |
 | **Controls** | Names, names that match the words shown, and size |
 | **Structure** | Heading order, labels, reading order, and one place for announcements |
-| **Small screens** | For an instant it makes the dashboard 320 pixels wide, then widens the text spacing, and looks for anything cut off |
+| **Zoom and small screens** | For an instant it draws the dashboard as it would be at 200% zoom, with only the text at twice the size, at 320 pixels wide (400% zoom in a 1,280-pixel window), and with wider letter spacing. Each time, it looks for anything cut off, and for words in a picture that leave their chart or cover each other. The doubled text is skipped where there's less room than the 320-pixel check gives |
 | **Motion** | Nothing moves on its own |
 
 There is one list of colors, in `src/look/theme.ts`. The checker measures what the browser drew, so the two can't drift apart.
 
-**What it doesn't check:** real use with a screen reader, whether a summary makes sense, text at twice the size, and the page around the charts. It lists these for a person to test. It also doesn't check:
+**What it doesn't check:** real use with a screen reader, whether a summary makes sense, and the page around the charts, including how that page zooms. It lists these for a person to test. It also doesn't check:
 
 - Anything that's hidden, such as a closed menu or Info panel, or a chart while its table is showing. For a closed table, it checks only the caption and headers. Show it, then run `board.check()`. "Check 508" closes the menu and Info first.
 - Whether a control works when you press a key. It only checks that the control can take focus.
 - Whether filled shapes in different colors also have labels. It asks a person to look.
 - Valid ARIA.
 
-The browser tests run only in Chromium. They cover ARIA with axe, use the charts by keyboard, and try text at twice the size. Safari and Firefox haven't been tested. Charts that are hidden get one entry, which says to show them and check again.
+The browser tests run only in Chromium. They cover ARIA with axe, use the charts by keyboard, and open every playground sample at 200% and 400% zoom and with text at twice the size. Safari and Firefox haven't been tested. Charts that are hidden get one entry, which says to show them and check again.
 
 **Don't call a page "508 compliant" because this passes.** It can't replace a person.
 

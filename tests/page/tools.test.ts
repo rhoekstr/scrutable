@@ -130,7 +130,7 @@ test("Check 508 covers one chart, and shows its results there", async () => {
   await chart.getByRole("button", { name: "Check 508" }).click();
   assert.equal(await focusName(page), "508 check: Employees over time");
   const text = (await chart.locator(".panel:not([hidden])").innerText()).replace(/\s+/g, " ");
-  assert.match(text, /508 check: 4 for a person to test, 1 fixed, \d+ passed\./);
+  assert.match(text, /508 check: 3 for a person to test, 1 fixed, \d+ passed\./);
   assert.match(text, /Accent color\. #ffe680 became/);
   assert.doesNotMatch(text, /Failed/);
   assert.match(text, /Passing doesn't prove/);

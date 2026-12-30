@@ -59,15 +59,15 @@ function buses(): Input {
 const month = { type: "date", label: "Month" } as const, sums = { type: "number", across: "sum", overTime: "sum" } as const;
 export const SAMPLES: Sample[] = [
   {
-    name: "City jobs", title: "Who works for the city", spec: city, data: () => madeUp(200_000, { missing: 0 }), filters: ["job", "courses"],
+    name: "City jobs", title: "Who works for the city", spec: { ...city, hide: { below: 5, count: "employees" } }, data: () => madeUp(200_000, { missing: 0 }), filters: ["job", "courses"],
     views: [
-      { kind: "number", title: "Employees now", value: "employees" },
-      { kind: "number", title: "Average pay now", value: "averagePay" },
+      { kind: "number", title: "Employees now", value: "employees", earlier: true },
+      { kind: "number", title: "Average pay now", value: "averagePay", earlier: true },
       { kind: "trend", title: "Employees over time", value: "employees", by: "department" },
-      { kind: "bars", title: "Largest departments", value: "employees", by: "department" },
+      { kind: "bars", title: "Largest departments", value: "employees", by: "department", earlier: true },
     ],
     ideas: ["Choose a department in either chart. The other one marks it, and both numbers change.", "Choose a second department to compare them, then choose it again to let it go.",
-      "Open Info, the i beside Average pay now, to see how it was worked out."],
+      "Open Info, the i beside Average pay now, to see how it was worked out, and what it's compared with."],
   },
   {
     name: "Library visits", title: "How the libraries are used", data: libraries, filters: ["time"],

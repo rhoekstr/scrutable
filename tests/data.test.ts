@@ -230,3 +230,52 @@ test("with projections, real numbers after the data's own date still show", () =
 test("a column can't have a name that Scrutable uses for itself", () => {
   assert.throws(() => table({ ...small, columns: { ...small.columns, "\0people": people } }, { ...input, "\0people": [1, 2, 3, 4, 5] }), /null character/);
 });
+
+/** One row for each month and team. */
+const monthly = (hide: TableSpec["hide"], rows: [month: string, team: string, people: number | null][], overTime: "last" | "sum" = "sum") => table(
+  { ...small, columns: { month: small.columns.month!, team: small.columns.team!, people: { ...people, overTime } }, hide },
+  { month: rows.map(r => r[0]), team: rows.map(r => r[1]), people: rows.map(r => r[2]) });
+
+test("a number from too few is hidden, and so is the one that would give it away", () => {
+  const rows = [["2026-01", "A", 90], ["2026-01", "B", 40], ["2026-01", "C", 3], ["2026-01", "D", 0]] as [string, string, number][];
+  const ask = (hide: TableSpec["hide"], from = rows) => { const [a] = new Answers(monthly(hide, from), [{ value: "people", by: "team" }]).all(); return names(a!).map((name, k) => [name, a!.status[k] === STATUS.hidden ? "hidden" : a!.values[k]]); };
+  assert.deepEqual(ask({ below: 5, count: "people" }), [["A", 90], ["B", 40], ["C", "hidden"], ["D", "hidden"]], "a zero is hidden too, and hidden names are in order of name, not size");
+  assert.deepEqual(ask({ below: 5, count: "people" }, rows.slice(0, 3)), [["A", 90], ["B", "hidden"], ["C", "hidden"]], "with one small number, the total minus the others would give it away");
+  assert.deepEqual(ask({ below: 2 }, [...rows.slice(0, 3), ...rows.slice(0, 3), ...rows.slice(0, 2)]), [["A", 270], ["B", 120], ["C", 6]], "without a column, it counts the rows sent");
+  assert.deepEqual(ask({ below: 3 }, [...rows.slice(0, 3), ...rows.slice(0, 3), ...rows.slice(0, 2), rows[0]!]), [["A", 360], ["B", "hidden"], ["C", "hidden"]]);
+});
+
+test("small counts hide everything that goes with them", () => {
+  const spec: TableSpec = { ...small, columns: { month: small.columns.month!, people, pay: { ...people, label: "Pay" } }, rates: { each: { label: "Each", format: ",.0f", divide: ["pay", "people"] } }, hide: { below: 5, count: "people" } };
+  const [each, both] = new Answers(table(spec, { month: ["2025-01", "2026-01"], people: [4, 9], pay: [400, 990] }), [{ value: "each", earlier: true }, { value: "pay", eachDate: true, also: [{ value: "each" }] }]).all();
+  assert.equal(each!.values[0], 110);
+  assert.deepEqual([each!.earlier!.values[0], each!.earlier!.status[0]], [NaN, STATUS.hidden]);
+  assert.deepEqual([[...both!.values], [...both!.also[0]!.values]], [[NaN, 990], [NaN, 110]]);
+});
+
+test("a rule for hiding is checked", () => {
+  const rows = [["2026-01", "A", 9]] as [string, string, number][];
+  assert.throws(() => monthly({ below: 1 }, rows), /whole number of 2 or more/);
+  assert.throws(() => monthly({ below: 5, count: "team" }, rows), /"team", which isn't a number column/);
+  assert.throws(() => monthly({ below: 5, least: 1 } as object as TableSpec["hide"], rows), /least/);
+});
+
+test("an earlier period is the same part of the year, and never overlaps", () => {
+  const months = ["2023", "2024", "2025", "2026"].flatMap(y => Array.from({ length: 12 }, (_, m) => `${y}-${String(m + 1).padStart(2, "0")}`)).slice(0, 40); // To April 2026.
+  const rows = months.map((m, i): [string, string, number] => [m, "A", i + 1]);
+  const ask = (from: string, to: string, overTime: "last" | "sum" = "sum", eachDate = false) => new Answers(monthly(undefined, rows, overTime), [{ value: "people", earlier: true, eachDate }]).filter({ kind: "dates", from, to })[0]!.earlier;
+  const sum = (from: number, to: number) => (from + to) * (to - from + 1) / 2;
+  const { status: _, ...partial } = ask("2026-01", "2026-04")!;
+  assert.deepEqual(partial, { values: Float64Array.of(sum(25, 28)), years: 1, from: "2025-01", to: "2025-04" }, "four months are compared with four months");
+  assert.deepEqual([ask("2025-01", "2026-04")!.years, ask("2025-01", "2026-04")!.from], [2, "2023-01"], "more than a year goes back two");
+  assert.equal(ask("2023-05", "2024-04"), null, "part of an earlier period isn't enough");
+  assert.deepEqual([...ask("2023-01", "2026-04", "last")!.values], [28], "a count at one moment is compared with one moment");
+  assert.deepEqual([...ask("2024-01", "2024-03", "sum", true)!.values], [1, 2, 3]);
+});
+
+test("a day that isn't there is compared with the last one in the week before it", () => {
+  const ask = (days: string[], to: string) => { const [a] = new Answers(monthly(undefined, days.map((d, i) => [d, "A", i + 1]), "last"), [{ value: "people", earlier: true }]).filter({ kind: "dates", from: days[0]!, to }); return a!.earlier && [a!.earlier.values[0], a!.earlier.to]; };
+  assert.deepEqual(ask(["2025-01-10", "2025-01-13", "2026-01-12"], "2026-01-12"), [1, "2025-01-12"], "January 12, 2025 was a Sunday");
+  assert.equal(ask(["2025-01-02", "2026-01-12"], "2026-01-12"), null);
+  assert.deepEqual(ask(["2027-02-28", "2028-02-29"], "2028-02-29"), [1, "2027-02-28"], "February 29 becomes 28");
+});

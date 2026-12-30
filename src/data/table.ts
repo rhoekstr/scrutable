@@ -27,6 +27,8 @@ export type TableSpec = {
   date: string;
   columns: Record<string, ColumnSpec>;
   rates?: Record<string, RateSpec>;
+  /** Hides every number that comes from fewer than this many. `count` is the number column that says how many. Without it, each row sent is one. */
+  hide?: { below: number; count?: string };
 };
 
 /** A column already stored as numbers that point into a list of names. */
@@ -77,7 +79,7 @@ const isList = (data: unknown): data is ArrayLike<unknown> => Array.isArray(data
 const isCoded = (data: unknown): data is Coded<unknown> => typeof data === "object" && data !== null && Object.hasOwn(data, "codes");
 
 function checkSpec(spec: TableSpec) {
-  onlyThese(spec, ["source", "asOf", "date", "columns", "rates"], "The table");
+  onlyThese(spec, ["source", "asOf", "date", "columns", "rates", "hide"], "The table");
   if (!spec.source) fail(`Say where the data comes from. Add source: "...".`);
   if (!isDate(spec.asOf)) fail(`Say what date the data describes. Add asOf: "2026-10-31".`);
   if (typeof spec.columns !== "object" || !spec.columns) fail(`Describe the table's columns. Add columns: { ... }.`);
@@ -111,6 +113,14 @@ function checkSpec(spec: TableSpec) {
     if (!Array.isArray(rate.divide) || rate.divide.length !== 2) fail(`${where} needs divide: ["the top", "the bottom"].`);
     for (const part of rate.divide) if (column(part)?.type !== "number") fail(`${where} uses "${part}", which isn't a number column.`);
   }
+  checkHide(spec);
+}
+
+function checkHide({ hide, columns }: TableSpec) {
+  if (hide === undefined) return;
+  onlyThese(hide, ["below", "count"], "The table's hide");
+  if (!Number.isInteger(hide.below) || hide.below < 2) fail(`hide needs below: a whole number of 2 or more, such as 5. It has "${hide.below}".`);
+  if (hide.count !== undefined && !(Object.hasOwn(columns, hide.count) && columns[hide.count]!.type === "number")) fail(`hide counts "${hide.count}", which isn't a number column.`);
 }
 
 /** Millions of numbers this large still add up without overflowing. */

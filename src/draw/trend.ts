@@ -1,13 +1,14 @@
 import { isOthers, type Answer } from "../data/answer.ts";
 import { readDate, type Format } from "../data/format.ts";
 import { DASHES } from "../look/theme.ts";
-import { arrange, choice, html, svg, tick } from "./dom.ts";
+import { arrange, choice, html, remOf, svg, tick } from "./dom.ts";
 import type { Extras } from "./extras.ts";
 import { textured } from "./texture.ts";
 import type { Chart } from "./view.ts";
 import { keyOf, lower, nameItem, readValue } from "./words.ts";
 
-const TOP = 12, BOTTOM = 26, HEIGHT = 240;
+/** Sizes in rem, so the picture follows the reader's own text size. `LETTER` is about as wide as one gets in a label, for a reader who spaces letters out. */
+const SPACE = { top: 0.75, bottom: 1.625, height: 15 }, LETTER = 0.56;
 /** With this many dates or fewer, a line on its own gets a dot at each one. */
 const FEW = 12;
 
@@ -55,12 +56,14 @@ export function trend(): Chart {
       }));
       lines.append(...key);
 
-      const wide = Math.max(picture.clientWidth, 160), ticks = scale(withExtras(values, extras), format), high = ticks.at(-1)!, low = ticks[0]!;
-      const tickNames = ticks.map(format.short), left = Math.max(...tickNames.map(n => n.length)) * 7.5 + 8, right = wide - 6;
+      const rem = remOf(), TOP = SPACE.top * rem, BOTTOM = SPACE.bottom * rem, HEIGHT = SPACE.height * rem, wide = Math.max(picture.clientWidth, 160), ticks = scale(withExtras(values, extras), format), high = ticks.at(-1)!, low = ticks[0]!;
+      const tickNames = ticks.map(format.short), room = (text: string) => text.length * LETTER * rem, left = Math.max(...tickNames.map(room)) + 8, right = wide - 6;
       const times = dates.map(d => Date.parse(d)), span = times.at(-1)! - times[0]!;
       const x = (d: number) => span ? left + (times[d]! - times[0]!) / span * (right - left) : (left + right) / 2;
       const y = (v: number) => TOP + (high - v) / (high - low) * (HEIGHT - TOP - BOTTOM);
-      const ends: [number, string][] = span ? [[0, "start"], [dates.length - 1, "end"]] : [[0, "middle"]];
+      const final = dates.length - 1, isTight = room(readDate(dates[0]!)) + room(readDate(dates[final]!)) + rem > right - left;
+      // On a small screen with large text, there's only room for the last date. The line above the chart has both.
+      const ends: [number, string][] = span ? [...(isTight ? [] : [[0, "start"] as [number, string]]), [final, "end"]] : [[0, "middle"]];
       picture.setAttribute("viewBox", `0 0 ${wide} ${HEIGHT}`);
       // A line on its own is shaded down to zero. More than one would hide each other.
       const { min, max, compare, ranges } = extras, isPlain = !min && !max && !compare && !ranges.length && projected === dates.length;
@@ -81,8 +84,8 @@ export function trend(): Chart {
         ...behind,
         ...ticks.flatMap((t, i) => [
           svg("line", { class: "grid", "data-decoration": true, x1: left, x2: right, y1: y(t), y2: y(t) }),
-          svg("text", { x: left - 8, y: y(t) + 4, "text-anchor": "end" }, tickNames[i]!)]),
-        ...ends.map(([d, anchor]) => svg("text", { x: x(d), y: HEIGHT - 6, "text-anchor": anchor }, readDate(dates[d]!))),
+          svg("text", { x: left - 8, y: y(t) + rem / 4, "text-anchor": "end" }, tickNames[i]!)]),
+        ...ends.map(([d, anchor]) => svg("text", { x: x(d), y: HEIGHT - 0.375 * rem, "text-anchor": anchor }, readDate(dates[d]!))),
         // The largest line is drawn last, so it's on top.
         ...items.map((_, k) => k).reverse().flatMap(k => {
           const { path, dots } = trace(answer, k, x, y, 0, projected), quiet = kept.size > 0 && !kept.has(nameItem(items[k]!));
@@ -102,7 +105,7 @@ export function trend(): Chart {
         ...marked.map(d => svg("circle", { class: "mark", cx: x(d), cy: y(values[d]!), r: d === last ? 4.5 : 3 })),
         ...goals,
         // One line has a key that says this.
-        ...(projected < dates.length && !isAlone ? [svg("text", { class: "note", x: right - 4, y: HEIGHT - BOTTOM - 6, "text-anchor": "end" }, "Projected")] : []));
+        ...(projected < dates.length && !isAlone ? [svg("text", { class: "note", x: right - 4, y: HEIGHT - BOTTOM - 0.375 * rem, "text-anchor": "end" }, "Projected")] : []));
     },
     summary({ answer: { dates, items, values, largerInOthers, projected }, format, label }) {
       const width = items.length, last = projected - 1, start = readDate(dates[0]!), end = readDate(dates[last]!);

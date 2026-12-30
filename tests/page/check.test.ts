@@ -75,8 +75,9 @@ test("each kind of problem is caught by its own rule", async () => {
     "Focus can be seen": `chart.querySelector("button").style.outline = "none"`,
     "Language": `root.querySelector(".board").removeAttribute("lang")`,
     "Nothing moves": `chart.animate([{ opacity: 1 }, { opacity: 0.99 }], { duration: 1e6, iterations: Infinity })`,
+    "Larger text": `(() => { const b = document.createElement("button"); b.textContent = "Fits at one size"; b.style.cssText = "white-space: nowrap; overflow: hidden; align-self: start; font-size: 1rem"; chart.append(b); b.style.width = b.offsetWidth * 1.4 + "px"; })()`,
     "Fits a narrow screen": `(() => { const d = document.createElement("div"); d.style.width = "500px"; d.style.height = "9px"; chart.append(d); })()`,
-    "Room for wider text": `(() => { const b = document.createElement("button"); b.textContent = "Wide words in a small box"; b.style.whiteSpace = "nowrap"; b.style.overflow = "hidden"; b.style.alignSelf = "start"; chart.append(b); b.style.width = b.offsetWidth + 2 + "px"; })()`,
+    "Room for wider text": `(() => { const b = document.createElement("button"); b.textContent = "Wide words in a small box"; b.style.fontSize = "16px"; b.style.padding = "4px"; b.style.whiteSpace = "nowrap"; b.style.overflow = "hidden"; b.style.alignSelf = "start"; chart.append(b); b.style.width = b.offsetWidth + 2 + "px"; })()`,
   };
   for (const [rule, act] of Object.entries(problems)) {
     await page.evaluate(() => { document.querySelector("#charts")!.remove(); const next = document.createElement("div"); next.id = "charts"; document.querySelector("main")!.append(next); });
@@ -98,7 +99,7 @@ test("each kind of problem is caught by its own rule", async () => {
 test("checking leaves the page and the focus as they were", async () => {
   const { page } = await browser.open();
   await page.locator("#charts .bar").nth(3).focus();
-  const state = () => page.evaluate(() => { const root = document.querySelector("#charts")!.shadowRoot!; return [root.activeElement!.textContent, root.adoptedStyleSheets.length, root.host.clientWidth, scrollY]; });
+  const state = () => page.evaluate(() => { const root = document.querySelector("#charts")!.shadowRoot!; return [root.activeElement!.textContent, root.adoptedStyleSheets.length, document.adoptedStyleSheets.length, getComputedStyle(document.documentElement).fontSize, root.host.clientWidth, scrollY]; });
   const before = await state();
   await check(page);
   assert.deepEqual(await state(), before);
@@ -126,6 +127,36 @@ test("text at twice the size still fits", async () => {
   await page.close();
 });
 
+/** Words in a chart's picture that run out of their card, or into each other. */
+const crowded = (page: Page) => page.locator("#charts [data-view]").evaluateAll(cards => cards.flatMap(card => {
+  const edge = card.getBoundingClientRect(), words = [...card.querySelectorAll("svg text")].map(e => ({ text: e.textContent, box: e.getBoundingClientRect() })).filter(w => w.box.width);
+  return words.flatMap(({ text, box }, i) => [...(box.left < edge.left || box.right > edge.right ? [`${text} leaves its card`] : []),
+    ...words.slice(i + 1).filter(({ box: b }) => box.left < b.right - 1 && b.left < box.right - 1 && box.top < b.bottom - box.height / 3 && b.top < box.bottom - box.height / 3).map(w => `${text} covers ${w.text}`)]);
+}));
+const ZOOMS = { "zoomed to 200%": { width: 640, scale: 2 }, "zoomed to 400%": { width: 320, scale: 4 }, "text at 200%": { width: 1280, scale: 1, text: "200%" }, "text at 200% on a phone": { width: 390, scale: 1, text: "200%" } };
+for (const [name, { width, scale, ...more }] of Object.entries(ZOOMS)) test(`every sample works ${name}`, async () => {
+  // What a 1,280-pixel window does when it's zoomed: fewer pixels for the page, and each one drawn larger.
+  const { page, complaints } = await browser.open("/playground/", { viewport: { width, height: 900 / scale }, deviceScaleFactor: scale });
+  if ("text" in more) await page.evaluate(size => { document.documentElement.style.fontSize = size; }, more.text);
+  for (const sample of await page.locator("input[name=sample]").all()) {
+    await sample.check();
+    await page.waitForFunction(title => document.querySelector("#charts")!.shadowRoot!.querySelector(".title")!.textContent !== title, "");
+    await page.waitForTimeout(150); // The charts are drawn again once they know their new width.
+    assert.deepEqual(await crowded(page), []);
+    assert.ok(await page.evaluate(() => { const charts = document.querySelector("#charts")!; return charts.scrollWidth <= charts.clientWidth && charts.getBoundingClientRect().right <= innerWidth; }), "nothing needs sideways scrolling");
+  }
+  // The menu still opens on the screen, and its last choice can be reached.
+  await page.locator("#charts [aria-expanded=false]", { hasText: "" }).last().click();
+  const last = page.locator("#charts .menu:visible button").last();
+  await last.scrollIntoViewIfNeeded();
+  const box = (await last.boundingBox())!;
+  assert.ok(box.x >= 0 && box.x + box.width <= width, "the menu fits across the screen");
+  await page.keyboard.press("Escape");
+  if (!("text" in more)) assert.deepEqual(await axe(page), []);
+  assert.deepEqual(complaints, []);
+  await page.close();
+});
+
 test("the page's own CSS can't get in", async () => {
   const { page } = await browser.open();
   assert.notEqual(await page.locator("#charts button").first().evaluate(b => getComputedStyle(b).fontSize), "6px");
@@ -141,7 +172,7 @@ test("text on a shape is measured against the shape, and borders are measured to
     add("rect", { x: "100", y: "50", width: "200", height: "60", fill: "#101070" });
     const text = add("text", { x: "150", y: "85" }, "On a shape");
     text.style.fill = ink;
-    return window.board.check().filter(r => r.rule === "Text contrast").map(r => [r.result, getComputedStyle(text).fill])[0]!;
+    return window.board.check().filter(r => r.rule === "Text contrast").map(r => [r.result, text.style.fill])[0]!; // The check draws the chart again at other sizes, so what was planted is gone by now.
   }, ink);
   assert.deepEqual(await plant("rgb(255, 255, 255)"), ["passed", "rgb(255, 255, 255)"]);
   const [result, fixed] = await plant("rgb(20, 20, 90)");
@@ -150,8 +181,8 @@ test("text on a shape is measured against the shape, and borders are measured to
 
   // Two colors with nothing else to tell them apart is for a person to judge.
   const more = await page.evaluate(() => {
-    const planted = document.querySelector("#charts")!.shadowRoot!.querySelector(".planted")!, other = planted.cloneNode() as Element;
-    other.setAttribute("fill", "#701010"); planted.after(other);
+    const picture = document.querySelector("#charts")!.shadowRoot!.querySelector("[data-view=trend] .trend > svg")!;
+    for (const fill of ["#101070", "#701010"]) { const shape = document.createElementNS("http://www.w3.org/2000/svg", "rect"); for (const [n, v] of Object.entries({ x: "100", y: "50", width: "200", height: "60", fill })) shape.setAttribute(n, v); picture.append(shape); }
     return window.board.check().find(r => r.rule === "More than color")!.result;
   });
   assert.equal(more, "person");

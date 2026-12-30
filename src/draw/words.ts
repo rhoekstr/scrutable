@@ -8,7 +8,7 @@ export const keyOf = (item: Item) => isOthers(item) ? "" : item.name;
 export const nameItem = (item: Item) => isOthers(item) ? `All others (${item.others})` : item.name;
 
 export function readValue({ values, status }: Answer, at: number, format: Format) {
-  return status[at] === STATUS.dividedByZero ? "Can't divide by 0" : format.short(values[at]!);
+  return status[at] === STATUS.dividedByZero ? "Can't divide by 0" : status[at] === STATUS.hidden ? "Hidden" : format.short(values[at]!);
 }
 
 export const upper = (text: string) => text.slice(0, 1).toUpperCase() + text.slice(1);
@@ -18,6 +18,7 @@ export const lower = (text: string) => /^\p{Lu}\p{Ll}/u.test(text) ? text[0]!.to
 /** Why a chart has nothing to show, or nothing at all when it does. */
 export function whyEmpty({ values, status }: Answer, filtered: boolean) {
   if (!values.every(Number.isNaN)) return "";
+  if (status.includes(STATUS.hidden)) return "This is hidden, because it comes from too few.";
   if (status.includes(STATUS.missing)) return "The numbers are missing from the data.";
   if (status.includes(STATUS.dividedByZero)) return "This can't be worked out, because it would divide by zero.";
   return filtered ? "Nothing matches these filters." : "There is no data.";
@@ -26,6 +27,12 @@ export function whyEmpty({ values, status }: Answer, filtered: boolean) {
 /** True when a line breaks because the data has no rows there. It may be missing, or there may never have been any. */
 export const someEmpty = ({ status }: Answer) => status.includes(STATUS.noRows);
 export const someMissing = ({ status }: Answer) => status.some(s => s === STATUS.partial || s === STATUS.missing);
+const statuses = ({ status, also, earlier }: Answer) => [status, ...also.map(a => a.status), ...(earlier ? [earlier.status] : [])];
+export const someHidden = (answer: Answer) => statuses(answer).some(s => s.includes(STATUS.hidden));
+/** True when this number, or one it's shown beside, is hidden. */
+export const isHidden = (answer: Answer, at: number) => statuses(answer).some(s => s[at] === STATUS.hidden);
+/** Such as "Hidden: any number from fewer than 5 employees, and any that would give one away." */
+export const sayHidden = ({ hide, columns }: TableSpec) => hide ? `Hidden: any number from fewer than ${hide.below} ${hide.count ? lower(columns[hide.count]!.label) : "rows"}, and any that would give one away.` : "";
 export const readSource = ({ source, asOf }: TableSpec) => `${source.replace(/\.$/, "")}. Data as of ${readDate(asOf)}.`;
 
 export const readRange = (from: string, to: string, day = readDate) => from === to ? day(from) : `${day(from)} to ${day(to)}`;

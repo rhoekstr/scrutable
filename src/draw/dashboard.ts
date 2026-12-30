@@ -10,7 +10,7 @@ import { makeTheme, type Look, type Mode } from "../look/theme.ts";
 import { loadFont } from "../look/font.ts";
 import { patterns } from "./texture.ts";
 import { STYLE } from "../look/style.ts";
-import { button, html } from "./dom.ts";
+import { button, html, remOf } from "./dom.ts";
 import { questionFor, View, type ViewSpec } from "./view.ts";
 import { readRange, readSource } from "./words.ts";
 
@@ -140,7 +140,7 @@ class Board {
     style.replaceSync(STYLE);
     this.root.adoptedStyleSheets = [style];
     this.root.replaceChildren(this.board);
-    this.checker = new Checker(this.root);
+    this.checker = new Checker(this.root, () => this.views.forEach(v => v.resize()));
 
     const recolor = () => { this.color(); this.views.forEach(v => v.redraw()); this.checker.repair(); };
     this.color();
@@ -153,10 +153,10 @@ class Board {
     asked.forEach(a => a.addEventListener("change", recolor));
     page.observe(document.documentElement, { attributeFilter: ["data-contrast", "data-motion", "data-textures"] });
     offers.observe(document.documentElement, { attributeFilter: ["data-downloads", "data-check"] });
-    let width = 0;
+    let width = 0, rem = 0;
     const resize = new ResizeObserver(([board]) => {
-      if (board!.contentRect.width === width) return; // Opening a panel only changes the height.
-      width = board!.contentRect.width;
+      if (board!.contentRect.width === width && remOf() === rem) return; // Opening a panel only changes the height.
+      width = board!.contentRect.width; rem = remOf();
       this.views.forEach(v => v.resize());
       this.repairSoon();
     });

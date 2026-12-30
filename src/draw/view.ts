@@ -9,13 +9,13 @@ import { DASHES } from "../look/theme.ts";
 import { bars } from "./bars.ts";
 import { button, html, newId, tableParts } from "./dom.ts";
 import { copyMarkdown, copyPng, copyTable, download, toCsv, type Cell } from "./export.ts";
-import { askFor, extraColumns, readExtras, sayAhead, sayCount, sayDates, sayNow, type Column, type Extras, type ExtraSpec } from "./extras.ts";
+import { askFor, extraColumns, readExtras, sayAhead, sayChange, sayCount, sayDates, sayNow, type Column, type Extras, type ExtraSpec } from "./extras.ts";
 import { number } from "./number.ts";
 import { overlap } from "./overlap.ts";
 import { copyPicture, toPng, toSvg } from "./picture.ts";
 import { Tools, type Offers } from "./tools.ts";
 import { trend } from "./trend.ts";
-import { lower, nameItem, readPeriod, readSource, readValue, someEmpty, someMissing, whyEmpty } from "./words.ts";
+import { isHidden, lower, nameItem, readPeriod, readRange, readSource, readValue, sayHidden, someEmpty, someHidden, someMissing, whyEmpty } from "./words.ts";
 
 /** `value` is a number column or a rate, and `by` is the category or groups column to split it by. */
 export type ViewSpec = { title: string; value: string } & (
@@ -29,6 +29,8 @@ export type Shown = {
   answer: Answer;
   label: string;
   format: Format;
+  /** A rate changes by points, and not by percent. */
+  isRate: boolean;
   /** The names in this chart that its own filter keeps. Empty when that filter is off. */
   kept: ReadonlySet<string>;
   /** Targets and the like. */
@@ -58,7 +60,7 @@ export function questionFor(view: { kind: ViewSpec["kind"]; title: string; value
   if (!Object.hasOwn(KINDS, view?.kind)) fail(`"${view?.kind}" isn't a kind of chart. Use trend, bars, number or overlap.`);
   if (typeof view.title !== "string" || !view.title.trim()) fail(`Every chart needs a title. Add one to the ${view.kind} of "${view.value}".`);
   if (view.kind === "number" && view.by) fail(`"${view.title}" is one number, so it can't be split by "${view.by}". Use bars instead.`);
-  onlyThese(view, ["kind", "title", "value", "by", "target", "compare", "projection"], `"${view.title}"`);
+  onlyThese(view, ["kind", "title", "value", "by", "target", "compare", "projection", "earlier"], `"${view.title}"`);
   if (view.kind === "bars" && !view.by) fail(`"${view.title}" needs by: "...", the category to compare.`);
   if (view.kind === "overlap") {
     const column = coded[view.by ?? ""], groups = column ? groupsIn(column).length : 0;
@@ -117,7 +119,7 @@ export class View {
   private shown!: Shown;
   private source: TableSpec;
   private lastReal: string;
-  private meaning: { label: string; format: Format };
+  private meaning: { label: string; format: Format; isRate: boolean };
   private pick?: (name: string) => void;
   private tools: Tools;
   private title: HTMLElement;
@@ -127,7 +129,7 @@ export class View {
   constructor(spec: ViewSpec, table: TableSpec, { level, lastReal, groups, pick, check, say, changed }: Around) {
     this.spec = spec; this.lastReal = lastReal; this.source = table; this.pick = pick;
     const { label, format: code } = specOf(table, spec.value) as NumberSpec;
-    this.meaning = { label, format: format(code) };
+    this.meaning = { label, format: format(code), isRate: Object.hasOwn(table.rates ?? {}, spec.value) };
     this.chart = KINDS[spec.kind].make(groups);
 
     const id = newId();
@@ -163,17 +165,17 @@ export class View {
 
   /** `filters` lists what's on, in words. `narrowed` says whether other columns or the dates are filtered. */
   show(answer: Answer, kept: ReadonlySet<string>, filters: string[], narrowed: { names: boolean; dates: boolean }) {
-    const { label, format } = this.meaning, { spec, source } = this, column = source.columns[spec.value], { eachDate } = KINDS[spec.kind];
+    const { label, format, isRate } = this.meaning, { spec, source } = this, column = source.columns[spec.value], { eachDate } = KINDS[spec.kind];
     // A target of 100,000 people is wrong for one department. A rate's target is right for everyone.
     const isPaused = column?.type === "number" && (narrowed.names || narrowed.dates && !eachDate && column.overTime === "sum");
     const extras = readExtras(spec, answer, name => this.labelOf(name), isPaused);
-    this.shown = { answer, label, format, kept, pick: this.pick, extras };
+    this.shown = { answer, label, format, isRate, kept, pick: this.pick, extras };
     this.filters = filters;
     this.about.textContent = `${label}${format.unit && `, in ${format.unit}`}. ${this.period}${this.explain()}`;
     this.chart.draw(this.shown);
     const empty = whyEmpty(answer, filters.length > 0);
     this.summary.dataset.summary = empty && "empty";
-    this.summary.textContent = empty || [this.chart.summary(this.shown), ...this.sayExtras(), someMissing(answer) && "Some of the numbers behind this are missing.", this.hasBreaks && "Some dates have no data."].filter(Boolean).join(" ");
+    this.summary.textContent = empty || [this.chart.summary(this.shown), ...this.sayExtras(), someMissing(answer) && "Some of the numbers behind this are missing.", this.hasBreaks && "Some dates have no data.", someHidden(answer) && sayHidden(source)].filter(Boolean).join(" ");
     this.summary.hidden = !this.summary.textContent;
     this.tableIsOld = true;
     if (!this.tableBox.hidden) this.fillTable();
@@ -184,14 +186,18 @@ export class View {
   private explain() {
     const { answer, extras: { min, max, compare } } = this.shown, isBars = this.spec.kind === "bars";
     if (isBars && (min || max)) return `. The ${min && max ? "marks on each bar are its minimum and maximum" : `mark on each bar is its ${min ? "minimum" : "maximum"}`}.`;
-    if (isBars && compare) return `. The mark on each bar is ${compare.label}.`;
+    const { before } = this.shown.extras, against = before && this.spec.kind !== "number" ? `. Compared with ${readRange(before.from, before.to)}` : "";
+    if (isBars && compare) return `${against}. The mark on each bar is ${before ? lower(compare.label) : compare.label}.`;
+    if (against) return against;
     return answer.projected < answer.dates.length ? `. Projected to ${readDate(answer.dates.at(-1)!)}` : "";
   }
   private sayExtras() {
-    const { answer, extras, format } = this.shown, { items, values, projected, dates, also } = answer, last = projected - 1, { kind } = this.spec, isTrend = kind === "trend";
+    const { answer, extras, format, isRate } = this.shown, { items, values, projected, dates, also } = answer, last = projected - 1, { kind } = this.spec, isTrend = kind === "trend";
     return [
       ...(kind === "bars" || items.length > 1 ? [sayCount(answer, extras, isTrend ? "line" : "bar", format)]
-        : [sayNow(values[last]!, last, extras, format, isTrend ? ` in ${readDate(dates[last]!)}` : ""), last > 0 && sayDates(answer, extras)]),
+        : [(!extras.before || extras.min || extras.max) && sayNow(values[last]!, last, extras, format, isTrend ? ` in ${readDate(dates[last]!)}` : ""), sayChange(values[last]!, last, isTrend && extras.before ? { ...extras, before: { ...extras.before, from: extras.before.to } } : extras, format, isRate), last > 0 && sayDates(answer, extras)]),
+      extras.isTooEarly && "The data doesn't go back far enough to compare with an earlier period. Choose later or fewer dates.",
+      extras.before && this.isUnfinished && `${readDate(dates.at(-1)!)} isn't over in this data, so it's compared with a full month.`,
       sayAhead(answer, extras, format),
       extras.isPaused && "The target is for the total without these filters, so it's hidden.",
       extras.hasGaps && `Some of the numbers behind the ${extras.compare ? `comparison with ${lower(extras.compare.label)}` : "target"} are missing.`,
@@ -207,6 +213,12 @@ export class View {
   private labelOf(name: string) { return specOf(this.source, name).label; }
   private get period() { return readPeriod(this.shown.answer, c => this.labelOf(c)); }
 
+  /** True when the last month showing adds up only the days so far. */
+  private get isUnfinished() {
+    const { asOf, columns } = this.source, last = this.shown.answer.covers.filter(({ column }) => (columns[column] as NumberSpec).overTime === "sum").map(c => c.to).at(-1);
+    return last?.length === 7 && asOf.startsWith(last) && new Date(Date.parse(asOf) + 864e5).toISOString().startsWith(last);
+  }
+
   private get hasBreaks() { return KINDS[this.spec.kind].eachDate && someEmpty(this.shown.answer); }
 
   /** Where the number comes from, for the Info panel. */
@@ -221,8 +233,10 @@ export class View {
       ["How it's made", made + when],
       ["Dates", `${this.period}.`],
       ...(spec.projection ? [["Projections", `Dates after ${readDate(this.lastReal)} are projected. They come with the data, from "${this.labelOf(spec.projection.value)}". Scrutable doesn't work them out.`] as [string, string]] : []),
+      ...(this.shown.extras.before ? [["Compared with", `The same dates ${answer.earlier!.years === 1 ? "a year" : `${answer.earlier!.years} years`} earlier: ${readRange(answer.earlier!.from, answer.earlier!.to)}.`] as [string, string]] : []),
       ["Filters in use", (this.filters.join("; ") || "None") + (kept.size ? `. This chart ignores its own ${by} filter, so you can compare your choices with the rest.` : ".")],
       ...(others ? [["Not shown", `${kept.size ? `Your choices and the next largest are shown, ${shown} in all` : `The ${shown} largest are shown`}. The other ${others.others} are added up as "All others".`] as [string, string]] : []),
+      ...(source.hide ? [["Small counts", `${sayHidden(source)} When only one is small, the next smallest is hidden too, so nobody can work it out from the total.`] as [string, string]] : []),
       ["Missing numbers", [someMissing(answer) && "Some are missing. They're left out, and never counted as zero.", this.hasBreaks && "Some dates have no rows in the data, so the line breaks there."].filter(Boolean).join(" ") || "None."],
     ];
   }
@@ -253,10 +267,10 @@ export class View {
   private layOut(isFile: boolean, most?: number): Cell[][] {
     const { answer, label, extras, format } = this.shown, { dates, items, projected, values, status } = answer, { kind, by } = this.spec, width = items.length, { eachDate } = KINDS[kind];
     const day = isFile ? (date: string) => date : readDate, isAhead = (at: number) => at >= projected * width;
-    const cell = (at: number) => isFile ? full(values[at]!) : readValue(answer, at, format) + (status[at] === STATUS.partial ? " (some missing)" : "");
-    const extra = ({ cell, from, write = format.short }: Column, at: number) => { const value = cell(at); return typeof value === "string" ? value : isFile ? full(value) : write(value) + (from && extras.isPartial(from === "compare" ? this.spec.compare : this.spec.target?.[from], at) ? " (some missing)" : ""); };
+    const cell = (at: number) => isFile && status[at] !== STATUS.hidden ? full(values[at]!) : readValue(answer, at, format) + (status[at] === STATUS.partial ? " (some missing)" : "");
+    const extra = ({ cell, from, write = format.short }: Column, at: number) => { const value = cell(at); return typeof value === "string" ? value : Number.isNaN(value) && isHidden(answer, at) ? "Hidden" : isFile ? full(value) : write(value) + (from && extras.isPartial(from, at) ? " (some missing)" : ""); };
     // With many lines, there's no room for whether each one meets the target.
-    const more = extraColumns(at => values[at]!, extras, format, isAhead).filter(c => !eachDate || width === 1 || c.label !== "Target");
+    const more = extraColumns(at => values[at]!, extras, format, isAhead, this.shown.isRate).filter(c => !eachDate || width === 1 || c.label !== "Target");
     if (isFile && projected < dates.length) more.push({ label: "Projected", cell: at => isAhead(at) ? "Yes" : "No" });
     if (eachDate) return [["Date", ...items.map(i => nameItem(i) || label), ...more.map(c => c.label)],
       ...dates.slice(0, most).map((date, d) => [day(date) + (d >= projected && !isFile ? " (projected)" : ""), ...items.map((_, k) => cell(d * width + k)), ...more.map(c => extra(c, d * width))])];
