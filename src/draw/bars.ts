@@ -69,7 +69,11 @@ export function bars({ upright: wantsUpright }: { upright?: boolean } = {}): Cha
         if (shorter !== format && hasRoom(items.map(nameItem), tries, width, rem)) { upright = true; format = shorter; amounts = tries; }
       }
       const sides = upright ? ["height", "bottom"] as const : ["width", "marginInlineStart"] as const;
-      if (element.classList.toggle("upright", upright) !== wasUpright) for (const row of rows.values()) { row.end = row.place = undefined; row.bar.getAnimations().forEach(a => a.cancel()); row.bar.removeAttribute("style"); for (const goal of row.goals) goal.removeAttribute("style"); }
+      if (element.classList.toggle("upright", upright) !== wasUpright) {
+        // All the asking comes before any change, or the browser would lay out the page again for each bar.
+        for (const a of [...rows.values()].flatMap(row => row.bar.getAnimations())) a.cancel();
+        for (const row of rows.values()) { row.end = row.place = undefined; row.bar.removeAttribute("style"); for (const goal of row.goals) goal.removeAttribute("style"); }
+      }
       wasUpright = upright;
       element.style.setProperty("--room", `${Math.max(...amounts.map(a => width(a.replace(/\d/g, "0"), 16, 600) / 16)).toFixed(2)}rem`);
       for (const key of rows.keys()) if (!items.some(item => keyOf(item) === key)) rows.delete(key);

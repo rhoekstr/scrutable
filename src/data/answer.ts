@@ -4,7 +4,7 @@ import { checkFilter, keeps, type Filter } from "./filter.ts";
 import { HAS_GAP, HAS_NUMBER, shrink, type SmallTable } from "./shrink.ts";
 import { format } from "./format.ts";
 import { smoothField } from "./field.ts";
-import { ABOVE, axisFor, BELOW, EXTRA, joinSmall, MISSING, placesOn, stepOf, stepsIn, type Axis, type Scale } from "./shape.ts";
+import { ABOVE, axisFor, BELOW, endsIn, EXTRA, joinSmall, MISSING, placesOn, stepOf, stepsIn, type Axis, type Scale } from "./shape.ts";
 import { codesFor, type Codes, type NumberSpec, type RateSpec, type Table, type TableSpec } from "./table.ts";
 
 /** What a view needs to know. */
@@ -79,6 +79,8 @@ export type Spread = {
   starts: number[];
   /** Whether the first and last ranges include what's off the scale. They do when small counts are hidden. */
   isOpen: [below: boolean, above: boolean];
+  /** True when small counts are hidden. Then each range is spread out evenly, and nothing says where in it they are. */
+  isEven: boolean;
   /** Whether some have no number. */
   hasMissing: boolean;
 };
@@ -88,13 +90,13 @@ export type Field = {
   shares: Float64Array;
   /** For each name, how thick its crowd is at the edge. Where it's thinner, rows are on their own. */
   edges: Float64Array;
-  /** Where each range of x starts, and the end of the last one, in steps. For each name and range, `counts` says how many, and `middles` has the ends of its middle half with its middle between them, in steps of y. */
+  /** Where each range of x starts, and the end of the last one, in steps. For each name and range, `counts` says how many, and `middles` has the ends of its middle half with its middle between them, in steps of y. With `isEven`, it's the ends of the range its middle is in. */
   starts: number[]; counts: Float64Array; middles: Float64Array;
   /** The ones farthest from the rest, a name at a time and the farthest first. Never with small counts hidden. */
   far: { k: number; x: number; y: number; count: number }[];
   /** How many are off either scale, for each name. */
   off: number[];
-  isOpen: [below: boolean, above: boolean]; hasMissing: boolean;
+  isOpen: [below: boolean, above: boolean]; isEven: boolean; hasMissing: boolean;
 };
 export type Numbers = { values: Float64Array; status: Uint8Array };
 export type Earlier = Numbers & { years: number; from: string; to: string };
@@ -114,7 +116,10 @@ type Placed = { axis: Axis; across?: Axis; codes: Codes; many: number; width: nu
 type Sorted = Pick<Answer, "items" | "values" | "status" | "largerInOthers"> & { codes: number[][]; /** Names that aren't shown, with the chosen ones apart. */ rest: number[][] };
 
 /** How finely a crowd is drawn, and the most of each name that show as dots. */
-const ACROSS = 96, UP = 64, MOST_FAR = 40;
+const ACROSS = 96, UP = 64;
+export const MOST_FAR = 40;
+/** Less than anyone, and more than nothing. */
+const NOBODY = 1e-6;
 /** Past this, a dashboard would need gigabytes. No charts anyone can read come close. */
 const MOST_CELLS = 20_000_000;
 
@@ -180,13 +185,14 @@ export class Answers {
     this.placed = questions.map(q => {
       if (!q.shape) return;
       const own = made.get(scaleKey(q))!, { many } = own, places = this.small.coded[scaleKey(q)]!.codes, split = q.by ? this.small.coded[q.by] : undefined, width = many * (split?.names.length ?? 1);
-      const codes = codesFor(width, places.length);
-      for (let r = 0; r < codes.length; r++) codes[r] = (split ? split.codes[r]! * many : 0) + places[r]!;
+      const codes = split ? codesFor(width, places.length) : places;
+      if (split) for (let r = 0; r < codes.length; r++) codes[r] = split.codes[r]! * many + places[r]!;
       return { ...own, codes, width };
     });
+    for (const key of made.keys()) delete this.small.coded[key]; // The questions have these places now, and nobody can filter by them.
     const { dates } = this.small, isPast = (date: string) => date.slice(0, table.spec.asOf.length) <= table.spec.asOf;
     // A later date counts when it has a real number. With projections, only their own views can say so, because a plan often runs past the data.
-    const ahead = questions.filter(q => q.ahead), last = dates.findLastIndex((date, d) => isPast(date) || this.hasNumber(ahead.length ? ahead : questions, d));
+    const ahead = questions.filter(q => q.ahead), last = dates.findLastIndex((date, d) => isPast(date) || questions.some((q, i) => (!ahead.length || q.ahead) && this.hasNumber(q, i, d)));
     this.dates = last < 0 && !ahead.length ? dates : dates.slice(0, last + 1);
     if (!this.dates.length) fail(`Every date is after ${table.spec.asOf}, the day the data describes, so there's nothing but projections. Check asOf.`);
     this.fails = new Uint8Array(this.small.rows);
@@ -278,7 +284,11 @@ export class Answers {
       /** Each name's total, without the ones that have no number. */
       const collapse = ({ sum, marks }: Totals) => {
         const all: Totals = { sum: new Float64Array(names.length), marks: new Uint8Array(names.length) };
-        names.forEach((_, code) => { for (let at = code * many; at < (code + 1) * many - 1; at++) { all.sum[code]! += sum[at]!; all.marks[code]! |= marks[at]!; } });
+        names.forEach((_, code) => {
+          const end = (code + 1) * many - 1;
+          for (let at = code * many; at < end; at++) { all.sum[code]! += sum[at]!; all.marks[code]! |= marks[at]!; }
+          if (!all.marks[code] && marks[end]) all.marks[code] = HAS_GAP; // It has rows, and none of them has a number.
+        });
         return all;
       };
       const parts = [collapse(counts)], few = floors && collapse(floors), hidden = few && this.tooFew(q, parts, few, [0], names.length);
@@ -289,15 +299,19 @@ export class Answers {
       const made: Sorted = { items, values, status, largerInOthers, codes, rest };
       if (floors) for (const [name, scale] of [[scaleOf(q.value, q.shape!.scale), axis], ...(across ? [[scaleOf(q.shape!.along!.value, q.shape!.along!.scale), across]] : [])] as [string, Axis][]) {
         const ranges = scale.parts.length, list = lists.get(name) ?? { all: [], ranges }, place = this.rangeOf(q, placed, name);
-        lists.set(name, list); list.all.push(...this.enough(made, floors, many, place, ranges));
+        lists.set(name, list); list.all.push(...this.enough(made, counts, floors, many, place, ranges));
       }
       return made;
     });
     this.joined = new Map([...lists].map(([name, { all, ranges }]) => [name, joinSmall(all, ranges, this.spec.hide!.below)]));
   }
-  /** How many of each name shown are in each range, and of those left out. A group that's too small altogether has nothing to be taken from. */
-  private enough({ codes, values, rest }: Sorted, floors: Totals, many: number, place: (at: number) => number, ranges: number) {
-    return [...codes.filter((_, k) => values[k]! > 0), ...rest].map(group => [...this.placesIn(floors, group, many, place, new Float64Array(ranges))]).filter(list => list.reduce((a, b) => a + b, 0) >= this.spec.hide!.below);
+  /** How many of each name shown are behind each range, and of those left out. A group that's too small altogether has nothing to be taken from. */
+  private enough({ codes, values, rest }: Sorted, counts: Totals, floors: Totals, many: number, place: (at: number) => number, ranges: number) {
+    return [...codes.filter((_, k) => values[k]! > 0), ...rest].map(group => {
+      const drawn = this.placesIn(counts, group, many, place, new Float64Array(ranges));
+      // A range with something in it isn't empty, even when nobody is behind it.
+      return [...this.placesIn(floors, group, many, place, new Float64Array(ranges))].map((n, i) => n || (drawn[i] ? NOBODY : 0));
+    }).filter(list => list.reduce((a, b) => a + b, 0) >= this.spec.hide!.below);
   }
 
   private answerShape(q: Question, index: number): Answer {
@@ -308,8 +322,8 @@ export class Answers {
     if (across) return { ...answer, field: { ...this.fieldFor(q, index), hasMissing } };
     const steps = stepsIn(axis), all = new Float64Array(items.length * steps), ends = endsIn(axis);
     codes.forEach((group, k) => { if (isShown(k)) this.placesIn(counts, group, many, at => at < steps ? at : -1, all.subarray(k * steps, (k + 1) * steps)); });
-    const off = (place: number) => codes.map((group, k) => isShown(k) ? this.placesIn(counts, group, many, at => at === steps + place ? 0 : -1, new Float64Array(1))[0]! : 0);
-    const spread: Spread = { axis, steps: all, below: off(BELOW), above: off(ABOVE), starts: ends, isOpen: [false, false], hasMissing };
+    const off = (place: number) => codes.map((group, k) => isShown(k) ? sumAt(counts, group, many, steps + place) : 0);
+    const spread: Spread = { axis, steps: all, below: off(BELOW), above: off(ABOVE), starts: ends, isOpen: [false, false], isEven: !!this.floor, hasMissing };
     if (this.floor) {
       const { below, above } = spread, starts = spread.starts = this.joined.get(scaleOf(q.value, q.shape!.scale))!.map(i => ends[i]!), last = starts.length - 2;
       // The page gets each range spread out evenly, and never where in it they really are.
@@ -325,15 +339,17 @@ export class Answers {
   private fieldFor(q: Question, index: number): Omit<Field, "hasMissing"> {
     const { axis: y, across, many } = this.placed[index]!, x = across!, sorted = this.sorted[index]!, { codes, values } = sorted, cells = this.totals[index]!.now, counts = cells.get(weightOf(q))!;
     const wide = stepsIn(x), tall = stepsIn(y), size = wide * tall, raw = new Float64Array(codes.length * size), xs = endsIn(x), ys = endsIn(y), isShown = (k: number) => values[k]! > 0;
-    let starts = xs;
+    let starts = xs, blocksIn: number[][] | undefined;
     if (!this.floor) codes.forEach((group, k) => { if (isShown(k)) this.placesIn(counts, group, many, at => at < size ? at : -1, raw.subarray(k * size, (k + 1) * size)); });
     else {
       // The picture is made of blocks that each have enough of every name, or none. Inside one, they're spread out evenly.
       const across = this.joined.get(scaleOf(q.shape!.along!.value, q.shape!.along!.scale))!, upward = this.joined.get(scaleOf(q.value, q.shape!.scale))!, floors = cells.get(this.floor)!, ups = y.parts.length;
       starts = across.map(i => xs[i]!);
+      blocksIn = [];
       for (let i = 1; i < across.length; i++) {
         const isIn = (at: number) => { const column = Math.floor(at / ups); return column >= across[i - 1]! && column < across[i]!; }, blockOf = (at: number) => isIn(at) ? upward.findLastIndex(start => start <= at % ups) : -1;
-        const blocks = joinSmall(this.enough(sorted, floors, many, blockOf, upward.length - 1), upward.length - 1, this.spec.hide!.below).map(b => upward[b]!);
+        const blocks = joinSmall(this.enough(sorted, counts, floors, many, blockOf, upward.length - 1), upward.length - 1, this.spec.hide!.below).map(b => upward[b]!);
+        blocksIn.push(blocks.map(b => ys[b]!));
         codes.forEach((group, k) => { if (isShown(k)) for (let b = 1; b < blocks.length; b++) {
           const [n] = this.placesIn(counts, group, many, at => isIn(at) && at % ups >= blocks[b - 1]! && at % ups < blocks[b]! ? 0 : -1, new Float64Array(1)), [low, high, from, to] = [ys[blocks[b - 1]!]!, ys[blocks[b]!]!, xs[across[i - 1]!]!, xs[across[i]!]!];
           for (let c = from; c < to; c++) raw.fill(n! / ((high - low) * (to - from)), k * size + c * tall + low, k * size + c * tall + high);
@@ -350,11 +366,13 @@ export class Answers {
         for (let at = starts[i]! * tall; at < starts[i + 1]! * tall; at++) column[at % tall]! += mine[at]!;
         const n = column.reduce((a, b) => a + b, 0);
         inRanges[k * ranges + i] = this.floor ? Number(n.toPrecision(12)) : n;
-        if (n > 0) [0.25, 0.5, 0.75].forEach((share, j) => { middles[(k * ranges + i) * 3 + j] = stepOf(column, share); });
+        if (!(n > 0)) continue;
+        const [low, middle, high] = [0.25, 0.5, 0.75].map(share => stepOf(column, share)) as [number, number, number], blocks = blocksIn?.[i], block = blocks && Math.min(blocks.findLastIndex(b => b < middle), blocks.length - 2);
+        middles.set(block === undefined ? [low, middle, high] : [blocks![block]!, middle, blocks![block + 1]!], (k * ranges + i) * 3);
       }
     });
-    const off = codes.map((group, k) => isShown(k) ? this.placesIn(counts, group, many, at => at === many - 2 ? 0 : -1, new Float64Array(1))[0]! : 0);
-    return { x, y, shares, edges, starts, counts: inRanges, middles, far: this.floor ? [] : this.farFrom(q, index, shares, edges, size), off, isOpen: this.floor ? x.isCut : [false, false] };
+    const off = codes.map((group, k) => isShown(k) ? sumAt(counts, group, many, many - 2) : 0);
+    return { x, y, shares, edges, starts, counts: inRanges, middles, far: this.floor ? [] : this.farFrom(q, index, shares, edges, size), off, isOpen: this.floor ? x.isCut : [false, false], isEven: !!this.floor };
   }
   /** How many a row stands for, on average. */
   private usually(weight: string) {
@@ -365,15 +383,15 @@ export class Answers {
   /** The rows outside their crowd, where it's thinnest first. */
   private farFrom(q: Question, index: number, shares: Float64Array, edges: Float64Array, size: number): Field["far"] {
     const { codes, many } = this.placed[index]!, { codes: groups, values: totals } = this.sorted[index]!, { starts, exact, numbers } = this.small, heeds = this.heeds(q), weights = numbers[weightOf(q)]!.values, xs = exact[q.shape!.along!.value]!, ys = exact[q.value]!;
-    const itemOf = new Int32Array(q.by ? this.small.coded[q.by]!.names.length : 1).fill(-1);
-    groups.forEach((group, k) => { if (totals[k]! > 0) for (const code of group) itemOf[code] = k; });
+    const { fails } = this, itemOf = new Int32Array(q.by ? this.small.coded[q.by]!.names.length : 1).fill(-1), isThin = new Uint8Array(itemOf.length * many);
+    // Few rows are where it's thin, so each one is asked about that first, with one small lookup.
+    groups.forEach((group, k) => { if (totals[k]! > 0) for (const code of group) { itemOf[code] = k; for (let cell = 0; cell < size; cell++) if (!(shares[k * size + cell]! >= edges[k]!)) isThin[code * many + cell] = 1; } });
     const found: { k: number; r: number; share: number }[][] = groups.map(() => []);
-    for (let r = starts[this.firstOf(q)]!; r < starts[this.to + 1]!; r++) {
-      if (this.fails[r]! & heeds) continue;
-      const code = codes[r]!, cell = code % many, k = itemOf[(code - cell) / many]!;
-      if (cell >= size || k < 0 || !(weights[r]! > 0)) continue;
-      const share = shares[k * size + cell]!, list = found[k]!;
-      if (share >= edges[k]! || list.length === MOST_FAR && share >= list.at(-1)!.share) continue;
+    const end = starts[this.to + 1]!;
+    for (let r = starts[this.firstOf(q)]! - 1; (r = nextThin(codes, isThin, fails, heeds, r + 1, end)) < end;) {
+      if (!(weights[r]! > 0)) continue;
+      const code = codes[r]!, cell = code % many, k = itemOf[(code - cell) / many]!, share = shares[k * size + cell]!, list = found[k]!;
+      if (list.length === MOST_FAR && share >= list.at(-1)!.share) continue;
       list.splice(list.findLastIndex(other => other.share <= share) + 1, 0, { k, r, share });
       if (list.length > MOST_FAR) list.pop();
     }
@@ -476,14 +494,14 @@ export class Answers {
     return !q.eachDate && (this.spec.columns[part] as NumberSpec).overTime === "last" ? this.to : this.from;
   }
 
-  /** Whether any of these views has a number of its own on this date. */
-  private hasNumber(questions: Question[], d: number) {
-    const { starts, numbers } = this.small;
-    return questions.some(q => (q.shape ? [weightOf(q)] : partsOf(this.spec, q.value)!).some(name => {
+  /** Whether this view has a number of its own on this date. One about shape has it when any row has a place on its scale. */
+  private hasNumber(q: Question, index: number, d: number) {
+    const { starts, numbers } = this.small, placed = this.placed[index];
+    return (placed ? [weightOf(q)] : partsOf(this.spec, q.value)!).some(name => {
       const { marks } = numbers[name]!;
-      for (let r = starts[d]!; r < starts[d + 1]!; r++) if (!marks || marks[r]! & HAS_NUMBER) return true;
+      for (let r = starts[d]!; r < starts[d + 1]!; r++) if ((!marks || marks[r]! & HAS_NUMBER) && !(placed && placed.codes[r]! % placed.many === placed.many - 1)) return true;
       return false;
-    }));
+    });
   }
 
   /** The last date a view shows. Projections only follow the newest real date. */
@@ -501,7 +519,7 @@ export class Answers {
       const real = new Set(q.shape ? [weightOf(q)] : partsFor([q.value, ...(q.also ?? []).filter(a => !a.alone).map(a => a.value)]));
       // Projections and their ranges only show on projected dates, so nothing before those is added up.
       const later = this.dates.length, parts = [...new Set([...real, ...(q.ahead ? partsFor([q.ahead]) : []), ...alone, ...(alone.length ? [keyOf(alone)] : []), ...(this.floor ? [this.floor] : [])])];
-      if ((cells += (size + tall * width) * parts.length) > MOST_CELLS) fail(`${height} dates by ${width} names is too much to chart. Group some of the names or dates first.`);
+      if ((cells += (size + tall * width) * parts.length) > MOST_CELLS) fail(`${placed ? `${width / placed.many} names is` : `${height} dates by ${width} names is`} too much to chart. Group some of the names${placed ? "" : " or dates"} first.`);
       const heeds = this.heeds(q), list = lists.get(heeds) ?? { rows: new Uint32Array(this.longest), length: 0 };
       lists.set(heeds, list);
       const kept: Kept = this.totals[index] = { now: new Map(), before: new Map(), span }, own = q.shape ? [weightOf(q)] : partsOf(this.spec, q.value)!;
@@ -511,7 +529,7 @@ export class Answers {
         if (same) { into.set(part, same); return []; }
         const totals = { sum: new Float64Array(size), marks: new Uint8Array(size) };
         into.set(part, totals); made.set(key, totals);
-        return [{ list, codes: split?.codes, values, marks, totals, step: q.eachDate ? width : 0, start, first, last, add: marks ? split ? addMarkedSplit : addMarkedAll : split ? addSplit : addAll }];
+        return [{ list, codes: split?.codes, values, marks, totals, step: q.eachDate ? width : 0, start, first, last, add: marks ? split ? addMarkedSplit : addMarkedAll : split ? part === ROWS ? addOnes : addSplit : addAll }];
       };
       // The count behind a number covers the fewest dates that any part of the number does.
       const fewest = (first: (part: string) => number) => Math.max(...own.map(first), ...(this.floor && this.floor !== ROWS ? [first(this.floor)] : []));
@@ -522,6 +540,7 @@ export class Answers {
       ];
     });
     addUp(starts, this.fails, lists, jobs);
+    for (const { add, totals: { sum, marks } } of jobs) if (add === addOnes) for (let at = 0; at < sum.length; at++) if (sum[at]) marks[at] = HAS_NUMBER;
   }
 
   /** Picks which names to show, and puts them in order. Anything someone chose is shown first. */
@@ -550,6 +569,8 @@ export class Answers {
   }
 }
 
+/** How many of some names are in one place. */
+const sumAt = ({ sum }: Totals, codes: number[], many: number, place: number) => codes.reduce((total, code) => total + sum[code * many + place]!, 0);
 /** Adds up some names on one date, and says what's behind the result. */
 function read(parts: Totals[], codes: number[], base: number): Cell {
   const [top, bottom] = parts.map(({ sum, marks }) => {
@@ -591,8 +612,6 @@ const keyOf = (columns: string[]) => `\0${columns.join("\0")}`;
 /** The name of a scale. Like the ones above, no real column has it. */
 const scaleOf = (value: string, scale: Scale = {}) => `\0${JSON.stringify([value, scale.from, scale.to, scale.log])}`;
 const scaleKey = ({ value, shape }: Question) => scaleOf(value, shape!.scale) + (shape!.along ? scaleOf(shape!.along.value, shape!.along.scale) : "");
-/** Where each range starts, in steps, and the end of the last one. */
-const endsIn = ({ parts }: Axis) => { const ends = [0]; for (const size of parts) ends.push(ends.at(-1)! + size); return ends; };
 /** The column that says how many each row stands for. */
 const weightOf = ({ shape }: Question) => shape!.count ?? ROWS;
 /** A column or a rate, by its name. */
@@ -649,6 +668,12 @@ function columnsFor({ spec, coded }: Table, questions: Question[], filters: stri
   return { categories: [...categories], numbers: [...numbers], added: [...added] };
 }
 
+/** The next row that passes and is where its crowd is thin. It's a function of its own because the same loop beside the sorting ran at a fifth of the speed. */
+function nextThin(codes: Codes, isThin: Uint8Array, fails: Uint8Array, heeds: number, r: number, end: number) {
+  while (r < end && (!isThin[codes[r]!] || fails[r]! & heeds)) r++;
+  return r;
+}
+
 /** Lists the rows that pass. Every row is written, but the place only moves on after one that passes, so there's no branch to guess wrong. */
 function passing(fails: Uint8Array, heeds: number, start: number, end: number, rows: Uint32Array) {
   let length = 0;
@@ -682,6 +707,10 @@ const addAll: Add = (rows, length, values, base, { sum, marks }) => {
 };
 const addSplit: Add = (rows, length, values, base, { sum, marks }, codes) => {
   for (let k = 0; k < length; k++) { const i = rows[k]!, at = base + codes![i]!; sum[at]! += values[i]!; marks[at] = HAS_NUMBER; }
+};
+/** Counts rows. A count says by itself whether there were any, so its marks can wait until the end. */
+const addOnes: Add = (rows, length, values, base, { sum }, codes) => {
+  for (let k = 0; k < length; k++) { const i = rows[k]!; sum[base + codes![i]!]! += values[i]!; }
 };
 // Missing numbers were stored as 0 with a mark, so there's nothing to ask here either.
 const addMarkedAll: Add = (rows, length, values, base, { sum, marks }, _codes, rowMarks) => {

@@ -48,4 +48,27 @@ export const lasts = (a: Animation) => Number(a.effect?.getComputedTiming().endT
 
 /** Two lines can turn into each other only when they have the same steps. */
 const steps = (d: string) => d.replace(/[^A-Za-z]+/g, "");
-export const canTurnInto = (from: string, to: string) => steps(from) === steps(to);
+/** Uncovers something from left to right. The edges leave room for thick lines. Browsers can't blend this with having no edges, so it needs both ends. */
+export const REVEAL = [{ clipPath: "inset(-9px 100% -9px -9px)" }, { clipPath: "inset(-9px)" }];
+
+/** Moves a chart whose parts have names. The same names shift to their new places. Anything else is a new picture, so it's drawn from left to right. */
+export function partsThatMove() {
+  let groups: SVGElement[] = [], parts = new Map<string, SVGElement>();
+  /** Call it before the old parts go, because what was halfway somewhere starts from there. */
+  return (moves?: Moves, canShift = true) => {
+    const place = (part: SVGElement) => Object.fromEntries((part.tagName === "path" ? ["d"] : ["cx", "cy"]).map(p => [p, moves?.midway(part, p) || (p === "d" ? `path("${part.getAttribute(p)}")` : `${part.getAttribute(p)}px`)]));
+    const before = groups, was = new Map([...moves && canShift ? parts : []].map(([name, part]) => [name, place(part)]));
+    parts = new Map();
+    return {
+      named<E extends SVGElement>(name: string, part: E) { parts.set(name, part); return part; },
+      /** Call it when the new ones are in the page. */
+      go(...now: SVGElement[]) {
+        groups = now;
+        if (!moves) { before.forEach((old, i) => carryOn(old, now[i]!)); return; }
+        const isSame = was.size > 0 && was.size === parts.size && [...parts].every(([name, part]) => { const old = was.get(name); return old && (!old.d || steps(old.d) === steps(place(part).d!)); });
+        if (!isSame) moves.add(() => () => { for (const group of now) moveFrom(group, REVEAL, GROW); });
+        else for (const [name, part] of parts) { const from = was.get(name)!, to = place(part); if (Object.keys(from).some(p => from[p] !== to[p])) moves.add(() => () => moveFrom(part, from, SHIFT)); }
+      },
+    };
+  };
+}

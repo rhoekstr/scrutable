@@ -33,7 +33,8 @@ export type Extras = {
   ranges: { level: number; low: At; high: At; /** True where several rows were combined, so there's no range. */ isMixed(at: number): boolean; /** Drawn darker. */ isInner: boolean }[];
   /** True when some of the rows behind a target or comparison had no number. */
   isPartial(from: MarkName, at: number): boolean;
-  hasGaps: boolean;
+  /** What some of the numbers are missing for, such as "target" or "comparison with budget". */
+  gaps: string[];
   /** True when a target with a fixed number is put away, because filters changed what the total covers. */
   isPaused: boolean;
   /** True when columns put a minimum above its maximum somewhere. Fixed numbers like that are refused. */
@@ -89,15 +90,19 @@ export function readExtras(spec: Spec, answer: Answer, labelOf: (value: string) 
   const column = (name: string, alone?: boolean): At => { const { values } = numbers(name, alone); return at => values[at]!; };
   isPaused &&= typeof target?.min === "number" || typeof target?.max === "number";
   const limit = (l?: number | string) => l === undefined || isPaused ? undefined : typeof l === "string" ? column(l) : () => l;
-  const statuses = { min: target?.min, max: target?.max, compare, before: undefined }, statusOf = (from: keyof typeof statuses) => { const name = statuses[from]; return typeof name === "string" ? numbers(name).status : from === "compare" || from === "before" && compare !== undefined ? earlier?.status : undefined; };
-  const besides = (["min", "max", "compare", "before"] as const).flatMap(from => statusOf(from)?.subarray(0, projected * items.length) ?? []);
+  const names = { min: target?.min, max: target?.max, compare }, statusOf = (from: MarkName) => {
+    const name = from === "before" ? undefined : names[from];
+    // Without a target or a comparison of its own, the earlier period is what it's compared with.
+    return typeof name === "string" ? numbers(name).status : from === "before" || from === "compare" && !target ? earlier?.status : undefined;
+  };
+  const hasGap = (from: MarkName) => !!statusOf(from)?.subarray(0, projected * items.length).some(s => s === STATUS.partial || s === STATUS.missing);
   const before = earlier ? { label: earlier.years === 1 ? "The year before" : `${earlier.years} years before`, at: (at: number) => earlier.values[at]!, from: earlier.from, to: earlier.to } : undefined;
   const min = limit(target?.min), max = limit(target?.max);
   return {
     isPaused, min, max, isCrossed: !!min && !!max && answer.values.some((_, at) => min(at) > max(at)), before, isTooEarly: earlier === null,
     compare: compare !== undefined ? { label: labelOf(compare), at: column(compare) } : target ? undefined : before,
     isPartial: (from, at) => statusOf(from)?.[at] === STATUS.partial,
-    hasGaps: !isPaused && besides.some(status => status.some(s => s === STATUS.partial || s === STATUS.missing)),
+    gaps: [...(!isPaused && (hasGap("min") || hasGap("max")) ? ["target"] : []), ...(compare !== undefined && hasGap("compare") ? [`comparison with ${lower(labelOf(compare))}`] : []), ...(before && hasGap("before") ? [`comparison with ${lower(before.label)}`] : [])],
     // Without projected dates showing, there's nothing for a range to say.
     ranges: hasEnded ? [] : widestFirst(projection?.ranges ?? []).map(({ level, low, high }, i, { length }) => {
       const { status } = numbers(low, true);

@@ -1,4 +1,4 @@
-// What a gauge and a level share: round numbers for their ends, and marks for the target and the earlier period.
+// What a gauge and a level share: round numbers for their ends, and marks for the target and the earlier period. Other charts use the key under it.
 import type { Format } from "../data/format.ts";
 import { html, svg, type measure } from "./dom.ts";
 import { othersIn } from "./extras.ts";

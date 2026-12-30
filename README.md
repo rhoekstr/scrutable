@@ -8,7 +8,7 @@ Every chart can say where its numbers came from, and can be saved as a picture o
 
 **Early.** The code is private for now, and the playground is public. The goal is a chart you can read in five seconds, and that hasn't been tested with people. Nobody who uses a screen reader every day has tested it either. [The plan](docs/PLAN.md) says what comes next.
 
-![Four linked charts about made-up city jobs: employees now, average pay now, a line chart of employees over time, and a bar chart of the largest departments.](playground/share.png)
+![Two linked charts about made-up city jobs: a gauge that shows 94.1% of jobs filled, past a target of 90%, and a line chart of employees over time by department.](playground/share.png)
 
 ## What it does
 
@@ -22,7 +22,7 @@ Every chart can say where its numbers came from, and can be saved as a picture o
 - **Exports** as PNG, SVG, animated GIF or CSV, with the filters and source in the file.
 - **The reader's own settings:** light and dark, high contrast, patterns on colors, forced colors, and less movement (`prefers-reduced-motion`).
 - **Seven color palettes,** or your own colors, adjusted to a contrast of at least 3 to 1. A category has the same color in every chart, and you can choose it.
-- **Hidden small counts,** when the data asks for it. People can still work out some hidden numbers, and the numbers are still in the page, so [read the limits](docs/HOW_IT_WORKS.md#hide-small-counts).
+- **Hidden small counts,** when the data asks for it. This is for presentation, and it [doesn't protect the data](docs/HOW_IT_WORKS.md#hide-small-counts).
 
 **When to use it:** you have one table, and people need to explore it by keyboard, mouse or touch, with a table and a summary for screen readers. It's been timed with up to 5 million rows, on one fast Mac.
 
@@ -43,6 +43,8 @@ npm run proof
 Then open http://127.0.0.1:8010 for an example, or http://127.0.0.1:8010/playground/ for the playground.
 
 ## Use it
+
+**Send only data you're willing to show.** Anyone who can open the page can get the data behind its charts, whatever the charts show or hide. Choosing what's safe to share is up to whoever provides the data.
 
 Scrutable isn't on npm yet. Run `npm run build`, then copy `dist/scrutable.js`, `dist/scrutable-worker.js` and `dist/inter-license.txt` into your site. The last one is the license for the built-in font. The page needs an empty `<div id="charts"></div>`, and this in a module script:
 

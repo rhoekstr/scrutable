@@ -1,6 +1,6 @@
 // The overlap donut: how much two or three groups share. The area of every piece matches its number.
 import { isOthers, STATUS, type Answer } from "../data/answer.ts";
-import { keyList } from "./dial.ts";
+import { keyList, px as n } from "./dial.ts";
 import { arrange, choice, html, measure, newId, remOf, svg, tick } from "./dom.ts";
 import { GROW, moveFrom, SHIFT } from "./motion.ts";
 import { textured } from "./texture.ts";
@@ -51,23 +51,23 @@ export function layOut(amounts: number[], groups: 2 | 3, radius: number): Layout
   };
 }
 
-export type Label = { set: number; x: number; y: number; text: string; color: string; size: number; bold: boolean; anchor: "start" | "middle" | "end"; /** For the middle's number, when the middle is too small to hold it. */ hasPlate?: boolean };
+export type Label = { set: number; x: number; y: number; text: string; color: string; bold: boolean; anchor: "start" | "middle" | "end"; /** For the middle's number, when the middle is too small to hold it. */ hasPlate?: boolean };
 /** Joins a label to its piece, from the angle where the piece is to the angle where the label is. */
 export type Leader = { set: number; from: number; to: number };
-/** The space for labels, in pixels. `width` says how wide some text is, for a size in rem. */
-export type Space = { wide: number; high: number; rem: number; width(text: string, size: number, bold?: boolean): number };
+/** The space for labels, in pixels. `width` says how wide some text is. */
+export type Space = { wide: number; high: number; rem: number; width(text: string, bold?: boolean): number };
 type Words = { name(set: number): string; amount(set: number): string; gap(set: number): string; color(set: number): string };
 /** Sizes of text, and the height of a line, in rem. */
 const SMALL = 0.875, LINE = 1.1;
 
 /** How large the ring can be. It gives up some room to long names, but only so much. On a very narrow screen it takes what there is. */
 export function ringSize(names: string[], notes: string[], { wide, high, rem, width }: Space) {
-  const longest = Math.max(...notes.map(note => width(note, SMALL)), ...names.map(name => width(name, SMALL, true)));
+  const longest = Math.max(...notes.map(note => width(note)), ...names.map(name => width(name, true)));
   return Math.max(rem, Math.min(high / 2 - 2.7 * rem, wide / 2 - 1.25 * rem, Math.max(4 * rem, wide / 2 - longest - 1.25 * rem)));
 }
-/** What a group's own piece says. Without "alone", it would look like everyone in the group. */
 /** Room between two labels side by side, in rem, so they never read as one. */
 const APART = 0.75;
+/** What a group's own piece says. Without "alone", it would look like everyone in the group. */
 const alone = (amount: string) => `${amount} alone`;
 
 /**
@@ -80,8 +80,8 @@ export function placeLabels({ hole, pieces, gaps }: Layout, words: Words, radius
     ...pieces.map(({ set, from, to }) => ({ set, angle: (from + to) / 2, name: isOne(set) ? words.name(set) : "", note: isOne(set) ? alone(words.amount(set)) : words.amount(set), soft: false, share: to - from })),
     ...gaps.map(({ set, angle }) => ({ set, angle, name: words.name(set), note: words.gap(set), soft: true, share: 0 }))];
   if (hole) {
-    const text = words.amount(all), hasRoom = 2 * Math.sqrt(Math.max(0, hole ** 2 - (0.4 * SMALL * rem) ** 2)) > width(text, SMALL, true) + 0.25 * rem, color = words.color(all);
-    labels.push({ set: all, x: 0, y: 0, text, color: !hasRoom ? "ink" : color === "ink" ? "background" : `on-${color}`, size: SMALL, bold: true, anchor: "middle", ...(!hasRoom && { hasPlate: true }) });
+    const text = words.amount(all), hasRoom = 2 * Math.sqrt(Math.max(0, hole ** 2 - (0.4 * SMALL * rem) ** 2)) > width(text, true) + 0.25 * rem, color = words.color(all);
+    labels.push({ set: all, x: 0, y: 0, text, color: !hasRoom ? "ink" : color === "ink" ? "background" : `on-${color}`, bold: true, anchor: "middle", ...(!hasRoom && { hasPlate: true }) });
   }
 
   // Names matter most, so they choose their places first. Then the largest pieces do.
@@ -90,19 +90,19 @@ export function placeLabels({ hole, pieces, gaps }: Layout, words: Words, radius
     const angle = label.angle + offset, across = Math.cos(angle), down = Math.sin(angle);
     const x = (radius + (0.8 + Math.abs(across) * 0.3) * rem) * across, anchor = across > 0.35 ? "start" : across < -0.35 ? "end" : "middle";
     const room = anchor === "middle" ? wide - 2 * Math.abs(x) : wide / 2 - Math.abs(x);
-    const long = (text: string, bold: boolean) => width(text, SMALL, bold), isBold = !label.soft;
+    const isBold = !label.soft;
     // A name can be shortened, but a shortened number would be a different number.
-    const name = shorten(label.name, text => long(text, isBold) <= room);
-    if (label.name && !name || long(label.note, false) > room) continue;
+    const name = shorten(label.name, text => width(text, isBold) <= room);
+    if (label.name && !name || width(label.note) > room) continue;
     const lines = [...(name ? [{ text: name, bold: isBold }] : []), { text: label.note, bold: false }];
     // Labels grow away from the ring.
     const first = (radius + rem) * down - (lines.length - 1) * (down < -0.35 ? 1 : down > 0.35 ? 0 : 0.5) * LINE * rem;
-    const most = Math.max(...lines.map(line => long(line.text, line.bold))), left = anchor === "start" ? x : anchor === "end" ? x - most : x - most / 2;
+    const most = Math.max(...lines.map(line => width(line.text, line.bold))), left = anchor === "start" ? x : anchor === "end" ? x - most : x - most / 2;
     const box = { left, right: left + most, top: first - LINE / 2 * rem, bottom: first + (lines.length - 0.5) * LINE * rem };
     if (box.top < -high / 2 || box.bottom > high / 2 || taken.some(t => t.left < box.right + APART * rem && box.left < t.right + APART * rem && t.top < box.bottom && box.top < t.bottom)) continue;
     taken.push(box);
     if (Math.abs(offset) > NEAR && !label.soft) leaders.push({ set: label.set, from: label.angle, to: angle });
-    lines.forEach(({ text, bold }, i) => labels.push({ set: label.set, x, y: first + i * LINE * rem, text, color: label.soft ? "soft" : "ink", size: SMALL, bold, anchor }));
+    lines.forEach(({ text, bold }, i) => labels.push({ set: label.set, x, y: first + i * LINE * rem, text, color: label.soft ? "soft" : "ink", bold, anchor }));
     break;
   }
   return { labels, leaders };
@@ -118,11 +118,10 @@ function shorten(name: string, fits: (text: string) => boolean) {
   return end < 4 ? "" : `${name.slice(0, end).trimEnd()}…`;
 }
 
-const n = (value: number) => +value.toFixed(2);
 const point = (r: number, angle: number) => `${n(r * Math.cos(angle))} ${n(r * Math.sin(angle))}`;
 /** Covers a label, so all of it can be pressed. WCAG 2.5.8 asks for 24 pixels each way. */
 function pressable(labels: Label[], { rem, width }: Space) {
-  const wide = Math.max(24, ...labels.map(l => width(l.text, l.size, l.bold))), { x, anchor } = labels[0]!, high = Math.max(24, labels.length * LINE * rem), middle = (labels[0]!.y + labels.at(-1)!.y) / 2;
+  const wide = Math.max(24, ...labels.map(l => width(l.text, l.bold))), { x, anchor } = labels[0]!, high = Math.max(24, labels.length * LINE * rem), middle = (labels[0]!.y + labels.at(-1)!.y) / 2;
   return svg("rect", { class: "press", "data-decoration": true, x: n(anchor === "start" ? x : anchor === "end" ? x - wide : x - wide / 2), y: n(middle - high / 2), width: n(wide), height: n(high) });
 }
 const circle = (r: number, way: 0 | 1) => `M${n(r)} 0A${n(r)} ${n(r)} 0 1 ${way} ${n(-r)} 0A${n(r)} ${n(r)} 0 1 ${way} ${n(r)} 0Z`;
@@ -226,17 +225,17 @@ export function overlap({ title, groups, list: hasList }: { title: string; group
 
       // Everything follows the reader's text size, so labels never outgrow the space they're given.
       const rem = remOf(), wide = Math.max(picture.clientWidth, 160), high = HEIGHT * rem, pen = measure(picture);
-      const space: Space = { wide, high, rem, width: (text, size, bold) => pen(text, size * rem, bold ? 700 : 400) }, amount = (set: number) => format.short(amounts[set]!), radius = ringSize(groups, [ALONE, ...groups.map((_, i) => alone(amount(1 << i)))], space);
+      const space: Space = { wide, high, rem, width: (text, bold) => pen(text, SMALL * rem, bold ? 700 : 400) }, amount = (set: number) => format.short(amounts[set]!), radius = ringSize(groups, [ALONE, ...groups.map((_, i) => alone(amount(1 << i)))], space);
       const layout = layOut(amounts, count, radius), { labels, leaders } = placeLabels(layout, {
         name: set => groups[Math.log2(set)] ?? "", amount, color,
         gap: set => hidden.has(set) ? HIDDEN : missing.has(set) ? NO_DATA : amounts.some((v, s) => v > 0 && s & set) ? ALONE : [...missing].some(s => s & set) ? NO_DATA : "none",
       }, radius, space);
 
-      const written = (set: number) => labels.filter(l => l.set === set).flatMap(({ x, y, text, color, size, bold, anchor, hasPlate }) => {
-        const label = svg("text", { x: n(x), y: n(y + size * rem * 0.35), "text-anchor": anchor }, text), half = space.width(text, size, bold) / 2 + 0.3 * rem;
+      const written = (set: number) => labels.filter(l => l.set === set).flatMap(({ x, y, text, color, bold, anchor, hasPlate }) => {
+        const label = svg("text", { x: n(x), y: n(y + SMALL * rem * 0.35), "text-anchor": anchor }, text), half = space.width(text, bold) / 2 + 0.3 * rem;
         // Keeps a number clear of the pattern under it.
         if (color.startsWith("on-")) label.style.setProperty("--halo", `var(--${color.slice(3)})`);
-        label.style.fill = `var(--${color})`; label.style.fontSize = `${size}rem`; label.style.fontWeight = bold ? "700" : "400";
+        label.style.fill = `var(--${color})`; label.style.fontSize = `${SMALL}rem`; label.style.fontWeight = bold ? "700" : "400";
         return hasPlate ? [svg("rect", { class: "plate", "data-decoration": true, x: n(-half), y: n(-0.7 * rem), width: n(2 * half), height: n(1.4 * rem), rx: n(0.3 * rem) }), label] : [label];
       });
       drawKey(layout.pieces.map(p => p.set).concat(layout.hole ? all : []), color);
@@ -253,7 +252,7 @@ export function overlap({ title, groups, list: hasList }: { title: string; group
             slice.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); if (!event.repeat) pick(key); } });
           }
         }
-        if (pick && !hasList) { slice.setAttribute("aria-pressed", String(chosen)); slice.setAttribute("aria-label", isOne(set) ? `${groups[Math.log2(set)]!}, ${alone(format.spoken(amounts[set]!))}` : `${key}: ${format.spoken(amounts[set]!)}`); }
+        if (pick && !hasList) { slice.setAttribute("aria-pressed", String(chosen)); slice.setAttribute("aria-label", isOne(set) ? `${groups[Math.log2(set)]!}, ${alone(format.short(amounts[set]!))}` : `${key}: ${format.short(amounts[set]!)}`); }
         else if (pick) slice.dataset.twin = rows.get(key)!.id;
         // Room to press a label, or a piece too thin to hit.
         const press = words.length ? [pressable(labels.filter(l => l.set === set), space)] : [];

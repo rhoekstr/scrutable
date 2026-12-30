@@ -10,7 +10,7 @@ type Matrix = [number, number, number, number, number, number];
 type Grow = { way: "across" | "back" | "up" | "down" | "out" | "slide"; by: number; x: number; y: number; width: number; height: number };
 type Mark = { matrix: Matrix; grow?: Grow } & (
   | { text: string; color: string; size: string; weight: string; family: string; anchor: "start" | "middle" | "end"; /** How wide its outline is, when that's all there is to draw. */ halo?: number }
-  | { path: string; fill: string; stroke: string; width: number; dash: string; texture?: { name: Texture; color: string } });
+  | { path: string; fill: string; /** How solid the fill is, from 0 to 1. */ solid: number; stroke: string; width: number; dash: string; texture?: { name: Texture; color: string } });
 export type Picture = { width: number; height: number; background: string; title: string; words: string; marks: Mark[] };
 
 const EDGE = 16, GAP = 8;
@@ -48,16 +48,16 @@ function copy(element: Element, x: number, y: number, scale: number): Mark[] {
       return style.stroke === "none" ? [mark] : [{ ...mark, color: style.stroke, halo: parseFloat(style.strokeWidth) }, mark];
     }
     const path = outline(element);
-    return path ? [{ matrix, path, ...(texture ? { fill: "none", texture } : { fill: style.fill }), stroke: style.stroke, width: parseFloat(style.strokeWidth), dash: style.strokeDasharray.replaceAll("px", "") }] : [];
+    return path ? [{ matrix, path, ...(texture ? { fill: "none", texture } : { fill: style.fill }), solid: parseFloat(style.fillOpacity), stroke: style.stroke, width: parseFloat(style.strokeWidth), dash: style.strokeDasharray.replaceAll("px", "") }] : [];
   }
   const marks: Mark[] = [], box = element.getBoundingClientRect(), at = (left: number, top: number): Matrix => [1, 0, 0, 1, (left - x) / scale, (top - y) / scale];
   if ((!element.childNodes.length || element.matches("[data-decoration]")) && readColor(style.backgroundColor)?.alpha !== 0) {
-    const fill: Mark = { matrix: at(box.left, box.top), path: `M0 0H${box.width / scale}V${box.height / scale}H0Z`, fill: style.backgroundColor, stroke: "none", width: 0, dash: "none" };
+    const fill: Mark = { matrix: at(box.left, box.top), path: `M0 0H${box.width / scale}V${box.height / scale}H0Z`, fill: style.backgroundColor, solid: 1, stroke: "none", width: 0, dash: "none" };
     marks.push(fill);
     if (texture && getComputedStyle(element, "::after").backgroundImage !== "none") marks.push({ ...fill, fill: "none", texture });
   }
   if (element.matches("th, td") && parseFloat(style.borderBottomWidth))
-    marks.push({ matrix: at(box.left, box.bottom), path: `M0 0H${box.width / scale}`, fill: "none", stroke: style.borderBottomColor, width: parseFloat(style.borderBottomWidth), dash: "none" });
+    marks.push({ matrix: at(box.left, box.bottom), path: `M0 0H${box.width / scale}`, fill: "none", solid: 1, stroke: style.borderBottomColor, width: parseFloat(style.borderBottomWidth), dash: "none" });
   for (const node of element.childNodes) if (node instanceof Text) for (const line of lines(node, `${weight} ${size} ${family}`, scale))
     // Digits can change width in a picture, so a column of numbers is placed by the edge it lines up on.
     marks.push({ matrix: at(style.textAlign === "end" ? line.right : line.x, line.y), text: line.text, color: style.color, size, weight, family, anchor: style.textAlign === "end" ? "end" : "start" });
@@ -127,7 +127,7 @@ export function toSvg({ width, height, background, title, words, marks }: Pictur
   function draw(m: Mark) {
       const transform = `matrix(${m.matrix.map(v => +v.toFixed(3)).join(" ")})`;
       return "text" in m ? svg("text", { transform, ...(m.halo ? { fill: "none", stroke: m.color, "stroke-width": m.halo, "stroke-linejoin": "round" } : { fill: m.color }), "font-size": m.size, "font-weight": m.weight, "font-family": m.family, "text-anchor": m.anchor }, m.text)
-        : svg("path", { transform, d: m.path, fill: m.texture ? `url(#${m.texture.name})` : m.fill, stroke: m.stroke, "stroke-width": m.width, "stroke-dasharray": m.dash, "stroke-linejoin": "round" });
+        : svg("path", { transform, d: m.path, fill: m.texture ? `url(#${m.texture.name})` : m.fill, "fill-opacity": m.solid < 1 && m.solid, stroke: m.stroke, "stroke-width": m.width, "stroke-dasharray": m.dash, "stroke-linejoin": "round" });
   }
   // XML doesn't allow these control characters, and a file with one won't open.
   return new Blob([new XMLSerializer().serializeToString(picture).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g, "")], { type: "image/svg+xml" });
@@ -183,7 +183,7 @@ function paintOne(pen: CanvasRenderingContext2D, m: Mark, tiles: Map<Texture, Ca
     return;
   }
   const path = new Path2D(m.path);
-  if (m.fill !== "none") { pen.fillStyle = m.fill; pen.fill(path); }
+  if (m.fill !== "none") { pen.globalAlpha = m.solid; pen.fillStyle = m.fill; pen.fill(path); pen.globalAlpha = 1; }
   if (m.texture) { pen.fillStyle = tiles.get(m.texture.name)!; pen.fill(path); }
   if (m.stroke !== "none") { pen.strokeStyle = m.stroke; pen.lineWidth = m.width; pen.setLineDash(m.dash === "none" ? [] : m.dash.split(/[\s,]+/).map(Number)); pen.stroke(path); }
 }

@@ -30,6 +30,22 @@ export const choice = (name: string, act: (() => void) | undefined, ...children:
 /** The check mark on a chosen name. It's real text, so pictures have it too. Screen readers already hear "pressed". */
 export const tick = () => html("span", { class: "tick", "aria-hidden": "true" }, "✓ ");
 
+/** Splits text into lines that fit. A word that's too long for a line of its own is cut. `width` says how wide text is. */
+export function linesOf(text: string, room: number, width: (text: string) => number) {
+  const lines: string[] = [];
+  for (let word of text.split(/\s+/)) {
+    const last = lines.at(-1);
+    if (last && width(`${last} ${word}`) <= room) { lines[lines.length - 1] = `${last} ${word}`; continue; }
+    while (width(word) > room && word.length > 1) {
+      let end = word.length - 1;
+      while (end > 1 && width(word.slice(0, end)) > room) end--;
+      lines.push(word.slice(0, end)); word = word.slice(end);
+    }
+    lines.push(word);
+  }
+  return lines;
+}
+
 /** Says how wide text will be, in pixels. It leaves room for people who space letters and words wider, as WCAG 1.4.12 lets them. */
 export function measure(like: Element, isSpaced = true) {
   const pen = document.createElement("canvas").getContext("2d")!, font = getComputedStyle(like).fontFamily || "sans-serif";

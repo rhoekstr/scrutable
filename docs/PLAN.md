@@ -70,8 +70,10 @@ Can it be fast enough on a slower computer, and can linked charts be clear and u
 | 5 million, nothing adds up | 57 ms | 0.3 s |
 | 5 million, nothing adds up, 1 number in 10 missing | 62 ms | 0.4 s |
 | 5 million, nothing adds up, 8 bar charts with targets from a column | 77 ms | 0.4 s |
-| The same, with small counts hidden | 112 ms | Not noted |
+| The same, with small counts hidden | 106 ms | 0.4 s |
 | 5 million, nothing adds up, with targets, comparisons, and a projection with 2 ranges | 100 ms | 0.5 s |
+| 5 million, nothing adds up, with 4 distributions and 2 density fields | 70 ms | 0.6 s |
+| The same with 100,000 | 18 ms | 0.1 s |
 
 Those 8 bar charts split by 5 columns, so some share their totals. With 8 different columns and small counts hidden, it would probably miss 150 ms.
 
@@ -99,13 +101,13 @@ It keeps a record of every fix, measures again each time, checks what filters ad
 
 ## Built: the overlap donut
 
-The last of the first four charts. It shows how much two or three groups share, and the area of every piece matches its number. One group alone has a color, and the dark middle is in all of them. With three groups, any two together are gray and shorter. Every piece also has a button with its name, its number and a small picture of where it is, so nothing depends on color.
+The last of the first four charts. It shows how much two or three groups share, and the area of every piece matches its number. One group alone has a color, and the dark middle is in all of them. With three groups, any two together are gray and shorter. Every piece is a button with its number beside it. A key says what the shared pieces are, so nothing depends on color. An app can ask for a list too.
 
 - A group's own piece says "alone" under its name, because its number leaves out everyone who is also in another group.
 - It needs a groups column with 2 or 3 groups. More than that, or a rate, is refused with a reason.
-- Rows in none of the groups aren't drawn. The summary says what they add up to.
-- Numbers below zero can't be drawn as areas, so the summary points to the table.
-- Labels never cover each other or run off the picture. One that can't fit is left out, and a number is never cut short. The button always has both.
+- Rows in none of the groups aren't drawn. A line under the donut says what they add up to.
+- Numbers below zero can't be drawn as areas, so a line on the chart points to the table.
+- Labels never cover each other or run off the picture. One that can't fit is left out, and a number is never cut short. The tooltip, the table and the button's name for screen readers still have it.
 - It opens when it loads, and its pieces shift when a filter changes. The original two steps, shrinking on the old scale and then growing back, aren't built.
 
 ## Built: the look
@@ -133,7 +135,7 @@ Robert asked for three: respect a page's own reduced motion attribute, a high co
 
 ## Built: targets, comparisons and projections
 
-Robert asked for minimum and maximum targets or a range, differences on trend lines, and projections with confidence levels. A chart shows a target or a comparison, and never both. A number, a gauge or a level can have a target and an earlier period.
+Robert asked for minimum and maximum targets or a range, differences on trend lines, and projections with confidence levels. A chart shows a target or a comparison, and never both. A number, a gauge or a level can have an earlier period along with either one.
 
 - **The limits say which way is better.** A minimum alone means higher, a maximum alone means lower, and both mean in between.
 - **Only like with like.** Measuring a percentage against a count, or one month against a whole year, is refused. That's easier to loosen later than to tighten.
@@ -184,7 +186,7 @@ Robert's list from December 30, in the order to build it. Each stage ends with s
 
 ### Built: B. One number and its target
 - **One list of what each kind of chart can do,** in `src/draw/kinds.ts`. A new kind has to fill it in, and settings it can't show are refused.
-- **A gauge,** with its target, a plan, the earlier period, or a target and the earlier period. It moves from the earlier number to the new one.
+- **A gauge,** with its target, a plan, the earlier period, or the earlier period along with either of the others. It moves from the earlier number to the new one.
 - **A builder's level,** with a bubble that shows how far a number is from its target, a plan or the earlier period. The target is always in the middle, and the ends say how far away they are.
 
 ### Built: C. The shape of the data
@@ -215,7 +217,7 @@ Robert's list from December 30, in the order to build it. Each stage ends with s
 - **Everything a tooltip says can be reached by keyboard and by touch,** and is in the table. Escape closes it, and the pointer can move onto it. For the sliding kind, an ordinary slider does the same job.
 - **A description shows only when every row behind the mark has the same one.** Otherwise there's no honest way to pick.
 - **Change in a rate is in points,** not percent. When the earlier number is zero or below, the chart gives the difference and no percent.
-- **Linear or logarithmic is picked once for each column,** from all of its data. It doesn't change with a filter, or the same color would mean two things. Two columns can have different scales. The key always says which it is, and an app can choose. Zero or below rules out logarithmic.
+- **Linear or logarithmic is picked once for each column,** from all of its data. It doesn't change with a filter, or the same color would mean two things. Two columns can have different scales. Info says when it's logarithmic, and an app can choose. Zero or below rules out logarithmic.
 - **A curve never runs past where values can be,** such as below zero for ages.
 - **Insets say that their scale is different.**
 - **Boundary data is a separate file,** so a page without a map never loads it.
@@ -226,12 +228,12 @@ Robert's list from December 30, in the order to build it. Each stage ends with s
 - **E: whose boundaries.** Natural Earth is free to use and covers countries and states, but any set takes a side on disputed borders. The Info panel should name the source.
 
 ### The largest unknown, answered
-Rows that match are added up, and that's why it's fast. A distribution or a field needs separate values. Robert expected that working things out ahead of time would be enough, and it is, so the stack stays as it is. Each number gets its place on the scale when the data loads, and a filter only counts places. In a trial with 5 million rows on one thread of one fast Mac, that took 126 ms at load. After a filter, 10 curves took 6 ms, and a field with 3 names and its outliers took 11 ms.
+Rows that match are added up, and that's why it's fast. A distribution or a field needs separate values. Robert expected that working things out ahead of time would be enough, and it is, so the stack stays as it is. Each number gets its place on the scale when the data loads, and a filter only counts places. In a trial with 5 million rows on one thread of one fast Mac, that took 126 ms at load. After a filter, 10 curves took 6 ms, and a field with 3 names and its outliers took 11 ms. The finished charts are in the table under "Speed".
 
 ## Step 2: The table
 
-Step 1 uses the final shapes of the table, the question and the answer, but fills in only `sum`, `last` and rates. Step 2 adds:
+Step 1 uses the final shapes of the table, the question and the answer, but fills in only `sum`, `last`, `none`, `all` and rates. Step 2 adds:
 
-- `lowest`, `highest`, `average` and `none`, with a rule for every pair of across and over time. Keep the rules in one typed list, so that leaving one out is an error instead of a silent sum.
+- `lowest`, `highest` and `average`, with a rule for every pair of across and over time. Keep the rules in one typed list, so that leaving one out is an error instead of a silent sum.
 - Fiscal years. Comparisons with an earlier period moved to stage A, above.
 - The rest of the format codes, and an error message for everything the table can't answer.

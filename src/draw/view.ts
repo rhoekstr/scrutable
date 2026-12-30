@@ -49,7 +49,7 @@ type OneSpec = {
   reach?: number;
 };
 type WordSpec = {
-  /** What opens when someone points at the chart. `one` is about one thing, and `all` has every line's number on that date. Without this, it's `one`. */
+  /** What opens when someone points at the chart. `one` is about one thing, and `all` has every name's number on that date, or in that range. Without this, it's `one`. */
   tooltip?: "one" | "all" | "none";
   /** A text or category column with words to show beside each number. */
   description?: string;
@@ -147,6 +147,7 @@ function checkSettings({ kind, title, value, along, upright, list, tooltip, coun
     if (from >= (scale.to ?? Infinity)) fail(`The ${what} of "${title}" has to end above where it starts, which is ${from}.`);
     if (scale.log !== undefined && typeof scale.log !== "boolean") fail(`The ${what} of "${title}" has log: "${scale.log}". Use true or false.`);
     if (scale.log && from !== -Infinity && from <= 0) fail(`The ${what} of "${title}" can't be logarithmic and start at ${from}. Start above zero.`);
+    if (scale.log && scale.to! <= 0) fail(`The ${what} of "${title}" can't be logarithmic and end at ${scale.to}. End above zero.`);
   }
   if (kind === "density" && (typeof along !== "string" || !along)) fail(`"${title}" needs along: "...", the number to go across.`);
   if (along !== undefined && along === value) fail(`"${title}" has "${value}" both ways. Use two different numbers, or a distribution for one.`);
@@ -254,13 +255,13 @@ export class View {
 
   /** `filters` lists what's on, in words. `narrowed` says whether other columns or the dates are filtered. */
   show(answer: Answer, kept: ReadonlySet<string>, filters: string[], narrowed: { names: boolean; dates: boolean }, moves?: Moves) {
-    const { format } = this.meaning, { spec, source } = this, column = source.columns[spec.value], { eachDate } = this.kind;
+    const { spec, source } = this, column = source.columns[spec.value], { eachDate } = this.kind;
     // A target of 100,000 people is wrong for one department. A rate's target is right for everyone.
     const isPaused = column?.type === "number" && (narrowed.names || narrowed.dates && !eachDate && column.overTime === "sum");
     const extras = readExtras(spec, answer, name => this.labelOf(name), isPaused);
     this.shown = { answer, ...this.meaning, kept, pick: this.around.pick, extras, ink: this.around.ink };
     this.filters = filters;
-    this.short = fitted(format, this.drawnNumbers());
+    this.short = this.shorten();
     this.draw(this.tableBox.hidden ? moves : undefined);
     const empty = whyEmpty(answer, filters.length > 0);
     this.summary.dataset.summary = empty && "empty";
@@ -277,10 +278,17 @@ export class View {
     this.tip?.update();
   }
 
+  /** The usual format, or a shorter one when the chart's numbers are long. A chart about shape shortens its own, because its values are counts. */
+  private shorten() {
+    const { format } = this.meaning, { answer: { values, spread, field } } = this.shown;
+    if (spread || field) return format;
+    const short = fitted(format, this.drawnNumbers()), main = Math.abs(values[0]!);
+    // One large target can't leave a chart's only number with nothing to say.
+    return this.kind.isOne && main && main < 10 * short.step ? format : short;
+  }
   /** Every number the chart has room for, so they can all be written the same way. */
   private *drawnNumbers() {
-    const { answer: { values, spread, field }, extras: { min, max, compare, before, ranges } } = this.shown, besides = [min, max, compare?.at, before?.at, ...ranges.flatMap(r => [r.low, r.high])].filter(at => at !== undefined);
-    if (spread || field) { yield* (spread?.axis ?? field!.y).edges; return; } // Its values are counts.
+    const { answer: { values }, extras: { min, max, compare, before, ranges } } = this.shown, besides = [min, max, compare?.at, before?.at, ...ranges.flatMap(r => [r.low, r.high])].filter(at => at !== undefined);
     yield* values;
     for (const at of besides) for (let i = 0; i < values.length; i++) { yield at(i); if (this.kind.isOne) yield values[i]! - at(i); }
   }
@@ -350,7 +358,7 @@ export class View {
       extras.before && this.isUnfinished && `${readDate(dates.at(-1)!)} isn't over in this data, so it's compared with a full month.`,
       extras.isCrossed && "Where a minimum is above its maximum, there's no target to meet.",
       extras.isPaused && "The target is for the total without these filters, so it's hidden.",
-      extras.hasGaps && `Some of the numbers behind the ${extras.compare ? `${extras.before && extras.before !== extras.compare ? "comparisons" : `comparison with ${lower(extras.compare.label)}`}` : "target"} are missing.`,
+      extras.gaps.length > 0 && `Some of the numbers behind the ${extras.gaps.join(" and the ")} are missing.`,
       also.some(a => a.status.includes(STATUS.mixed)) && "Ranges can't be added up, so they're hidden where several rows are combined.",
     ];
   }
@@ -379,7 +387,7 @@ export class View {
   /** Where the number comes from, for the Info panel. */
   private info(): [string, string][] {
     const { answer, label, kept } = this.shown, { spec, source } = this, by = spec.by && this.labelOf(spec.by);
-    const parts = partsOf(source, spec.value)!, isLast = parts.some(p => (source.columns[p] as NumberSpec).overTime === "last");
+    const parts = partsOf(source, spec.value)!, counted = [...parts, ...(spec.along ? partsOf(source, spec.along)! : []), ...(spec.count ? [spec.count] : [])], isLast = counted.some(p => (source.columns[p] as NumberSpec).overTime === "last");
     const others = answer.items.find(isOthers), shown = answer.items.length - (others ? 1 : 0);
     const made = parts.length > 1 ? `${this.labelOf(parts[0]!)} divided by ${this.labelOf(parts[1]!)}. Each is added up first.` : `${label}, added up from the rows that match.`;
     const when = KINDS[spec.kind].eachDate ? " There's one for each date." : isLast ? " Things counted at a moment use only the latest date." : " Every date showing is included.";
@@ -395,7 +403,7 @@ export class View {
       ...(this.shown.extras.before ? [["Compared with", `The same dates ${answer.earlier!.years === 1 ? "a year" : `${answer.earlier!.years} years`} earlier: ${readRange(answer.earlier!.from, answer.earlier!.to)}.`] as [string, string]] : []),
       ["Filters in use", (this.filters.join("; ") || "None") + (kept.size ? `. This chart ignores its own ${by} filter, so you can compare your choices with the rest.` : ".")],
       ...(others ? [["Not shown", `${kept.size ? `Your choices and the next largest are shown, ${shown} in all` : `The ${shown} largest are shown`}. The other ${others.others} are added up as "All others".`] as [string, string]] : []),
-      ...(source.hide ? [["Small counts", `${sayHidden(source)} When only one is small, the next smallest is hidden too, so nobody can work it out from the total.`] as [string, string]] : []),
+      ...(source.hide ? [["Small counts", `${sayHidden(source)} When only one is small, the next smallest is hidden too. This is for presentation, and it doesn't protect the data.`] as [string, string]] : []),
       ["Missing numbers", [someMissing(answer) && "Some are missing. They're left out, and never counted as zero.", this.hasBreaks && "Some dates have no rows in the data, so the line breaks there."].filter(Boolean).join(" ") || "None."],
     ];
   }
@@ -470,5 +478,5 @@ export class View {
   leave() { this.tip?.close(); }
   resize() { if (this.chart.fitsWidth) this.redraw(); else this.tip?.update(); }
   /** For a change that text sizes depend on, such as the font. */
-  redraw() { this.short = fitted(this.meaning.format, this.drawnNumbers()); this.draw(); this.tip?.update(); }
+  redraw() { this.short = this.shorten(); this.draw(); this.tip?.update(); }
 }

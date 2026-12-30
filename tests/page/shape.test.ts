@@ -119,7 +119,97 @@ test("a picture of each one can be downloaded, and nothing in it is missing", as
     const chunks: Buffer[] = []; for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
     const text = Buffer.concat(chunks).toString("utf8");
     for (const word of words) assert.ok(text.includes(word), word);
+    // The shading is see-through on the page, so it is in the file too.
+    if (title === "Pay by branch") assert.ok((text.match(/fill-opacity="0\.13"/g) ?? []).length >= 9);
     assert.doesNotMatch(text, /="var\(|NaN|undefined/);
   }
+  await page.close();
+});
+
+/** A dashboard of any rows, for numbers the others don't have. */
+const draw = (page: Page, views: object[], columns: Record<string, unknown[]>, more: { hide?: object; format?: string; label?: string } = {}) => page.evaluate(async ({ views, columns, hide, format = "$,.0f", label = "Size" }) => {
+  const { table, dashboard } = window.scrutable, number = { type: "number", across: "none", overTime: "all" } as const;
+  window.board = await dashboard(document.getElementById("charts")!, { title: "Any", views: views as DashboardSpec["views"], look: { motion: "reduced" },
+    table: table({ source: "Test", asOf: "2026-12-31", date: "day", ...(hide && { hide: hide as never }), columns: { day: { type: "date", label: "Day" }, team: { type: "category", label: "Team" }, size: { ...number, label, format }, age: { ...number, label: `${label} beside it`, format: ",.0f" }, staff: { type: "number", label: "Staff", format: ",.0f", across: "sum", overTime: "sum" }, plan: { type: "number", label: "Plan", format: "$,.0f", across: "sum", overTime: "sum" }, spent: { type: "number", label: "Spent", format: "$,.0f", across: "sum", overTime: "sum" } } },
+      { day: columns.size!.map(() => "2026-12"), team: columns.size!.map(() => "One"), age: columns.size!.map((_, i) => i % 40), staff: columns.size!.map(() => 1), plan: columns.size!.map(() => 0), spent: columns.size!.map(() => 0), ...columns } as never) });
+  await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+}, { views, columns, ...more });
+const curve = { kind: "distribution", title: "Curve", value: "size" }, crowd = { kind: "density", title: "Crowd", value: "size", along: "age" };
+const texts = (page: Page, title: string) => view(page, title).locator(".trend > svg text").allTextContents();
+
+test("without any numbers, every shape says so and none breaks", async () => {
+  const { page, complaints } = await browser.open("/try");
+  for (const hide of [undefined, { below: 5 }]) {
+    await draw(page, [curve, { ...curve, title: "Split", by: "team" }, crowd, { ...crowd, title: "Split crowd", by: "team" }], { size: [null, null, null] }, { hide });
+    for (const title of ["Curve", "Split", "Crowd", "Split crowd"]) assert.match((await view(page, title).textContent())!, hide ? /numbers are missing|too small/ : /The numbers are missing from the data\./, title);
+  }
+  await draw(page, [{ ...curve, count: "staff" }, { ...crowd, count: "staff" }], { size: [1, 2, 3], staff: [0, 0, 0] });
+  for (const title of ["Curve", "Crowd"]) assert.match((await view(page, title).textContent())!, /they all count as zero/);
+  assert.deepEqual(complaints, []);
+  await page.close();
+});
+
+test("a scale's long numbers stay different from each other, and the middle isn't rounded away", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 1100, height: 900 } });
+  await draw(page, [curve, crowd], { size: Array.from({ length: 400 }, (_, i) => 12_000_000 + i * 250) });
+  for (const title of ["Curve", "Crowd"]) { const all = await texts(page, title); assert.equal(new Set(all).size, all.length, all.join()); assert.ok(all.some(t => /^\$12[.,]\d+/.test(t)), all.join()); }
+  assert.match((await view(page, "Curve").locator(".marks").textContent())!, /Middle: \$12,0(49|50),\d00$/);
+  // One number stays readable beside a far larger target.
+  await draw(page, [{ kind: "number", title: "Spent", value: "spent", compare: "plan" }], { size: [1], spent: [1200], plan: [25_000_000] });
+  assert.match((await view(page, "Spent").textContent())!, /\$1,200/);
+  await page.close();
+});
+
+test("a curve starts and ends with its numbers", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 1100, height: 900 } });
+  await draw(page, [{ ...curve, scale: { from: 0, to: 100 } }], { size: Array.from({ length: 900 }, (_, i) => 20 + i % 40 + 0.5) }, { format: ",.1f" });
+  const [box, line] = await Promise.all([".base", "path.path"].map(s => view(page, "Curve").locator(`.trend > svg ${s}`).boundingBox()));
+  const at = (x: number) => (x - box!.x) / box!.width * 100;
+  assert.ok(Math.abs(at(line!.x) - 20.5) < 1 && Math.abs(at(line!.x + line!.width) - 59.6) < 1, `${at(line!.x)} to ${at(line!.x + line!.width)}`);
+  await page.close();
+});
+
+test("with small counts hidden, a middle is only as exact as its range", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 1100, height: 900 } });
+  await draw(page, [curve, { ...curve, title: "Split", by: "team" }, crowd], { size: Array.from({ length: 60 }, (_, i) => i % 3 ? 91 : 10), team: Array.from({ length: 60 }, (_, i) => i % 2 ? "One" : "Two") }, { hide: { below: 25 }, format: ",.0f" });
+  assert.equal(await page.locator("#charts .trend .middle, #charts [data-view=density] path.path").count(), 0);
+  assert.match((await view(page, "Split").locator(".lines").textContent())!, /between|under|or more|somewhere/);
+  const said = await page.locator("#charts .view").evaluateAll(all => all.map(v => v.textContent).join());
+  assert.doesNotMatch(said, /Highest middle|Middle half|The middle is \d/);
+  assert.deepEqual(await failed(page), []);
+  await page.close();
+});
+
+test("long names for the directions wrap, and stay inside the picture", async () => {
+  for (const width of [390, 1100]) {
+    const { page } = await browser.open("/try", { viewport: { width, height: 900 } }), label = "Average total pay with overtime, bonuses and every other payment made in the year, before taxes and deductions";
+    await draw(page, [crowd], { size: Array.from({ length: 200 }, (_, i) => 100 + i * 7 % 90) }, { label });
+    const picture = (await view(page, "Crowd").locator(".trend > svg").boundingBox())!, words = view(page, "Crowd").locator(".trend > svg text.axis");
+    for (const one of await words.all()) { const b = (await one.boundingBox())!; assert.ok(b.x >= picture.x - 1 && b.x + b.width <= picture.x + picture.width + 1 && b.y + b.height <= picture.y + picture.height + 1); }
+    assert.ok((await words.allTextContents()).join(" ").includes(label));
+    assert.deepEqual([await failed(page), await axe(page)], [[], []]);
+    await page.close();
+  }
+});
+
+test("two dots in one place say how many they are", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 1100, height: 900 } });
+  await draw(page, [crowd], { size: [...Array.from({ length: 600 }, (_, i) => 100 + i * 37 % 60), 900, 900], age: [...Array.from({ length: 600 }, (_, i) => i * 13 % 20), 35, 35] });
+  const box = (await view(page, "Crowd").locator(".trend path.far").last().boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  assert.match((await page.locator("#charts .tip:not([hidden])").textContent())!, /How many2$/);
+  await page.close();
+});
+
+test("a column can have any name, even one that JavaScript uses", async () => {
+  const { page, complaints } = await browser.open("/try");
+  const drawn = await page.evaluate(async () => {
+    const { table, dashboard } = window.scrutable;
+    await dashboard(document.getElementById("charts")!, { title: "Names", look: { motion: "reduced" }, views: [{ kind: "bars", title: "Bars", value: "n", by: "constructor" }],
+      table: table({ source: "Test", asOf: "2026-12-31", date: "day", columns: { day: { type: "date", label: "Day" }, constructor: { type: "category", label: "Kind" } as never, n: { type: "number", label: "N", format: ",.0f", across: "sum", overTime: "sum" } } }, { day: ["2026-12", "2026-12"], constructor: ["toString", "One"] as never, n: [1, 2] }) });
+    return document.getElementById("charts")!.shadowRoot?.textContent ?? "";
+  });
+  assert.match(drawn, /toString/);
+  assert.deepEqual(complaints, []);
   await page.close();
 });

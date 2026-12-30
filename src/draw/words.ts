@@ -16,11 +16,13 @@ export const upper = (text: string) => text.slice(0, 1).toUpperCase() + text.sli
 export const lower = (text: string) => /^\p{Lu}\p{Ll}/u.test(text) ? text[0]!.toLowerCase() + text.slice(1) : text;
 
 /** Why a chart has nothing to show, or nothing at all when it does. */
-export function whyEmpty({ values, status }: Answer, filtered: boolean) {
-  if (!values.every(Number.isNaN)) return "";
+export function whyEmpty({ values, status, spread, field }: Answer, filtered: boolean) {
+  const isShape = !!(spread || field);
+  if (isShape ? values.some(n => n > 0) : !values.every(Number.isNaN)) return "";
   if (status.includes(STATUS.hidden)) return "There's nothing to show, because the count behind it is too small.";
   if (status.includes(STATUS.missing)) return "The numbers are missing from the data.";
   if (status.includes(STATUS.dividedByZero)) return "This can't be worked out, because it would divide by zero.";
+  if (values.some(n => n === 0)) return "There's nothing to show, because they all count as zero.";
   return filtered ? "Nothing matches these filters." : "There is no data.";
 }
 

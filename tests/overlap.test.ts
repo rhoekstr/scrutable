@@ -25,7 +25,7 @@ test("every area matches its number, and nothing is outside the circle", () => {
 });
 
 test("labels never cover each other or a piece, leave the picture, or cut a number short", () => {
-  const next = random(8), rem = 16, width = (text: string, size: number) => text.length * size * rem * 0.62, seen = { names: 0, left: 0, numbers: 0, gone: 0 };
+  const next = random(8), rem = 16, width = (text: string) => text.length * 0.875 * rem * 0.62, seen = { names: 0, left: 0, numbers: 0, gone: 0 };
   for (let i = 0; i < 4000; i++) {
     const groups = i % 2 ? 2 : 3, all = 2 ** groups - 1, wide = 160 + next() * 500, high = 272;
     const names = [["Safety", "Training", "Wages"], ["Occupational Safety", "Workforce Training", "Wage Enforcement"]][i % 4 > 1 ? 1 : 0]!.slice(0, groups);
@@ -35,7 +35,7 @@ test("labels never cover each other or a piece, leave the picture, or cut a numb
     const space = { wide, high, rem, width }, radius = ringSize(names, ["none alone", ...names.map((_, k) => `${amount(1 << k)} alone`)], space);
     const layout = layOut(amounts, groups, radius), { hole, pieces } = layout;
     const { labels, leaders } = placeLabels(layout, { name, amount, gap: () => "none alone", color: () => "ink" }, radius, space);
-    const boxes = labels.map(l => { const w = width(l.text, l.size), left = l.anchor === "start" ? l.x : l.anchor === "end" ? l.x - w : l.x - w / 2, h = l.size * rem / 2; return { ...l, left, right: left + w, top: l.y - h, bottom: l.y + h }; });
+    const boxes = labels.map(l => { const w = width(l.text), left = l.anchor === "start" ? l.x : l.anchor === "end" ? l.x - w : l.x - w / 2, h = 0.875 * rem / 2; return { ...l, left, right: left + w, top: l.y - h, bottom: l.y + h }; });
     const about = `${amounts.slice(1)} at ${wide.toFixed(0)}: ${labels.map(l => l.text)}`, whole = new Set(amounts.map((_, set) => amount(set)));
     labels.forEach((l, k) => { if (l.bold && l.set !== all) assert.match(labels[k + 1]!.text, /^[\d,]+ alone$/, `a group's own piece never looks like the whole group. ${about}`); });
     for (const [k, a] of boxes.entries()) {

@@ -9,6 +9,13 @@ export function widthFor(counts: ArrayLike<number>, least: number) {
   const middle = (at(0.75) - at(0.25)) / 1.34;
   return Math.min(Math.max(0.9 * (middle ? Math.min(spread, middle) : spread) * n ** -0.2, least), counts.length / 10);
 }
+/** The first and last places with anything in them. Without anything, the last is before the first. */
+export function endsWith(counts: ArrayLike<number>) {
+  let first = 0, last = counts.length - 1;
+  while (first < counts.length && !(counts[first]! > 0)) first++;
+  while (last >= 0 && !(counts[last]! > 0)) last--;
+  return { first, last };
+}
 /** The bell curve, from its middle out, and what it all adds up to. */
 function bellOf(width: number, reach: number) {
   const bell = Float64Array.from({ length: reach + 1 }, (_, i) => Math.exp(-((i / width) ** 2) / 2));

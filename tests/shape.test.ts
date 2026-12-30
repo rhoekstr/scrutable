@@ -2,11 +2,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Answers, type Answer, type Question } from "../src/data/answer.ts";
-import { format } from "../src/data/format.ts";
+import { exactly, format } from "../src/data/format.ts";
 import { levelsFor } from "../src/data/field.ts";
 import { ABOVE, axisFor, BELOW, joinSmall, MISSING, placeOf, placesOn, stepOf, stepsIn, valueAt } from "../src/data/shape.ts";
 import { table } from "../src/data/table.ts";
 import { contours } from "../src/draw/contour.ts";
+import { linesOf } from "../src/draw/dom.ts";
+import { whyEmpty } from "../src/draw/words.ts";
 import { random } from "./made-up.ts";
 
 const next = random(5), bell = () => next() + next() + next() + next() - 2;
@@ -30,8 +32,42 @@ test("numbers that grow by multiplying get a logarithmic scale, and zero or belo
   for (const edge of axis.edges) assert.match(String(edge), /^[125]0*$/);
   assert.equal(axisFor(sizes, whole, { log: false }).isLog, false);
   assert.equal(axisFor([...sizes, 0], whole).isLog, false);
-  assert.equal(axisFor([...sizes, -1], whole, { log: true }).isLog, false);
+  // Asked for, it shows the ones it can, and says some are off it.
+  const asked = axisFor([...sizes, 0, -5], whole, { log: true });
+  assert.deepEqual([asked.isLog, asked.isCut[0], asked.edges[0]! > 0], [true, true, true]);
+  assert.equal(axisFor([0, -1], whole, { log: true }).isLog, false);
   assert.equal(axisFor(Array.from({ length: 5000 }, () => 50 + bell()), whole).isLog, false);
+});
+
+test("whatever the numbers and the chosen ends are, a scale goes up, and every number has a place", () => {
+  const lists = [[5, 8, 20], [0, 0, 3], [-4, 2, 900], [-9, -3], [1e20, 1e20], [1234567890123.5, 1234567890126.25], [0.00000123, 0.00000125], [3], [NaN], Array.from({ length: 300 }, () => Math.exp(next() * 14))];
+  for (const values of lists) for (const code of [",.0f", "$,.2f", ".1%", ".9f", ",.1f millions"]) for (const from of [undefined, -50, 0.5, 1, 7.3, 1e6]) for (const to of [undefined, -20, 0.7, 10, 2e6]) for (const log of [undefined, true, false]) {
+    if (from !== undefined && to !== undefined && from >= to || log && ((from ?? 1) <= 0 || (to ?? 1) <= 0)) continue;
+    const axis = axisFor(values, format(code), { from, to, log }), { edges } = axis, about = `${values.slice(0, 3)} as ${code}, ${from} to ${to}, ${log}: ${edges}`;
+    assert.ok(edges.length > 1 && edges.every(Number.isFinite) && edges.every((e, i) => !i || e > edges[i - 1]!), about);
+    assert.ok(!axis.isLog || edges[0]! > 0, about);
+    if (from !== undefined) assert.equal(edges[0], from, about);
+    if (to !== undefined) assert.equal(edges.at(-1), to, about);
+    const steps = stepsIn(axis), places = placesOn(axis, values);
+    values.forEach((v, i) => assert.equal(places[i]! < steps, v >= edges[0]! && v <= edges.at(-1)!, about));
+    assert.deepEqual(axis.isCut, [values.some(v => v < edges[0]!), values.some(v => v > edges.at(-1)!)], about);
+  }
+});
+
+test("round numbers are shortened only when that loses nothing", () => {
+  const say = (code: string, ...numbers: number[]) => numbers.map(n => exactly(format(code), numbers).short(n));
+  assert.deepEqual(say("$,.0f", 12_000_000, 12_020_000, 12_500_000), ["$12.00M", "$12.02M", "$12.50M"]);
+  assert.deepEqual(say("$,.0f", 25_000_000, 1_200), ["$25,000,000", "$1,200"]);
+  assert.deepEqual(say("$,.2f", 1_000_000, 2_000_000), ["$1,000,000", "$2,000,000"]);
+  assert.deepEqual(say(",.0f", 0, 5_000), ["0", "5,000"]);
+  assert.deepEqual(say(",.0f", 3_000_000_000), ["3,000M"]);
+});
+
+test("words split into lines that fit, and none is lost", () => {
+  const width = (text: string) => text.length;
+  assert.deepEqual(linesOf("Total pay with overtime", 14, width), ["Total pay with", "overtime"]);
+  assert.deepEqual(linesOf("Pay", 12, width), ["Pay"]);
+  assert.deepEqual(linesOf("Abcdefghij kl", 4, width), ["Abcd", "efgh", "ij", "kl"]);
 });
 
 test("a few far-off numbers don't squeeze the rest, unless every number has to be on the scale", () => {
@@ -67,7 +103,7 @@ test("the middle is where half of them are below", () => {
 });
 
 test("small ranges join until none is too small", () => {
-  assert.deepEqual(joinSmall([[1, 9, 0, 2, 2, 7, 1]], 7, 5), [0, 2, 3, 6, 7].slice(0, 0).concat([0, 2, 3, 7]));
+  assert.deepEqual(joinSmall([[1, 9, 0, 2, 2, 7, 1]], 7, 5), [0, 2, 3, 7]);
   for (let t = 0; t < 500; t++) {
     const ranges = 1 + Math.floor(next() * 12), lists = Array.from({ length: 1 + Math.floor(next() * 3) }, () => Array.from({ length: ranges }, () => Math.floor(next() ** 3 * 12)));
     const good = lists.filter(l => l.reduce((a, b) => a + b, 0) >= 5), starts = joinSmall(good, ranges, 5);
@@ -184,6 +220,32 @@ test("with small counts hidden, a density field has no dots and no small ranges,
     const edges = (axis: { edges: number[]; parts: number[] }, starts: number[]) => starts.map(s => Math.round(valueAt(axis as never, s))).join();
     assert.equal(new Set(all.map(a => a.field ? edges(a.field.x, a.field.starts) : edges(a.spread!.axis, a.spread!.starts))).size, 1);
   }
+});
+
+const small = (rows: { date?: string; area?: string; age?: number | null; staff?: number | null }[], hide?: { below: number; count?: string }) => make(rows.map(r => ({ date: day, area: "East", kind: "Full time", age: 30, pay: 1, staff: 1, ...r })) as typeof who, hide);
+test("a month with only plan numbers doesn't become the latest because of a distribution", () => {
+  const rows = [{ date: "2026-10" }, { date: "2026-10", age: 40 }, { date: "2026-12", age: null }];
+  for (const shape of [{}, { along: { value: "staff" } }]) assert.deepEqual(new Answers(small(rows), [{ value: "age", shape }]).dates, ["2026-10"]);
+  assert.deepEqual(new Answers(small([...rows, { date: "2026-12", age: 50 }]), [{ value: "age", shape: {} }]).dates, ["2026-10", "2026-12"]);
+});
+
+test("a shape with nothing to show says why", () => {
+  const why = (rows: Parameters<typeof small>[0], shape = {}) => whyEmpty(new Answers(small(rows), [{ value: "age", shape }]).all()[0]!, false);
+  assert.equal(why([{ age: null }]), "The numbers are missing from the data.");
+  assert.equal(why([{ staff: 0 }], { count: "staff" }), "There's nothing to show, because they all count as zero.");
+  assert.equal(why([{}]), "");
+});
+
+test("with small counts hidden, a range with a row and nobody behind it isn't shown as empty or alone", () => {
+  const rows = [...Array.from({ length: 40 }, (_, i) => ({ age: 20 + i % 10, staff: 2 })), { age: 60, staff: 0 }];
+  const { spread } = new Answers(small(rows, { below: 5, count: "staff" }), [{ value: "age", shape: {} }]).all()[0]!;
+  spread!.starts.slice(1).forEach((end, i) => { const n = spread!.steps.slice(spread!.starts[i], end).reduce((a, b) => a + b, 0); assert.ok(!(n > 0.01 && n < 1.01), `${n}`); });
+  assert.equal(spread!.isEven, true);
+});
+
+test("people can only filter by columns, and messages only name those", () => {
+  const answers = new Answers(make(who), [{ value: "age", shape: {} }], ["kind"]);
+  assert.throws(() => answers.filter({ kind: "keep", column: "age", names: [] }), /can't be filtered on this dashboard\. These can: kind\./);
 });
 
 test("a value's own place on the scale is where it reads back", () => {

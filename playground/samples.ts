@@ -123,8 +123,8 @@ export const SAMPLES: Sample[] = [
       { kind: "overlap", title: "Why repairs are open", value: "open", by: "reasons" },
       { kind: "trend", title: "Open repairs over time", value: "open", by: "trail" },
     ],
-    ideas: ["One repair can have several reasons. Pick Safety from the Reasons menu to keep every repair that includes it.", "Set Reasons back to All, then choose Safety only in the donut, for repairs with no other reason.",
-      "Choose a trail, open the Menu on a chart, and download it. The file says which filters were on.", "This data hides any number that comes from fewer than 5 repairs. Choose Access only in the donut, and see which months of the trend are hidden."],
+    ideas: ["One repair can have several reasons. Pick Safety from the Reasons menu to keep every repair that includes it.", "Set Reasons back to All, then choose the Safety piece in the donut, for repairs with no other reason.",
+      "Choose a trail, open the Menu on a chart, and download it. The file says which filters were on.", "This data hides any number that comes from fewer than 5 repairs. Choose the Access piece in the donut, and see which months of the trend are hidden."],
   },
   {
     name: "Bus service", title: "How the buses are doing", data: buses, filters: ["route"],

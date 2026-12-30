@@ -61,9 +61,9 @@ const VIEWS: Record<Charts, DashboardSpec["views"]> = {
     ...["department", "place", "job", "age", "courses"].map(by => bar("hires", by)), { kind: "gauge", title: "Hires", value: "hires", compare: "goal" },
   ],
   shapes: [
-    { kind: "distribution", title: "Years", value: "years" }, { kind: "distribution", title: "Wages by department", value: "wage", by: "department" }, { kind: "distribution", title: "Years by age", value: "years", by: "age" },
+    { kind: "distribution", title: "Years", value: "years" }, { kind: "distribution", title: "Wages by department", value: "wage", by: "department" }, { kind: "distribution", title: "Years by age", value: "years", by: "age" }, { kind: "distribution", title: "Years by place", value: "years", by: "place" },
     { kind: "density", title: "Wages and years", value: "wage", along: "years" }, { kind: "density", title: "Wages and years by department", value: "wage", along: "years", by: "department" },
-    { kind: "level", title: "Hires", value: "hires", compare: "goal" }, ...["place", "job"].map(by => ({ kind: "bars" as const, title: `Hires by ${by}`, value: "hires", by })),
+    ...["job", "courses"].map(by => ({ kind: "bars" as const, title: `Hires by ${by}`, value: "hires", by })),
   ],
 };
 

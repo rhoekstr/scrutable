@@ -82,6 +82,19 @@ export function fitted(usual: Format, numbers: Iterable<number>, longest = LONGE
   return last;
 }
 
+/** The shortest format that still writes each of these numbers exactly, for round numbers such as the ones on a scale. It's the usual one when they fit, or when none can. */
+export function exactly(usual: Format, numbers: number[]): Format {
+  const largest = Math.max(...numbers.map(Math.abs)), fits = (f: Format) => f.short(largest).length <= LONGEST;
+  if (usual.isPercent || !largest || fits(usual)) return usual;
+  const [, dollar, comma, digits, , scale = ""] = CODE.exec(usual.code)!, names = Object.keys(SCALES) as (keyof typeof SCALES)[];
+  for (const name of names.slice(names.indexOf(scale as keyof typeof SCALES))) for (let places = 0; places <= MOST_PLACES; places++) {
+    if (name === scale && (places >= Number(digits) || dollar && !scale && places)) break;
+    const f = format(`${dollar}${comma}.${places}f${name && ` ${name}`}`);
+    if (largest >= SCALES[name][0] && (name === scale || largest < SCALES[name][0] * 1e4) && fits(f) && numbers.every(n => Math.abs(n / f.step - Math.round(n / f.step)) < 1e-6)) return f;
+  }
+  return usual;
+}
+
 /** How much a number grew, as a share of where it started. NaN when a percent would mislead: from zero, or from or to a number below it. */
 export const growth = (now: number, before: number) => before > 0 && now >= 0 ? now / before - 1 : NaN;
 const TENTHS = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });

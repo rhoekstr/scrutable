@@ -199,7 +199,7 @@ class Board {
     const mode: Mode = look.mode === "light" || look.mode === "dark" ? look.mode : device.dark.matches ? "dark" : "light";
     const isHigh = look.contrast === "high" || page.contrast === "high" || device.contrast.matches;
     const { colors, fixes, own, font } = makeTheme(look, mode, isHigh);
-    for (const [column, inks] of this.inks) inks.own = own[column] ?? { colors: {}, near: [] };
+    for (const [column, inks] of this.inks) inks.own = Object.hasOwn(own, column) ? own[column]! : { colors: {}, near: [] };
     this.board.toggleAttribute("data-high", isHigh);
     this.board.toggleAttribute("data-still", look.motion === "reduced" || page.motion === "reduced" || device.still.matches);
     this.board.toggleAttribute("data-textures", !!look.textures || page.textures === "on");
