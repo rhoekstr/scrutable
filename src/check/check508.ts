@@ -130,9 +130,9 @@ export class Checker {
     for (const rule of ["Accent color", "Palette colors", "Category colors"] as const) if (this.record.some(f => f.rule === rule)) report(rule, [], "");
     report("Text contrast", faint(words), `${words.length} pieces of text pass.`);
     report("Shape contrast", faint(shapes), `${shapes.length} shapes and borders pass.`);
-    const alike = charts.flatMap(sameDashes), colorful = charts.filter(manyFills);
+    const alike = charts.flatMap(sameLines), colorful = charts.filter(manyFills);
     if (!alike.length && colorful.length) add("person", "More than color", `${some(colorful.map(describe))} Shapes there have different colors. Check that each one also has a label or another difference.`);
-    else report("More than color", alike, "Every line has its own dashes as well as its own color.");
+    else report("More than color", alike, "Every line has its own pattern as well as its own color.");
     report("Nothing unreadable", all.filter(e => e.matches("canvas, img, video, object, embed, iframe, foreignObject, image")).map(e => `${describe(e)} can't be checked`), "Everything is drawn with real text and shapes.");
     report("In words and as a table", charts.length ? charts.flatMap(c => this.missingWords(c)) : ["There are no charts"], `${count(charts.length, "chart")} with a name, a summary and a table with headers.`);
 
@@ -290,13 +290,15 @@ const describe = (e: Element) => {
 };
 
 /** Lines in one chart that differ only by color. */
-function sameDashes(chart: Element) {
+function sameLines(chart: Element) {
   const seen = new Map<string, string>(), bad: string[] = [];
   for (const line of chart.querySelectorAll("path:not(.tools *, .texture, [data-decoration])")) {
     const { stroke, strokeDasharray, fill } = getComputedStyle(line);
     if (stroke === "none" || /z\s*$/i.test(line.getAttribute("d") ?? "") || fill !== "none" && readColor(fill)?.alpha !== 0) continue; // A filled shape isn't a line, and neither is one that closes.
-    if (seen.has(strokeDasharray) && seen.get(strokeDasharray) !== stroke) bad.push(`${describe(chart)} has two lines with the same dashes`);
-    seen.set(strokeDasharray, stroke);
+    // Marks inside a line are drawn over it, right after it.
+    const next = line.nextElementSibling, look = `${strokeDasharray}, ${next?.matches(".inside") ? getComputedStyle(next).strokeDasharray : "solid"}`;
+    if (seen.has(look) && seen.get(look) !== stroke) bad.push(`${describe(chart)} has two lines that differ only by color`);
+    seen.set(look, stroke);
   }
   return bad;
 }

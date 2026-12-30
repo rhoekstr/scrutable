@@ -1,4 +1,4 @@
-// A pattern for each fill color, for people who can't tell the colors apart. Lines don't need one, because each has its own dashes.
+// A pattern for each fill color, for people who can't tell the colors apart. Lines don't need one, because each has its own marks inside.
 import { svg } from "./dom.ts";
 
 /** How thick a pattern's lines are. */

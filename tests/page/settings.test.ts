@@ -158,7 +158,7 @@ test("a name has the same color and pattern in every chart, before and after a f
   const looks = () => page.evaluate(() => {
     const root = document.querySelector("#charts")!.shadowRoot!, paint = (e: Element, name: "stroke" | "backgroundColor") => getComputedStyle(e)[name], view = (title: string) => [...root.querySelectorAll(".view")].find(v => v.querySelector("h3")!.textContent === title)!;
     return {
-      lines: Object.fromEntries([...view("Employees over time").querySelectorAll(".line-name")].map(l => [l.textContent!.replace(/^✓ /, "").split(":")[0]!, paint(l.querySelector("line")!, "stroke")])),
+      lines: Object.fromEntries([...view("Employees over time").querySelectorAll(".line-name")].map(l => [l.textContent!.replace(/^✓ /, "").split(":")[0]!, paint(l.querySelector(".path")!, "stroke")])),
       // The Sankey chart has room for one more name than the trend. Its second column is the departments.
       flows: Object.fromEntries([...view("Where people came from, and the hours they work").querySelectorAll<HTMLElement>(".stages > :nth-child(2) .stage-name")].map(n => [n.querySelector(".text")!.textContent!.replace(/^✓ /, ""), getComputedStyle(root.querySelector(`.stop[data-name="${n.dataset.name}"]`)!).fill])),
       bars: Object.fromEntries([...view("Largest departments").querySelectorAll(".bar")].map(b => [b.querySelector(".label span:last-child")!.textContent!, paint(b.querySelector(".fill")!, "backgroundColor")])),
@@ -188,7 +188,7 @@ test("an app can give names their own colors, and the console says what changed"
   await page.evaluate(colors => { window.board.look({ colors }); window.board.look({ colors, textures: true }); }, colors);
   const bar = (name: string) => page.locator("#charts .bar", { hasText: name }).locator(".fill").evaluate(f => getComputedStyle(f).backgroundColor);
   assert.equal(await bar("Fire"), "rgb(179, 38, 30)");
-  assert.equal(await page.locator("#charts .line-name", { hasText: "Fire" }).first().locator("line").first().evaluate(l => getComputedStyle(l).stroke), "rgb(179, 38, 30)");
+  assert.equal(await page.locator("#charts .line-name", { hasText: "Fire" }).first().locator(".path").first().evaluate(l => getComputedStyle(l).stroke), "rgb(179, 38, 30)");
   assert.equal(await page.locator("#charts .piece").evaluateAll(all => all.some(p => getComputedStyle(p).fill === "rgb(15, 110, 86)")), true);
   assert.equal(said.length, 2, "each thing is said once");
   assert.match(said[0]!, /^Scrutable: #ffe680 for "Water" became #\w{6}, to reach a contrast of 3 to 1/);

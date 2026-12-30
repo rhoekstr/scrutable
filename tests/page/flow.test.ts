@@ -106,7 +106,7 @@ test("a column has colors only when its names need them, and they match the othe
   await show(page, [TWO]);
   assert.deepEqual(await own(), [5, 1, "var(--others)"], "the first column, when no other chart has colors");
   await show(page, [TWO, { kind: "distribution", title: "Curves", value: "people", by: "step" }]);
-  const all = await colors("First steps"), lines = await view(page, "Curves").locator(".line-name line").evaluateAll(all => all.map(l => [l.closest(".line-name")!.textContent!.trim().split(":")[0]!, (l as SVGElement).style.stroke]));
+  const all = await colors("First steps"), lines = await view(page, "Curves").locator(".line-name .path").evaluateAll(all => all.map(l => [l.closest(".line-name")!.textContent!.trim().split(":")[0]!, (l as SVGElement).style.stroke]));
   assert.deepEqual([...new Set(all.slice(0, 6))], ["var(--others)"], "one column has colors at a time");
   const names = await view(page, "First steps").locator(".stages > div").nth(1).locator(".text").allTextContents();
   names.forEach((name, k) => assert.equal(all[6 + k], lines.find(([line]) => name.endsWith(line!))![1], name));

@@ -234,16 +234,28 @@ test("too many dates are refused before the old dashboard goes away", async () =
   await page.close();
 });
 
-test("with one date, lines keep their dashes, and right-to-left pages stay in order", async () => {
+test("with one date, lines keep the marks inside them, and right-to-left pages stay in order", async () => {
   const { page } = await browser.open("/try", { viewport: { width: 400, height: 800 } });
   await page.evaluate(() => { document.documentElement.dir = "rtl"; });
   await show(page, { data: { c: ["A", "B"], n: [10, 20] }, views: [{ ...trend, by: "c" }] });
-  assert.equal(new Set(await page.locator("#charts .trend > svg path").evaluateAll(all => all.map(p => getComputedStyle(p).strokeDasharray))).size, 2);
+  assert.deepEqual([await page.locator("#charts .trend > svg .path").count(), await page.locator("#charts .trend > svg .inside").count()], [2, 1]);
   assert.equal(await page.locator("#charts .trend > svg circle").count(), 0);
   await page.getByRole("button", { name: "Menu: Trend" }).click();
   const menu = (await page.locator("#charts .menu").boundingBox())!;
   assert.ok(menu.x >= 0 && menu.x + menu.width <= 400, JSON.stringify(menu));
   assert.deepEqual(await page.evaluate(() => window.board.check().filter(r => r.result === "failed")), []);
+  await page.close();
+});
+
+test("a line breaks only where data is missing, and its marks never do", async () => {
+  const { page } = await browser.open("/try");
+  const months = ["2026-01", "2026-02", "2026-03", "2026-04", "2026-05"], names = ["A", "B", "C", "D", "E"];
+  await show(page, { data: { month: names.flatMap(() => months), c: names.flatMap(c => months.map(() => c)), n: names.flatMap((_, k) => months.map((_, i) => k === 1 && i === 2 ? null : 10 * (k + 1) + i)) }, views: [{ ...trend, by: "c" }] });
+  const lines = await page.locator("#charts .trend > svg .path").evaluateAll(all => all.map(p => { const next = p.nextElementSibling, inside = next?.matches(".inside") ? next : undefined, { strokeDasharray: dash, strokeWidth: wide } = getComputedStyle(p); return { dash, wide, parts: p.getAttribute("d")!.match(/M/g)!.length, look: inside ? getComputedStyle(inside).strokeDasharray : "solid", isSame: !inside || inside.getAttribute("d") === p.getAttribute("d") }; }));
+  assert.equal(lines.length, 5);
+  assert.deepEqual([...new Set(lines.map(l => [l.dash, l.wide, l.isSame].join()))], ["none,4.5px,true"], "every line is whole, and its marks follow it");
+  assert.equal(new Set(lines.map(l => l.look)).size, 5, "each has its own marks");
+  assert.deepEqual(lines.map(l => l.parts).sort(), [1, 1, 1, 1, 2]);
   await page.close();
 });
 

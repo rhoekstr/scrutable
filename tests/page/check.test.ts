@@ -66,12 +66,12 @@ test("each kind of problem is caught by its own rule", async () => {
   const { page } = await browser.open("/try");
   // Every problem is planted alone, checked, and taken back.
   const problems: Record<string, string> = {
-    "More than color": `chart.querySelectorAll("path").forEach(p => { p.style.strokeDasharray = "none"; })`,
+    "More than color": `chart.querySelectorAll(".inside").forEach(p => p.remove())`,
     "Nothing unreadable": `chart.append(document.createElement("canvas"))`,
     "Names match the words shown": `chart.querySelector(".line-name").setAttribute("aria-label", "Something else")`,
     "Keyboard reach": `(() => { const s = document.createElement("span"); s.textContent = "Click me"; s.style.cursor = "pointer"; chart.append(s); })()`,
     "Keyboard reach ": `(() => { const b = document.createElement("button"), s = document.createElement("span"); b.id = "twin"; b.textContent = "Off"; b.disabled = true; s.textContent = "Click me"; s.style.cursor = "pointer"; s.dataset.twin = "twin"; chart.append(b, s); })()`, // A twin that's turned off is no help.
-    "More than color ": `chart.querySelectorAll("path").forEach(p => { p.style.strokeDasharray = "none"; p.style.fill = "transparent"; })`,
+    "More than color ": `chart.querySelectorAll("path").forEach(p => { if (p.matches(".inside")) p.remove(); else p.style.fill = "transparent"; })`,
     "Reading order": `chart.style.order = "1"`,
     "Focus can be seen": `chart.querySelector("button").style.outline = "none"`,
     "Language": `root.querySelector(".board").removeAttribute("lang")`,

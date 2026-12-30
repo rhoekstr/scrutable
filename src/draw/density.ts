@@ -10,7 +10,7 @@ import { html, linesOf, measure, remOf, svg } from "./dom.ts";
 import type { Cell } from "./export.ts";
 import { GROW, moveFrom, REVEAL, SHIFT } from "./motion.ts";
 import { spotFor } from "./tip.ts";
-import { across as lineAlong, DOT, dotsAt, looksOf, nearest, paint, plotFor, sampleOf, shade, within, type LineLook } from "./trend.ts";
+import { across as lineAlong, DOT, dotsAt, kindOf, looksOf, lineOf, nearest, plotFor, sampleOf, shade, within, type LineLook } from "./trend.ts";
 import type { Chart, Shown } from "./view.ts";
 import { lower, nameItem } from "./words.ts";
 
@@ -96,16 +96,15 @@ export function density({ title }: { title: string }): Chart {
         if (!rings.length) return [];
         const trace = (loops: [number, number][][]) => loops.map(loop => `M${loop.map(([a, b]) => `${x(a).toFixed(1)} ${y(b).toFixed(1)}`).join("L")}Z`).join("");
         const bands = rings.map(loops => { const band = shade("band", trace(loops)); band.style.fill = look[k]!.color; return band; });
-        const outline = paint(svg("path", { class: "outline", d: trace(largest(rings[HALF]!, SPECK)) }), look[k]!);
+        const outline = lineOf(look[k]!, trace(largest(rings[HALF]!, SPECK)), "outline");
         const middle = lineAlong(steps.map((step, i) => [x(i + 0.5), 0, step]), y);
-        const line = paint(svg("path", { class: "path", d: middle }), look[k]!), mine = field.far.flatMap((far, i) => {
+        const line = lineOf(look[k]!, middle, kindOf(isAlone, quiet)), mine = field.far.flatMap((far, i) => {
           if (far.k !== k) return [];
           const dot = svg("path", { class: "far", d: MARKS[k % MARKS.length]!, transform: `translate(${dots[i]!.x.toFixed(1)} ${dots[i]!.y.toFixed(1)})` });
           dot.style.fill = look[k]!.color;
           return [dot];
         });
-        if (quiet) line.style.strokeWidth = "1.25";
-        return [{ under: bands, over: [outline, ...(middle ? [svg("path", { class: "halo", "data-decoration": true, d: middle }), line] : []), ...mine] }];
+        return [{ under: bands, over: [...outline, ...(middle ? [svg("path", { class: "halo", "data-decoration": true, d: middle }), ...line] : []), ...mine] }];
       });
       // Every crowd is under every line, so none is hidden.
       const all = svg("g", { "data-grow": "across" }, ...shapes.flatMap(s => s.under), ...shapes.flatMap(s => s.over));
@@ -118,7 +117,7 @@ export function density({ title }: { title: string }): Chart {
       const icon = (...shapes: SVGElement[]) => svg("svg", { "aria-hidden": "true", viewBox: "-7 -7 14 14" }, ...shapes), isDrawn = shapes.length > 0;
       const tint = isAlone ? look[0]!.color : "var(--others)", inked = (shape: SVGElement, property: "fill" | "stroke") => { shape.style[property] = tint; return shape; };
       key.draw(!isDrawn ? [] : [
-        ...(field.isEven ? [] : [{ words: isAlone ? "Middle" : "The middle of each", icon: icon(inked(svg("line", { class: "path", x1: -7, x2: 7, y1: 0, y2: 0 }), "stroke")) }]),
+        ...(field.isEven ? [] : [{ words: isAlone ? "Middle" : "The middle of each", icon: icon(inked(svg("line", { class: "path only", x1: -7, x2: 7, y1: 0, y2: 0 }), "stroke")) }]),
         { words: "Half are inside", icon: icon(inked(svg("circle", { class: "outline", cx: 0, cy: 0, r: 5.5 }), "stroke")) },
         ...(dots.length ? [{ words: "Farthest from the rest", icon: icon(inked(svg("path", { class: "far", d: MARKS[isAlone ? 0 : 1]! }), "fill")) }] : [])]);
 

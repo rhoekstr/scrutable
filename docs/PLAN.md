@@ -177,9 +177,10 @@ Robert's list from December 30, in the order to build it. Each stage ends with s
 - **A zoom test** in the 508 checker and in the browser tests.
 
 ### Built: A. Read and compare what's there now
-- **One color for each name.** A name has the same color, dashes and pattern in every chart that's split by the same column. An app can choose the color. One that's hard to see, or hard to tell from another, is adjusted, and the console says so. If there are more names than colors, a color can be used again with another pattern, but never for two names that one chart tells apart by color.
+- **One color for each name.** A name has the same color, marks and pattern in every chart that's split by the same column. An app can choose the color. One that's hard to see, or hard to tell from another, is adjusted, and the console says so. If there are more names than colors, a color can be used again with another pattern, but never for two names that one chart tells apart by color.
 - **Patterns always tilt.** Lines straight across or down look odd on a bar.
-- **Color palettes.** A few built in, adapted from a set of card themes Robert uses, such as blue-green, landscape, seasons, navy and gray. An app can also send its own. Each color is adjusted until it passes, in light and dark, and lines keep their dashes.
+- **Color palettes.** A few built in, adapted from a set of card themes Robert uses, such as blue-green, landscape, seasons, navy and gray. An app can also send its own. Each color is adjusted until it passes, in light and dark, and lines keep their marks.
+- **Lines are solid, with their pattern inside.** Dashes and dots looked like missing data. Now a line breaks only where data is missing.
 - **Two kinds of tooltip,** and the app picks one:
   - **One thing:** its name, a description from a text column, the number, and its target or difference.
   - **Everything at one point:** slide along the axis, and every line's number changes together.

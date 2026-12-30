@@ -1,4 +1,4 @@
-// One name, one look: which names get which colors, dashes and patterns.
+// One name, one look: which names get which colors, marks and patterns.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Inks } from "../src/draw/inks.ts";
@@ -21,9 +21,9 @@ test("a name keeps its look while others come and go, and gets it back", () => {
 test("names in one chart never share a look, even when two charts show more names than there are looks", () => {
   const inks = new Inks(), charts = [["A", "B", "C", "D"], ["E", "F", "G", "A"]];
   inks.update(charts);
-  for (const chart of charts) assert.equal(new Set(chart.map(n => inks.of({ name: n }).dash)).size, chart.length);
+  for (const chart of charts) assert.equal(new Set(chart.map(n => inks.of({ name: n }).inside)).size, chart.length);
   const all = [..."ABCDEFG"].map(name => inks.of({ name }));
-  assert.equal(new Set(all.map(i => i.color + i.dash)).size, 7, "a color that's used again has another pattern");
+  assert.equal(new Set(all.map(i => i.color + i.inside)).size, 7, "a color that's used again has another pattern");
   assert.deepEqual(all.map(i => !!i.isReused), [false, false, false, false, false, true, true]);
 });
 
@@ -34,7 +34,7 @@ test("whatever the charts show, names beside each other differ, and names that s
   for (let t = 0; t < 2000; t++) {
     const charts = Array.from({ length: 1 + pick(2) }, () => letters.toSorted(() => pick(3) - 1).slice(0, 1 + pick(5))), old = new Map(before.flat().map(name => [name, inks.of({ name })]));
     inks.update(charts);
-    for (const chart of charts) assert.equal(new Set(chart.map(name => inks.of({ name }).dash)).size, chart.length, `${chart}`);
+    for (const chart of charts) assert.equal(new Set(chart.map(name => inks.of({ name }).inside)).size, chart.length, `${chart}`);
     if (charts.length === 1 && before.length === 1) for (const name of charts[0]!) if (old.has(name) && charts[0]!.every(n => old.has(n))) assert.deepEqual(inks.of({ name }), old.get(name));
     before = charts;
   }

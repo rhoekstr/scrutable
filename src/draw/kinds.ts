@@ -1,6 +1,6 @@
 // What each kind of chart can do. A new kind has to answer all of this, so it can't quietly accept something it doesn't show.
 import type { AnyView, ViewSpec } from "./view.ts";
-import { DASHES } from "../look/theme.ts";
+import { INSIDES } from "../look/theme.ts";
 
 type Setting = Exclude<keyof AnyView, "kind" | "title" | "value" | "by">;
 export type Kind = {
@@ -26,13 +26,13 @@ type Kinds = { [K in ViewSpec["kind"]]: Kind & { takes: (Setting & keyof Extract
 
 const ONE = { isOne: true, eachDate: false, most: undefined, by: "never", tellsApart: false, saysDistance: false } as const, SPLIT = { isOne: false, eachDate: false, by: "always", tellsApart: false, moves: true, saysDistance: false } as const, POINTED = ["tooltip", "description"] as const;
 export const KINDS: Kinds = {
-  // Past this many lines there are no more dashes to tell them apart.
-  trend: { name: "a trend", isOne: false, eachDate: true, most: DASHES.length, by: "maybe", tellsApart: true, moves: true, saysDistance: false, takes: ["target", "compare", "earlier", "projection", ...POINTED] },
+  // Past this many lines there are no more marks to tell them apart.
+  trend: { name: "a trend", isOne: false, eachDate: true, most: INSIDES.length, by: "maybe", tellsApart: true, moves: true, saysDistance: false, takes: ["target", "compare", "earlier", "projection", ...POINTED] },
   bars: { ...SPLIT, name: "a bar chart", most: 12, takes: ["target", "compare", "earlier", "upright", ...POINTED] },
   overlap: { ...SPLIT, name: "a donut", most: undefined, tellsApart: true, takes: ["list", ...POINTED] },
-  distribution: { ...SPLIT, name: "a distribution", most: DASHES.length, by: "maybe", tellsApart: true, takes: ["count", "scale", "tooltip"] },
+  distribution: { ...SPLIT, name: "a distribution", most: INSIDES.length, by: "maybe", tellsApart: true, takes: ["count", "scale", "tooltip"] },
   density: { ...SPLIT, name: "a density field", most: 3, by: "maybe", tellsApart: true, takes: ["along", "count", "scale", "alongScale", "tooltip"] },
-  sankey: { ...SPLIT, name: "a Sankey chart", most: DASHES.length + 1, by: "never", tellsApart: true, takes: ["stages", "tooltip"] },
+  sankey: { ...SPLIT, name: "a Sankey chart", most: INSIDES.length + 1, by: "never", tellsApart: true, takes: ["stages", "tooltip"] },
   number: { ...ONE, name: "one number", moves: false, takes: ["target", "compare", "earlier"] },
   gauge: { ...ONE, name: "a gauge", moves: true, takes: ["target", "compare", "earlier", "scale"] },
   level: { ...ONE, name: "a level", moves: true, saysDistance: true, takes: ["target", "compare", "earlier", "reach"] },

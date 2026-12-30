@@ -8,7 +8,7 @@ import type { Cell } from "./export.ts";
 import { partsThatMove } from "./motion.ts";
 import { endsWith, smooth, widthFor } from "../data/smooth.ts";
 import { spotFor } from "./tip.ts";
-import { dotsAt, looksOf, nearest, paint, plotFor, sampleOf, shade, within, type LineLook } from "./trend.ts";
+import { dotsAt, kindOf, looksOf, lineOf, nearest, plotFor, sampleOf, shade, within, type LineLook } from "./trend.ts";
 import type { Chart, Shown } from "./view.ts";
 import { lower, nameItem } from "./words.ts";
 
@@ -53,7 +53,8 @@ export function distribution({ title }: { title: string }): Chart {
       const look = looksOf(shown), middles = middlesOf(answer, format), isEven = answer.spread!.isEven;
       lines.hidden = isAlone;
       if (!isAlone) beside(shown, look, k => middles[k]!.text);
-      const icon = svg("svg", { "aria-hidden": "true", viewBox: "-7 -7 14 14" }, paint(svg("line", { class: "middle", x1: 0, x2: 0, y1: -6, y2: 6 }), { color: isAlone ? look[0]!.color : "var(--others)", dash: "" }));
+      const mark = svg("line", { class: "middle", x1: 0, x2: 0, y1: -6, y2: 6 }), icon = svg("svg", { "aria-hidden": "true", viewBox: "-7 -7 14 14" }, mark);
+      mark.style.stroke = isAlone ? look[0]!.color : "var(--others)";
       // A line would say exactly where the middle is.
       key.draw(!isEven && middles.some(m => m.step >= 0) ? [{ words: isAlone ? `Middle: ${middles[0]!.text}` : "The middle of each", icon }] : []);
 
@@ -85,10 +86,9 @@ export function distribution({ title }: { title: string }): Chart {
         const { first, last, shares } = h, at = [first, ...Array.from({ length: Math.ceil((last - first) / every) }, (_, i) => first + i * every), last], { step } = middles[k]!;
         // Its ends are at the edges of their steps, so it reaches as far as they do.
         const line = at.map((s, i) => `${x(!i ? s : i === at.length - 1 ? s + 1 : s + 0.5).toFixed(1)} ${y(shares[s - first]!).toFixed(1)}`).join("L");
-        const drawn = [...(isAlone ? [named("area", shade("area", `M${x(first).toFixed(1)} ${floor}L${line}L${x(last + 1).toFixed(1)} ${floor}Z`))] : []), named(`line ${name}`, paint(svg("path", { class: "path", d: `M${line}` }), look[k]!)),
+        const drawn = [...(isAlone ? [named("area", shade("area", `M${x(first).toFixed(1)} ${floor}L${line}L${x(last + 1).toFixed(1)} ${floor}Z`))] : []), ...lineOf(look[k]!, `M${line}`, kindOf(isAlone, quiet)).map((part, i) => named(`line ${i} ${name}`, part)),
           // Off the scale, there's no place to mark it.
-          ...(!isEven && step > 0 && step < many ? [named(`middle ${name}`, paint(svg("path", { class: "middle", d: `M${x(step).toFixed(1)} ${floor}L${x(step).toFixed(1)} ${curves[k]!(step).toFixed(1)}` }), look[k]!))] : [])];
-        if (quiet) for (const part of drawn) part.style.strokeWidth = "1.25";
+          ...(!isEven && step > 0 && step < many ? lineOf(look[k]!, `M${x(step).toFixed(1)} ${floor}L${x(step).toFixed(1)} ${curves[k]!(step).toFixed(1)}`, "middle").map((part, i) => named(`middle ${i} ${name}`, part)) : [])];
         return drawn;
       });
       const over = svg("g", { "data-grow": "across" }, ...shapes);

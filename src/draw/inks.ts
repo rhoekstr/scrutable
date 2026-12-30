@@ -1,14 +1,14 @@
-// How each name looks. A name has the same color, dashes and pattern in every chart on the dashboard.
+// How each name looks. A name has the same color, marks and pattern in every chart on the dashboard.
 import { isOthers, type Item } from "../data/answer.ts";
-import { DASHES } from "../look/theme.ts";
+import { INSIDES } from "../look/theme.ts";
 import type { Texture } from "./texture.ts";
 
 /** `color` is the name of a color in the theme, such as "series-2". With `isReused`, another name has that color too, so its pattern always shows. */
-export type Ink = { color: string; dash: string; texture: Texture; isReused?: boolean };
-export const MAIN: Ink = { color: "series-1", dash: DASHES[0]!, texture: "series-1" };
-const OTHERS: Ink = { color: "others", dash: "1 4", texture: "others" };
+export type Ink = { color: string; inside: string; texture: Texture; isReused?: boolean };
+export const MAIN: Ink = { color: "series-1", inside: INSIDES[0]!, texture: "series-1" };
+const OTHERS: Ink = { color: "others", inside: "2 8", texture: "others" };
 /** The first five places each have their own color and pattern. The next five have the same colors with the next pattern, and so on. */
-const MANY = DASHES.length, colorAt = (place: number) => place % MANY, patternAt = (place: number) => (place + Math.floor(place / MANY)) % MANY;
+const MANY = INSIDES.length, colorAt = (place: number) => place % MANY, patternAt = (place: number) => (place + Math.floor(place / MANY)) % MANY;
 const PLACES = Array.from({ length: MANY ** 2 }, (_, place) => place);
 /** The colors an app chose for one column, and the places in the palette that look too much like them. */
 export type Own = { colors: Record<string, string>; near: number[] };
@@ -47,7 +47,7 @@ export class Inks {
     if (isOthers(item)) return OTHERS;
     const { colors } = this.own, place = this.places.get(item.name), own = [item.name, ...(item.groups?.length === 1 ? item.groups : [])].find(name => Object.hasOwn(colors, name));
     // When no chart needs colors to tell names apart, one color is enough.
-    const ink = place !== undefined ? { color: `series-${colorAt(place) + 1}`, dash: DASHES[patternAt(place)]!, texture: `series-${patternAt(place) + 1}` as Texture, isReused: place >= MANY } : this.places.size || Object.keys(colors).length ? OTHERS : MAIN;
+    const ink = place !== undefined ? { color: `series-${colorAt(place) + 1}`, inside: INSIDES[patternAt(place)]!, texture: `series-${patternAt(place) + 1}` as Texture, isReused: place >= MANY } : this.places.size || Object.keys(colors).length ? OTHERS : MAIN;
     return own === undefined ? ink : { ...ink, color: colors[own]! };
   }
 }

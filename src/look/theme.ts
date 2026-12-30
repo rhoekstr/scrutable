@@ -41,8 +41,8 @@ const STRONG: typeof BASE = {
   light: { ground: "#ffffff", background: "#ffffff", track: "#ebedf3", line: "#757b8e", ink: "#000000", soft: "#2b2f3d", edge: "#14161f" },
   dark: { ground: "#000000", background: "#000000", track: "#1f2129", line: "#8a8fa3", ink: "#ffffff", soft: "#dfe2ee", edge: "#ffffff" },
 };
-/** Each line has its own dashes as well as its own color, so color is never the only difference. */
-export const DASHES = ["", "7 3", "2 3", "11 3 2 3", "5 5"];
+/** Each line has its own marks inside as well as its own color, so color is never the only difference. They run along the middle, and the edges stay whole, so a break in a line always means missing data. "" is solid, and "none" is one long mark, which leaves the line hollow. */
+export const INSIDES = ["", "7 4", "2 3", "none", "12 3 2 3"];
 
 export function makeTheme(look: Look | undefined = {}, mode: Mode, isHigh = look.contrast === "high") {
   onlyThese(look, ["accent", "palette", "colors", "font", "mode", "contrast", "motion", "textures"], "The look");
