@@ -13,29 +13,32 @@ const EDGE = 16, GAP = 8;
 
 /** Copies these parts of the page, one under the other. */
 export function copyPicture(blocks: Element[], background: string, title: string, words: string): Picture {
-  const shown = blocks.filter(isShown), left = Math.min(...shown.map(b => b.getBoundingClientRect().left)), marks: Mark[] = [];
+  const shown = blocks.filter(isShown), first = shown[0] as HTMLElement;
+  // The page may be drawn larger or smaller than its real size, by zoom or a transform.
+  const scale = first.getBoundingClientRect().width / first.offsetWidth || 1;
+  const left = Math.min(...shown.map(b => b.getBoundingClientRect().left)), marks: Mark[] = [];
   let width = 0, y = EDGE;
   for (const block of shown) {
     const box = block.getBoundingClientRect();
-    for (const element of [block, ...block.querySelectorAll("*")]) if (isShown(element)) marks.push(...copy(element, left - EDGE, box.top - y));
-    width = Math.max(width, box.right - left); y += box.height + GAP;
+    for (const element of [block, ...block.querySelectorAll("*")]) if (isShown(element)) marks.push(...copy(element, left - EDGE * scale, box.top - y * scale, scale));
+    width = Math.max(width, (box.right - left) / scale); y += box.height / scale + GAP;
   }
   return { width: Math.ceil(width + EDGE * 2), height: Math.ceil(y - GAP + EDGE), background, title, words, marks };
 }
 
-function copy(element: Element, x: number, y: number): Mark[] {
+function copy(element: Element, x: number, y: number, scale: number): Mark[] {
   const style = getComputedStyle(element), { fontSize: size, fontWeight: weight, fontFamily: family } = style;
   if (element instanceof SVGGraphicsElement) {
-    const { a, b, c, d, e, f } = element.getScreenCTM()!, matrix: Matrix = [a, b, c, d, e - x, f - y];
+    const { a, b, c, d, e, f } = element.getScreenCTM()!, matrix = [a, b, c, d, e - x, f - y].map(v => v / scale) as Matrix;
     if (element instanceof SVGTextElement) return [{ matrix: moved(matrix, number(element, "x"), number(element, "y")), text: element.textContent!, color: style.fill, size, weight, family, anchor: style.textAnchor as "start" }];
     const path = outline(element);
     return path ? [{ matrix, path, fill: style.fill, stroke: style.stroke, width: parseFloat(style.strokeWidth), dash: style.strokeDasharray.replaceAll("px", "") }] : [];
   }
-  const marks: Mark[] = [], box = element.getBoundingClientRect();
+  const marks: Mark[] = [], box = element.getBoundingClientRect(), at = (left: number, top: number): Matrix => [1, 0, 0, 1, (left - x) / scale, (top - y) / scale];
   if (!element.childNodes.length && readColor(style.backgroundColor)?.alpha !== 0)
-    marks.push({ matrix: [1, 0, 0, 1, box.left - x, box.top - y], path: `M0 0H${box.width}V${box.height}H0Z`, fill: style.backgroundColor, stroke: "none", width: 0, dash: "none" });
-  for (const node of element.childNodes) if (node instanceof Text) for (const line of lines(node, `${weight} ${size} ${family}`))
-    marks.push({ matrix: [1, 0, 0, 1, line.x - x, line.y - y], text: line.text, color: style.color, size, weight, family, anchor: "start" });
+    marks.push({ matrix: at(box.left, box.top), path: `M0 0H${box.width / scale}V${box.height / scale}H0Z`, fill: style.backgroundColor, stroke: "none", width: 0, dash: "none" });
+  for (const node of element.childNodes) if (node instanceof Text) for (const line of lines(node, `${weight} ${size} ${family}`, scale))
+    marks.push({ matrix: at(line.x, line.y), text: line.text, color: style.color, size, weight, family, anchor: "start" });
   return marks;
 }
 
@@ -46,21 +49,30 @@ function outline(e: Element) {
   if (e.tagName === "path") return e.getAttribute("d")!;
   if (e.tagName === "line") return `M${n("x1")} ${n("y1")}L${n("x2")} ${n("y2")}`;
   if (e.tagName === "circle") return `M${n("cx") - n("r")} ${n("cy")}a${n("r")} ${n("r")} 0 1 0 ${2 * n("r")} 0a${n("r")} ${n("r")} 0 1 0 ${-2 * n("r")} 0Z`;
+  // Leaving a shape out without a word would make the picture wrong.
+  if (e instanceof SVGGeometryElement) throw new Error(`Pictures can't copy <${e.tagName}> yet.`);
   return "";
 }
 
 /** Splits text into the lines the page wrapped it to, each with its left edge and baseline. */
-function lines(node: Text, font: string) {
+function lines(node: Text, font: string, scale: number) {
   const range = document.createRange(), found: { text: string; x: number; y: number; top: number }[] = [];
   const pen = document.createElement("canvas").getContext("2d")!;
   pen.font = font;
-  const rise = pen.measureText("x").fontBoundingBoxAscent;
+  const rise = pen.measureText("x").fontBoundingBoxAscent * scale;
+  const place = (from: number, text: string) => { range.setStart(node, from); range.setEnd(node, from + text.length); return range.getClientRects(); };
+  const add = (from: number, text: string, space: string) => {
+    const box = place(from, text)[0], last = found.at(-1);
+    if (!box) return;
+    if (!last || Math.abs(last.top - box.top) >= 2) { found.push({ text, x: box.left, y: box.top + rise, top: box.top }); return; }
+    last.text += space + text;
+    last.x = Math.min(last.x, box.left); // In a right-to-left name, the next word is further left.
+  };
   for (const { index, 0: word } of node.data.matchAll(/\S+/g)) {
-    range.setStart(node, index); range.setEnd(node, index + word.length);
-    const box = range.getClientRects()[0], last = found.at(-1);
-    if (!box) continue;
-    if (last && Math.abs(last.top - box.top) < 2) last.text += ` ${word}`;
-    else found.push({ text: word, x: box.left, y: box.top + rise, top: box.top });
+    if (place(index, word).length < 2) { add(index, word, " "); continue; }
+    // A long word can wrap in the middle.
+    let from = index;
+    for (const letter of word) { add(from, letter, from === index ? " " : ""); from += letter.length; }
   }
   return found;
 }
@@ -73,7 +85,8 @@ export function toSvg({ width, height, background, title, words, marks }: Pictur
       return "text" in m ? svg("text", { transform, fill: m.color, "font-size": m.size, "font-weight": m.weight, "font-family": m.family, "text-anchor": m.anchor }, m.text)
         : svg("path", { transform, d: m.path, fill: m.fill, stroke: m.stroke, "stroke-width": m.width, "stroke-dasharray": m.dash, "stroke-linejoin": "round" });
     }));
-  return new Blob([new XMLSerializer().serializeToString(picture)], { type: "image/svg+xml" });
+  // XML doesn't allow these control characters, and a file with one won't open.
+  return new Blob([new XMLSerializer().serializeToString(picture).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g, "")], { type: "image/svg+xml" });
 }
 
 export function toPng({ width, height, background, marks }: Picture): Promise<Blob> {

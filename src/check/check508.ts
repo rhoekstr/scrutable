@@ -1,7 +1,7 @@
 // The 508 checker. It fixes what it can, measures what is really on the page, and says what a person still has to test.
 import { contrast, nudge, writeHex } from "../look/color.ts";
 import { SHAPE, type Fix } from "../look/theme.ts";
-import { isShown, measurer, parentOf, readColor, shapePaints, textPaints, type Measured, type Paint } from "./measure.ts";
+import { isShown, measurer, parentOf, readColor, shapePaints, textPaints, type Measured, type Paint, type Property } from "./measure.ts";
 
 export type Result = {
   /** "fixed" means Scrutable changed something, and it passes now. "person" means no automatic check can tell. */
@@ -40,6 +40,7 @@ const STANDARDS = {
   "Summaries make sense": "1.1.1 Non-text content",
   "Larger text": "1.4.4 Resize text",
   "The rest of the page": "Section 508, E205",
+  "Charts are showing": "Section 508, E205",
 } as const;
 type Rule = keyof typeof STANDARDS;
 
@@ -65,18 +66,22 @@ export class Checker {
   /** Fixes contrast and small targets. It's safe to run after every change. */
   repair() {
     const all = this.shown(this.root), measure = measurer();
-    const fix = (rule: Rule, item: Element, detail: string, property: "color" | "fill" | "stroke" | "backgroundColor" | "minWidth" | "minHeight", value: string) => {
+    const fix = (rule: Rule, item: Element, detail: string, property: Property | "borderColor" | "minWidth" | "minHeight", value: string) => {
       const { style } = item as HTMLElement, before = style[property];
       style[property] = value;
       this.undo.push(() => { style[property] = before; });
       this.note({ rule, detail, view: item.closest("[data-view]") ?? undefined });
     };
-    for (const [rule, groups] of [["Text contrast", textPaints(all).map(p => [p])], ["Shape contrast", shapePaints(all)]] as [Rule, Paint[][]][]) for (const group of groups) {
-      const best = strongest(group.map(measure));
-      if (passes(best) || best.ratio === undefined || !best.solid) continue;
-      const better = nudge(writeHex(best.seen), writeHex(best.behind), best.least);
-      fix(rule, best.item, `${describe(best.item)} was ${ratio(best.ratio)}, and became ${better}`, best.property, better);
-    }
+    const recolor = (rule: Rule, groups: Paint[][]) => {
+      for (const group of groups) {
+        const best = strongest(group.map(measure));
+        if (passes(best) || best.ratio === undefined || !best.solid) continue;
+        const better = nudge(writeHex(best.seen), writeHex(best.behind), best.least);
+        fix(rule, best.item, `${describe(best.item)} was ${ratio(best.ratio)}, and became ${better}`, best.property === "borderTopColor" ? "borderColor" : best.property, better);
+      }
+    };
+    recolor("Text contrast", textPaints(all));
+    recolor("Shape contrast", shapePaints(all));
     for (const control of all.filter(isControl)) {
       const { width, height } = control.getBoundingClientRect(), detail = `${describe(control)} was ${Math.round(width)} by ${Math.round(height)} pixels, and is at least 24 by 24 now`;
       if (width < 24) fix("Target size", control, detail, "minWidth", "24px");
@@ -94,6 +99,10 @@ export class Checker {
       const standard = STANDARDS[rule];
       results.push({ result, rule, standard, in508: !LATER.some(n => standard.startsWith(`${n} `)), detail });
     };
+    if (!isShown(view ?? root.host)) {
+      add("person", "Charts are showing", "The charts are hidden, so nothing could be checked. Show them, then check again.");
+      return results;
+    }
     const report = (rule: Rule, bad: string[], good: string) => {
       const fixed = this.record.filter(f => f.rule === rule && (!view || !f.view || f.view === view)).map(f => f.detail);
       if (bad.length) add("failed", rule, some(bad)); else add(fixed.length ? "fixed" : "passed", rule, fixed.length ? some(fixed) : good);
@@ -102,20 +111,26 @@ export class Checker {
       .map(m => m.ratio === undefined ? `The color of ${describe(m.item)} can't be read` : `${describe(m.item)} is ${ratio(m.ratio)}, and needs ${m.least}`);
 
     // What people see.
-    const words = textPaints(all).map(p => [p]), shapes = shapePaints(all);
+    const words = textPaints(all), shapes = shapePaints(all);
     if (this.record.some(f => f.rule === "Accent color")) report("Accent color", [], "");
     report("Text contrast", faint(words), `${words.length} pieces of text pass.`);
-    report("Shape contrast", faint(shapes), `${shapes.length} shapes pass.`);
-    report("More than color", charts.flatMap(sameDashes), "Every line has its own dashes as well as its own color.");
+    report("Shape contrast", faint(shapes), `${shapes.length} shapes and borders pass.`);
+    const alike = charts.flatMap(sameDashes), colorful = charts.filter(manyFills);
+    if (!alike.length && colorful.length) add("person", "More than color", `${some(colorful.map(describe))} Shapes there have different colors. Check that each one also has a label or another difference.`);
+    else report("More than color", alike, "Every line has its own dashes as well as its own color.");
     report("Nothing unreadable", all.filter(e => e.matches("canvas, img, video, object, embed, iframe, foreignObject, image")).map(e => `${describe(e)} can't be checked`), "Everything is drawn with real text and shapes.");
-    report("In words and as a table", charts.length ? charts.flatMap(c => this.missingWords(c)) : ["There are no charts"], `${count(charts.length, "chart")} with a name, a summary and a full table.`);
+    report("In words and as a table", charts.length ? charts.flatMap(c => this.missingWords(c)) : ["There are no charts"], `${count(charts.length, "chart")} with a name, a summary and a table with headers.`);
 
     // What people use.
     const plain = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
     report("Control names", controls.filter(c => !this.nameOf(c)).map(describe), `${count(controls.length, "control")} with a name.`);
     report("Names match the words shown", controls.filter(c => c.matches("button, a, summary") && !plain(this.nameOf(c)).includes(plain(c.textContent!))).map(describe), "What's written on a control is also in its name.");
     report("Target size", controls.filter(c => { const { width, height } = c.getBoundingClientRect(); return width < 24 || height < 24; }).map(describe), "Every control is at least 24 by 24 pixels.");
-    const looksClickable = all.filter(e => !isControl(e) && !e.closest("button, a, summary, label, select") && (e.hasAttribute("onclick") || /^(button|link|menuitem|checkbox|tab|switch)$/.test(e.getAttribute("role") ?? "") || getComputedStyle(e).cursor === "pointer"));
+    const looksClickable = all.filter(e => {
+      if (isControl(e) || e.closest("button, a, summary, label, select")) return false;
+      const role = e.getAttribute("role") ?? "";
+      return e.hasAttribute("onclick") || /^(button|link|menuitem|checkbox|tab|switch)$/.test(role) || getComputedStyle(e).cursor === "pointer";
+    });
     const { stuck, faded, tested } = this.tryFocus(controls);
     report("Keyboard reach", [...looksClickable.map(e => `${describe(e)} looks clickable, but the keyboard can't reach it`), ...stuck.map(e => `${describe(e)} can't take focus`)], `${count(controls.length, "control")} took focus.`);
     report("Keyboard order", controls.filter(c => c.tabIndex > 0).map(describe), "Focus follows the page's own order.");
@@ -143,9 +158,11 @@ export class Checker {
 
   private shown(scope: ParentNode) { return [...scope.querySelectorAll<HTMLElement>("*")].filter(isShown); }
 
-  /** Moves focus through every control and back, all at once, so nobody sees or hears it. */
+  /** Moves focus through every control and back, all at once, so it shouldn't be seen. Not tested with a screen reader. */
   private tryFocus(controls: HTMLElement[]) {
-    const before = this.root.activeElement as HTMLElement | null ?? document.activeElement as HTMLElement | null, stuck: Element[] = [], faded: Element[] = [];
+    let before = document.activeElement as HTMLElement | null;
+    while (before?.shadowRoot?.activeElement) before = before.shadowRoot.activeElement as HTMLElement; // It may be in another dashboard.
+    const stuck: Element[] = [], faded: Element[] = [];
     let tested = 0;
     for (const control of controls) {
       control.focus({ preventScroll: true, focusVisible: true } as FocusOptions);
@@ -166,12 +183,24 @@ export class Checker {
     const { root } = this, host = root.host as HTMLElement, sheets = [...root.adoptedStyleSheets], extra = new CSSStyleSheet();
     extra.replaceSync(narrow ? ":host { width: 320px !important; min-width: 0 !important; max-width: none !important; }"
       : "* { letter-spacing: .12em !important; word-spacing: .16em !important; line-height: 1.5 !important; }");
+    // A new size can move the page and anything else that scrolls.
+    const scrolled = [...root.querySelectorAll("*")];
+    for (let e: Element | null = host; e; e = parentOf(e)) scrolled.push(e);
+    const places = scrolled.filter(e => e.scrollLeft || e.scrollTop).map(e => ({ e, left: e.scrollLeft, top: e.scrollTop }));
     root.adoptedStyleSheets = [...sheets, extra];
     try {
       const wide = host.scrollWidth - host.clientWidth, edge = host.getBoundingClientRect().right;
-      const cut = this.shown(root).filter(e => !e.closest(".scroll") && (e.getBoundingClientRect().right > edge + 1 || e.matches("button, summary, p, h1, h2, h3, h4, h5, h6, .label, .amount") && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline"));
+      const cut = this.shown(root).filter(e => {
+        if (e.closest(".scroll")) return false; // The table is meant to scroll.
+        if (e.getBoundingClientRect().right > edge + 1) return true;
+        const holdsText = e.matches("button, summary, p, h1, h2, h3, h4, h5, h6, .label, .amount") && getComputedStyle(e).display !== "inline";
+        return holdsText && e.scrollWidth > e.clientWidth + 1;
+      });
       return [...(wide > 1 ? [`It's ${wide} pixels too wide`] : []), ...cut.map(e => `${describe(e)} doesn't fit`)];
-    } finally { root.adoptedStyleSheets = sheets; }
+    } finally {
+      root.adoptedStyleSheets = sheets;
+      for (const { e, left, top } of places) e.scrollTo({ left, top, behavior: "instant" });
+    }
   }
 
   private missingWords(chart: Element) {
@@ -179,7 +208,7 @@ export class Checker {
     const lacks = [
       !this.nameOf(chart) && "a name",
       ![...chart.querySelectorAll("[data-summary]")].some(s => s.textContent!.trim()) && "a summary",
-      !rows.length && "a table",
+      !rows.length && !chart.querySelector("[data-summary=empty]") && "a table",
       table && !table.caption?.textContent?.trim() && "a table caption",
       table && ![...table.querySelectorAll("thead th")].every(h => h.getAttribute("scope") === "col") && "column headers",
       rows.some(r => r.cells[0]?.getAttribute("scope") !== "row") && "row headers",
@@ -225,3 +254,5 @@ function sameDashes(chart: Element) {
   }
   return bad;
 }
+/** True when a chart has filled shapes in more than one color. It can't tell whether something else sets them apart. */
+const manyFills = (chart: Element) => new Set([...chart.querySelectorAll<SVGElement>("path, rect, circle, ellipse, polygon")].filter(isShown).map(e => getComputedStyle(e).fill).filter(fill => fill !== "none")).size > 1;

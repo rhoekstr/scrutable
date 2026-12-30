@@ -20,10 +20,10 @@ export function whyEmpty({ values, status }: Answer, filtered: boolean) {
 export const someMissing = ({ status }: Answer) => status.some(s => s === STATUS.partial || s === STATUS.missing);
 export const readSource = ({ source, asOf }: TableSpec) => `${source.replace(/\.$/, "")}. Data as of ${readDate(asOf)}.`;
 
-export const readRange = (from: string, to: string) => from === to ? readDate(from) : `${readDate(from)} to ${readDate(to)}`;
+export const readRange = (from: string, to: string, day = readDate) => from === to ? day(from) : `${day(from)} to ${day(to)}`;
 
 /** The dates behind an answer. The two halves of a rate can cover different ones. */
-export function readPeriod({ covers }: Answer, labelOf: (column: string) => string) {
-  const ranges = covers.map(({ from, to }) => readRange(from, to));
+export function readPeriod({ covers }: Answer, labelOf: (column: string) => string, day = readDate) {
+  const ranges = covers.map(({ from, to }) => readRange(from, to, day));
   return new Set(ranges).size === 1 ? ranges[0]! : covers.map(({ column }, i) => `${labelOf(column)}: ${ranges[i]}`).join(". ");
 }

@@ -26,8 +26,9 @@ export function trend(): Chart {
       : { color: `var(--series-${looks.get(item.name)! + 1})`, dash: DASHES[looks.get(item.name)!]! });
   }
 
-  return {
+  const chart: Chart = {
     element,
+    resize: shown => chart.draw(shown),
     draw({ answer, format, kept, pick }) {
       const { dates, items, values } = answer, width = items.length, latest = (dates.length - 1) * width, look = chooseLooks(answer);
 
@@ -81,6 +82,7 @@ export function trend(): Chart {
       return `${who}${format.spoken(now)} in ${end}${change}.`;
     },
   };
+  return chart;
 }
 
 function paint(line: SVGElement, { color, dash }: { color: string; dash: string }) {
@@ -88,14 +90,15 @@ function paint(line: SVGElement, { color, dash }: { color: string; dash: string 
   line.style.strokeDasharray = dash;
 }
 
-/** The line, broken where data is missing. A number with no neighbors becomes a dot. */
+/** The line, broken where data is missing. A number with no neighbors becomes a dot. With one date, each is a short piece of its line, so the dashes still tell them apart. */
 function trace({ dates, items, values }: Answer, k: number, x: (d: number) => number, y: (v: number) => number) {
   const at = (d: number) => values[d * items.length + k] ?? NaN, dots: [number, number][] = [];
   let path = "";
   for (let d = 0; d < dates.length; d++) {
     if (Number.isNaN(at(d))) continue;
     const before = d > 0 && !Number.isNaN(at(d - 1)), after = !Number.isNaN(at(d + 1));
-    if (!before && !after) dots.push([x(d), y(at(d))]);
+    if (dates.length === 1) path = `M${(x(d) - 13).toFixed(1)} ${y(at(d)).toFixed(1)}h26`;
+    else if (!before && !after) dots.push([x(d), y(at(d))]);
     else path += `${before ? "L" : "M"}${x(d).toFixed(1)} ${y(at(d)).toFixed(1)}`;
   }
   return { path, dots };

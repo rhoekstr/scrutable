@@ -6,7 +6,7 @@ import { format, readDate, type Format } from "../data/format.ts";
 import type { NumberSpec, TableSpec } from "../data/table.ts";
 import { DASHES } from "../look/theme.ts";
 import { bars } from "./bars.ts";
-import { html, newId } from "./dom.ts";
+import { html, newId, tableParts } from "./dom.ts";
 import { copyTable, download, toCsv, type Cell } from "./export.ts";
 import { number } from "./number.ts";
 import { copyPicture, toPng, toSvg } from "./picture.ts";
@@ -30,7 +30,13 @@ export type Shown = {
   pick?: (name: string) => void;
 };
 /** A kind of chart: builds its page parts once, then updates them. */
-export type Chart = { element: Element; draw(shown: Shown): void; summary(shown: Shown): string };
+export type Chart = {
+  element: Element;
+  draw(shown: Shown): void;
+  summary(shown: Shown): string;
+  /** For charts that are drawn to fit their width. */
+  resize?(shown: Shown): void;
+};
 
 const KINDS = {
   // Past this many lines there are no more dashes to tell them apart.
@@ -79,7 +85,7 @@ export class View {
 
   constructor(spec: ViewSpec, table: TableSpec, { level, pick, check, say }: Around) {
     this.spec = spec; this.source = table; this.pick = pick;
-    const { label, format: code } = table.rates?.[spec.value] ?? table.columns[spec.value] as NumberSpec;
+    const { label, format: code } = Object.hasOwn(table.rates ?? {}, spec.value) ? table.rates![spec.value]! : table.columns[spec.value] as NumberSpec;
     this.meaning = { label, format: format(code) };
     this.chart = KINDS[spec.kind].make();
 
@@ -109,7 +115,9 @@ export class View {
     this.filters = filters;
     this.about.textContent = `${label}${format.unit && `, in ${format.unit}`}. ${this.period}`;
     this.chart.draw(this.shown);
-    this.summary.textContent = whyEmpty(answer, filters.length > 0) || [this.chart.summary(this.shown), someMissing(answer) && "Some of the numbers behind this are missing."].filter(Boolean).join(" ");
+    const empty = whyEmpty(answer, filters.length > 0);
+    this.summary.dataset.summary = empty && "empty";
+    this.summary.textContent = empty || [this.chart.summary(this.shown), someMissing(answer) && "Some of the numbers behind this are missing."].filter(Boolean).join(" ");
     this.summary.hidden = !this.summary.textContent;
     this.tableIsOld = true;
     if (this.details.open) this.fillTable();
@@ -128,12 +136,12 @@ export class View {
     const parts = partsOf(source, spec.value)!, isLast = parts.some(p => (source.columns[p] as NumberSpec).overTime === "last");
     const others = answer.items.find(isOthers), shown = answer.items.length - (others ? 1 : 0);
     const made = parts.length > 1 ? `${this.labelOf(parts[0]!)} divided by ${this.labelOf(parts[1]!)}. Each is added up first.` : `${label}, added up from the rows that match.`;
-    const when = spec.kind === "trend" ? " There's one for each date." : isLast ? " Things counted at a moment use only the latest date." : " Every date showing is included.";
+    const when = KINDS[spec.kind].eachDate ? " There's one for each date." : isLast ? " Things counted at a moment use only the latest date." : " Every date showing is included.";
     return [
       ["Source", readSource(source)],
       ["How it's made", made + when],
       ["Dates", `${this.period}.`],
-      ["Filters in use", (this.filters.join("; ") || "None") + (kept.size ? `. This chart still shows every choice in ${by}, so you can compare them.` : ".")],
+      ["Filters in use", (this.filters.join("; ") || "None") + (kept.size ? `. This chart ignores its own ${by} filter, so you can compare your choices with the rest.` : ".")],
       ...(others ? [["Not shown", `${kept.size ? `Your choices and the next largest are shown, ${shown} in all` : `The ${shown} largest are shown`}. The other ${others.others} are added up as "All others".`] as [string, string]] : []),
       ["Missing numbers", someMissing(answer) ? "Some are missing. They're left out, and never counted as zero." : "None."],
     ];
@@ -157,30 +165,30 @@ export class View {
 
   /** The numbers in full, and dates as they are in the data. Missing ones are empty. */
   private numbers(): Cell[][] {
-    const { answer: { dates, items, values } } = this.shown, width = items.length, byDate = this.spec.kind === "trend";
-    const exact = (at: number): Cell => Number.isNaN(values[at]!) ? "" : Number(values[at]!.toPrecision(15));
-    const [head] = this.rows();
-    return [head!, ...(byDate ? dates.map((date, d) => [date, ...items.map((_, k) => exact(d * width + k))])
-      : items.map((item, k) => [nameItem(item) || dates[0]!, exact(k)]))];
+    const { values } = this.shown.answer;
+    return this.layOut<Cell>(date => date, at => Number.isNaN(values[at]!) ? "" : Number(values[at]!.toPrecision(15)));
   }
 
-  /** The same numbers as the chart, in rows. The first row holds the column names. */
-  rows(): string[][] {
-    const { answer, format, label } = this.shown, { dates, items, status } = answer, width = items.length;
-    const cell = (at: number) => readValue(answer, at, format) + (status[at] === STATUS.partial ? " (some missing)" : "");
-    if (this.spec.kind === "trend") return [["Date", ...items.map(i => nameItem(i) || label)],
-      ...dates.map((date, d) => [readDate(date), ...items.map((_, k) => cell(d * width + k))])];
-    return [[this.spec.by ? this.source.columns[this.spec.by]!.label : "Date", label],
-      ...items.map((item, k) => [nameItem(item) || readDate(dates[0]!), cell(k)])];
+  /** The same numbers as the chart, written the same way. */
+  private rows(): string[][] {
+    const { answer, format } = this.shown;
+    return this.layOut(readDate, at => readValue(answer, at, format) + (answer.status[at] === STATUS.partial ? " (some missing)" : ""));
+  }
+
+  /** The first row holds the column names. */
+  private layOut<T>(day: (date: string) => string, cell: (at: number) => T): (string | T)[][] {
+    const { answer, label } = this.shown, { dates, items } = answer, { kind, by } = this.spec;
+    if (KINDS[kind].eachDate) return [["Date", ...items.map(i => nameItem(i) || label)],
+      ...dates.map((date, d) => [day(date), ...items.map((_, k) => cell(d * items.length + k))])];
+    // A number can include many dates, so its row says all of them.
+    return [[by ? this.labelOf(by) : "Dates", label], ...items.map((item, k) => [nameItem(item) || readPeriod(answer, c => this.labelOf(c), day), cell(k)])];
   }
 
   /** The table is only built when it's opened, because it can be long. */
   fillTable() {
     if (!this.tableIsOld) return;
     this.tableIsOld = false;
-    const [head, ...body] = this.rows(), row = ([first, ...rest]: string[]) => html("tr", {}, html("th", { scope: "row" }, first), ...rest.map(c => html("td", {}, c)));
-    this.table.replaceChildren(html("caption", {}, `${this.spec.title}. ${this.about.textContent}`),
-      html("thead", {}, html("tr", {}, ...head!.map(c => html("th", { scope: "col" }, c)))), html("tbody", {}, ...body.map(row)));
+    this.table.replaceChildren(...tableParts(`${this.spec.title}. ${this.about.textContent}`, this.rows()));
   }
-  resize() { if (this.spec.kind === "trend") this.chart.draw(this.shown); }
+  resize() { this.chart.resize?.(this.shown); }
 }

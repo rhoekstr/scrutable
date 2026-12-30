@@ -28,9 +28,9 @@ export function random(seed: number) {
   return () => { state = Math.imul(state, 1664525) + 1013904223 >>> 0; return state / 4294967296; };
 }
 
-export function months(count: number, end = 2026): string[] {
+export function months(count: number): string[] {
   return Array.from({ length: count }, (_, i) => {
-    const n = end * 12 + 11 - (count - 1 - i);
+    const n = 2026 * 12 + 11 - (count - 1 - i);
     return `${Math.floor(n / 12)}-${String(n % 12 + 1).padStart(2, "0")}`;
   });
 }

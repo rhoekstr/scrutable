@@ -2,7 +2,7 @@
 import { contrast, type RGB } from "../look/color.ts";
 import { SHAPE, TEXT } from "../look/theme.ts";
 
-type Property = "color" | "fill" | "stroke" | "backgroundColor";
+export type Property = "color" | "fill" | "stroke" | "backgroundColor" | "borderTopColor";
 export type Paint = { item: Element; property: Property; least: number };
 /** `ratio` is missing when a color can't be read. `solid` is false when the thing is partly see-through. */
 export type Measured = Paint & { ratio?: number; seen: RGB; behind: RGB; solid: boolean };
@@ -13,13 +13,16 @@ export const parentOf = (e: Element): Element | null => e.parentElement ?? ((e.g
 const hasWords = (e: Element) => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent!.trim());
 const isLarge = ({ fontSize, fontWeight }: CSSStyleDeclaration) => { const px = parseFloat(fontSize); return px >= 24 || px >= 18.66 && Number(fontWeight) >= 700; };
 
-export const textPaints = (all: Element[]): Paint[] => all.filter(hasWords).map(item => (
-  { item, property: item instanceof SVGElement ? "fill" : "color", least: isLarge(getComputedStyle(item)) ? 3 : TEXT }));
+/** Every piece of text, with the one color it's drawn in. */
+export const textPaints = (all: Element[]): Paint[][] => all.filter(hasWords).map(item => [
+  { item, property: item instanceof SVGElement ? "fill" : "color", least: isLarge(getComputedStyle(item)) ? 3 : TEXT }]);
 
-/** Every shape in a chart, with each color it's drawn in. Only one of them has to stand out. */
-export const shapePaints = (all: Element[]): Paint[][] => all.filter(e => e.closest("[data-view]") && !e.closest("[data-decoration]")).flatMap((item): Paint[][] => {
+/** Every shape in a chart and the border of every button and menu, with each color it's drawn in. Only one of them has to stand out. */
+export const shapePaints = (all: Element[]): Paint[][] => all.filter(e => e.matches("button, select") || e.closest("[data-view]") && !e.closest("[data-decoration]")).flatMap((item): Paint[][] => {
   const style = getComputedStyle(item), paints: Property[] = [];
-  if (item instanceof SVGGeometryElement) {
+  if (item.matches("button, select")) {
+    if (parseFloat(style.borderTopWidth) > 0 && readColor(style.borderTopColor)?.alpha !== 0) paints.push("borderTopColor");
+  } else if (item instanceof SVGGeometryElement) {
     if (style.stroke !== "none" && parseFloat(style.strokeWidth) > 0) paints.push("stroke");
     if (style.fill !== "none") paints.push("fill");
   } else if (item instanceof HTMLElement && !item.childElementCount && !hasWords(item) && readColor(style.backgroundColor)?.alpha !== 0) paints.push("backgroundColor");
@@ -42,11 +45,24 @@ export function measurer() {
     }
     return backs.get(e);
   };
+  /** What's under a piece of SVG text at three points along it, counting the filled shapes drawn before it. */
+  const under = (text: SVGTextElement, page: RGB): (RGB | undefined)[] => {
+    const box = text.getBoundingClientRect();
+    const shapes = [...text.ownerSVGElement!.querySelectorAll<SVGGeometryElement>("path, rect, circle, ellipse, polygon")].filter(s => isShown(s) && s.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING);
+    return [0.1, 0.5, 0.9].map(part => shapes.reduce<RGB | undefined>((back, shape) => {
+      const { fill } = getComputedStyle(shape), color = readColor(fill), place = shape.getScreenCTM();
+      if (!back || fill === "none" || !place || !shape.isPointInFill(new DOMPoint(box.left + box.width * part, box.top + box.height / 2).matrixTransform(place.inverse()))) return back;
+      return color && over(color.rgb, color.alpha * fade(shape), back);
+    }, page));
+  };
   return (paint: Paint): Measured => {
-    const color = readColor(getComputedStyle(paint.item)[paint.property]), back = behind(paint.property === "backgroundColor" ? parentOf(paint.item) : paint.item), faded = fade(paint.item);
-    if (!color || !back) return { ...paint, seen: [0, 0, 0], behind: [0, 0, 0], solid: false };
-    const seen = over(color.rgb, color.alpha * faded, back);
-    return { ...paint, ratio: contrast(seen, back), seen, behind: back, solid: faded === 1 };
+    const { item, property } = paint, color = readColor(getComputedStyle(item)[property]), faded = fade(item);
+    const page = behind(property === "backgroundColor" || property === "borderTopColor" ? parentOf(item) : item);
+    const backs = page && item instanceof SVGTextElement ? under(item, page) : [page];
+    if (!color || !backs.every(b => b !== undefined)) return { ...paint, seen: [0, 0, 0], behind: [0, 0, 0], solid: false };
+    const all = backs.map(back => { const seen = over(color.rgb, color.alpha * faded, back); return { ratio: contrast(seen, back), seen, behind: back }; });
+    // Text that crosses two colors is judged by the worse one, and no single new color is sure to fix it.
+    return { ...paint, ...all.reduce((a, b) => b.ratio < a.ratio ? b : a), solid: faded === 1 && new Set(backs.map(String)).size === 1 };
   };
 }
 

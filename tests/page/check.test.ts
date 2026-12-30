@@ -1,10 +1,9 @@
 // The 508 checker: what it fixes, what it catches, and whether an outside checker agrees.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
 import type { Result } from "../../src/index.ts";
-import { start } from "./open.ts";
+import { axe, start } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
@@ -12,16 +11,6 @@ after(() => browser.stop());
 
 const check = (page: Page) => page.evaluate(() => window.board.check());
 const only = (results: Result[], kind: Result["result"]) => results.filter(r => r.result === kind).map(r => r.rule);
-const axeCode = await readFile(new URL("../../node_modules/axe-core/axe.min.js", import.meta.url), "utf8");
-const axe = async (page: Page) => {
-  await page.evaluate(axeCode);
-  return page.evaluate(async () => {
-    type Found = { id: string; nodes: { target: unknown; failureSummary?: string }[] };
-    const { violations, incomplete } = await (window as unknown as { axe: { run(where: string): Promise<{ violations: Found[]; incomplete: Found[] }> } }).axe.run("#charts");
-    const short = (list: Found[]) => list.map(v => `${v.id}: ${JSON.stringify(v.nodes[0]!.target)} ${v.nodes[0]!.failureSummary}`);
-    return { violations: short(violations), incomplete: short(incomplete) };
-  });
-};
 
 for (const [name, options] of Object.entries({
   light: {}, dark: { colorScheme: "dark" }, phone: { viewport: { width: 320, height: 700 } }, "high contrast": { forcedColors: "active" },
@@ -31,7 +20,7 @@ for (const [name, options] of Object.entries({
   const results = await check(page);
   assert.deepEqual(results.filter(r => r.result === "failed"), []);
   await page.evaluate(() => document.querySelector("#charts")!.shadowRoot!.querySelectorAll("details").forEach(d => { d.open = true; }));
-  assert.deepEqual((await axe(page)).violations, []);
+  assert.deepEqual(await axe(page), []);
   assert.deepEqual(complaints, [], "nothing is blocked or logged");
   await page.close();
 });
@@ -41,7 +30,7 @@ test("a pale accent is fixed before it's drawn, and the report says so", async (
   const results = await check(page);
   assert.deepEqual(only(results, "failed"), []);
   assert.ok(only(results, "fixed").includes("Accent color"));
-  assert.deepEqual((await axe(page)).violations, []);
+  assert.deepEqual(await axe(page), []);
   await page.close();
 });
 
@@ -138,5 +127,67 @@ test("text at twice the size still fits", async () => {
 test("the page's own CSS can't get in", async () => {
   const { page } = await browser.open();
   assert.notEqual(await page.locator("#charts button").first().evaluate(b => getComputedStyle(b).fontSize), "6px");
+  await page.close();
+});
+
+test("text on a shape is measured against the shape, and borders are measured too", async () => {
+  const { page } = await browser.open();
+  const plant = (ink: string) => page.evaluate(ink => {
+    const picture = document.querySelector("#charts")!.shadowRoot!.querySelector("[data-view=trend] .trend > svg")!;
+    picture.querySelectorAll(".planted").forEach(e => e.remove());
+    const add = (tag: string, props: Record<string, string>, text = "") => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [n, v] of Object.entries({ class: "planted", ...props })) e.setAttribute(n, v); e.textContent = text; picture.append(e); return e as SVGElement; };
+    add("rect", { x: "100", y: "50", width: "200", height: "60", fill: "#101070" });
+    const text = add("text", { x: "150", y: "85" }, "On a shape");
+    text.style.fill = ink;
+    return window.board.check().filter(r => r.rule === "Text contrast").map(r => [r.result, getComputedStyle(text).fill])[0]!;
+  }, ink);
+  assert.deepEqual(await plant("rgb(255, 255, 255)"), ["passed", "rgb(255, 255, 255)"]);
+  const [result, fixed] = await plant("rgb(20, 20, 90)");
+  assert.equal(result, "fixed");
+  assert.notEqual(fixed, "rgb(20, 20, 90)");
+
+  // Two colors with nothing else to tell them apart is for a person to judge.
+  const more = await page.evaluate(() => {
+    const planted = document.querySelector("#charts")!.shadowRoot!.querySelector(".planted")!, other = planted.cloneNode() as Element;
+    other.setAttribute("fill", "#701010"); planted.after(other);
+    return window.board.check().find(r => r.rule === "More than color")!.result;
+  });
+  assert.equal(more, "person");
+
+  await page.evaluate(() => { document.querySelector("#charts")!.shadowRoot!.querySelector("select")!.style.borderColor = "#f4f4f4"; });
+  assert.ok(only(await check(page), "fixed").includes("Shape contrast"));
+  await page.close();
+});
+
+test("an empty chart isn't a failure, and a hidden one never passes", async () => {
+  const { page } = await browser.open("/try");
+  await page.evaluate(async () => {
+    const { table, dashboard } = window.scrutable;
+    const made = table({ source: "T", asOf: "2026-01", date: "m", columns: { m: { type: "date", label: "Month" }, c: { type: "category", label: "Kind" }, r: { type: "category", label: "Region" }, n: { type: "number", label: "N", format: ",.0f", across: "sum", overTime: "last" } } }, { m: ["2026-01", "2026-02"], c: ["A", "B"], r: ["x", "y"], n: [1, 2] });
+    window.board = await dashboard(document.getElementById("charts")!, { title: "T", table: made, filters: ["r"], views: [{ kind: "bars", title: "Kinds", value: "n", by: "c" }] });
+    await window.board.filter("r", ["x"]); // Nothing in x on the last date.
+  });
+  assert.match((await page.locator("#charts [data-summary]").textContent())!, /Nothing matches these filters/);
+  assert.deepEqual((await check(page)).filter(r => r.result === "failed"), []);
+  await page.evaluate(() => { document.querySelector<HTMLElement>("#charts")!.style.display = "none"; });
+  assert.deepEqual((await check(page)).map(r => [r.result, r.rule]), [["person", "Charts are showing"]]);
+  await page.close();
+});
+
+test("checking one dashboard leaves the others, and every scroll position, alone", async () => {
+  const { page } = await browser.open();
+  const before = await page.evaluate(async () => {
+    const charts = document.querySelector<HTMLElement>("#charts")!, box = document.createElement("div"), other = document.createElement("div");
+    const root = other.attachShadow({ mode: "open" }), button = document.createElement("button");
+    button.textContent = "Other"; root.append(button);
+    box.style.cssText = "width: 600px; overflow: auto;"; charts.style.width = "1500px";
+    charts.before(box); box.append(charts); document.body.append(other);
+    button.focus({ preventScroll: true });
+    box.scrollLeft = 700; scrollTo(0, 1e6);
+    return [box.scrollLeft, scrollY];
+  });
+  await check(page);
+  assert.deepEqual(await page.evaluate(() => [document.querySelector("#charts")!.parentElement!.scrollLeft, scrollY]), before);
+  assert.equal(await page.evaluate(() => [...document.querySelectorAll("div")].map(d => d.shadowRoot?.activeElement?.textContent).find(Boolean)), "Other");
   await page.close();
 });

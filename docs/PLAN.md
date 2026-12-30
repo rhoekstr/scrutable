@@ -78,7 +78,7 @@ Both are ordinary buttons, reached and closed by keyboard. Focus returns to the 
 
 **The info button says,** in plain words:
 - The source, and the date the data describes.
-- What the number is and how it was made, such as "added up across departments, using the latest month" or "total pay divided by employees".
+- What the number is and how it was made, such as "Employees, added up from the rows that match" or "Total pay divided by Employees".
 - The dates and filters in use now.
 - Whether anything is missing.
 
@@ -88,13 +88,23 @@ Both are ordinary buttons, reached and closed by keyboard. Focus returns to the 
 
 ## Built: a stronger 508 checker
 
-It keeps a record of every fix, measures again each time, checks what filters add, tries every control with the keyboard, and fails a chart it can't measure. [HOW_IT_WORKS.md](HOW_IT_WORKS.md) lists what it checks and what it doesn't.
+It keeps a record of every fix, measures again each time, checks what filters add, moves focus to every control that's showing, and fails a chart it can't measure. [HOW_IT_WORKS.md](HOW_IT_WORKS.md) lists what it checks and what it doesn't.
+
+## Next: the overlap donut
+
+It's the last of the first four charts. Before it's drawn:
+- An answer has to say which groups each piece belongs to, not only its name.
+- Each piece needs a label or a pattern, because color alone fails the standard.
+
+## Then: a playground at scrutable.awrylabs.com
+
+Robert asked for it on December 29. It's a page with a few sample dashboards that anyone can filter, change and check. It uses the real build, not pictures of it, and follows light and dark mode. He adds the DNS, and he decides when it goes online, because a public page gives away the built code.
 
 ## Step 2: The table
 
 Step 1 uses the final shapes of the table, the question and the answer, but fills in only `sum`, `last` and rates. Step 2 adds:
 
-- `lowest`, `highest`, `average` and `none`, with a rule for every pair of across and over time.
+- `lowest`, `highest`, `average` and `none`, with a rule for every pair of across and over time. Keep the rules in one typed list, so that leaving one out is an error instead of a silent sum.
 - Comparisons with an earlier period, and fiscal years.
 - The rest of the format codes, and an error message for everything the table can't answer.
 - Whatever is decided about hidden small counts.

@@ -6,7 +6,7 @@ An app hands over one plain table. Scrutable draws the charts, links their filte
 
 Every chart can say where its numbers came from, and can be saved as a picture or a spreadsheet file.
 
-**Early and private.** So far there's a trend, bars, a number, linked filters and the 508 checker. [The plan](docs/PLAN.md) says what comes next. Nobody who uses a screen reader every day has tested it yet.
+**Early and private.** So far there's a trend, bars, a number, linked filters, Info and Menu on every chart, and the 508 checker. [The plan](docs/PLAN.md) says what comes next. Nobody who uses a screen reader every day has tested it yet.
 
 ## Try it
 
@@ -45,13 +45,14 @@ const board = await dashboard(document.getElementById("charts"), {
     department: ["Parks", "Water", "Parks", "Water"],
     employees: [40, 25, 42, null],
   }),
+  worker: "scrutable-worker.js", // Counts in the background. The address is relative to the page.
   views: [
     { kind: "trend", title: "Employees over time", value: "employees", by: "department" },
     { kind: "bars", title: "Largest departments", value: "employees", by: "department" },
   ],
 });
 
-board.check(); // What passed, what was fixed, and what still needs a person.
+board.check(); // What passed, what was fixed, what failed, and what still needs a person.
 ```
 
 How it works, and every setting: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).

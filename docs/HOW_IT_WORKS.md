@@ -31,7 +31,7 @@ Every column needs the same number of rows.
 
 **`across: "sum"`** adds rows up. It's the only choice so far. **`overTime`** is `"sum"` for things that happen, such as hires, or `"last"` for things you count at a moment, such as employees.
 
-**For a large table,** send a column as `{ codes, names }`, where each code points into the list of names, and send numbers as a `Float64Array`.
+**For a large table,** send a column as `{ codes, names }`, where each code points into the list of names, and send numbers as a `Float64Array`. In a `Float64Array`, write a missing number as `NaN`. JavaScript turns `null` into 0 there, and Scrutable can't tell that it was missing.
 
 **Missing is never zero.** It shows as "No data", and a line breaks there. When some of the numbers behind a value are missing, the chart and the table say so. A rate with missing parts is only approximate, because its two halves may be missing different rows.
 
@@ -53,9 +53,9 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 | --- | --- |
 | `title`, `table`, `views` | Required |
 | `filters` | Category or groups columns that get their own menu |
-| `look` | `accent`, a color such as `#185FA5`. `font`, one already on the page. `mode`: `light`, `dark` or `auto` |
+| `look` | `accent`, a color such as `#185FA5`. `font`, one already on the page. `mode`: `light`, `dark` or `auto`, which follows the system. `auto` unless you say otherwise |
 | `worker` | The address of `scrutable-worker.js`, which `npm run build` puts in `dist`. It has to be on the page's own site. Without it, counting runs in the page, which is fine for small tables |
-| `level` | The heading level of the title. 2 unless you say otherwise |
+| `level` | The heading level of the title, from 1 to 5. 2 unless you say otherwise. Chart titles are one level below it |
 
 | View | Needs | Shows |
 | --- | --- | --- |
@@ -67,9 +67,9 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 
 **Order:** largest first, by the latest number. Rates are ordered by the rate itself, so a very small group can come first.
 
-`dashboard()` gives back `filter(column, names)`, `dates(from, to)`, `clear()`, `check()` and `remove()`. `rows` says how many rows were sent and kept. `background` says whether a worker is counting. `filter` refuses a column or name that isn't there, and `dates` moves to the nearest dates in the table. An empty list of names turns a filter off.
+`dashboard()` gives back `filter(column, names)`, `dates(from, to)`, `clear()`, `check()` and `remove()`. `rows` says how many rows were sent and kept. `background` says whether a worker is counting. `filter` refuses a column or name that isn't there. `dates` moves each end to the nearest date inside the range you ask for, and refuses a range with no data. An empty list of names turns a filter off.
 
-One dashboard can split and filter by up to 8 columns. Making a second dashboard in the same place replaces the first.
+One dashboard can split and filter by up to 8 columns. Making a second dashboard in the same place replaces the first. If an older call finishes after a newer one, the older one is refused with an `AbortError`.
 
 ## Info and Menu
 
@@ -86,37 +86,37 @@ Every chart has both. They're ordinary buttons, and Escape closes what they open
 
 Each file and copy carries the title, dates, filters, summary and source. In a CSV they come after the table, so the first row is always the column names. Text that a spreadsheet would run as a formula gets a quote mark in front.
 
-**A PNG can't hold alt text.** When you put one in a document, use the chart's summary as a start.
+**Pictures need alt text where you use them.** A PNG from Scrutable has none. An SVG has a title and description inside, but they aren't read when it's added as an image. Use the chart's summary as a start.
 
 ## Filters
 
 - Two choices of the same kind widen the result. Two different kinds narrow it.
-- A chart ignores filters on what it's split by, and marks what was chosen. So two charts split by department both keep showing every department, and the other charts change.
+- A chart ignores filters on what it's split by, and marks what was chosen. So two charts split by department both keep showing the other departments, and the other charts change.
 - For groups, choosing "Safety" keeps everyone in Safety. "Safety only" is people in no other group, and "Safety + Training" is people in exactly those two.
 - Every active filter is listed, with a button that removes it.
 
 ## The 508 checker
 
-`board.check()` returns a list for the whole dashboard. The menu's "Check 508" does the same for one chart. Each entry has a `result`:
+`board.check()` returns a list for the whole dashboard. The menu's "Check 508" checks one chart. It leaves out narrow screens, wider text and announcements, which only make sense for the whole dashboard. Each entry has a `result`:
 
 | Result | Means |
 | --- | --- |
 | `passed` | An automatic check found no problem |
 | `fixed` | It would have failed. Scrutable changed something, and it passes now. The entry says what changed |
-| `failed` | It fails, and Scrutable couldn't fix it |
+| `failed` | It fails. Scrutable couldn't fix it, or doesn't fix that kind of problem |
 | `person` | No automatic check can tell. Someone has to try it |
 
 `in508` is true when Section 508 itself requires the rule. The others come from newer versions of WCAG, and are good practice.
 
-**What it fixes:** contrast, and controls that are too small. A color keeps its hue and gets darker or lighter until it passes. This happens when the charts load, a moment after each filter, and when the system switches between light and dark. Every fix is kept on record.
+**What it fixes:** contrast, and controls that are too small. A color keeps its hue and gets darker or lighter until it passes. See-through colors aren't fixed, so they're reported as failed. This happens when the charts load, a moment after each filter or change in width, when the system switches between light and dark, and each time you run a check. If a filter removes the control that had focus, focus moves to the dashboard, and that counts as a fix too. Every fix is kept on record until the dashboard is removed.
 
 **What it checks,** measuring again each time:
 
 | Area | Checks |
 | --- | --- |
-| **Seeing** | Text and shape contrast. Lines that differ by more than color. Nothing it can't measure, such as an image |
-| **Words** | Every chart has a name, a summary and a full table. The language is set |
-| **Keyboard** | It moves focus to every control. Each one must take it, and show it clearly. The order must follow the page |
+| **Seeing** | Contrast of text, shapes, and the borders of buttons and menus. Lines that differ by more than color. Nothing it can't measure, such as an image |
+| **Words** | Every chart has a name, a summary, and a table with a caption and headers. It doesn't compare the table with the chart. The language is set |
+| **Keyboard** | It moves focus to every control that's showing. Each one must take it, and show it clearly. The order must follow the page |
 | **Controls** | Names, names that match the words shown, and size |
 | **Structure** | Heading order, labels, reading order, and one place for announcements |
 | **Small screens** | For an instant it makes the dashboard 320 pixels wide, then widens the text spacing, and looks for anything cut off |
@@ -124,7 +124,14 @@ Each file and copy carries the title, dates, filters, summary and source. In a C
 
 There is one list of colors, in `src/look/theme.ts`. The checker measures what the browser drew, so the two can't drift apart.
 
-**What it doesn't check:** real use with a screen reader, whether a summary makes sense, text at twice the size, and the page around the charts. It lists these for a person to test. It also doesn't check for valid ARIA. The browser tests cover that with axe, along with text at twice the size.
+**What it doesn't check:** real use with a screen reader, whether a summary makes sense, text at twice the size, and the page around the charts. It lists these for a person to test. It also doesn't check:
+
+- Anything that's closed, such as a menu, an Info panel or a table. Open it, then run `board.check()`. "Check 508" closes the menu and Info first.
+- Whether a control works when you press a key. It only checks that the control can take focus.
+- Whether filled shapes in different colors also have labels. It asks a person to look.
+- Valid ARIA.
+
+The browser tests cover ARIA with axe, use the charts by keyboard, and try text at twice the size. Charts that are hidden get one entry, which says to show them and check again.
 
 **Don't call a page "508 compliant" because this passes.** It can't replace a person.
 
@@ -132,10 +139,9 @@ There is one list of colors, in `src/look/theme.ts`. The checker measures what t
 
 - Nothing is collected or sent. The only request is for the worker.
 - It runs under a strict content security policy, with no inline code or styles. The worker needs `worker-src 'self'`.
-- With Trusted Types, allow the policy `scrutable-worker`. If the worker can't start, or crashes, counting moves to the page and `background` is false. A page with two copies of Scrutable can only use the policy once, so the second copy counts in the page.
+- With Trusted Types, allow the policy `scrutable-worker`. If the worker can't start within 5 seconds, crashes, or comes from a different build than the page, counting moves to the page and `background` is false. A page with two copies of Scrutable can only use the policy once, so the second copy counts in the page.
 - **Anyone who opens a page can read every row sent to it.** Filter or add up private data on the server first.
-
-- A table that would need too much memory to chart is refused, with a message.
+- A dashboard that would need more than 20 million totals is refused, with a message. That's dates times names, added up across its charts. So is one with more than 10,000 dates, or 10,000 names in a menu.
 
 ## The code
 
@@ -144,7 +150,7 @@ There is one list of colors, in `src/look/theme.ts`. The checker measures what t
 | `src/data` | The table, filters, math and formats | The page |
 | `src/look` | Colors, contrast and styles | The data |
 | `src/check` | The 508 checker | The data |
-| `src/draw` | Charts, controls and announcements | The math |
+| `src/draw` | Charts, controls, Info and Menu, exports and announcements | The math |
 | `proof` | Pages that show it working | |
 
 The page, speed and notebook commands need a browser. Get it once with `npx playwright install chromium`.
@@ -152,7 +158,7 @@ The page, speed and notebook commands need a browser. Get it once with `npx play
 | Command | What it does |
 | --- | --- |
 | `npm run build` | Makes the files in `dist` |
-| `npm run proof` | Opens the example at http://127.0.0.1:8010, and the speed page at `/speed` |
+| `npm run proof` | Builds, then serves the example at http://127.0.0.1:8010 and the speed page at `/speed`. Open the address yourself |
 | `npm test` | Tests the data and colors, and compares 12 questions with DuckDB after each of 100 random filters |
 | `npm run test:page` | Tests real pages in a browser, by keyboard and with axe |
 | `npm run speed` | Times filters on up to 5 million rows |

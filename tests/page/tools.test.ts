@@ -3,7 +3,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
-import { said, start } from "./open.ts";
+import { axe, said, start } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
@@ -29,7 +29,7 @@ test("Info says where the number comes from, and keeps up with the filters", asy
   assert.equal(first.Dates, "Dec 2026.");
   await page.evaluate(() => window.board.filter("department", ["Parks"]));
   await page.evaluate(() => window.board.filter("job", ["Field"]));
-  assert.equal((await facts())["Filters in use"], "Department: Parks; Kind of job: Field. This chart still shows every choice in Department, so you can compare them.");
+  assert.equal((await facts())["Filters in use"], "Department: Parks; Kind of job: Field. This chart ignores its own Department filter, so you can compare your choices with the rest.");
   const trend = await open(page, "Employees over time", "Info");
   assert.match((await trend.locator("dl").textContent())!, /Your choices and the next largest are shown, 5 in all\. The other 5 are added up as "All others"\./);
   assert.deepEqual(complaints, []);
@@ -78,7 +78,7 @@ test("a CSV has full numbers, and its notes come after the table", async () => {
   assert.equal(name, "money-by-kind-2026-02-28.csv");
   assert.deepEqual(body.toString("utf8").split("\r\n"), [
     "\ufeffKind,Money", "A,4234567.89", `"'=HYPERLINK(""x"")",0.3`, "'-C,-5", "B,", "",
-    "Title,Money: by kind", '"Shows","Money, in millions of dollars. Feb 2026"'.replace('"Shows"', "Shows"), "Filters,None",
+    "Title,Money: by kind", 'Shows,"Money, in millions of dollars. Feb 2026"', "Filters,None",
     `Summary,"Highest: A, with 4.2 million dollars. Lowest: -C, with between 0 and minus 0.1 million dollars. Some of the numbers behind this are missing."`, `Source,"Test, Inc. Data as of Feb 28, 2026."`, "",
   ]);
   await page.close();
@@ -90,11 +90,7 @@ test("pictures are made under strict rules, and carry the title, filters and sou
   for (const title of ["Employees over time", "Largest departments", "Average pay now"]) {
     const picture = await save(page, title, "Download picture (SVG)"), text = picture.body.toString("utf8");
     assert.match(picture.name, /\.svg$/);
-    const read = await page.evaluate(source => {
-      const root = new DOMParser().parseFromString(source, "image/svg+xml").documentElement, width = Number(root.getAttribute("width"));
-      return { tag: root.tagName, width, title: root.querySelector("title")?.textContent, words: [...root.querySelectorAll("text")].map(t => t.textContent).join(" "), shapes: root.querySelectorAll("path").length };
-    }, text).catch(() => undefined);
-    const words = read?.words ?? [...text.matchAll(/<text[^>]*>([^<]*)/g)].map(m => m[1]).join(" ");
+    const words = [...text.matchAll(/<text[^>]*>([^<]*)/g)].map(m => m[1]).join(" ");
     for (const part of [title, "Filters: Kind of job: Field.", "Source: ", "Data as of"]) assert.ok(words.includes(part), `${title} has "${part}": ${words}`);
     assert.doesNotMatch(text, /var\(|NaN|undefined/);
 
@@ -102,7 +98,7 @@ test("pictures are made under strict rules, and carry the title, filters and sou
     assert.equal(png.body.subarray(1, 4).toString(), "PNG");
     assert.ok(png.body.readUInt32BE(16) >= 800 && png.body.length > 10_000, `${png.body.readUInt32BE(16)} wide, ${png.body.length} bytes`);
   }
-  assert.deepEqual(complaints.filter(c => !c.includes("TrustedHTML") && !c.includes("TrustedType")), []);
+  assert.deepEqual(complaints, []);
   assert.equal(await page.locator("#charts .view p.soft", { hasText: "Filters:" }).count(), 0, "nothing extra is left on the page");
   await page.close();
 });
@@ -143,17 +139,75 @@ test("Check 508 covers one chart, and shows its results there", async () => {
   await page.close();
 });
 
-const axeCode = await readFile(new URL("../../node_modules/axe-core/axe.min.js", import.meta.url), "utf8");
 for (const width of [320, 1200]) for (const colorScheme of ["light", "dark"] as const) test(`open panels pass both checkers at ${width} pixels, ${colorScheme}`, async () => {
   const { page } = await browser.open("/", { viewport: { width, height: 900 }, colorScheme });
-  await page.evaluate(axeCode);
   for (const what of ["Info", "Menu", "Check"] as const) {
     const chart = await open(page, "Largest departments", what === "Check" ? "Menu" : what);
     if (what === "Check") await chart.getByRole("button", { name: "Check 508" }).click();
-    const bad = await page.evaluate(async () => (await (window as unknown as { axe: { run(w: string): Promise<{ violations: { id: string; nodes: { failureSummary: string }[] }[] }> } }).axe.run("#charts")).violations.map(v => `${v.id}: ${v.nodes[0]!.failureSummary}`));
-    assert.deepEqual(bad, [], `axe, ${what}`);
+    assert.deepEqual(await axe(page), [], `axe, ${what}`);
     if (what !== "Check") assert.deepEqual(await page.evaluate(() => window.board.check().filter(r => r.result === "failed")), [], what);
     await page.keyboard.press("Escape");
   }
+  await page.close();
+});
+
+test("files and copies can't start a formula, even after a tab or a semicolon", async () => {
+  const { page } = await browser.open("/try", { permissions: ["clipboard-read", "clipboard-write"] });
+  await page.evaluate(async () => {
+    const { table, dashboard } = window.scrutable, names = ["Parks\t=1+1", "Roads;=2+2", " =3+3", "＝4+4", "Water\u0001; plain"];
+    const made = table({ source: "T\n=5+5", asOf: "2026-01", date: "m", columns: { m: { type: "date", label: "Month" }, c: { type: "category", label: "Kind" }, n: { type: "number", label: "N", format: ",.0f", across: "sum", overTime: "last" } } }, { m: names.map(() => "2026-01"), c: names, n: names.map((_, i) => 10 - i) });
+    window.board = await dashboard(document.getElementById("charts")!, { title: "T", table: made, views: [{ kind: "bars", title: "Kinds", value: "n", by: "c" }] });
+  });
+  const csv = (await save(page, "Kinds", "Download numbers (CSV)")).body.toString("utf8");
+  await (await open(page, "Kinds", "Menu")).getByRole("button", { name: "Copy table" }).click();
+  await page.locator("#charts .tools .soft", { hasText: "Table copied" }).waitFor();
+  const plain = await page.evaluate(() => navigator.clipboard.readText());
+  for (const text of [csv, plain]) {
+    assert.doesNotMatch(text, /(^|[\t\r\n;,"]) *[=＝]/, text);
+    assert.match(text, /Water\S?; plain/, "ordinary names stay as they are");
+  }
+  assert.doesNotMatch((await save(page, "Kinds", "Download picture (SVG)")).body.toString("utf8"), /\u0001/);
+  await page.close();
+});
+
+test("a picture is the same however large the page is drawn", async () => {
+  const { page } = await browser.open();
+  const picture = async () => {
+    const text = (await save(page, "Largest departments", "Download picture (SVG)")).body.toString("utf8");
+    return [Number(/width="(\d+)"/.exec(text)![1]), ...[...text.matchAll(/matrix\(([^)]+)\)/g)].slice(0, 12).flatMap(m => m[1]!.split(" ").map(Number))];
+  };
+  const usual = await picture();
+  await page.evaluate(() => { document.querySelector<HTMLElement>("#charts")!.style.transform = "scale(.6)"; });
+  const small = await picture();
+  assert.equal(small.length, usual.length);
+  small.forEach((v, i) => assert.ok(Math.abs(v - usual[i]!) < 2, `${i}: ${v} and ${usual[i]}`));
+  await page.close();
+});
+
+test("a picture wraps long words, and refuses a shape it can't copy", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 340, height: 800 } });
+  await page.evaluate(async () => {
+    const { table, dashboard } = window.scrutable, long = "Donaudampfschifffahrt".repeat(4);
+    const made = table({ source: "T", asOf: "2026-01", date: "m", columns: { m: { type: "date", label: "Month" }, c: { type: "category", label: "Kind" }, n: { type: "number", label: "N", format: ",.0f", across: "sum", overTime: "last" } } }, { m: ["2026-01", "2026-01"], c: [long, "פארקים וגנים"], n: [2, 1] });
+    window.board = await dashboard(document.getElementById("charts")!, { title: "T", table: made, views: [{ kind: "bars", title: "Kinds", value: "n", by: "c" }, { kind: "trend", title: "Line", value: "n", by: "c" }] });
+  });
+  const text = (await save(page, "Kinds", "Download picture (SVG)")).body.toString("utf8"), marks = [...text.matchAll(/<text[^>]*matrix\(([^)]+)\)[^>]*>([^<]*)/g)].map(m => ({ x: Number(m[1]!.split(" ")[4]), text: m[2]! }));
+  assert.ok(marks.filter(m => /^[A-Za-z]{10,}$/.test(m.text) && "Donaudampfschifffahrt".repeat(5).includes(m.text)).length >= 2, "the long word is on more than one line");
+  const hebrew = marks.find(m => m.text === "פארקים וגנים")!, range = await page.locator("#charts [data-view=bars] .bar .label", { hasText: "פארקים" }).evaluate(e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().left - e.closest(".view")!.getBoundingClientRect().left + 16; });
+  assert.ok(Math.abs(hebrew.x - range) < 2, `${hebrew.x} and ${range}`);
+
+  await page.evaluate(() => { const picture = document.querySelector("#charts")!.shadowRoot!.querySelector("[data-view=trend] .trend > svg")!, box = document.createElementNS("http://www.w3.org/2000/svg", "rect"); for (const [n, v] of Object.entries({ width: 20, height: 20 })) box.setAttribute(n, String(v)); picture.append(box); });
+  await (await open(page, "Line", "Menu")).getByRole("button", { name: "Download picture (PNG)" }).click();
+  await page.locator("#charts .tools .soft", { hasText: "That didn't work" }).waitFor();
+  await page.close();
+});
+
+test("Escape closes Info after a click on its text", async () => {
+  const { page } = await browser.open();
+  const chart = await open(page, "Employees now", "Info");
+  await chart.locator("dd").first().click();
+  await page.keyboard.press("Escape");
+  assert.equal(await chart.locator("dl").count() && await chart.locator("dl").isVisible(), false);
+  assert.equal(await focusName(page), "Info: Employees now");
   await page.close();
 });

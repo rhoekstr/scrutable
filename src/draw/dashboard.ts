@@ -41,6 +41,11 @@ export type Dashboard = {
 
 /** One dashboard for each place on the page. A new one replaces the old one. */
 const boards = new WeakMap<HTMLElement, Dashboard>();
+/** Which call drew the newest dashboard in each place. A slow, older call must not replace it. */
+const drawn = new WeakMap<HTMLElement, number>();
+let calls = 0;
+/** More than anyone can use in a menu, and enough for 27 years of days. */
+const MOST_CHOICES = 10_000;
 
 export async function dashboard(element: HTMLElement, spec: DashboardSpec): Promise<Dashboard> {
   if (typeof element?.attachShadow !== "function") fail("The dashboard needs an element that's on the page to go in.");
@@ -48,12 +53,16 @@ export async function dashboard(element: HTMLElement, spec: DashboardSpec): Prom
   if (typeof spec.title !== "string" || !spec.title.trim()) fail("The dashboard needs a title.");
   if (!spec.table?.coded) fail("The dashboard needs a table. Make one with table().");
   if (!Array.isArray(spec.views) || !spec.views.length) fail("The dashboard needs at least one view.");
+  if (spec.level !== undefined && ![1, 2, 3, 4, 5].includes(spec.level)) fail("The dashboard's level must be a whole number from 1 to 5.");
   makeTheme(spec.look, "light"); // Finds mistakes in the look before anything is drawn.
-  const menus = spec.filters ?? [], counter = await startCounter(spec.table, spec.views.map(questionFor), menus, spec.worker);
-  boards.get(element)?.remove();
+  const call = ++calls, menus = spec.filters ?? [], counter = await startCounter(spec.table, spec.views.map(questionFor), menus, spec.worker);
   try {
+    if ((drawn.get(element) ?? 0) > call) throw new DOMException("A newer dashboard took this one's place.", "AbortError");
+    if (counter.dates.length > MOST_CHOICES) fail(`The table has ${counter.dates.length} dates, and the date menus can list up to ${MOST_CHOICES}. Group them by month or year first.`);
+    for (const column of menus) if (spec.table.coded[column]!.names.length > MOST_CHOICES) fail(`"${column}" has too many names for a menu, which can list up to ${MOST_CHOICES}.`);
+    boards.get(element)?.remove();
     const { api } = new Board(element, spec, counter, menus);
-    boards.set(element, api);
+    boards.set(element, api); drawn.set(element, call);
     return api;
   } catch (error) { counter.stop(); throw error; }
 }
@@ -77,12 +86,15 @@ class Board {
   private working: Promise<void> | undefined;
   private checker: Checker;
   private repairing = 0;
+  private removed = false;
+  /** The newest answer for each view. */
+  private answers: Answer[];
   private spec: DashboardSpec;
   private counter: Counter;
 
   constructor(element: HTMLElement, spec: DashboardSpec, counter: Counter, menus: string[]) {
-    this.spec = spec; this.counter = counter; this.range = this.allDates;
-    const { columns } = spec.table.spec, level = Math.min(5, Math.max(1, spec.level ?? 2)), { dates } = counter;
+    this.spec = spec; this.counter = counter; this.answers = [...counter.first]; this.range = this.allDates;
+    const { columns } = spec.table.spec, level = spec.level ?? 2, { dates } = counter;
     for (const column of [...menus, ...spec.views.map(v => v.by)]) if (column) this.coded[column] = spec.table.coded[column]!;
 
     const menu = (label: string, options: [string, string][], change: () => void) => {
@@ -105,7 +117,7 @@ class Board {
       level: level + 1, pick: v.by ? name => this.toggle(v.by!, name) : undefined,
       check: view => { this.checker.repair(); return this.checker.inspect(view.element); }, say: text => { this.status.textContent = `${v.title}: ${text}.`; },
     }));
-    this.board = html("div", { class: "board", lang: "en", tabindex: -1 },
+    this.board = html("div", { class: "board", lang: "en", dir: "ltr", tabindex: -1 },
       html(`h${level}` as "h2", { class: "title" }, spec.title),
       html("div", { class: "filters", role: "group", "aria-label": "Filters" }, from.label, to.label, ...others, this.active),
       html("div", { class: "views" }, ...this.views.map(v => v.element)),
@@ -120,11 +132,11 @@ class Board {
 
     const dark = matchMedia("(prefers-color-scheme: dark)"), recolor = () => { this.color(dark.matches ? "dark" : "light"); this.checker.repair(); };
     this.color(dark.matches ? "dark" : "light");
-    this.show(counter.first);
+    this.show();
     this.showFilters();
     this.checker.repair();
     dark.addEventListener("change", recolor);
-    const resize = new ResizeObserver(() => this.views.forEach(v => v.resize()));
+    const resize = new ResizeObserver(() => { this.views.forEach(v => v.resize()); this.repairSoon(); });
     resize.observe(this.board);
 
     this.api = {
@@ -135,6 +147,7 @@ class Board {
       rows: { sent: spec.table.rows, kept: counter.rows },
       get background() { return counter.background; },
       remove: () => {
+        this.removed = true;
         clearTimeout(this.repairing); resize.disconnect(); dark.removeEventListener("change", recolor); counter.stop(); this.board.remove();
         if (boards.get(element) === this.api) boards.delete(element);
       },
@@ -157,12 +170,15 @@ class Board {
     const { from, to } = this.allDates;
     return this.range.from === from && this.range.to === to ? "" : readRange(this.range.from, this.range.to);
   }
-  /** Every filter that's on, in words. */
-  private get filterWords() {
-    const { columns } = this.spec.table.spec;
-    return [...[...this.chosen].map(([column, names]) => `${columns[column]!.label}: ${[...names].join(", ")}`), ...(this.rangeText ? [this.rangeText] : [])];
+  /** Every filter that's on, in words, with what turns it off. */
+  private get filtersOn() {
+    const { columns } = this.spec.table.spec, { rangeText } = this;
+    const on = [...this.chosen].map(([column, names]) => ({ words: `${columns[column]!.label}: ${[...names].join(", ")}`, off: () => this.keep(column, []) }));
+    if (rangeText) on.push({ words: rangeText, off: () => this.change({ kind: "dates", ...this.allDates }) });
+    return on;
   }
   private change(...filters: Filter[]) {
+    if (this.removed) throw new Error("The dashboard was removed.");
     const checked = filters.map(f => checkFilter(f, { dates: this.counter.dates, coded: this.coded }));
     for (const f of checked) {
       if (f.kind === "dates") this.range = f;
@@ -203,28 +219,31 @@ class Board {
   /** One change is counted at a time. Changes made meanwhile wait, and only the newest of each kind is used. */
   private async work() {
     await null;
-    const newest: Answer[] = [];
     try {
       while (this.waiting.size) {
         const changes = [...this.waiting.values()];
         this.waiting.clear();
-        (await this.counter.filter(changes)).forEach((answer, i) => { if (answer) newest[i] = answer; });
+        (await this.counter.filter(changes)).forEach((answer, i) => { if (answer) this.answers[i] = answer; });
       }
-      this.show(newest);
+      if (this.removed) throw new Error("The dashboard was removed.");
+      this.show();
     } catch (error) {
       this.status.textContent = "The charts couldn't be updated. Reload the page to try again.";
       throw error;
     } finally { this.working = undefined; }
     this.say();
   }
-  private show(answers: Answer[]) {
-    const hadFocus = this.root.activeElement;
-    answers.forEach((answer, i) => this.views[i]!.show(answer, this.keptIn(this.spec.views[i]!.by), this.filterWords));
+  private show() {
+    const hadFocus = this.root.activeElement, filters = this.filtersOn.map(f => f.words);
+    this.answers.forEach((answer, i) => this.views[i]!.show(answer, this.keptIn(this.spec.views[i]!.by), filters));
     if (hadFocus && !this.root.activeElement) {
       this.board.focus({ preventScroll: true });
       this.checker.note({ rule: "Focus isn't lost", detail: "The control with focus went away, so focus moved to the dashboard" });
     }
-    // New parts get checked too, once people have stopped changing filters.
+    this.repairSoon();
+  }
+  /** New parts get checked too, once people have stopped changing things. */
+  private repairSoon() {
     clearTimeout(this.repairing);
     this.repairing = window.setTimeout(() => this.checker.repair(), 250);
   }
@@ -241,12 +260,10 @@ class Board {
       select.append(extra);
       select.value = extra.value;
     }
-    const { columns } = this.spec.table.spec, { rangeText } = this, hadFocus = this.active.contains(this.root.activeElement);
-    const off = (text: string, act: () => Promise<void>) => button(() => this.quietly(act()), { "aria-label": `Remove filter: ${text}` }, `${text} ✕`);
-    const buttons = [...this.chosen].map(([column, names]) => off(`${columns[column]!.label}: ${[...names].join(", ")}`, () => this.keep(column, [])));
-    if (rangeText) buttons.push(off(rangeText, () => this.pickDates(this.allDates.from, this.allDates.to)));
+    const hadFocus = this.active.contains(this.root.activeElement);
+    const buttons = this.filtersOn.map(({ words, off }) => button(() => this.quietly(off()), { "aria-label": `Remove filter: ${words}` }, `${words} ✕`));
     if (buttons.length > 1) buttons.push(button(() => this.quietly(this.clear()), {}, "Clear all"));
-    this.active.replaceChildren(...(buttons.length ? buttons : [html("span", { class: "soft" }, "Showing everything. Choose a name in a chart to filter by it.")]));
+    this.active.replaceChildren(...(buttons.length ? buttons : [html("span", { class: "soft" }, `Showing everything.${this.spec.views.some(v => v.by) ? " Choose a name in a chart to filter by it." : ""}`)]));
     if (hadFocus) (buttons[0] ?? this.from).focus();
   }
 
@@ -254,6 +271,6 @@ class Board {
   private say() {
     const on = [...[...this.chosen.values()].map(s => [...s].join(", ")), this.rangeText].filter(Boolean);
     const numbers = this.views.map(v => v.spoken).filter(Boolean).slice(0, 2);
-    this.status.textContent = `${on.length ? `Filtered to ${on.join("; ")}` : "Showing everything"}. ${numbers.length ? numbers.join(". ") : `${this.views.length} charts updated`}.`;
+    this.status.textContent = `${on.length ? `Filtered to ${on.join("; ")}` : "Showing everything"}. ${numbers.length ? numbers.join(". ") : `${this.views.length} chart${this.views.length === 1 ? "" : "s"} updated`}.`;
   }
 }

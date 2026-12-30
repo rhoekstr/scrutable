@@ -17,6 +17,12 @@ export function button(act: () => void, props: Props, ...children: Child[]) {
   made.addEventListener("click", act);
   return made;
 }
+/** What goes in a table. The first row holds the column names, and the first cell of the others names the row. */
+export const tableParts = (caption: string, [head, ...body]: string[][]) => [
+  html("caption", {}, caption),
+  html("thead", {}, html("tr", {}, ...head!.map(cell => html("th", { scope: "col" }, cell)))),
+  html("tbody", {}, ...body.map(([first, ...rest]) => html("tr", {}, html("th", { scope: "row" }, first), ...rest.map(cell => html("td", {}, cell))))),
+];
 /** A button when there's something to choose, and plain text when there isn't. */
 export const choice = (name: string, act: (() => void) | undefined, ...children: Child[]) =>
   act ? button(act, { class: name, "aria-pressed": "false" }, ...children) : html("div", { class: name }, ...children);

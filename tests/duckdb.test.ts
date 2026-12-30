@@ -72,7 +72,9 @@ test("every number matches DuckDB after each of 100 random filters, including Al
         const half = (n: number) => Number(row?.[`v${n}`] ?? NaN), want = half(0) / (parts[1] ? half(1) : 1), got = answer.values[at]!;
         assert.ok(Number.isNaN(want) ? Number.isNaN(got) : Math.abs(got - want) <= 1e-9 * Math.max(1, Math.abs(want)), `${about}: got ${got}, DuckDB has ${want}`);
         const rows = parts.map((_, n) => Number(row?.[`r${n}`] ?? 0)), gaps = parts.some((_, n) => Number(row?.[`g${n}`] ?? 0) > 0);
-        assert.equal(answer.status[at], rows.every(r => !r) ? STATUS.noRows : Number.isNaN(want) ? STATUS.missing : gaps ? STATUS.partial : STATUS.known, `status, ${about}`);
+        // Missing means a half had rows, and none of them had a number.
+        const missing = rows.some((r, n) => r > 0 && Number.isNaN(half(n)));
+        assert.equal(answer.status[at], missing ? STATUS.missing : Number.isNaN(want) ? STATUS.noRows : gaps ? STATUS.partial : STATUS.known, `status, ${about}`);
         compared++; if (isOthers(item)) others++;
       }));
       checkOrder(answer, q, chosen.get(q.by ?? "") ?? []);

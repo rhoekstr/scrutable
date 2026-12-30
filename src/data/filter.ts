@@ -6,10 +6,8 @@ export type Filter =
   | { kind: "keep"; column: string; names: string[] }
   | { kind: "dates"; from: string; to: string };
 
-export type Filterable = { dates: string[]; coded: Record<string, Pick<CodedColumn, "names" | "members">> };
-
 /** Returns the filter with its dates moved to ones in the table, or says what's wrong with it. */
-export function checkFilter(filter: Filter, { dates, coded }: Filterable): Filter {
+export function checkFilter(filter: Filter, { dates, coded }: { dates: string[]; coded: Record<string, CodedColumn> }): Filter {
   if (filter.kind === "dates") {
     const { from, to } = filter;
     for (const date of [from, to]) if (!isDate(date) || date.length !== dates[0]!.length) fail(`"${date}" isn't a date like the ones in the table, such as ${dates[0]}.`);
@@ -23,9 +21,9 @@ export function checkFilter(filter: Filter, { dates, coded }: Filterable): Filte
   return { kind: "keep", column, names: [...new Set(names)] };
 }
 
-export const groupsIn = ({ members }: Pick<CodedColumn, "members">) => [...new Set(members?.flat())].sort();
+export const groupsIn = ({ members }: CodedColumn) => [...new Set(members?.flat())].sort();
 
 /** Which names a choice keeps. Choosing one group keeps every intersection that includes it. */
-export function keeps({ names, members }: Pick<CodedColumn, "names" | "members">, chosen: ReadonlySet<string>) {
+export function keeps({ names, members }: CodedColumn, chosen: ReadonlySet<string>) {
   return names.map((name, i) => chosen.has(name) || !!members?.[i]!.some(m => chosen.has(m)));
 }

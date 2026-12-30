@@ -34,6 +34,7 @@ export type Item = { name: string } | { others: number };
 export const isOthers = (item: Item): item is { others: number } => "others" in item;
 
 export type Answer = {
+  /** With `eachDate`, one for each row of numbers. Without it, only the last date, so use `covers` to say what a number includes. */
   dates: string[];
   /** Largest first, by the latest number. Names without one come after, and "All others" is last. */
   items: Item[];
@@ -50,7 +51,7 @@ export type Answer = {
 type Totals = { sum: Float64Array; marks: Uint8Array };
 type Cell = { value: number; status: number };
 
-/** Past this, a chart would need gigabytes. No chart anyone can read comes close. */
+/** Past this, a dashboard would need gigabytes. No charts anyone can read come close. */
 const MOST_CELLS = 20_000_000;
 
 export class Answers {
@@ -101,9 +102,10 @@ export class Answers {
 
   private mark(column: string, names: string[]) {
     const bit = this.bits.get(column)!, data = this.small.coded[column]!, wanted = new Set(names);
-    if (wanted.size) { this.chosen.set(column, wanted); this.active |= bit; }
-    else { this.chosen.delete(column); this.active &= ~bit; }
-    const failing = Uint8Array.from(keeps(data, wanted), kept => kept || !wanted.size ? 0 : bit);
+    // The old marks can stay, because nothing reads the bit of a filter that's off.
+    if (!wanted.size) { this.chosen.delete(column); this.active &= ~bit; return; }
+    this.chosen.set(column, wanted); this.active |= bit;
+    const failing = Uint8Array.from(keeps(data, wanted), kept => kept ? 0 : bit);
     const { codes } = data, { fails } = this, others = 255 ^ bit;
     for (let i = 0; i < codes.length; i++) fails[i] = fails[i]! & others | failing[codes[i]!]!;
   }
@@ -131,14 +133,16 @@ export class Answers {
   /** Adds up everything the needed views ask for, a date at a time. Views that heed the same filters share one list of the rows that pass. */
   private count(needed: boolean[]) {
     const { starts, numbers, coded } = this.small, lists = new Map<number, { rows: Uint32Array; length: number }>();
+    let cells = 0;
     const jobs = this.questions.flatMap((q, index) => {
       if (!needed[index]) return [];
       const split = q.by ? coded[q.by] : undefined, width = split?.names.length ?? 1, height = q.eachDate ? this.to - this.from + 1 : 1, size = height * width;
-      if (size > MOST_CELLS) fail(`${height} dates by ${width} names is too much to chart. Group some of the names or dates first.`);
+      const parts = partsOf(this.spec, q.value)!;
+      if ((cells += size * parts.length) > MOST_CELLS) fail(`${height} dates by ${width} names is too much to chart. Group some of the names or dates first.`);
       const heeds = this.active & ~(q.by ? this.bits.get(q.by)! : 0), list = lists.get(heeds) ?? { rows: new Uint32Array(this.longest), length: 0 };
       lists.set(heeds, list);
       this.totals[index] = [];
-      return partsOf(this.spec, q.value)!.map(part => {
+      return parts.map(part => {
         const { values, marks } = numbers[part]!, totals = { sum: new Float64Array(size), marks: new Uint8Array(size) };
         this.totals[index]!.push(totals);
         return { list, codes: split?.codes, values, marks, totals, step: q.eachDate ? width : 0, first: this.firstDate(part, q), add: marks ? split ? addMarkedSplit : addMarkedAll : split ? addSplit : addAll };
@@ -182,7 +186,7 @@ function read(parts: Totals[], codes: number[], base: number): Cell {
   }) as [Cell, Cell?];
   if (!bottom) return top;
   if (top.status === STATUS.noRows && bottom.status === STATUS.noRows) return top;
-  if (Number.isNaN(top.value) || Number.isNaN(bottom.value)) return { value: NaN, status: STATUS.missing };
+  if (Number.isNaN(top.value) || Number.isNaN(bottom.value)) return { value: NaN, status: [top, bottom].some(c => c.status === STATUS.missing) ? STATUS.missing : STATUS.noRows };
   if (bottom.value === 0) return { value: NaN, status: STATUS.dividedByZero };
   return { value: top.value / bottom.value, status: Math.max(top.status, bottom.status) };
 }
@@ -194,7 +198,7 @@ export function partsOf({ columns, rates = {} }: TableSpec, value: string): stri
 }
 
 /** Checks what the views ask for, and lists the columns that takes. */
-export function columnsFor({ spec, coded }: Table, questions: Question[], filters: string[]) {
+function columnsFor({ spec, coded }: Table, questions: Question[], filters: string[]) {
   const { columns, rates = {} } = spec, categories = new Set(filters), numbers = new Set<string>();
   for (const { by, value } of questions) {
     if (by !== undefined) categories.add(by);

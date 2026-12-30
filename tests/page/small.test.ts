@@ -156,12 +156,12 @@ test("long amounts fit, and bars below zero run the other way", async () => {
 test("mistakes in the dashboard are caught before the old one is touched", async () => {
   const { page } = await browser.open("/try");
   await show(page, { data: { n: [1] }, views: [number] });
+  await page.evaluate(() => { const { table } = window.scrutable; Object.assign(window, { made: table({ source: "T", asOf: "2026-01", date: "m", columns: { m: { type: "date", label: "M" }, c: { type: "category", label: "C" }, n: { type: "number", label: "N", format: ",.0f", across: "sum", overTime: "sum" } } }, { m: ["2026-01"], c: ["A"], n: [5] }) }); });
   for (const [change, says] of [
     [{ look: { accent: "#fff" } }, /isn't a color/], [{ look: { mode: "drak" } }, /Use light, dark or auto/], [{ colour: 1 }, /"colour", which isn't a setting/], [{ title: " " }, /needs a title/],
     [{ views: [] }, /at least one view/], [{ views: [{ kind: "pie", title: "x", value: "n" }] }, /isn't a kind of chart/], [{ views: [{ kind: "bars", title: "x", value: "n" }] }, /needs by/],
     [{ views: [{ kind: "number", title: "x", value: "n", by: "c" }] }, /can't be split/], [{ worker: "https://example.com/x.js" }, /on this page's own site/], [{ worker: "data:text/javascript,1" }, /on this page's own site/],
   ] as const) {
-    await page.evaluate(() => { const { table } = window.scrutable; Object.assign(window, { made: table({ source: "T", asOf: "2026-01", date: "m", columns: { m: { type: "date", label: "M" }, c: { type: "category", label: "C" }, n: { type: "number", label: "N", format: ",.0f", across: "sum", overTime: "sum" } } }, { m: ["2026-01"], c: ["A"], n: [5] }) }); });
     assert.match(await refused(page, `scrutable.dashboard(document.getElementById("charts"), { title: "T", table: made, views: [{ kind: "number", title: "x", value: "n" }], ...${JSON.stringify(change)} })`), says);
   }
   assert.deepEqual(await texts(page, ".number"), ["1"]);
@@ -183,5 +183,78 @@ test("if the worker crashes, the page takes over with the same filters", async (
     return [had, window.board.background, document.querySelector("#charts")!.shadowRoot!.querySelector(".number")!.textContent];
   });
   assert.deepEqual(result, [true, false, "2"]);
+  await page.close();
+});
+
+/** Two dates of a number that adds up over time. */
+const hires = `{ source: "T", asOf: "2026-04", date: "m", columns: { m: { type: "date", label: "Month" }, c: { type: "category", label: "Kind" }, n: { type: "number", label: "Hires", format: ",.0f", across: "sum", overTime: "sum" } } }, { m: ["2026-01", "2026-04"], c: ["A", "B"], n: [100, 52] }`;
+
+test("a total over many dates names all of them in its table", async () => {
+  const { page } = await browser.open("/try");
+  await page.evaluate(`(async () => { window.board = await scrutable.dashboard(document.getElementById("charts"), { title: "T", table: scrutable.table(${hires}), views: [{ kind: "number", title: "Hires", value: "n" }] }); })()`);
+  await page.evaluate(() => { window.board.check(); });
+  assert.deepEqual(await texts(page, "table tr"), ["DatesHires", "Jan 2026 to Apr 2026152"]);
+  assert.match((await texts(page, ".active"))[0]!, /^Showing everything\.$/, "there's no name to choose");
+  await page.close();
+});
+
+test("a slow, older dashboard can't replace a newer one", async () => {
+  const { page } = await browser.open("/try");
+  const [older] = await page.evaluate(`(async () => {
+    const place = document.getElementById("charts"), made = scrutable.table(${hires}), spec = title => ({ title, table: made, views: [{ kind: "number", title: "Hires", value: "n" }] });
+    return (await Promise.allSettled([scrutable.dashboard(place, { ...spec("first"), worker: "/scrutable-worker.js" }), scrutable.dashboard(place, spec("second"))])).map(r => r.status + " " + r.reason?.name);
+  })()`) as string[];
+  assert.equal(older, "rejected AbortError");
+  assert.deepEqual(await texts(page, ".title"), ["second"]);
+  await page.close();
+});
+
+test("a removed dashboard and the wrong worker file never leave anyone waiting", async () => {
+  const { page } = await browser.open("/try");
+  for (const worker of [true, false]) {
+    await show(page, { data: { c: ["A", "B"], n: [1, 2] }, views: [bars], worker });
+    assert.match(await refused(page, `(board.remove(), board.filter("c", ["A"]))`), /was removed/);
+    await show(page, { data: { c: ["A", "B"], n: [1, 2] }, views: [bars], worker });
+    assert.match(await refused(page, `(() => { const going = board.filter("c", ["A"]); board.remove(); return going; })()`), /was removed/);
+  }
+  await page.route("**/other.js", route => route.fulfill({ contentType: "text/javascript", body: "1;" }));
+  const background = await page.evaluate(`scrutable.dashboard(document.getElementById("charts"), { title: "T", table: scrutable.table(${hires}), views: [{ kind: "number", title: "Hires", value: "n" }], worker: "/other.js" }).then(b => b.background)`);
+  assert.equal(background, false);
+  assert.deepEqual(await texts(page, ".number"), ["152"]);
+  await page.close();
+});
+
+test("too many dates are refused before the old dashboard goes away", async () => {
+  const { page } = await browser.open("/try");
+  await show(page, { data: { n: [1] }, views: [number] });
+  const says = await refused(page, `(() => { const days = Array.from({ length: 10001 }, (_, i) => new Date(i * 864e5).toISOString().slice(0, 10));
+    return scrutable.dashboard(document.getElementById("charts"), { title: "T", table: scrutable.table({ source: "T", asOf: "2026-01", date: "m", columns: { m: { type: "date", label: "Day" }, n: { type: "number", label: "N", format: ",.0f", across: "sum", overTime: "sum" } } }, { m: days, n: days.map(() => 1) }), views: [{ kind: "number", title: "x", value: "n" }] }); })()`);
+  assert.match(says, /^SpecError: The table has 10001 dates/);
+  assert.deepEqual(await texts(page, ".number"), ["1"]);
+  await page.close();
+});
+
+test("with one date, lines keep their dashes, and right-to-left pages stay in order", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 400, height: 800 } });
+  await page.evaluate(() => { document.documentElement.dir = "rtl"; });
+  await show(page, { data: { c: ["A", "B"], n: [10, 20] }, views: [{ ...trend, by: "c" }] });
+  assert.equal(new Set(await page.locator("#charts .trend > svg path").evaluateAll(all => all.map(p => getComputedStyle(p).strokeDasharray))).size, 2);
+  assert.equal(await page.locator("#charts .trend > svg circle").count(), 0);
+  await page.getByRole("button", { name: "Menu: Trend" }).click();
+  const menu = (await page.locator("#charts .menu").boundingBox())!;
+  assert.ok(menu.x >= 0 && menu.x + menu.width <= 400, JSON.stringify(menu));
+  assert.deepEqual(await page.evaluate(() => window.board.check().filter(r => r.result === "failed")), []);
+  await page.close();
+});
+
+test("high contrast reaches the lines, and fixes come back after a resize", async () => {
+  const { page } = await browser.open("/try", { forcedColors: "active", colorScheme: "dark" });
+  await show(page, { data: { month: ["2026-01", "2026-02"], c: ["A", "A"], n: [10, 20] }, views: [{ ...trend, by: "c" }], look: { mode: "light" } });
+  const failed = () => page.evaluate(() => window.board.check().filter(r => r.result === "failed"));
+  const colors = () => page.locator("#charts .trend > svg").evaluate(e => { const box = document.createElement("i"); box.style.color = "CanvasText"; document.body.append(box); const ink = getComputedStyle(box).color; return [getComputedStyle(e.querySelector("path")!).stroke === ink, getComputedStyle(e.querySelector("text")!).fill === ink]; });
+  assert.deepEqual([await colors(), await failed()], [[true, true], []]);
+  await page.setViewportSize({ width: 700, height: 800 });
+  await page.waitForTimeout(400);
+  assert.deepEqual(await colors(), [true, true]);
   await page.close();
 });

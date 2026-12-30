@@ -58,12 +58,19 @@ test("groups with awkward names never merge", () => {
   assert.throws(() => load([["A + B"], ["A", "B"], [], [], []].map(t => t[0] === "A + B" ? ["A + B", "C"] : t.length ? ["A", "B + C"] : t)), /would both read/);
 });
 
-test("the largest rate is never hidden in All others", () => {
-  const teams = Array.from({ length: 13 }, (_, i) => `T${i}`);
-  const rated: TableSpec = { ...small, columns: { month: small.columns.month!, team: small.columns.team!, people, budget: { ...people, label: "Budget" } }, rates: { share: { label: "Share", format: ".1%", divide: ["people", "budget"] } } };
-  const [answer] = new Answers(table(rated, { month: teams.map(() => "2026-01"), team: teams, people: teams.map((_, i) => i === 7 ? 9 : 100), budget: teams.map((_, i) => i === 7 ? 10 : 1000) }), [{ value: "share", by: "team", most: 12 }]).all();
-  assert.equal(names(answer!)[0], "T7");
-  assert.equal(names(answer!).at(-1), "others 1");
+test("a rate says why it's empty, and dates have to exist", () => {
+  const rated: TableSpec = { ...small, columns: { month: small.columns.month!, team: small.columns.team!, people: { ...people, overTime: "sum" }, budget: { ...people, label: "Budget", overTime: "last" } }, rates: { share: { label: "Share", format: ".1%", divide: ["people", "budget"] } } };
+  const answers = new Answers(table(rated, { month: ["2026-01", "2026-02"], team: ["A", "B"], people: [1, 2], budget: [3, 4] }), [{ value: "share" }], ["team"]);
+  assert.equal(answers.filter({ kind: "keep", column: "team", names: ["A"] })[0]!.status[0], STATUS.noRows, "nothing is missing, there are just no rows for A on the last date");
+  assert.throws(() => table(small, { ...input, month: ["2026-02-27", "2026-02-31", "2026-03-01", "2026-03-01", "2026-03-01"] }), /2026-02-31/);
+  assert.ok(table(small, { ...input, month: Array(5).fill("2028-02-29") }));
+});
+
+test("a group can't read the same as an intersection", () => {
+  const load = (topics: string[][]) => table(small, { ...input, topics: [...topics, ...Array(5 - topics.length).fill(["Z"])] });
+  assert.throws(() => load([[], ["None of these"]]), /the group "None of these" reads the same as \[\]/);
+  assert.throws(() => load([["Health", "Safety"], ["Health + Safety"]]), /reads the same as \["Health","Safety"\]/);
+  assert.throws(() => load([["Safety"], ["Safety only", "Wages"]]), /reads the same as \["Safety"\]/);
 });
 
 test("a chart keeps what was chosen in it, and adds up the rest", () => {
@@ -128,7 +135,10 @@ test("problems are explained to the person building the page", () => {
   bad({}, { month: ["2026-01", "Jan", "2026-01", "2026-02", "2026-02"] }, /"Jan"/);
   bad({}, { month: ["2026-01-05", "2026-01", "2026-01", "2026-02", "2026-02"] }, /mixes months and days/);
   bad({}, { team: ["A", "", "A", "A", "A"] }, /empty/);
-  for (const code of [2, -1, 0.5, NaN]) bad({}, { team: { codes: [0, 1, code, 0, 0], names: ["A", "B"] } }, /only 2 names/);
+  bad({}, { people: [1, 2, 1.7e308, 4, 5] }, /in row 3/);
+  bad({}, { people: Float64Array.of(1, 2, -Infinity, 4, 5) }, /too large to add up in row 3/);
+  bad({}, { people: BigInt64Array.of(1n, 2n, 3n, 4n, 5n) }, /has 1n in row 1/);
+  for (const code of [2, -1, 0.5, NaN, "length", "__proto__", 1n]) bad({}, { team: { codes: [0, 1, code, 0, 0], names: ["A", "B"] } }, /only 2 names/);
   assert.throws(() => table({ ...small, columns: JSON.parse('{"month":{"type":"date","label":"M"},"__proto__":{"type":"category","label":"P"}}') }, input), /__proto__/);
   assert.throws(() => new Answers(table(small, input), [{ value: "team" }]), /Choose one of: people/);
   assert.throws(() => new Answers(table(small, input), [{ value: "constructor" }]), /Choose one of: people/);
@@ -140,6 +150,11 @@ test("a table made to overload the counting is refused or stays fast", () => {
   const wide: TableSpec = { ...small, columns: { month: small.columns.month!, team: small.columns.team!, people } };
   const each = { month: days, team: days.map((_, i) => `T${i}`), people: days.map(() => 1) };
   assert.throws(() => new Answers(table(wide, each), [{ value: "people", by: "team", eachDate: true }]).all(), /too much to chart/);
+  // Several charts together count toward the same limit.
+  const some = 3000, four = Array.from({ length: 4 }, () => ({ value: "people", by: "team", eachDate: true, most: 5 }));
+  const part = { month: days.slice(0, some), team: each.team.slice(0, some), people: each.people.slice(0, some) };
+  assert.equal(new Answers(table(wide, part), four.slice(0, 1)).all().length, 1);
+  assert.throws(() => new Answers(table(wide, part), four).all(), /too much to chart/);
 
   // Evenly spaced keys used to pile up in one place and take minutes.
   const n = 40000, two: TableSpec = { ...wide, columns: { ...wide.columns, spare: { type: "category", label: "Spare" } } }, teams = Array.from({ length: 65536 }, (_, i) => `T${i}`);

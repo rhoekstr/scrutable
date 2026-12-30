@@ -29,7 +29,8 @@ export class Tools {
   constructor(needs: Needs) {
     this.needs = needs;
     const { title, actions } = needs, ids = [newId(), newId()] as const;
-    this.info = html("div", { class: "panel", id: ids[0], role: "region", "aria-label": `Info: ${title}`, hidden: true });
+    // Clicking a panel's text puts focus in it, so Escape still closes it.
+    this.info = html("div", { class: "panel", id: ids[0], role: "region", tabindex: -1, "aria-label": `Info: ${title}`, hidden: true });
     this.results = html("div", { class: "panel", role: "region", tabindex: -1, "aria-label": `508 check: ${title}`, hidden: true });
     this.menu = html("ul", { class: "menu", id: ids[1], "aria-label": `Menu: ${title}`, hidden: true },
       ...actions.map(([name, act]) => html("li", {}, button(() => void this.run(act), {}, name))),
@@ -43,9 +44,7 @@ export class Tools {
     for (const part of [this.bar, this.panels]) part.addEventListener("keydown", event => {
       if (event.key !== "Escape" || [this.info, this.menu, this.results].every(p => p.hidden)) return;
       event.stopPropagation();
-      const back = this.info.hidden ? this.menuButton : this.infoButton;
       this.open();
-      back.focus();
     });
     // The menu lies over the chart, so it closes once people move on. Waiting a moment lets a click inside it land first.
     this.bar.addEventListener("focusout", () => setTimeout(() => {
@@ -92,7 +91,7 @@ export class Tools {
     const list = (all: Result[]) => html("ul", {}, ...all.map(r => html("li", {}, html("strong", {}, r.rule), `. ${r.detail} `, html("span", { class: "soft" }, `${r.standard}${r.in508 ? "" : ", beyond Section 508"}`))));
     this.results.replaceChildren(
       html("p", {}, html("strong", {}, "508 check: "), kinds.map(({ kind, all }) => `${all.length} ${words[kind].toLowerCase()}`).join(", "), "."),
-      html("p", { class: "soft" }, "Passing doesn't prove that a chart meets Section 508. People still have to test it."),
+      html("p", { class: "soft" }, "This checks one chart. It leaves out narrow screens, wider text and announcements, which take the whole dashboard. Passing doesn't prove that a chart meets Section 508. People still have to test it."),
       ...kinds.map(({ kind, all }) => html("details", { open: kind !== "passed" }, html("summary", {}, `${words[kind]} (${all.length})`), list(all))),
       this.closeButton());
     this.open(this.results);

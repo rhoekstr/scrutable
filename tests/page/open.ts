@@ -1,4 +1,5 @@
 // Opens a proof page in a real browser, and notes anything the page complains about.
+import { readFile } from "node:fs/promises";
 import { chromium, type Page } from "playwright";
 import { serve } from "../../proof/serve.ts";
 import type { Dashboard } from "../../src/index.ts";
@@ -19,6 +20,16 @@ export async function start(rules?: string) {
     },
     async stop() { await browser.close(); server.close(); },
   };
+}
+const axeCode = await readFile(new URL("../../node_modules/axe-core/axe.min.js", import.meta.url), "utf8");
+/** What axe, an outside checker, says is wrong with the charts. */
+export async function axe(page: Page): Promise<string[]> {
+  await page.evaluate(axeCode);
+  return page.evaluate(async () => {
+    type Axe = { run(where: string): Promise<{ violations: { id: string; nodes: { target: unknown; failureSummary?: string }[] }[] }> };
+    const { violations } = await (window as unknown as { axe: Axe }).axe.run("#charts");
+    return violations.map(v => `${v.id}: ${JSON.stringify(v.nodes[0]!.target)} ${v.nodes[0]!.failureSummary}`);
+  });
 }
 /** What the announcement says once the filters have settled. */
 export const said = (page: Page) => page.locator("#charts [role=status]").first().textContent();

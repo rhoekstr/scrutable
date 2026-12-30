@@ -17,15 +17,15 @@ export function bars(): Chart {
       const room = Math.max(...amounts.map(a => a.length)) * 0.62 + 0.75;
       const part = (share: number) => `calc((100% - ${room.toFixed(2)}rem) * ${share.toFixed(4)})`;
       arrange(element, items.map((item, k) => {
-        const others = isOthers(item), key = others ? "" : item.name, value = values[k]!;
+        const others = isOthers(item), key = others ? "" : item.name, value = values[k]! || 0; // A missing number has no bar, like zero.
         let row = rows.get(key);
         if (!row) rows.set(key, row = build(others, others || !pick ? undefined : () => pick(key)));
         row.name.textContent = nameItem(item);
         row.amount.textContent = amounts[k]!;
         // Bars start at zero, so ones below zero run the other way.
         row.bar.hidden = !value;
-        row.bar.style.width = `max(2px, ${part(Math.abs(value || 0) / size)})`;
-        row.bar.style.marginInlineStart = low < 0 ? part((Math.min(value || 0, 0) - low) / size) : "";
+        row.bar.style.width = `max(2px, ${part(Math.abs(value) / size)})`;
+        row.bar.style.marginInlineStart = low < 0 ? part((Math.min(value, 0) - low) / size) : "";
         if (!others && pick) row.body.setAttribute("aria-pressed", String(kept.has(key)));
         return row.item;
       }));

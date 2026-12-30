@@ -4,10 +4,15 @@ import { fail, SpecError } from "./error.ts";
 import type { Filter } from "./filter.ts";
 import type { Table } from "./table.ts";
 
+/** Set when Scrutable is built. The page and the worker are separate files, and a browser can keep an old copy of one. */
+declare const SCRUTABLE_BUILD: string | undefined;
+export const BUILD = typeof SCRUTABLE_BUILD === "string" ? SCRUTABLE_BUILD : "source";
+
 export type Ask =
-  | { kind: "load"; table: Table; questions: Question[]; filters: string[] }
+  | { kind: "load"; build: string; table: Table; questions: Question[]; filters: string[] }
   | { kind: "filter"; filters: Filter[] };
 export type Reply =
+  | { kind: "ready" }
   | { kind: "loaded"; dates: string[]; rows: number; answers: Answer[] }
   | { kind: "filtered"; answers: (Answer | null)[] }
   /** The person building the page can fix this one. */
@@ -64,25 +69,36 @@ function withBackup(counter: Counter, makeBackup: () => Counter): Counter {
   };
 }
 
+/** How long a worker gets to start, in milliseconds. A file that isn't Scrutable's worker never says it's ready. */
+const PATIENCE = 5000;
+
 async function inWorker(table: Table, questions: Question[], filters: string[], address: string): Promise<Counter> {
   const worker = new Worker(trusted(address), { type: "module" });
   let waiting: { done(reply: Reply): void; failed(error: Error): void } | undefined;
   worker.onmessage = ({ data }: MessageEvent<Reply>) => waiting?.done(data);
   worker.onerror = () => waiting?.failed(new Error("The worker couldn't run."));
-  const stop = (why = "The dashboard was removed.") => { worker.terminate(); waiting?.failed(new Error(why)); };
+  let stopped = false;
+  const removed = () => new Error("The dashboard was removed."), next = () => new Promise<Reply>((done, failed) => { waiting = { done, failed }; });
+  const stop = () => { stopped = true; worker.terminate(); waiting?.failed(removed()); };
   const ask = async <K extends Reply["kind"]>(message: Ask, expected: K) => {
-    const reply = await new Promise<Reply>((done, failed) => { waiting = { done, failed }; worker.postMessage(message); });
+    if (stopped) throw removed(); // A stopped worker would never answer.
+    const coming = next();
+    worker.postMessage(message);
+    const reply = await coming;
     if (reply.kind === "mistake") throw new SpecError(reply.message);
     if (reply.kind !== expected) throw new Error(reply.kind === "crashed" ? reply.message : "The worker sent the wrong reply.");
     return reply as Extract<Reply, { kind: K }>;
   };
+  const timer = setTimeout(() => waiting?.failed(new Error("The worker didn't start.")), PATIENCE);
   try {
-    const { dates, rows, answers } = await ask({ kind: "load", table, questions, filters }, "loaded");
+    if ((await next()).kind !== "ready") throw new Error("That isn't Scrutable's worker.");
+    clearTimeout(timer);
+    const { dates, rows, answers } = await ask({ kind: "load", build: BUILD, table, questions, filters }, "loaded");
     return {
       dates, rows, first: answers, background: true, stop,
       filter: async changes => (await ask({ kind: "filter", filters: changes }, "filtered")).answers,
     };
-  } catch (error) { worker.terminate(); throw error; }
+  } catch (error) { clearTimeout(timer); worker.terminate(); throw error; }
 }
 
 /** The worker is given the whole table, so it has to come from the page's own site. */

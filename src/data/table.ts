@@ -52,7 +52,9 @@ export function codesFor(names: number, rows: number): Codes {
 }
 
 const DATE = /^\d{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?$/;
-export const isDate = (value: unknown): value is string => typeof value === "string" && DATE.test(value);
+/** February 31 looks right, but JavaScript reads it as March 3. */
+export const isDate = (value: unknown): value is string => typeof value === "string" && DATE.test(value)
+  && (value.length === 7 || new Date(value).toISOString().startsWith(value));
 
 export function table(spec: TableSpec, input: Input): Table {
   checkSpec(spec);
@@ -108,14 +110,18 @@ function checkSpec(spec: TableSpec) {
   }
 }
 
+/** Millions of numbers this large still add up without overflowing. */
+const LARGEST = 1e290;
+const show = (value: unknown) => typeof value === "bigint" ? `${value}n` : JSON.stringify(value) ?? String(value);
+
 function readNumbers(name: string, data: ArrayLike<unknown>) {
   if (data instanceof Float64Array || data instanceof Float32Array) {
-    for (let i = 0; i < data.length; i++) if (data[i] === Infinity || data[i] === -Infinity) fail(`"${name}" holds an infinite number.`);
+    for (let i = 0; i < data.length; i++) if (Math.abs(data[i]!) > LARGEST) fail(`"${name}" has a number too large to add up in row ${i + 1}.`);
     return data;
   }
   return Float64Array.from(data, (v, row) => {
     if (v === null || v === undefined || Number.isNaN(v)) return NaN;
-    if (typeof v !== "number" || !Number.isFinite(v)) return fail(`"${name}" has ${JSON.stringify(v)} in row ${row + 1}. Send a number, or null if it's missing.`);
+    if (typeof v !== "number" || Math.abs(v) > LARGEST) return fail(`"${name}" has ${show(v)} in row ${row + 1}. Send a number, or null if it's missing.`);
     return v;
   });
 }
@@ -134,6 +140,9 @@ function readNames(name: string, type: Kind, data: ArrayLike<unknown> | Coded<un
     if (before !== undefined && before !== key) fail(`In "${name}", ${before} and ${key} would both read "${names[i]}". Rename one of the groups.`);
     sets.set(names[i]!, key);
   });
+
+  const groups = new Set(members?.flat());
+  for (const [label, set] of sets) if (groups.has(label)) fail(`In "${name}", the group "${label}" reads the same as ${set} would. Rename the group.`);
 
   // Put names in order, so a later date always has a higher code.
   const sorted = [...new Set(names)].sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
@@ -163,7 +172,7 @@ function findCodes(data: ArrayLike<unknown>) {
 function checkCodes(name: string, { codes, names }: Coded<unknown>) {
   const place = new Int32Array(names.length).fill(-1), raw: unknown[] = [], found = new Uint32Array(codes.length);
   for (let i = 0; i < codes.length; i++) {
-    const code = codes[i]!, at = place[code];
+    const code = codes[i]!, at = typeof code === "number" ? place[code] : undefined;
     if (at === undefined) fail(`"${name}" has code ${code} in row ${i + 1}, but only ${names.length} names.`);
     found[i] = at === -1 ? (place[code] = raw.push(names[code]) - 1) : at!;
   }
@@ -171,7 +180,7 @@ function checkCodes(name: string, { codes, names }: Coded<unknown>) {
 }
 
 function readName(name: string, type: Kind, value: unknown): string {
-  if (typeof value !== "string" || !value.trim()) return fail(`"${name}" has an empty or unreadable value (${JSON.stringify(value)}). Send text, such as "Not stated".`);
+  if (typeof value !== "string" || !value.trim()) return fail(`"${name}" has an empty or unreadable value (${show(value)}). Send text, such as "Not stated".`);
   if (type === "date" && !isDate(value)) return fail(`"${name}" has "${value}". Write dates as 2026-10 or 2026-10-31.`);
   return value;
 }
