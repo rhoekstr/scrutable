@@ -74,7 +74,7 @@ test("each kind of problem is caught by its own rule", async () => {
     "Language": `root.querySelector(".board").removeAttribute("lang")`,
     "Nothing moves": `chart.animate([{ opacity: 1 }, { opacity: 0.99 }], { duration: 1e6, iterations: Infinity })`,
     "Fits a narrow screen": `(() => { const d = document.createElement("div"); d.style.width = "500px"; d.style.height = "9px"; chart.append(d); })()`,
-    "Room for wider text": `(() => { const b = document.createElement("button"); b.textContent = "Wide words in a small box"; b.style.width = "14rem"; b.style.whiteSpace = "nowrap"; b.style.overflow = "hidden"; chart.append(b); })()`,
+    "Room for wider text": `(() => { const b = document.createElement("button"); b.textContent = "Wide words in a small box"; b.style.whiteSpace = "nowrap"; b.style.overflow = "hidden"; b.style.justifySelf = "start"; chart.append(b); b.style.width = b.offsetWidth + 2 + "px"; })()`,
   };
   for (const [rule, act] of Object.entries(problems)) {
     await page.evaluate(() => { document.querySelector("#charts")!.remove(); const next = document.createElement("div"); next.id = "charts"; document.querySelector("main")!.append(next); });

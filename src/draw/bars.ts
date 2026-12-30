@@ -13,8 +13,8 @@ export function bars(): Chart {
       const { items, values } = answer, known = [...values].filter(v => !Number.isNaN(v));
       const low = Math.min(0, ...known), size = Math.max(0, ...known) - low || 1;
       const amounts = items.map((_, k) => readValue(answer, k, format));
-      // The longest bar still leaves room for its amount.
-      const room = Math.max(...amounts.map(a => a.length)) * 0.62 + 0.75;
+      // The longest bar still leaves room for its amount, in rem for each letter: enough for a wide font with wider spacing.
+      const room = Math.max(...amounts.map(a => a.length)) * 0.8 + 0.75;
       const part = (share: number) => `calc((100% - ${room.toFixed(2)}rem) * ${share.toFixed(4)})`;
       for (const key of rows.keys()) if (!items.some(item => (isOthers(item) ? "" : item.name) === key)) rows.delete(key);
       arrange(element, items.map((item, k) => {

@@ -141,11 +141,11 @@ test("missing data, no data and no matches are different", async () => {
   await page.close();
 });
 
-test("long amounts fit, and bars below zero run the other way", async () => {
+for (const font of [undefined, "Verdana"]) test(`long amounts fit, and bars below zero run the other way, ${font ?? "in the usual font"}`, async () => {
   const { page } = await browser.open("/try");
   for (const width of [320, 400, 1200]) {
     await page.setViewportSize({ width, height: 800 });
-    await show(page, { data: { c: ["Up", "Down", "Zero"], n: [1234567890, -900000000, 0], format: "$,.0f" }, views: [bars] });
+    await show(page, { data: { c: ["Up", "Down", "Zero"], n: [1234567890, -900000000, 0], format: "$,.0f" }, views: [bars], look: { font } });
     const boxes = await page.locator("#charts .fill").evaluateAll(all => all.map(b => { const { left, right, width } = b.getBoundingClientRect(); return { left, right, width }; }));
     assert.ok(Math.abs(boxes[0]!.left - boxes[2]!.right) < 1.5 && boxes[2]!.width > 20 && boxes[1]!.width === 0, JSON.stringify(boxes));
     assert.deepEqual(await page.evaluate(() => window.board.check().filter(r => r.result === "failed")), [], `at ${width} pixels wide`);
