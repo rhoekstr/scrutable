@@ -70,7 +70,7 @@ caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-pa
 th, td { padding: .25rem .75rem .25rem 0; border-bottom: 1px solid var(--line); text-align: end; } tr > :first-child { text-align: start; } th { font-weight: 500; } thead th { color: var(--soft); } .dated th { white-space: nowrap; }
 .foot { margin-top: 1.25rem; }
 [data-high] .view { border-color: var(--edge); } [data-high] .path { stroke-width: 3; } [data-high] .overlap .line-name path:not(.on) { fill: var(--track) !important; stroke: var(--line) !important; } [data-high] :focus-visible { outline-width: 4px; } [data-high] [aria-pressed=true] { border-width: 2px; }
-/* Nothing moves now. This keeps it that way for people who ask, whatever is added later. */
+/* For people who ask for less movement. What Scrutable moves itself is in motion.ts, which asks first. */
 [data-still] *, [data-still] ::before, [data-still] ::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 @container (max-width: 34rem) { .trend, .overlap { grid-template-columns: 1fr; } .trend .lines, .overlap .lines { max-width: none; } .bar { grid-template-columns: 1fr auto; } .bar .track { grid-area: 2 / 1 / 3 / 3; } }
 @media (forced-colors: active) { .bar .fill { forced-color-adjust: none; background: CanvasText !important; } .path { stroke: CanvasText !important; } .area, .good, .future { fill: none; } .good { stroke: GrayText; stroke-dasharray: 1 5; } .range, .goal { stroke: CanvasText; } .range { fill: none; } .over { fill: Highlight; } .bar .goal { forced-color-adjust: none; background: Highlight; box-shadow: 0 0 0 1px Canvas; } .trend circle, .trend svg text, .overlap svg text { fill: CanvasText !important; }

@@ -1,15 +1,17 @@
 import { isOthers, STATUS } from "../data/answer.ts";
 import { arrange, choice, html, measure, tick } from "./dom.ts";
+import { GROW, moveFrom, SHIFT } from "./motion.ts";
 import type { Chart } from "./view.ts";
 import { keyOf, nameItem, readValue } from "./words.ts";
 
-type Row = { item: HTMLElement; body: HTMLElement; name: HTMLElement; amount: HTMLElement; bar: HTMLElement; goals: HTMLElement[] };
+/** `end` is where its bar stops now, and `top` is where the row was last seen. */
+type Row = { end?: Keyframe; top?: number; item: HTMLElement; body: HTMLElement; name: HTMLElement; amount: HTMLElement; bar: HTMLElement; goals: HTMLElement[] };
 
 export function bars(): Chart {
   const element = html("ul", { class: "bars" }), rows = new Map<string, Row>();
   return {
     element,
-    draw({ answer, format, kept, pick, extras }) {
+    draw({ answer, format, kept, pick, extras }, moves) {
       const { items, values } = answer, marks = [extras.min, extras.max, extras.compare?.at];
       const known = [...values, ...marks.flatMap(m => m ? items.flatMap((item, k) => isOthers(item) ? [] : [m(k)]) : [])].filter(v => !Number.isNaN(v));
       const low = Math.min(0, ...known), size = Math.max(0, ...known) - low || 1;
@@ -26,8 +28,21 @@ export function bars(): Chart {
         row.amount.textContent = amounts[k]!;
         // Bars start at zero, so ones below zero run the other way.
         row.bar.hidden = !value;
-        row.bar.style.width = `max(2px, ${part(Math.abs(value) / size)})`;
-        row.bar.style.marginInlineStart = low < 0 ? part((Math.min(value, 0) - low) / size) : "";
+        row.bar.dataset.grow = value < 0 ? "back" : "across"; // For moving pictures.
+        const width = `max(2px, ${part(Math.abs(value) / size)})`, zero = part(-low / size), start = low < 0 ? part((Math.min(value, 0) - low) / size) : "";
+        // Where it is now, if it's still on its way.
+        const from = moves && row.end ? { width: moves.midway(row.bar, "width") || row.end.width!, marginInlineStart: moves.midway(row.bar, "marginInlineStart") || row.end.marginInlineStart! } : { width: "0px", marginInlineStart: zero };
+        row.bar.style.width = width;
+        row.bar.style.marginInlineStart = start;
+        const isFirst = !row.end, isSame = row.end?.width === width && row.end.marginInlineStart === (start || "0%"), { bar, item: whole } = row;
+        row.end = value ? { width, marginInlineStart: start || "0%" } : { width: "0px", marginInlineStart: zero };
+        const mine = row;
+        if (value && !isSame) moves?.add(() => () => moveFrom(bar, from, isFirst ? GROW : SHIFT));
+        moves?.add(() => {
+          const top = whole.offsetTop - element.offsetTop, was = mine.top;
+          mine.top = top;
+          if (was !== undefined && was !== top) return () => moveFrom(whole, { transform: `translateY(${was - top}px)` }, SHIFT);
+        });
         // "All others" adds up many names, so one name's target isn't right for it.
         row.goals.forEach((goal, i) => {
           const at = others ? NaN : marks[i]?.(k) ?? NaN;

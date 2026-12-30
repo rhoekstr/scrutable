@@ -126,7 +126,7 @@ Robert asked for three: respect a page's own reduced motion attribute, a high co
 - **An app, its page or the reader's device can each turn one on,** and none can turn off what another asked for.
 - **High contrast aims for 7 to 1,** the stricter AAA level for text, and uses it for lines and shapes too. The checker still grades against AA.
 - **Patterns are off unless asked for.** They're drawn over the color, so the color still passes on its own.
-- **Reduced motion changes nothing yet,** because nothing moves. The shrink and grow animation has to follow it if it's built.
+- **Reduced motion turns off every animation,** and leaves moving pictures out of the Menu.
 
 ## Built: targets, comparisons and projections
 
@@ -134,7 +134,7 @@ Robert asked for minimum and maximum targets or a range, differences on trend li
 
 - **The limits say which way is better.** A minimum alone means higher, a maximum alone means lower, and both mean in between.
 - **Only like with like.** Measuring a percentage against a count, or one month against a whole year, is refused. That's easier to loosen later than to tighten.
-- **`compare` is a column's name.** Comparisons with an earlier period, in stage A, will use an object, so the two can't be confused.
+- **`compare` is a column's name.** A comparison with an earlier period has its own setting, `earlier`, so the two can't be confused.
 
 ## To decide: ranges for several rows together
 
@@ -162,7 +162,7 @@ Robert asked for it on December 29, and had it put online the same day. It has f
 
 Robert's list from December 30, in the order to build it. Each stage ends with something to try on the playground, and a full review. **Gauges and maps were left out of the first idea, and they're in now. Pie charts stay out,** because they waste space and are hard to read. The overlap donut stays, because it shows what groups share, and not slices of a whole.
 
-### First: asked for later on December 30
+### Built: asked for later on December 30
 - **Hide small counts.** The table can ask for a floor, such as 5, and every number from fewer than that is hidden.
 - **Compare with an earlier period.** A chart can ask for the same dates a year earlier, and shows the change. January to March is compared with January to March, and never with a full year.
 - **Motion that can be turned off.** Bars grow to their size, lines grow across, and a gauge speeds up to its number. When a filter changes, things shift from where they were.

@@ -3,14 +3,19 @@
 import { isShown, readColor } from "../check/measure.ts";
 import { pattern, TEXTURES, THICK, TILE, type Texture } from "./texture.ts";
 import { svg } from "./dom.ts";
+import { toGif } from "./gif.ts";
 
 type Matrix = [number, number, number, number, number, number];
-type Mark = { matrix: Matrix } & (
+/** How a part appears in a moving picture: uncovered from left to right, from right to left, or growing out from the middle of this box. */
+type Grow = { way: "across" | "back" | "out"; x: number; y: number; width: number; height: number };
+type Mark = { matrix: Matrix; grow?: Grow } & (
   | { text: string; color: string; size: string; weight: string; family: string; anchor: "start" | "middle" | "end"; /** How wide its outline is, when that's all there is to draw. */ halo?: number }
   | { path: string; fill: string; stroke: string; width: number; dash: string; texture?: { name: Texture; color: string } });
 export type Picture = { width: number; height: number; background: string; title: string; words: string; marks: Mark[] };
 
 const EDGE = 16, GAP = 8;
+/** A moving picture takes this long to grow, in hundredths of a second, and a GIF has a frame for every few of them. It's slower than on the page, because it only plays once. */
+const LONG = 120, FRAME = 5;
 
 /** Copies these parts of the page, one under the other. */
 export function copyPicture(blocks: Element[], background: string, title: string, words: string): Picture {
@@ -21,7 +26,12 @@ export function copyPicture(blocks: Element[], background: string, title: string
   let width = 0, y = EDGE;
   for (const block of shown) {
     const box = block.getBoundingClientRect();
-    for (const element of [block, ...block.querySelectorAll("*")]) if (isShown(element)) marks.push(...copy(element, left - EDGE * scale, box.top - y * scale, scale));
+    const x = left - EDGE * scale, top = box.top - y * scale, growing = new Map<Element, Grow>();
+    for (const element of [block, ...block.querySelectorAll("*")]) if (isShown(element)) {
+      const whole = element.closest("[data-grow]"), copied = copy(element, x, top, scale);
+      if (whole && !growing.has(whole)) { const b = whole.getBoundingClientRect(); growing.set(whole, { way: whole.getAttribute("data-grow") as "across", x: (b.left - x) / scale, y: (b.top - top) / scale, width: b.width / scale, height: b.height / scale }); }
+      marks.push(...whole ? copied.map(mark => ({ ...mark, grow: growing.get(whole)! })) : copied);
+    }
     width = Math.max(width, (box.right - left) / scale); y += box.height / scale + GAP;
   }
   return { width: Math.ceil(width + EDGE * 2), height: Math.ceil(y - GAP + EDGE), background, title, words, marks };
@@ -92,26 +102,93 @@ function lines(node: Text, font: string, scale: number) {
 
 const texturesIn = (marks: Mark[]) => new Map(marks.flatMap(m => "texture" in m && m.texture ? [[m.texture.name, m.texture.color] as const] : []));
 
-export function toSvg({ width, height, background, title, words, marks }: Picture): Blob {
+/** Leaves room for thick lines at the edges of what's being uncovered. */
+const ROOM = 9;
+/** Plays once, and not at all for someone who asked their device for less movement. */
+const STYLE = `@keyframes wipe { from { transform: scaleX(0); } } @keyframes out { from { transform: scale(0); } }
+.across, .back { transform-box: fill-box; animation: wipe ${LONG * 10}ms ease-in-out both; } .across { transform-origin: 0 0; } .back { transform-origin: 100% 0; } .out { animation: out ${LONG * 10}ms ease-in-out both; }
+@media (prefers-reduced-motion: reduce) { .across, .back, .out { animation: none; } }`;
+
+/** `moves` makes a picture that grows when it's opened. */
+export function toSvg({ width, height, background, title, words, marks }: Picture, moves = false): Blob {
+  const grows = [...new Set(marks.flatMap(m => moves && m.grow ? [m.grow] : []))], held = new Map(grows.map((grow, i) => {
+    if (grow.way !== "out") return [grow, svg("g", { "clip-path": `url(#grow-${i})` })];
+    const group = svg("g", { class: "out" });
+    group.style.transformOrigin = `${grow.x + grow.width / 2}px ${grow.y + grow.height / 2}px`; // As an attribute, a strict page would block it.
+    return [grow, group];
+  }));
+  const covers = grows.flatMap((g, i) => g.way === "out" ? [] : [svg("clipPath", { id: `grow-${i}` }, svg("rect", { class: g.way, x: g.x - ROOM, y: g.y - ROOM, width: g.width + 2 * ROOM, height: g.height + 2 * ROOM }))]);
   const picture = svg("svg", { width, height, viewBox: `0 0 ${width} ${height}`, role: "img" },
-    svg("title", {}, title), svg("desc", {}, words), svg("defs", {}, ...[...texturesIn(marks)].map(([name, color]) => pattern(name, name, color))), svg("rect", { width, height, fill: background }),
-    ...marks.map(m => {
+    svg("title", {}, title), svg("desc", {}, words), svg("defs", {}, ...[...texturesIn(marks)].map(([name, color]) => pattern(name, name, color)), ...covers), ...(grows.length ? [svg("style", {}, STYLE)] : []), svg("rect", { width, height, fill: background }),
+    ...marks.flatMap(m => {
+      const group = m.grow && held.get(m.grow), isNew = group && !group.childNodes.length;
+      if (group) { group.append(draw(m)); return isNew ? [group] : []; }
+      return [draw(m)];
+    }));
+  function draw(m: Mark) {
       const transform = `matrix(${m.matrix.map(v => +v.toFixed(3)).join(" ")})`;
       return "text" in m ? svg("text", { transform, ...(m.halo ? { fill: "none", stroke: m.color, "stroke-width": m.halo, "stroke-linejoin": "round" } : { fill: m.color }), "font-size": m.size, "font-weight": m.weight, "font-family": m.family, "text-anchor": m.anchor }, m.text)
         : svg("path", { transform, d: m.path, fill: m.texture ? `url(#${m.texture.name})` : m.fill, stroke: m.stroke, "stroke-width": m.width, "stroke-dasharray": m.dash, "stroke-linejoin": "round" });
-    }));
+  }
   // XML doesn't allow these control characters, and a file with one won't open.
   return new Blob([new XMLSerializer().serializeToString(picture).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g, "")], { type: "image/svg+xml" });
 }
 
-export function toPng({ width, height, background, marks }: Picture): Promise<Blob> {
+export function toPng(picture: Picture): Promise<Blob> {
+  const { canvas, paint } = easel(picture);
+  paint(1);
+  return new Promise((done, failed) => canvas.toBlob(blob => blob ? done(blob) : failed(new Error("The picture couldn't be made.")), "image/png"));
+}
+
+export function toMovingGif(picture: Picture): Promise<Blob> {
+  const { canvas: { width, height }, pen, paint } = easel(picture), at = (share: number) => { paint(share); return pen.getImageData(0, 0, width, height).data; };
+  async function* frames() {
+    for (let time = 0; time <= LONG; time += FRAME) {
+      yield at(time / LONG);
+      await new Promise(done => setTimeout(done)); // Lets the page answer clicks in between.
+    }
+  }
+  return toGif({ width, height, delay: FRAME, words: `${picture.title}. ${picture.words}`, frames: frames(), last: at(1) });
+}
+
+/** A canvas, and a way to paint a picture on it when it has grown this much of the way. */
+function easel({ width, height, background, marks }: Picture) {
   const canvas = document.createElement("canvas"), sharp = 2;
   canvas.width = width * sharp; canvas.height = height * sharp;
-  const pen = canvas.getContext("2d")!;
+  const pen = canvas.getContext("2d", { willReadFrequently: true })!, tiles = tilesFor(marks, pen, sharp);
+  return { canvas, pen, paint(share: number) { pen.setTransform(1, 0, 0, 1, 0, 0); paintAll(pen, background, marks, tiles, sharp, share * share * (3 - 2 * share)); } };
+}
+function paintAll(pen: CanvasRenderingContext2D, background: string, marks: Mark[], tiles: Map<Texture, CanvasPattern>, sharp: number, share: number) {
+  const { canvas } = pen;
   pen.fillStyle = background;
   pen.fillRect(0, 0, canvas.width, canvas.height);
   pen.lineJoin = "round";
-  const tiles = new Map([...texturesIn(marks)].map(([name, color]) => {
+  for (const m of marks) {
+    pen.save();
+    if (m.grow && share < 1) {
+      const { way, x, y, width, height } = m.grow, wide = (width + 2 * ROOM) * share, middle = [x + width / 2, y + height / 2] as const;
+      pen.setTransform(sharp, 0, 0, sharp, 0, 0);
+      if (way === "out") { pen.translate(...middle); pen.scale(share, share); pen.translate(-middle[0], -middle[1]); }
+      else { const cover = new Path2D(); cover.rect(way === "across" ? x - ROOM : x + width + ROOM - wide, y - ROOM, wide, height + 2 * ROOM); pen.clip(cover); }
+    } else pen.setTransform(sharp, 0, 0, sharp, 0, 0);
+    pen.transform(...m.matrix);
+    paintOne(pen, m, tiles);
+    pen.restore();
+  }
+}
+function paintOne(pen: CanvasRenderingContext2D, m: Mark, tiles: Map<Texture, CanvasPattern>) {
+  if ("text" in m) {
+    pen.font = `${m.weight} ${m.size} ${m.family}`; pen.fillStyle = m.color; pen.textAlign = m.anchor === "middle" ? "center" : m.anchor;
+    if (m.halo) { pen.strokeStyle = m.color; pen.lineWidth = m.halo; pen.setLineDash([]); pen.strokeText(m.text, 0, 0); } else pen.fillText(m.text, 0, 0);
+    return;
+  }
+  const path = new Path2D(m.path);
+  if (m.fill !== "none") { pen.fillStyle = m.fill; pen.fill(path); }
+  if (m.texture) { pen.fillStyle = tiles.get(m.texture.name)!; pen.fill(path); }
+  if (m.stroke !== "none") { pen.strokeStyle = m.stroke; pen.lineWidth = m.width; pen.setLineDash(m.dash === "none" ? [] : m.dash.split(/[\s,]+/).map(Number)); pen.stroke(path); }
+}
+function tilesFor(marks: Mark[], pen: CanvasRenderingContext2D, sharp: number): Map<Texture, CanvasPattern> {
+  return new Map([...texturesIn(marks)].map(([name, color]) => {
     const tile = document.createElement("canvas"), small = tile.getContext("2d")!;
     tile.width = tile.height = TILE * sharp;
     small.scale(sharp, sharp); small.strokeStyle = color; small.lineWidth = THICK; small.stroke(new Path2D(TEXTURES[name]));
@@ -119,17 +196,4 @@ export function toPng({ width, height, background, marks }: Picture): Promise<Bl
     made.setTransform(new DOMMatrix().scale(1 / sharp));
     return [name, made];
   }));
-  for (const m of marks) {
-    pen.setTransform(...m.matrix.map(v => v * sharp) as Matrix);
-    if ("text" in m) {
-      pen.font = `${m.weight} ${m.size} ${m.family}`; pen.fillStyle = m.color; pen.textAlign = m.anchor === "middle" ? "center" : m.anchor;
-      if (m.halo) { pen.strokeStyle = m.color; pen.lineWidth = m.halo; pen.setLineDash([]); pen.strokeText(m.text, 0, 0); } else pen.fillText(m.text, 0, 0);
-      continue;
-    }
-    const path = new Path2D(m.path);
-    if (m.fill !== "none") { pen.fillStyle = m.fill; pen.fill(path); }
-    if (m.texture) { pen.fillStyle = tiles.get(m.texture.name)!; pen.fill(path); }
-    if (m.stroke !== "none") { pen.strokeStyle = m.stroke; pen.lineWidth = m.width; pen.setLineDash(m.dash === "none" ? [] : m.dash.split(/[\s,]+/).map(Number)); pen.stroke(path); }
-  }
-  return new Promise((done, failed) => canvas.toBlob(blob => blob ? done(blob) : failed(new Error("The picture couldn't be made.")), "image/png"));
 }

@@ -10,9 +10,10 @@ import { bars } from "./bars.ts";
 import { button, html, newId, tableParts } from "./dom.ts";
 import { copyMarkdown, copyPng, copyTable, download, toCsv, type Cell } from "./export.ts";
 import { askFor, extraColumns, readExtras, sayAhead, sayChange, sayCount, sayDates, sayNow, type Column, type Extras, type ExtraSpec } from "./extras.ts";
+import { settle, type Moves } from "./motion.ts";
 import { number } from "./number.ts";
 import { overlap } from "./overlap.ts";
-import { copyPicture, toPng, toSvg } from "./picture.ts";
+import { copyPicture, toMovingGif, toPng, toSvg } from "./picture.ts";
 import { Tools, type Offers } from "./tools.ts";
 import { trend } from "./trend.ts";
 import { isHidden, lower, nameItem, readPeriod, readRange, readSource, readValue, sayHidden, someEmpty, someHidden, someMissing, whyEmpty } from "./words.ts";
@@ -41,7 +42,8 @@ export type Shown = {
 /** A kind of chart: builds its page parts once, then updates them. */
 export type Chart = {
   element: Element;
-  draw(shown: Shown): void;
+  /** `moves` collects what should move. Without it, everything is simply where it belongs. */
+  draw(shown: Shown, moves?: Moves): void;
   summary(shown: Shown): string;
   /** True when it has to be drawn again at a new width. */
   fitsWidth?: true;
@@ -122,6 +124,7 @@ export class View {
   private meaning: { label: string; format: Format; isRate: boolean };
   private pick?: (name: string) => void;
   private tools: Tools;
+  private allowed?: Offers;
   private title: HTMLElement;
   /** The filters that are on, in words. */
   private filters: string[] = [];
@@ -145,16 +148,18 @@ export class View {
       changed();
     }, { class: "small more" });
     this.title = html(`h${level}` as "h3", { class: "name", id }, spec.title);
-    const save = (file: Blob, ending: string) => { download(file, spec.title, table.asOf, ending); return `The ${ending.toUpperCase()} file is ready`; };
+    const save = (file: Blob, ending: string, extra = "") => { download(file, spec.title + extra, table.asOf, ending); return `The ${ending.toUpperCase()} file is ready`; };
     this.tools = new Tools({
       title: spec.title, say, info: () => this.info(), check: () => { this.fillTable(); return check(this); }, showTable: on => { this.showTable(on); changed(); },
       actions: [
         ["Copy picture", async () => { await copyPng(toPng(this.picture())); return "Picture copied"; }],
         ["Copy table", async () => { await copyTable(this.rows(), this.notes()); return "Table copied"; }],
         ["Copy as Markdown", async () => { await copyMarkdown(this.rows(), this.notes()); return "Markdown copied"; }],
-        ["Download picture (PNG)", async () => save(await toPng(this.picture()), "png"), true],
-        ["Download picture (SVG)", () => save(toSvg(this.picture()), "svg"), true],
-        ["Download numbers (CSV)", () => save(toCsv(this.layOut(true), this.notes()), "csv"), true],
+        ["Download picture (PNG)", async () => save(await toPng(this.picture()), "png"), "download"],
+        ["Download picture (SVG)", () => save(toSvg(this.picture()), "svg"), "download"],
+        ["Download moving picture (GIF)", async () => save(await toMovingGif(this.picture()), "gif"), "moving"],
+        ["Download moving picture (SVG)", () => save(toSvg(this.picture(), true), "svg", " moving"), "moving"],
+        ["Download numbers (CSV)", () => save(toCsv(this.layOut(true), this.notes()), "csv"), "download"],
       ],
     });
     this.table.classList.toggle("dated", KINDS[spec.kind].eachDate);
@@ -164,7 +169,7 @@ export class View {
   }
 
   /** `filters` lists what's on, in words. `narrowed` says whether other columns or the dates are filtered. */
-  show(answer: Answer, kept: ReadonlySet<string>, filters: string[], narrowed: { names: boolean; dates: boolean }) {
+  show(answer: Answer, kept: ReadonlySet<string>, filters: string[], narrowed: { names: boolean; dates: boolean }, moves?: Moves) {
     const { label, format, isRate } = this.meaning, { spec, source } = this, column = source.columns[spec.value], { eachDate } = KINDS[spec.kind];
     // A target of 100,000 people is wrong for one department. A rate's target is right for everyone.
     const isPaused = column?.type === "number" && (narrowed.names || narrowed.dates && !eachDate && column.overTime === "sum");
@@ -172,7 +177,7 @@ export class View {
     this.shown = { answer, label, format, isRate, kept, pick: this.pick, extras };
     this.filters = filters;
     this.about.textContent = `${label}${format.unit && `, in ${format.unit}`}. ${this.period}${this.explain()}`;
-    this.chart.draw(this.shown);
+    this.chart.draw(this.shown, this.tableBox.hidden ? moves : undefined);
     const empty = whyEmpty(answer, filters.length > 0);
     this.summary.dataset.summary = empty && "empty";
     this.summary.textContent = empty || [this.chart.summary(this.shown), ...this.sayExtras(), someMissing(answer) && "Some of the numbers behind this are missing.", this.hasBreaks && "Some dates have no data.", someHidden(answer) && sayHidden(source)].filter(Boolean).join(" ");
@@ -205,7 +210,11 @@ export class View {
     ];
   }
 
-  offer(offers: Offers) { this.tools.offer(offers); }
+  /** `moving` is true when motion is on. A table and a single number don't move, so they have no moving picture. */
+  offer(offers: Offers) {
+    this.allowed = offers;
+    this.tools.offer({ ...offers, moving: offers.moving && this.spec.kind !== "number" && this.tableBox.hidden === true });
+  }
 
   /** The one number this view shows, in words. Only for number views. */
   get spoken() { return this.spec.kind === "number" ? `${this.meaning.label}: ${this.meaning.format.spoken(this.shown.answer.values[0]!)}` : ""; }
@@ -249,6 +258,7 @@ export class View {
   }
 
   private picture() {
+    settle(this.element.getRootNode() as ShadowRoot);
     const notes = this.notes(), text = (name: string) => `${name}: ${notes.find(([n]) => n === name)![1]}`;
     const foot = html("p", { class: "soft" }, `${text("Filters")}. ${text("Source")}`);
     const showing = this.tableBox.hidden ? [this.chart.element] : [this.table], rows = this.rowCount;
@@ -281,6 +291,7 @@ export class View {
 
   private showTable(on: boolean) {
     this.tableBox.hidden = !on;
+    if (this.allowed) this.offer(this.allowed);
     this.chart.element.toggleAttribute("hidden", on);
     // A hidden chart has no width, so it's drawn again when it comes back.
     if (on) { this.tableIsOld = true; this.fillTable(); } else { this.more.hidden = true; this.redraw(); }

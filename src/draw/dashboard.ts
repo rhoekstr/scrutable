@@ -11,6 +11,7 @@ import { loadFont } from "../look/font.ts";
 import { patterns } from "./texture.ts";
 import { STYLE } from "../look/style.ts";
 import { button, html, remOf } from "./dom.ts";
+import { Moves, settle } from "./motion.ts";
 import { questionFor, View, type ViewSpec } from "./view.ts";
 import { readRange, readSource } from "./words.ts";
 
@@ -144,7 +145,6 @@ class Board {
 
     const recolor = () => { this.color(); this.views.forEach(v => v.redraw()); this.checker.repair(); };
     this.color();
-    this.offer();
     this.show();
     this.showFilters();
     this.checker.repair();
@@ -153,9 +153,10 @@ class Board {
     asked.forEach(a => a.addEventListener("change", recolor));
     page.observe(document.documentElement, { attributeFilter: ["data-contrast", "data-motion", "data-textures"] });
     offers.observe(document.documentElement, { attributeFilter: ["data-downloads", "data-check"] });
-    let width = 0, rem = 0;
+    const inside = () => { const { width, paddingLeft, paddingRight } = getComputedStyle(this.board); return parseFloat(width) - parseFloat(paddingLeft) - parseFloat(paddingRight); };
+    let width = inside(), rem = remOf();
     const resize = new ResizeObserver(([board]) => {
-      if (board!.contentRect.width === width && remOf() === rem) return; // Opening a panel only changes the height.
+      if (Math.abs(board!.contentRect.width - width) < 0.5 && remOf() === rem) return; // Opening a panel only changes the height.
       width = board!.contentRect.width; rem = remOf();
       this.views.forEach(v => v.resize());
       this.repairSoon();
@@ -187,6 +188,8 @@ class Board {
     this.board.toggleAttribute("data-high", isHigh);
     this.board.toggleAttribute("data-still", look.motion === "reduced" || page.motion === "reduced" || device.still.matches);
     this.board.toggleAttribute("data-textures", !!look.textures || page.textures === "on");
+    if (this.board.hasAttribute("data-still")) settle(this.root);
+    this.offer();
     for (const [name, value] of Object.entries(colors)) this.board.style.setProperty(`--${name}`, value);
     this.board.style.setProperty("--font", font);
     this.board.style.colorScheme = mode;
@@ -197,7 +200,7 @@ class Board {
   /** The app and its page can each leave a choice out of every Menu. Neither can bring back what the other left out. */
   private offer() {
     const { menu = {} } = this.spec, page = document.documentElement.dataset;
-    const offers = { downloads: menu.downloads !== false && page.downloads !== "off", check: menu.check !== false && page.check !== "off" };
+    const offers = { moving: !this.board.hasAttribute("data-still"), downloads: menu.downloads !== false && page.downloads !== "off", check: menu.check !== false && page.check !== "off" };
     this.views.forEach(v => v.offer(offers));
   }
 
@@ -271,11 +274,13 @@ class Board {
     this.say();
   }
   private show() {
+    const moves = this.board.hasAttribute("data-still") ? undefined : new Moves(this.root);
     const hadFocus = this.root.activeElement, filters = this.filtersOn.map(f => f.words);
     this.answers.forEach((answer, i) => {
       const { by } = this.spec.views[i]!;
-      this.views[i]!.show(answer, this.keptIn(by), filters, { names: [...this.chosen.keys()].some(c => c !== by), dates: !!this.rangeText });
+      this.views[i]!.show(answer, this.keptIn(by), filters, { names: [...this.chosen.keys()].some(c => c !== by), dates: !!this.rangeText }, moves);
     });
+    if (moves) requestAnimationFrame(() => { if (!this.board.hasAttribute("data-still")) moves.start(); });
     if (hadFocus && !this.root.activeElement) {
       this.board.focus({ preventScroll: true });
       this.checker.note({ rule: "Focus isn't lost", detail: "The control with focus went away, so focus moved to the dashboard" });

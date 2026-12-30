@@ -15,7 +15,7 @@ let ownAccent = false;
 const dark = matchMedia("(prefers-color-scheme: dark)"), contrast = matchMedia("(prefers-contrast: more)");
 function look(): Look {
   const chosen = new FormData(form);
-  return { mode: chosen.get("mode") as Look["mode"], ...(ownAccent && { accent: accent.value }), ...(chosen.has("contrast") && { contrast: "high" }), ...(chosen.has("textures") && { textures: true }) };
+  return { mode: chosen.get("mode") as Look["mode"], ...(ownAccent && { accent: accent.value }), ...(chosen.has("contrast") && { contrast: "high" }), ...(chosen.has("textures") && { textures: true }), ...(chosen.has("still") && { motion: "reduced" }) };
 }
 
 function settings(views: DashboardSpec["views"]): DashboardSpec {
@@ -78,12 +78,12 @@ function changeLook(message = "") {
   // The charts follow this attribute too.
   if (asked === "high" || contrast.matches) document.documentElement.dataset.contrast = "high"; else delete document.documentElement.dataset.contrast;
   if (!ownAccent) accent.value = mode === "dark" || mode === "auto" && dark.matches ? "#9184d9" : "#4b3fa6";
-  board?.look({ accent: undefined, contrast: "auto", textures: false, ...look() });
+  board?.look({ accent: undefined, contrast: "auto", textures: false, motion: "auto", ...look() });
   results.hidden = true;
   showCode();
   said.textContent = message;
 }
-for (const radio of form.querySelectorAll("[name=mode], [name=contrast], [name=textures]")) radio.addEventListener("change", () => changeLook());
+for (const radio of form.querySelectorAll("[name=mode], [name=contrast], [name=textures], [name=still]")) radio.addEventListener("change", () => changeLook());
 for (const device of [dark, contrast]) device.addEventListener("change", () => changeLook(said.textContent!));
 accent.addEventListener("input", () => { ownAccent = true; changeLook(); });
 get("pale").addEventListener("click", () => {

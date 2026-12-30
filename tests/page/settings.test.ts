@@ -35,8 +35,8 @@ test("high contrast comes from the app, the page or the device, and nobody can t
 });
 
 test("anything that moves stops when the app, the page or the device asks", async () => {
-  const { page } = await browser.open();
-  // Nothing in Scrutable moves yet, so this adds something that does.
+  const { page } = await browser.open("/", { reducedMotion: "no-preference" });
+  // Scrutable's own motion stops by itself, so this adds something that never does.
   await page.evaluate(() => {
     const moving = new CSSStyleSheet();
     moving.replaceSync("@keyframes spin { to { rotate: 1turn; } } .view { animation: spin 1s infinite; }");

@@ -1,5 +1,6 @@
 // The 508 checker. It fixes what it can, measures what is really on the page, and says what a person still has to test.
 import { remOf } from "../draw/dom.ts";
+import { settle } from "../draw/motion.ts";
 import { contrast, nudge, writeHex } from "../look/color.ts";
 import { SHAPE, type Fix } from "../look/theme.ts";
 import { isShown, measurer, parentOf, readColor, shapePaints, textPaints, type Measured, type Paint, type Property } from "./measure.ts";
@@ -34,7 +35,7 @@ const STANDARDS = {
   "Labels that point somewhere": "1.3.1 Info and relationships",
   "Language": "3.1.2 Language of parts",
   "Announcements": "4.1.3 Status messages",
-  "Nothing moves": "2.2.2 Pause, stop, hide",
+  "Nothing keeps moving": "2.2.2 Pause, stop, hide",
   "Fits a narrow screen": "1.4.10 Reflow",
   "Room for wider text": "1.4.12 Text spacing",
   "Screen reader use": "Section 508, 302.1",
@@ -99,6 +100,7 @@ export class Checker {
 
   /** Measures everything again, for one chart or the whole dashboard. */
   inspect(view?: Element): Result[] {
+    settle(this.root); // What's still on its way is measured where it's going.
     const { root } = this, scope = view ?? root, results: Result[] = [], measure = measurer();
     const all = this.shown(scope), controls = all.filter(isControl), charts = view ? [view] : all.filter(e => e.matches("[data-view]"));
     const add = (result: Result["result"], rule: Rule, detail: string) => {
@@ -153,7 +155,7 @@ export class Checker {
     report("Labels that point somewhere", this.brokenLabels(all), "Every label points to something real.");
     report("Language", (scope instanceof Element ? scope : root.firstElementChild!).closest("[lang]") ? [] : ["The language isn't set"], "The charts say what language they're in.");
     const moving = root.getAnimations().map(a => (a.effect as KeyframeEffect | null)?.target).filter(t => t && all.includes(t as HTMLElement)) as Element[];
-    report("Nothing moves", moving.map(describe), "Nothing moves on its own.");
+    report("Nothing keeps moving", moving.map(describe), root.querySelector("[data-still]") ? "Nothing moves." : "Charts move for less than a second when they load or change, and then stop.");
     if (!view) {
       const places = root.querySelectorAll("[role=status], [aria-live]").length;
       report("Announcements", places === 1 ? [] : [`There are ${places} places for announcements, and there should be 1`], "Changes are announced from one place.");

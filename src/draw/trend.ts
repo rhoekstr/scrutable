@@ -3,6 +3,7 @@ import { readDate, type Format } from "../data/format.ts";
 import { DASHES } from "../look/theme.ts";
 import { arrange, choice, html, remOf, svg, tick } from "./dom.ts";
 import type { Extras } from "./extras.ts";
+import { canTurnInto, carryOn, GROW, moveFrom, SHIFT } from "./motion.ts";
 import { textured } from "./texture.ts";
 import type { Chart } from "./view.ts";
 import { keyOf, lower, nameItem, readValue } from "./words.ts";
@@ -12,6 +13,8 @@ const SPACE = { top: 0.75, bottom: 1.625, height: 15 }, LETTER = 0.56;
 /** With this many dates or fewer, a line on its own gets a dot at each one. */
 const FEW = 12;
 
+/** Uncovers something from left to right. The edges leave room for thick lines. Browsers can't blend this with having no edges, so it needs both ends. */
+const REVEAL = [{ clipPath: "inset(-9px 100% -9px -9px)" }, { clipPath: "inset(-9px)" }];
 /** Dashes for a line that hasn't happened yet. */
 const AHEAD = "3 4";
 
@@ -19,6 +22,8 @@ export function trend(): Chart {
   // The picture is hidden from screen readers. The summary, the line names and the table say the same thing better.
   const picture = svg("svg", { "aria-hidden": "true" }), lines = html("ul", { class: "lines" });
   const element = html("div", { class: "trend" }, picture, lines);
+  /** The parts that move: everything but the scale and its words. They're in two groups, because the scale goes between them. */
+  let groups: SVGElement[] = [], parts = new Map<string, SVGElement>();
   const labels = new Map<string, HTMLElement>(), looks = new Map<string, number>();
 
   /** Each name keeps its color and dashes for as long as it's on the chart. */
@@ -37,7 +42,7 @@ export function trend(): Chart {
   return {
     element,
     fitsWidth: true,
-    draw({ answer, format, kept, pick, extras, label: meaning }) {
+    draw({ answer, format, kept, pick, extras, label: meaning }, moves) {
       const { dates, items, values, projected } = answer, width = items.length, last = projected - 1, latest = last * width, isAlone = width === 1 && !nameItem(items[0]!), key = explain(answer, extras, format, meaning, isAlone), look = chooseLooks(answer);
 
       lines.hidden = isAlone && !key.length;
@@ -79,13 +84,15 @@ export function trend(): Chart {
         ...(compare ? between(points(0, d => compare.at(d), d => values[d]!), y) : []),
       ].filter(shape => shape.getAttribute("d"));
       const goals = [min, max, compare?.at].flatMap(limit => limit ? [svg("path", { class: "goal", d: across(points(0, () => 0, d => limit(at(d))), y) })] : []);
-      picture.replaceChildren(
-        ...(shaded ? [svg("path", { class: "area", "data-decoration": true, d: shaded })] : []),
-        ...behind,
-        ...ticks.flatMap((t, i) => [
-          svg("line", { class: "grid", "data-decoration": true, x1: left, x2: right, y1: y(t), y2: y(t) }),
-          svg("text", { x: left - 8, y: y(t) + rem / 4, "text-anchor": "end" }, tickNames[i]!)]),
-        ...ends.map(([d, anchor]) => svg("text", { x: x(d), y: HEIGHT - 0.375 * rem, "text-anchor": anchor }, readDate(dates[d]!))),
+      const drawnBefore = groups, place = (part: SVGElement, name: string) => moves?.midway(part, name) || (name === "d" ? `path("${part.getAttribute("d")}")` : `${part.getAttribute(name)}px`);
+      // What was halfway somewhere starts from there, and it has to be asked before the old parts go.
+      const was = new Map([...moves ? parts : []].map(([name, part]) => [name, Object.fromEntries((part.tagName === "path" ? ["d"] : ["cx", "cy"]).map(p => [p, place(part, p)]))]));
+      parts = new Map();
+      const named = <E extends SVGElement>(name: string, part: E) => { parts.set(name, part); return part; };
+      const under = svg("g", { "data-grow": "across" },
+        ...(shaded ? [named("area", svg("path", { class: "area", "data-decoration": true, d: shaded }))] : []),
+        ...behind.map((shape, i) => named(`behind ${i}`, shape)));
+      const over = svg("g", { "data-grow": "across" },
         // The largest line is drawn last, so it's on top.
         ...items.map((_, k) => k).reverse().flatMap(k => {
           const { path, dots } = trace(answer, k, x, y, 0, projected), quiet = kept.size > 0 && !kept.has(nameItem(items[k]!));
@@ -93,19 +100,35 @@ export function trend(): Chart {
           const drawn = [path, later.path].map((d, i) => {
             const line = paint(svg("path", { class: "path", d }), i && isAlone ? { ...look[k]!, dash: AHEAD } : look[k]!);
             if (quiet) line.style.strokeWidth = "1.25";
-            return line;
+            return d ? named(`line ${i} ${keyOf(items[k]!)}`, line) : line;
           });
           dots.push(...later.dots);
-          return [...drawn.filter(line => line.getAttribute("d")), ...dots.map(([cx, cy]) => {
-            const dot = svg("circle", { cx, cy, r: 3.5 });
+          return [...drawn.filter(line => line.getAttribute("d")), ...dots.map(([cx, cy], i) => {
+            const dot = named(`dot ${i} ${keyOf(items[k]!)}`, svg("circle", { cx, cy, r: 3.5 }));
             dot.style.fill = look[k]!.color;
             return dot;
           })];
         }),
-        ...marked.map(d => svg("circle", { class: "mark", cx: x(d), cy: y(values[d]!), r: d === last ? 4.5 : 3 })),
-        ...goals,
+        ...marked.map((d, i) => named(`mark ${i}`, svg("circle", { class: "mark", cx: x(d), cy: y(values[d]!), r: d === last ? 4.5 : 3 }))),
+        ...goals.map((goal, i) => named(`goal ${i}`, goal)));
+      picture.replaceChildren(under,
+        ...ticks.flatMap((t, i) => [
+          svg("line", { class: "grid", "data-decoration": true, x1: left, x2: right, y1: y(t), y2: y(t) }),
+          svg("text", { x: left - 8, y: y(t) + rem / 4, "text-anchor": "end" }, tickNames[i]!)]),
+        ...ends.map(([d, anchor]) => svg("text", { x: x(d), y: HEIGHT - 0.375 * rem, "text-anchor": anchor }, readDate(dates[d]!))),
+        over,
         // One line has a key that says this.
         ...(projected < dates.length && !isAlone ? [svg("text", { class: "note", x: right - 4, y: HEIGHT - BOTTOM - 0.375 * rem, "text-anchor": "end" }, "Projected")] : []));
+      groups = [under, over];
+
+      if (!moves) { drawnBefore.forEach((old, i) => carryOn(old, groups[i]!)); return; }
+      // The same dates and names shift to their new places. Anything else is a new picture, so it's drawn from left to right.
+      const isSame = was.size > 0 && was.size === parts.size && [...parts].every(([name, part]) => { const old = was.get(name); return old && (!old.d || canTurnInto(old.d, place(part, "d"))); });
+      if (!isSame) moves.add(() => () => { for (const group of groups) moveFrom(group, REVEAL, GROW); });
+      else for (const [name, part] of parts) {
+        const from = was.get(name)!;
+        if (Object.entries(from).some(([p, value]) => value !== place(part, p))) moves.add(() => () => moveFrom(part, from, SHIFT));
+      }
     },
     summary({ answer: { dates, items, values, largerInOthers, projected }, format, label }) {
       const width = items.length, last = projected - 1, start = readDate(dates[0]!), end = readDate(dates[last]!);

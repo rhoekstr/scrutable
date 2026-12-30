@@ -134,7 +134,9 @@ Each chart is a rounded card on a tinted background, two across where there's ro
 
 Any one of the three is enough, and none can turn off what another asked for. The charts change as soon as an attribute or the device does, and keep their filters.
 
-Nothing in Scrutable moves yet. The setting stops any animation, transition or smooth scrolling added inside it later.
+**Charts move when they load and when their numbers change.** At first, bars grow, lines run across from left to right, and a donut opens. After that, each part shifts from where it was to where it's going. Nothing repeats, and it all stops in under a second. With less movement, the finished chart is simply there, and pictures that move are left out of the Menu.
+
+The page has the finished numbers, words and table from the start, so motion never delays a screen reader, a copy or the 508 checker. Nothing moves in a single number. Safari can't change a line's shape this way, so there the lines should go straight to their new places. That hasn't been tested.
 
 Patterns are in downloaded pictures too. The middle of a donut stays solid, and so do the small donuts beside the names.
 
@@ -163,10 +165,13 @@ Either one is enough, and the Menus change as soon as an attribute does. Copying
 | Copy table | A real table for documents and email |
 | Copy as Markdown | The same table as text |
 | Download picture (PNG or SVG) | The chart or table as it looks now, light or dark. A long table has only the rows that are showing, and says so |
+| Download moving picture (GIF or SVG) | The chart as it grows, once, then the finished chart. Only for charts that move, and only while motion is on |
 | Download numbers (CSV) | Full numbers, not shortened ones, and every row. A missing number is empty |
 | Check 508 | The checker's results for that chart |
 
 Each file and copy carries the title, dates, filters, summary and source. In a CSV they come after the table, so the first row is always the column names. Text that a spreadsheet would run as a formula gets a quote mark in front. In Markdown, names can't turn into links or pictures.
+
+**Which moving picture to use:** an SVG is sharp and small, and it holds still for anyone whose device asks for less movement. A GIF works in more places, such as slides and email, but it plays for everyone. Some mail programs show only a GIF's first frame, before anything has grown, so send a PNG there.
 
 **Pictures need alt text where you use them.** A PNG from Scrutable has none. An SVG has a title and description inside, but they aren't read when it's added as an image. Use the chart's summary as a start.
 
@@ -202,7 +207,7 @@ Each file and copy carries the title, dates, filters, summary and source. In a C
 | **Controls** | Names, names that match the words shown, and size |
 | **Structure** | Heading order, labels, reading order, and one place for announcements |
 | **Zoom and small screens** | For an instant it draws the dashboard as it would be at 200% zoom, with only the text at twice the size, at 320 pixels wide (400% zoom in a 1,280-pixel window), and with wider letter spacing. Each time, it looks for anything cut off, and for words in a picture that leave their chart or cover each other. The doubled text is skipped where there's less room than the 320-pixel check gives |
-| **Motion** | Nothing moves on its own |
+| **Motion** | Nothing keeps moving. Charts stop within a second of loading or changing |
 
 There is one list of colors, in `src/look/theme.ts`. The checker measures what the browser drew, so the two can't drift apart.
 

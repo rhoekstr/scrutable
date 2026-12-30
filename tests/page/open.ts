@@ -13,8 +13,9 @@ export async function start(rules?: string) {
   const { server, address, reports } = await serve(0, rules), browser = await chromium.launch();
   return {
     reports,
+    /** Charts hold still, unless a test asks to see them move. */
     async open(path = "/", options: Parameters<typeof browser.newPage>[0] = {}) {
-      const page = await browser.newPage({ viewport: { width: 1200, height: 900 }, ...options }), complaints: string[] = [];
+      const page = await browser.newPage({ viewport: { width: 1200, height: 900 }, reducedMotion: "reduce", ...options }), complaints: string[] = [];
       page.setDefaultTimeout(10_000);
       page.on("console", m => { if (["error", "warning"].includes(m.type())) complaints.push(m.text()); });
       page.on("pageerror", e => complaints.push(e.message));

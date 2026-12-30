@@ -74,7 +74,7 @@ test("each kind of problem is caught by its own rule", async () => {
     "Reading order": `chart.style.order = "1"`,
     "Focus can be seen": `chart.querySelector("button").style.outline = "none"`,
     "Language": `root.querySelector(".board").removeAttribute("lang")`,
-    "Nothing moves": `chart.animate([{ opacity: 1 }, { opacity: 0.99 }], { duration: 1e6, iterations: Infinity })`,
+    "Nothing keeps moving": `chart.animate([{ opacity: 1 }, { opacity: 0.99 }], { duration: 1e6, iterations: Infinity })`,
     "Larger text": `(() => { const b = document.createElement("button"); b.textContent = "Fits at one size"; b.style.cssText = "white-space: nowrap; overflow: hidden; align-self: start; font-size: 1rem"; chart.append(b); b.style.width = b.offsetWidth * 1.4 + "px"; })()`,
     "Fits a narrow screen": `(() => { const d = document.createElement("div"); d.style.width = "500px"; d.style.height = "9px"; chart.append(d); })()`,
     "Room for wider text": `(() => { const b = document.createElement("button"); b.textContent = "Wide words in a small box"; b.style.fontSize = "16px"; b.style.padding = "4px"; b.style.whiteSpace = "nowrap"; b.style.overflow = "hidden"; b.style.alignSelf = "start"; chart.append(b); b.style.width = b.offsetWidth + 2 + "px"; })()`,

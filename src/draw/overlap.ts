@@ -1,6 +1,7 @@
 // The overlap donut: how much two or three groups share. The area of every piece matches its number.
 import { isOthers, STATUS, type Answer } from "../data/answer.ts";
 import { arrange, choice, html, measure, newId, remOf, svg, tick } from "./dom.ts";
+import { GROW, moveFrom, SHIFT } from "./motion.ts";
 import { textured, type Texture } from "./texture.ts";
 import type { Chart } from "./view.ts";
 import { nameItem, readValue, upper } from "./words.ts";
@@ -151,14 +152,18 @@ function read({ items, values, status }: Answer, groups: string[]) {
   return { sets, amounts, missing, hidden, none, total, isNegative, canDraw: !isNegative && total > 0 };
 }
 
+/** How many steps a donut takes to its new shape. */
+const STEPS = 12;
 /** The picture's height, in rem. */
 const HEIGHT = 17;
 
 export function overlap(groups: string[]): Chart {
   const count = groups.length as 2 | 3, all = 2 ** count - 1; // questionFor() refuses any other number.
   // The picture is hidden from screen readers. The buttons, the summary and the table say the same thing better.
-  const picture = svg("svg", { "aria-hidden": "true" }), list = html("ul", { class: "lines" }), element = html("div", { class: "overlap" }, picture, list);
+  const picture = svg("svg", { "aria-hidden": "true", "data-grow": "out" }), list = html("ul", { class: "lines" }), element = html("div", { class: "overlap" }, picture, list);
   picture.style.height = `${HEIGHT}rem`;
+  /** The amounts that are drawn now, to move from. */
+  let drawnNow: number[] | undefined;
   const rows = new Map<string, { item: HTMLElement; words: HTMLElement; id: string }>();
 
   /** A small donut with one piece filled in, so a name can be matched to its piece without color. It's too small for a pattern. */
@@ -174,7 +179,7 @@ export function overlap(groups: string[]): Chart {
   return {
     element,
     fitsWidth: true,
-    draw({ answer, format, kept, pick }) {
+    draw({ answer, format, kept, pick }, moves) {
       const { sets, amounts, missing, hidden, canDraw } = read(answer, groups), keys = answer.items.map(nameItem);
       for (const key of rows.keys()) if (!keys.includes(key)) rows.delete(key);
       arrange(list, keys.map((key, k) => {
@@ -189,6 +194,8 @@ export function overlap(groups: string[]): Chart {
         return row.item;
       }));
       picture.toggleAttribute("hidden", !canDraw);
+      const from = drawnNow;
+      drawnNow = canDraw ? amounts : undefined;
       if (!canDraw) return;
 
       // Everything follows the reader's text size, so labels never outgrow the space they're given.
@@ -206,7 +213,7 @@ export function overlap(groups: string[]): Chart {
         piece.style.fill = `var(--${paint(set, all)})`;
         // For people who point. Everyone else has the button of the same name.
         if (pick) { piece.dataset.twin = rows.get(key)!.id; piece.addEventListener("click", () => pick(key)); }
-        return { shapes: set === all ? [piece] : [piece, textured(paint(set, all) as Texture, path, chosen)], chosen };
+        return { set, shapes: set === all ? [piece] : [piece, textured(paint(set, all) as Texture, path, chosen)], chosen };
       });
       picture.setAttribute("viewBox", `${n(-wide / 2)} ${n(-high / 2)} ${n(wide)} ${n(high)}`);
       // Chosen pieces are drawn last, so their outline is on top.
@@ -217,6 +224,16 @@ export function overlap(groups: string[]): Chart {
         label.style.fill = `var(--${color})`; label.style.fontSize = `${size}rem`; label.style.fontWeight = bold ? "700" : "400";
         return label;
       }));
+
+      if (!moves) return;
+      if (!from) { moves.add(() => () => { for (const part of picture.children) moveFrom(part, { transform: "scale(0)" }, GROW); }); return; }
+      if (from.every((amount, set) => amount === amounts[set])) return;
+      // Every step is a real donut, so the pieces always fit together on the way.
+      const total = amounts.reduce((sum, v) => sum + v, 0), frames = Array.from({ length: STEPS }, (_, i) => new Map(outlines(layOut(amounts.map((to, set) => to && Math.max(total / 1e4, from[set]! + (to - from[set]!) * i / STEPS)), count, radius), all).map(({ set, path }) => [set, path])));
+      for (const { set, shapes } of paths) {
+        const steps = frames.map((frame, i) => ({ offset: i / STEPS, d: `path("${frame.get(set)}")` }));
+        if (frames.every(frame => frame.has(set))) moves.add(() => () => { for (const shape of shapes) moveFrom(shape, steps, SHIFT); });
+      }
     },
     summary({ answer, format }) {
       const { sets, amounts, missing, none, total, isNegative } = read(answer, groups), say = format.spoken;

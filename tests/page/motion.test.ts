@@ -1,0 +1,182 @@
+// Growing when a chart first shows, shifting when its numbers change, and holding still for people who ask.
+import { after, before, test } from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import type { Page } from "playwright";
+import { start } from "./open.ts";
+
+let browser: Awaited<ReturnType<typeof start>>;
+before(async () => { browser = await start(); });
+after(() => browser.stop());
+
+const MOVING = { reducedMotion: "no-preference" } as const;
+const TRAILS = { sample: "Trail repairs", act: `window.board.filter("reasons", ["Safety"])` }, LIBRARIES = { sample: "Library visits", act: `window.board.filter("time", ["Evening"])` };
+const open = async (sample: string) => { const opened = await browser.open("/playground/", MOVING); await opened.page.getByRole("radio", { name: sample }).check(); await opened.page.waitForFunction(() => { const root = document.querySelector("#charts")!.shadowRoot!; return root.querySelector(".title")!.textContent !== "Who works for the city" && root.getAnimations().length; }); return opened; };
+/** Stops everything part of the way along. */
+const stopAt = (page: Page, share: number) => page.evaluate(share => { for (const a of document.querySelector("#charts")!.shadowRoot!.getAnimations()) { a.pause(); a.currentTime = share * Number(a.effect!.getTiming().duration); } }, share);
+const finish = (page: Page) => page.evaluate(() => document.querySelector("#charts")!.shadowRoot!.getAnimations().forEach(a => a.finish()));
+/** Does something, and waits until just after its motion starts. */
+const act = (page: Page, code: string) => page.evaluate(`(async () => { await ${code}; await new Promise(done => requestAnimationFrame(() => setTimeout(done))); })()`);
+const widths = (page: Page) => page.locator("#charts .fill").evaluateAll(bars => bars.map(b => Math.round(b.getBoundingClientRect().width)));
+const line = (page: Page) => page.locator("#charts .trend > svg .path").last().evaluate(p => getComputedStyle(p).getPropertyValue("d").match(/[\d.]+/g)!.map(Number));
+/** How much of the trend's lines is uncovered, from 0 to 100. */
+const uncovered = (page: Page) => page.locator("#charts .trend > svg > g").last().evaluate(g => 100 - Number(getComputedStyle(g).clipPath.match(/([\d.]+)%/)?.[1] ?? 0));
+
+test("bars grow, lines run across, and a donut opens", async () => {
+  const { page, complaints } = await open("Library visits");
+  await stopAt(page, 0);
+  assert.ok((await widths(page)).every(w => w === 0));
+  assert.equal(await uncovered(page), 0);
+  await stopAt(page, 0.4);
+  const half = await widths(page), some = await uncovered(page);
+  assert.ok(some > 20 && some < 90, `${some}% of the lines show`);
+  await finish(page);
+  const whole = await widths(page);
+  assert.ok(half.every((w, i) => w > 0 && w < whole[i]!), `${half} then ${whole}`);
+
+  const { page: other } = await open("Trail repairs"), wide = () => other.locator("#charts .piece").first().evaluate(p => p.getBoundingClientRect().width);
+  await stopAt(other, 0.4);
+  const small = await wide();
+  await finish(other);
+  assert.ok(small < await wide() * 0.9);
+  assert.deepEqual(complaints, []);
+  await page.close(); await other.close();
+});
+
+test("when a filter changes, bars and lines shift from where they were", async () => {
+  const { page } = await open(LIBRARIES.sample);
+  await finish(page);
+  const before = { widths: (await widths(page))[0]!, line: await line(page), top: await page.locator("#charts .bar", { hasText: "Lakeview" }).evaluate(b => b.getBoundingClientRect().top) };
+  await act(page, LIBRARIES.act);
+  await stopAt(page, 0);
+  assert.deepEqual((await line(page)).map(Math.round), before.line.map(Math.round), "the line starts where it was");
+  assert.equal(await page.locator("#charts .bar", { hasText: "Lakeview" }).evaluate(b => b.getBoundingClientRect().top), before.top, "a row that moves up starts where it was");
+  await stopAt(page, 0.3);
+  const between = await line(page);
+  await finish(page);
+  assert.notDeepEqual(await line(page), before.line);
+  assert.notDeepEqual(await line(page), between);
+
+  // Changing it again halfway starts from halfway, and doesn't jump.
+  await act(page, `window.board.clear()`);
+  await stopAt(page, 0.3);
+  const halfway = await line(page);
+  await act(page, LIBRARIES.act);
+  await stopAt(page, 0);
+  assert.deepEqual((await line(page)).map(Math.round), halfway.map(Math.round));
+  await page.close();
+});
+
+test("a donut's pieces fit together all the way", async () => {
+  const { page } = await open(TRAILS.sample);
+  await finish(page);
+  await act(page, `window.board.dates("2024-01", "2024-03")`);
+  // Each piece has to start where another one ends.
+  const gaps = () => page.locator("#charts .piece").evaluateAll(pieces => {
+    const ends = pieces.map(p => (getComputedStyle(p).getPropertyValue("d").match(/-?[\d.]+(e-?\d+)?/g) ?? []).map(Number)).filter(n => n.length >= 20).map(n => ({ from: Math.atan2(n[3]!, n[2]!), to: Math.atan2(n[10]!, n[9]!) }));
+    return ends.map(e => Math.min(...ends.map(o => Math.abs(Math.sin((e.to - o.from) / 2)))));
+  });
+  for (const share of [0, 0.15, 0.4, 0.8]) {
+    await stopAt(page, share);
+    const found = await gaps();
+    assert.ok(found.length > 3 && found.every(g => g < 0.03), `${share}: ${found}`);
+  }
+  await page.close();
+});
+
+test("the finished chart is there from the start, for the checker and for pictures", async () => {
+  const { page } = await open(LIBRARIES.sample);
+  await finish(page);
+  const summary = () => page.locator("#charts [data-view=bars] [data-summary]").first().textContent();
+  await act(page, LIBRARIES.act);
+  assert.match((await summary())!, /Lakeview/);
+  assert.deepEqual(await page.evaluate(() => window.board.check().filter(r => r.result === "failed" || r.rule === "Nothing keeps moving").map(r => [r.result, r.detail])), [["passed", "Charts move for less than a second when they load or change, and then stop."]]);
+  assert.equal(await page.evaluate(() => document.querySelector("#charts")!.shadowRoot!.getAnimations().length), 0, "the check measures where things are going");
+  await page.close();
+});
+
+test("nothing moves for people who ask, or behind a table", async () => {
+  const count = (page: Page) => page.evaluate(() => { const real = Element.prototype.animate; const seen = window as unknown as { moved: number }; seen.moved = 0; Element.prototype.animate = function (...all) { seen.moved++; return real.apply(this, all); }; });
+  const moved = (page: Page) => page.evaluate(() => (window as unknown as { moved: number }).moved);
+  const { page } = await browser.open("/playground/");
+  await count(page);
+  await page.getByRole("radio", { name: "Library visits" }).check();
+  await page.locator("#charts .title", { hasText: "How the libraries are used" }).waitFor();
+  await act(page, LIBRARIES.act);
+  assert.equal(await moved(page), 0);
+  await page.close();
+
+  const { page: other } = await open(LIBRARIES.sample);
+  await other.evaluate(() => window.board.look({ motion: "reduced" }));
+  assert.equal(await other.evaluate(() => document.querySelector("#charts")!.shadowRoot!.getAnimations().length), 0, "asking stops what's already moving");
+  await other.evaluate(() => window.board.look({ motion: "auto" }));
+  for (const table of await other.locator("#charts .tools button[aria-pressed]").all()) await table.click();
+  await count(other);
+  await act(other, `window.board.clear()`);
+  await act(other, LIBRARIES.act);
+  assert.equal(await moved(other), 0);
+  await other.close();
+});
+
+const choices = (page: Page, view: string) => page.locator(`#charts [data-view=${view}]`).first().locator(".menu li:not([hidden])").allTextContents();
+const MOVING_PICTURES = ["Download moving picture (GIF)", "Download moving picture (SVG)"];
+
+test("moving pictures are offered only for charts that move, while motion is on", async () => {
+  const { page } = await open(LIBRARIES.sample);
+  const offered = async (view: string) => (await choices(page, view)).filter(c => c.includes("moving"));
+  assert.deepEqual(await offered("bars"), MOVING_PICTURES);
+  assert.deepEqual(await offered("number"), []);
+  await page.locator("#charts [data-view=bars]").first().locator(".tools button[aria-pressed]").click();
+  assert.deepEqual(await offered("bars"), [], "a table doesn't move");
+  await page.getByLabel("Less movement").check();
+  assert.deepEqual(await offered("trend"), []);
+  assert.match((await page.locator("#code").textContent())!, /motion: "reduced"/);
+  await page.getByLabel("Less movement").uncheck();
+  assert.deepEqual(await offered("trend"), MOVING_PICTURES);
+  await page.evaluate(() => { document.documentElement.dataset.downloads = "off"; });
+  await page.waitForFunction(() => ![...document.querySelector("#charts")!.shadowRoot!.querySelectorAll<HTMLElement>("[data-view=trend] .menu li")].some(li => !li.hidden && li.textContent!.startsWith("Download")));
+  await page.close();
+});
+
+for (const [sample, view] of [["Library visits", "trend"], ["Library visits", "bars"], ["Trail repairs", "overlap"]] as const) test(`a moving picture of a ${view} chart grows once, and ends as the finished chart`, async () => {
+  const { page, complaints } = await open(sample);
+  const chart = page.locator(`#charts [data-view=${view}]`).first();
+  const save = async (name: string) => {
+    await chart.getByRole("button", { name: /^Menu/ }).click();
+    const [file] = await Promise.all([page.waitForEvent("download"), chart.getByRole("button", { name }).click()]);
+    return { name: file.suggestedFilename(), data: await readFile(await file.path()) };
+  };
+  const gif = await save(MOVING_PICTURES[0]!), svg = await save(MOVING_PICTURES[1]!), png = await save("Download picture (PNG)");
+  assert.match(gif.name, /\.gif$/); assert.match(svg.name, /-moving-.*\.svg$/);
+  assert.ok(!gif.data.includes("NETSCAPE"), "without this note, a GIF plays once");
+
+  // The browser's own decoder reads it back.
+  const { page: other } = await browser.open("/try", MOVING);
+  const seen = await other.evaluate(async ({ gif, png }) => {
+    const bytes = (text: string) => Uint8Array.from(atob(text), c => c.charCodeAt(0)), reader = new ImageDecoder({ data: bytes(gif), type: "image/gif" });
+    await reader.tracks.ready; await reader.completed;
+    const size = reader.tracks.selectedTrack!.frameCount, still = await createImageBitmap(new Blob([bytes(png)], { type: "image/png" }));
+    const pixels = (picture: CanvasImageSource, width: number, height: number) => { const pen = new OffscreenCanvas(width, height).getContext("2d")!; pen.drawImage(picture, 0, 0); return pen.getImageData(0, 0, width, height).data; };
+    const last = pixels(still, still.width, still.height), far: number[] = [];
+    for (let i = 0; i < size; i++) {
+      const { image } = await reader.decode({ frameIndex: i }), now = pixels(image, image.displayWidth, image.displayHeight);
+      let different = 0;
+      for (let p = 0; p < last.length; p += 4) if (Math.max(Math.abs(last[p]! - now[p]!), Math.abs(last[p + 1]! - now[p + 1]!), Math.abs(last[p + 2]! - now[p + 2]!)) > 40) different++;
+      far.push(different); image.close();
+    }
+    return far;
+  }, { gif: gif.data.toString("base64"), png: png.data.toString("base64") });
+  assert.equal(seen.length, 25);
+  assert.ok(seen[0]! > 1000 && seen[12]! > 200 && seen[12]! < seen[0]!, `${seen}`);
+  assert.ok(seen.at(-1)! < 200, `the last frame is the finished chart, and ${seen.at(-1)} dots differ`);
+
+  // The SVG grows by itself, except for someone who asked for less movement.
+  await other.goto("about:blank");
+  const running = async () => { await other.setContent(svg.data.toString()); return other.evaluate(() => document.getAnimations().map(a => a.effect!.getTiming().iterations)); };
+  const moving = await running();
+  assert.ok(moving.length > 0 && moving.every(times => times === 1));
+  await other.emulateMedia({ reducedMotion: "reduce" });
+  assert.deepEqual(await running(), []);
+  assert.deepEqual(complaints, []);
+  await page.close(); await other.close();
+});

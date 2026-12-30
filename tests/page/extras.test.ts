@@ -110,7 +110,7 @@ test("shading changes sides exactly where the lines cross", async () => {
   // 10 against 12 in January, then 20 against 18 in February: they're both 15 halfway between.
   const { over, under, line } = await page.evaluate(() => {
     const points = (path: Element) => [...path.getAttribute("d")!.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map(m => [Number(m[1]), Number(m[2])] as const), root = document.querySelector("#charts")!.shadowRoot!;
-    return { over: points(root.querySelector(".trend > svg > .over")!), under: points(root.querySelector(".trend > svg > .under")!), line: points(root.querySelector(".trend > svg > .path")!) };
+    return { over: points(root.querySelector(".trend > svg .over")!), under: points(root.querySelector(".trend > svg .under")!), line: points(root.querySelector(".trend > svg .path")!) };
   });
   const middle = [(line[0]![0] + line[1]![0]) / 2, (line[0]![1] + line[1]![1]) / 2];
   for (const side of [over, under]) assert.ok(side.some(p => Math.hypot(p[0] - middle[0]!, p[1] - middle[1]!) < 0.2), JSON.stringify({ side, middle }));
@@ -206,7 +206,7 @@ test("a target with one fixed number is put away whole, and a date filter can do
 test("shading and goal lines stay off dates without data, and other names' marks don't stretch the bars", async () => {
   const { page } = await browser.open("/try");
   await draw(page, Array.from({ length: 60 }, (_, i): Row => [`${2021 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, "0")}`, "N", i === 30 || i === 32 ? null : 20 + i % 3, 15]), [{ ...trend, value: "n", compare: "plan" }]);
-  const widths = await page.locator("#charts .trend > svg > .over").evaluateAll(all => all.flatMap(p => p.getAttribute("d")!.split("M").slice(1).map(d => { const x = [...d.matchAll(/(-?[\d.]+) -?[\d.]+/g)].map(m => Number(m[1])); return Math.max(...x) - Math.min(...x); })));
+  const widths = await page.locator("#charts .trend > svg .over").evaluateAll(all => all.flatMap(p => p.getAttribute("d")!.split("M").slice(1).map(d => { const x = [...d.matchAll(/(-?[\d.]+) -?[\d.]+/g)].map(m => Number(m[1])); return Math.max(...x) - Math.min(...x); })));
   assert.equal(widths.length, 3);
   // The first part is 30 dates long, so this is how far apart they are.
   assert.ok(widths[1]! < widths[0]! / 29 * 1.15, `the date on its own is ${widths[1]} wide`);
@@ -219,7 +219,7 @@ test("the key matches the chart in high contrast, and focus stays put when a cha
   const { page } = await browser.open("/try");
   await show(page, [{ ...trend, value: "n", compare: "plan" }, { ...trend, title: "Lines", value: "rate", by: "area", target: { min: 0.5 } }]);
   await page.evaluate(() => window.board.look({ contrast: "high" }));
-  const fills = await page.evaluate(() => [".trend > svg > .over", ".key .over", ".trend > svg > .under", ".key .under"].map(s => getComputedStyle(document.querySelector("#charts")!.shadowRoot!.querySelector(s)!).fill));
+  const fills = await page.evaluate(() => [".trend > svg .over", ".key .over", ".trend > svg .under", ".key .under"].map(s => getComputedStyle(document.querySelector("#charts")!.shadowRoot!.querySelector(s)!).fill));
   assert.equal(fills[0], fills[1]);
   assert.equal(fills[2], fills[3]);
   await page.getByRole("button", { name: /^North/ }).focus();

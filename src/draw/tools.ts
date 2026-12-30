@@ -13,7 +13,7 @@ export type Needs = {
   /** What the Info panel says, as names and text. */
   info(): [string, string][];
   /** Menu choices. Each one returns what happened, in words. */
-  actions: [name: string, act: () => string | Promise<string>, isDownload?: boolean][];
+  actions: [name: string, act: () => string | Promise<string>, kind?: "download" | "moving"][];
   /** Shows the table in place of the chart, or the chart again. */
   showTable(on: boolean): void;
   check(): Result[];
@@ -22,7 +22,7 @@ export type Needs = {
 };
 
 /** What the Menu may offer. Copying is always there. */
-export type Offers = { downloads: boolean; check: boolean };
+export type Offers = { downloads: boolean; /** Pictures that move, where there's a chart that does. */ moving: boolean; check: boolean };
 
 export class Tools {
   /** Goes beside the title. */
@@ -35,7 +35,7 @@ export class Tools {
   private results: HTMLElement;
   private infoButton: HTMLButtonElement;
   private menuButton: HTMLButtonElement;
-  private downloads: HTMLElement[] = [];
+  private downloads: { item: HTMLElement; kind: "download" | "moving" }[] = [];
   private checkItem: HTMLElement;
   private done = html("span", { class: "soft", "aria-hidden": "true" });
 
@@ -45,9 +45,9 @@ export class Tools {
     // Clicking a panel's text puts focus in it, so Escape still closes it.
     this.info = html("div", { class: "panel", id: ids[0], role: "region", tabindex: -1, "aria-label": `Info: ${title}`, hidden: true });
     this.results = html("div", { class: "panel", role: "region", tabindex: -1, "aria-label": `508 check: ${title}`, hidden: true });
-    const items = actions.map(([name, act, isDownload]) => {
+    const items = actions.map(([name, act, kind]) => {
       const item = html("li", {}, button(() => void this.run(act), {}, name));
-      if (isDownload) this.downloads.push(item);
+      if (kind) this.downloads.push({ item, kind });
       return item;
     });
     this.checkItem = html("li", {}, button(() => this.showCheck(), {}, "Check 508"));
@@ -76,12 +76,11 @@ export class Tools {
   }
 
   /** Shows only the choices the app and its page allow. */
-  offer({ downloads, check }: Offers) {
-    const isSame = this.checkItem.hidden === !check && this.downloads.every(item => item.hidden === !downloads);
-    if (isSame) return;
+  offer({ downloads, moving, check }: Offers) {
+    const items = [{ item: this.checkItem, on: check }, ...this.downloads.map(({ item, kind }) => ({ item, on: downloads && (kind === "download" || moving) }))];
+    if (items.every(({ item, on }) => item.hidden === !on)) return;
     this.open(); // Focus can't stay on a choice that's going away.
-    this.checkItem.hidden = !check;
-    for (const item of this.downloads) item.hidden = !downloads;
+    for (const { item, on } of items) item.hidden = !on;
   }
 
   /** Keeps the Info panel in step with the chart. An old 508 check goes away, because the chart has changed. */
