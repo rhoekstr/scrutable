@@ -39,7 +39,9 @@ Every column needs the same number of rows.
 
 **A chart with nothing to show says why:** the filters match nothing, the numbers are missing or hidden, or it would divide by zero.
 
-### Small counts
+### Hide small counts
+
+This is often called small-number suppression, and it has limits, which are below.
 
 **What a chart shows is the choice of whoever provides the data.** A bar with a count of 1 may be a person, and Scrutable can't know that. It can hide small counts when the table asks:
 
@@ -86,10 +88,29 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 | `bars` | `title`, `value`, `by`. `upright: true` stands them up | Up to 12 bars. With more names than that, the 11 largest and "All others" |
 | `overlap` | `title`, `value`, and `by`, a groups column with 2 or 3 groups. `value` can't be a rate, because the pieces of a rate don't add up | A donut with a piece for each group alone and each overlap. Rows in no group aren't drawn, but they have a button and are in the summary. If any number is below zero, there's no donut, only the buttons and the table |
 | `number` | `title`, `value` | One number |
+| `gauge` | `title`, `value`. `scale: { from, to }` sets its ends | One number, as half a ring that fills up to it |
+| `level` | `title`, `value`, and `target`, `compare` or `earlier`. `reach` sets how far past the target its ends are | A builder's level. Its bubble shows how far one number is from where it should be |
+
+A chart refuses settings it can't show, and says which kinds can.
 
 **Upright bars** suit a few short names. When a name or number wouldn't fit under or over its bar, the bars lie down, and they stand up again when there's room. They're in order of size either way. There are no bars for each date yet, so use a trend.
 
-### Tooltips and descriptions
+### Show one number against its target
+
+```js
+{ kind: "gauge", title: "Buses on time now", value: "punctual", target: { min: 0.9 }, earlier: true }
+{ kind: "level", title: "Riders, against the plan", value: "riders", compare: "plan" }
+```
+
+Both can have a `target`, a `compare` column or an `earlier` period, or a target and an earlier period together. A target or a plan is a solid line, and the earlier period is a hollow triangle. A key under the chart names each one with its number. The parts that are on target are shaded.
+
+- **A gauge** starts at 0, and ends at a round number past everything on it. A percent ends at 100%. `scale: { from: 0.5 }` changes that, but starting above zero makes small differences look larger. Its two ends are always written under it.
+- **A level** keeps its target in the middle, and says how far off the number is. The whole bubble is inside the lines when the target is met. With only a minimum or a maximum, there's one line, and the shaded side is fine. Its two ends say how far past the target they are. They start at about a tenth of the target, so a small miss looks small. `reach: 0.05` sets that distance, in the same units as the number.
+- **Nothing is cut off.** When a number wouldn't fit, the scale or the reach gets longer.
+- **They move when there's an earlier period.** The ring and the bubble start at the earlier number and go to the new one. Without one, the ring starts at zero, and the bubble starts on target.
+- **When there's nothing to be level with,** such as a fixed target that a filter has put away, the level is left out and the summary says why.
+
+### Add tooltips and descriptions
 
 `tooltip` goes on a trend, bars or a donut, and says what opens when someone points at it:
 
@@ -106,15 +127,15 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 - **Escape closes it** without moving the pointer, and the pointer can move onto it.
 - It says the same as the table, in the same words.
 
-### Targets, comparisons and projections
+### Compare with a target, a plan or last year
 
-These go on a view. A view can have one of `target`, `compare` or `earlier`. The exception is a single number, which can have a `target` and `earlier` together. `earlier` can't go with a `projection`. None of these go on a donut.
+These go on a view. A view can have one of `target`, `compare` or `earlier`. The exceptions show one number: `number`, `gauge` and `level` can have a `target` and `earlier` together. `earlier` can't go with a `projection`. None of these go on a donut.
 
 | Setting | On | What it shows |
 | --- | --- | --- |
-| `target: { min, max }` | `trend`, `bars`, `number` | `min` alone means at least that much, `max` alone means at most, and both mean staying between them. A number right on the edge meets it |
-| `compare: "plan"` | `trend` without `by`, `bars`, `number` | The difference from another column or rate. On a trend, the space between the two lines is solid where the value is higher, and striped where it's lower |
-| `earlier: true` | `trend` without `by`, `bars`, `number` | The change from the same dates a year earlier |
+| `target: { min, max }` | `trend`, `bars`, `number`, `gauge`, `level` | `min` alone means at least that much, `max` alone means at most, and both mean staying between them. A number right on the edge meets it |
+| `compare: "plan"` | `trend` without `by`, `bars`, `number`, `gauge`, `level` | The difference from another column or rate. On a trend, the space between the two lines is solid where the value is higher, and striped where it's lower |
+| `earlier: true` | `trend` without `by`, `bars`, `number`, `gauge`, `level` | The change from the same dates a year earlier, often called a year-over-year comparison |
 | `projection: { value, ranges }` | `trend` | What's expected after the last real date. `ranges` is optional. It has one or two, such as `{ level: 95, low: "low95", high: "high95" }`, and needs a trend without `by` |
 
 - **A target can be a number or a column.** A column adds up with the filters, so it's always the right size. One fixed number isn't, unless the value is a rate. So on a total, the whole target is hidden when a filter changes what the total covers, and the summary says so. That means a filter on another column. For bars or a number that adds up every date, it also means a date filter. On a trend with a line for each name, the target has to be one number.
@@ -132,7 +153,7 @@ These go on a view. A view can have one of `target`, `compare` or `earlier`. The
 
 The table and the CSV have all the numbers, and the summary has the main ones in words. With two ranges, the summary gives the wider one. On a trend with a line for each name, the table has the target, and the summary says how many lines meet it.
 
-**Dates:** bars, numbers and donuts use the latest date for `"last"` columns, and add up every date showing for `"sum"` columns. A rate can have one of each. The line under the title says which dates.
+**Dates:** everything but a trend uses the latest date for `"last"` columns, and adds up every date showing for `"sum"` columns. A rate can have one of each. The line under the title says which dates.
 
 **Order:** largest first, by the latest number. Rates are ordered by the rate itself, so a very small group can come first.
 
@@ -183,9 +204,9 @@ Each chart is a rounded card on a tinted background, two across where there's ro
 
 Any one of the three is enough, and none can turn off what another asked for. The charts change as soon as an attribute or the device does, and keep their filters.
 
-**Charts move when they load and when their numbers change.** At first, bars grow, lines run across from left to right, and a donut opens. After that, each part shifts from where it was to where it's going. A trend with more than 5,000 points changes shape at once, because moving that many would stutter. Nothing repeats, and it all stops in under a second. With less movement, the finished chart is simply there, and pictures that move are left out of the Menu.
+**Charts move when they load and when their numbers change.** At first, bars grow, lines run across from left to right, a donut opens, a gauge fills, and a level's bubble slides into place. After that, each part shifts from where it was to where it's going. A trend with more than 5,000 points changes shape at once, because moving that many would stutter. Nothing repeats, and it all stops in under a second. With less movement, the finished chart is simply there, and pictures that move are left out of the Menu.
 
-The page has the finished numbers, words and table from the start, so motion never delays a screen reader, a copy or the 508 checker. Nothing moves in a single number. Safari can't change a line's shape this way, so there the lines should go straight to their new places. That hasn't been tested.
+The page has the finished numbers, words and table from the start, so motion never delays a screen reader, a copy or the 508 checker. Nothing moves in a single number. Safari can't change a shape this way, so there the lines, donuts and gauges should go straight to their new places. That hasn't been tested.
 
 Patterns are in downloaded pictures too. The middle of a donut stays solid, and so do the small donuts beside the names.
 

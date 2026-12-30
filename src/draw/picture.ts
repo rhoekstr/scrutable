@@ -6,8 +6,8 @@ import { svg } from "./dom.ts";
 import { toGif } from "./gif.ts";
 
 type Matrix = [number, number, number, number, number, number];
-/** How a part appears in a moving picture: uncovered from one side to the other, or growing out from the middle of this box. */
-type Grow = { way: "across" | "back" | "up" | "down" | "out"; x: number; y: number; width: number; height: number };
+/** How a part appears in a moving picture: uncovered from one side to the other, growing out from the middle of this box, or sliding `by` this much to its place. */
+type Grow = { way: "across" | "back" | "up" | "down" | "out" | "slide"; by: number; x: number; y: number; width: number; height: number };
 type Mark = { matrix: Matrix; grow?: Grow } & (
   | { text: string; color: string; size: string; weight: string; family: string; anchor: "start" | "middle" | "end"; /** How wide its outline is, when that's all there is to draw. */ halo?: number }
   | { path: string; fill: string; stroke: string; width: number; dash: string; texture?: { name: Texture; color: string } });
@@ -29,7 +29,7 @@ export function copyPicture(blocks: Element[], background: string, title: string
     const x = left - EDGE * scale, top = box.top - y * scale, growing = new Map<Element, Grow>();
     for (const element of [block, ...block.querySelectorAll("*")]) if (isShown(element)) {
       const whole = element.closest("[data-grow]"), copied = copy(element, x, top, scale);
-      if (whole && !growing.has(whole)) { const b = whole.getBoundingClientRect(); growing.set(whole, { way: whole.getAttribute("data-grow") as "across", x: (b.left - x) / scale, y: (b.top - top) / scale, width: b.width / scale, height: b.height / scale }); }
+      if (whole && !growing.has(whole)) { const b = whole.getBoundingClientRect(); growing.set(whole, { way: whole.getAttribute("data-grow") as "across", by: number(whole, "data-by"), x: (b.left - x) / scale, y: (b.top - top) / scale, width: b.width / scale, height: b.height / scale }); }
       marks.push(...whole ? copied.map(mark => ({ ...mark, grow: growing.get(whole)! })) : copied);
     }
     width = Math.max(width, (box.right - left) / scale); y += box.height / scale + GAP;
@@ -105,19 +105,21 @@ const texturesIn = (marks: Mark[]) => new Map(marks.flatMap(m => "texture" in m 
 /** Leaves room for thick lines at the edges of what's being uncovered. */
 const ROOM = 9;
 /** Plays once, and not at all for someone who asked their device for less movement. */
-const STYLE = `@keyframes wipe { from { transform: scaleX(0); } } @keyframes rise { from { transform: scaleY(0); } } @keyframes out { from { transform: scale(0); } }
-.across, .back { transform-box: fill-box; animation: wipe ${LONG * 10}ms ease-in-out both; } .up, .down { transform-box: fill-box; animation: rise ${LONG * 10}ms ease-in-out both; } .across, .down { transform-origin: 0 0; } .back { transform-origin: 100% 0; } .up { transform-origin: 0 100%; } .out { animation: out ${LONG * 10}ms ease-in-out both; }
-@media (prefers-reduced-motion: reduce) { .across, .back, .up, .down, .out { animation: none; } }`;
+const STYLE = `@keyframes wipe { from { transform: scaleX(0); } } @keyframes rise { from { transform: scaleY(0); } } @keyframes out { from { transform: scale(0); } } @keyframes slide { from { transform: translateX(var(--by)); } }
+.across, .back { transform-box: fill-box; animation: wipe ${LONG * 10}ms ease-in-out both; } .up, .down { transform-box: fill-box; animation: rise ${LONG * 10}ms ease-in-out both; } .across, .down { transform-origin: 0 0; } .back { transform-origin: 100% 0; } .up { transform-origin: 0 100%; } .out { animation: out ${LONG * 10}ms ease-in-out both; } .slide { animation: slide ${LONG * 10}ms ease-in-out both; }
+@media (prefers-reduced-motion: reduce) { .across, .back, .up, .down, .out, .slide { animation: none; } }`;
 
+const isCover = ({ way }: Grow) => way !== "out" && way !== "slide";
 /** `moves` makes a picture that grows when it's opened. */
 export function toSvg({ width, height, background, title, words, marks }: Picture, moves = false): Blob {
   const grows = [...new Set(marks.flatMap(m => moves && m.grow ? [m.grow] : []))], held = new Map(grows.map((grow, i) => {
-    if (grow.way !== "out") return [grow, svg("g", { "clip-path": `url(#grow-${i})` })];
-    const group = svg("g", { class: "out" });
+    if (isCover(grow)) return [grow, svg("g", { "clip-path": `url(#grow-${i})` })];
+    const group = svg("g", { class: grow.way });
+    group.style.setProperty("--by", `${grow.by}px`);
     group.style.transformOrigin = `${grow.x + grow.width / 2}px ${grow.y + grow.height / 2}px`; // As an attribute, a strict page would block it.
     return [grow, group];
   }));
-  const covers = grows.flatMap((g, i) => g.way === "out" ? [] : [svg("clipPath", { id: `grow-${i}` }, svg("rect", { class: g.way, x: g.x - ROOM, y: g.y - ROOM, width: g.width + 2 * ROOM, height: g.height + 2 * ROOM }))]);
+  const covers = grows.flatMap((g, i) => !isCover(g) ? [] : [svg("clipPath", { id: `grow-${i}` }, svg("rect", { class: g.way, x: g.x - ROOM, y: g.y - ROOM, width: g.width + 2 * ROOM, height: g.height + 2 * ROOM }))]);
   const picture = svg("svg", { width, height, viewBox: `0 0 ${width} ${height}`, role: "img" },
     svg("title", {}, title), svg("desc", {}, words), svg("defs", {}, ...[...texturesIn(marks)].map(([name, color]) => pattern(name, name, color)), ...covers), ...(grows.length ? [svg("style", {}, STYLE)] : []), svg("rect", { width, height, fill: background }),
     ...new Set(marks.map(m => { const drawn = draw(m), group = m.grow && held.get(m.grow); group?.append(drawn); return group ?? drawn; })));
@@ -162,8 +164,9 @@ function easel({ width, height, background, marks }: Picture) {
     for (const m of marks) {
       pen.save();
       if (m.grow && share < 1) {
-        const { way, x, y, width, height } = m.grow, isTall = way === "up" || way === "down", wide = (width + 2 * ROOM) * (isTall ? 1 : share), tall = (height + 2 * ROOM) * (isTall ? share : 1), middle = [x + width / 2, y + height / 2] as const;
+        const { way, by, x, y, width, height } = m.grow, isTall = way === "up" || way === "down", wide = (width + 2 * ROOM) * (isTall ? 1 : share), tall = (height + 2 * ROOM) * (isTall ? share : 1), middle = [x + width / 2, y + height / 2] as const;
         if (way === "out") { pen.translate(...middle); pen.scale(share, share); pen.translate(-middle[0], -middle[1]); }
+        else if (way === "slide") pen.translate(by * (1 - share), 0);
         else { const cover = new Path2D(); cover.rect(way === "back" ? x + width + ROOM - wide : x - ROOM, way === "up" ? y + height + ROOM - tall : y - ROOM, wide, tall); pen.clip(cover); }
       }
       pen.transform(...m.matrix);

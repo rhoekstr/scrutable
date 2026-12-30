@@ -110,18 +110,20 @@ export const SAMPLES: Sample[] = [
     spec: {
       source: "Made-up bus data", asOf: "2026-12-31", date: "month",
       columns: {
-        month, route: { type: "category", label: "Route" }, trips: { ...sums, label: "Trips", format: ",.0f" }, onTime: { ...sums, label: "Trips on time", format: ",.0f" }, riders: { ...sums, label: "Riders", format: ",.0f" }, plan: { ...sums, label: "Plan", format: ",.0f" },
+        month, route: { type: "category", label: "Route" }, trips: { ...sums, overTime: "last", label: "Trips", format: ",.0f" }, onTime: { ...sums, overTime: "last", label: "Trips on time", format: ",.0f" }, riders: { ...sums, label: "Riders", format: ",.0f" }, plan: { ...sums, label: "Plan", format: ",.0f" },
         expected: { ...sums, label: "Riders expected", format: ",.0f" }, low80: { ...sums, label: "80% low", format: ",.0f" }, high80: { ...sums, label: "80% high", format: ",.0f" }, low95: { ...sums, label: "95% low", format: ",.0f" }, high95: { ...sums, label: "95% high", format: ",.0f" },
       },
       rates: { punctual: { label: "On time", format: ".1%", divide: ["onTime", "trips"] } },
     },
     views: [
+      { kind: "gauge", title: "Buses on time now", value: "punctual", target: { min: 0.9 }, earlier: true },
+      { kind: "level", title: "All riders, against the plan", value: "riders", compare: "plan" },
       { kind: "trend", title: "Buses on time each month", value: "punctual", target: { min: 0.9 } },
       { kind: "bars", title: "Buses on time by route", value: "punctual", by: "route", target: { min: 0.9 } },
       { kind: "trend", title: "Riders against the plan", value: "riders", compare: "plan" },
       { kind: "trend", title: "Riders expected next year", value: "riders", projection: { value: "expected", ranges: [{ level: 80, low: "low80", high: "high80" }, { level: 95, low: "low95", high: "high95" }] } },
     ],
-    ideas: ["Choose Harbor. The projection gets its 80% and 95% ranges, which can't be added up across routes.", "Look at Buses on time each month. The line should be in the shaded area, which is 90% or more.",
+    ideas: ["Choose Crosstown in Buses on time by route. The gauge drops below its target, and the bubble shows how far riders are from that route's own plan.", "Choose Harbor. The projection gets its 80% and 95% ranges, which can't be added up across routes.", "Look at Buses on time each month. The line should be in the shaded area, which is 90% or more.",
       "Show Riders against the plan as a table to see the difference for each month."],
   },
 ];

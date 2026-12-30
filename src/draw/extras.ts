@@ -2,6 +2,8 @@
 import { isOthers, STATUS, type Answer, type Question } from "../data/answer.ts";
 import { fail, onlyThese } from "../data/error.ts";
 import { growth, readDate, readGrowth, type Format } from "../data/format.ts";
+import { kindOf } from "./kinds.ts";
+import type { ViewSpec } from "./view.ts";
 import { lower, readRange, upper } from "./words.ts";
 
 /** At least `min`, at most `max`, or between them. Each is a number, or a column or rate that holds one. */
@@ -34,17 +36,16 @@ export type Extras = {
   isPaused: boolean;
 };
 
-/** Checks these settings, and says which columns they need. */
-export function askFor({ kind, title, by, target, compare, projection, earlier }: { kind: string; title: string; by?: string } & ExtraSpec): Pick<Question, "also" | "ahead" | "earlier"> {
-  const also: { value: string; alone?: boolean }[] = [], where = `"${title}"`;
-  if (kind === "overlap" && (target || compare || projection)) fail(`${where} is a donut, which can't show a target, a comparison or projections. Use bars or a trend.`);
+type Spec = { kind: ViewSpec["kind"]; title: string; by?: string } & ExtraSpec;
+/** Checks these settings, and says which columns they need. What a kind can't show at all is refused before this. */
+export function askFor({ kind, title, by, target, compare, projection, earlier }: Spec): Pick<Question, "also" | "ahead" | "earlier"> {
+  const also: { value: string; alone?: boolean }[] = [], where = `"${title}"`, { isOne, eachDate } = kindOf(kind), isSplit = eachDate && by;
   if (earlier !== undefined && typeof earlier !== "boolean") fail(`${where} has earlier: "${earlier}". Use true or false.`);
   if (earlier) {
-    if (kind === "overlap") fail(`${where} is a donut, which can't show an earlier period. Use bars or a trend.`);
     if (compare !== undefined) fail(`${where} can be compared with "${compare}" or an earlier period, and not both.`);
     if (projection) fail(`${where} can show projections or an earlier period, and not both.`);
-    if (target && kind !== "number") fail(`${where} can show a target or an earlier period, and not both. One number can.`);
-    if (kind === "trend" && by) fail(`${where} has a line for each name, so there's no room for an earlier period. Leave out by, or use bars.`);
+    if (target && !isOne) fail(`${where} can show a target or an earlier period, and not both. A number, a gauge or a level can.`);
+    if (isSplit) fail(`${where} has a line for each name, so there's no room for an earlier period. Leave out by, or use bars.`);
   }
   if (target && compare !== undefined) fail(`${where} can show a target or a comparison, and not both.`);
   if (target) {
@@ -56,14 +57,13 @@ export function askFor({ kind, title, by, target, compare, projection, earlier }
       else if (!Number.isFinite(limit)) fail(`The target of ${where} is "${limit}". Use a number, or the name of a column.`);
     }
     if (typeof target.min === "number" && typeof target.max === "number" && target.min > target.max) fail(`The target of ${where} has a min above its max.`);
-    if (kind === "trend" && by && also.length) fail(`${where} has a line for each name, so its target has to be one number for all of them. Leave out by, or use bars.`);
+    if (isSplit && also.length) fail(`${where} has a line for each name, so its target has to be one number for all of them. Leave out by, or use bars.`);
   }
   if (compare !== undefined) {
-    if (kind === "trend" && by) fail(`${where} has a line for each name, so it can't show the difference from "${compare}" too. Leave out by, or use bars.`);
+    if (isSplit) fail(`${where} has a line for each name, so it can't show the difference from "${compare}" too. Leave out by, or use bars.`);
     also.push({ value: compare });
   }
   if (!projection) return { also, ...(earlier && { earlier }) };
-  if (kind !== "trend") fail(`${where} can't show projections. Only a trend can.`);
   onlyThese(projection, ["value", "ranges"], `The projection of ${where}`);
   const { ranges = [] } = projection;
   if (!Array.isArray(ranges) || ranges.length > 2) fail(`The projection of ${where} can have up to 2 ranges.`);
@@ -79,7 +79,7 @@ export function askFor({ kind, title, by, target, compare, projection, earlier }
 const widestFirst = (ranges: NonNullable<Projection["ranges"]>) => [...ranges].sort((a, b) => b.level - a.level);
 
 /** `isPaused` is true when filters are on that would make one fixed number the wrong target. Then the whole target is put away, because half of a range would be a different target. */
-export function readExtras(spec: { kind: string; title: string; by?: string } & ExtraSpec, answer: Answer, labelOf: (value: string) => string, isPaused: boolean): Extras {
+export function readExtras(spec: Spec, answer: Answer, labelOf: (value: string) => string, isPaused: boolean): Extras {
   const { target, compare, projection } = spec, { also } = askFor(spec), { projected, items, dates, earlier } = answer, hasEnded = projected === dates.length;
   const numbers = (name: string, alone = false) => answer.also[also!.findIndex(a => a.value === name && !!a.alone === alone)]!;
   const column = (name: string, alone?: boolean): At => { const { values } = numbers(name, alone); return at => values[at]!; };
@@ -119,18 +119,25 @@ function tooClose(value: number, verdict: Verdict | undefined, { min, max }: Ext
   return limit && say(limit(at)) === say(value) ? limit(at) : undefined;
 }
 const nameTarget = ({ min, max }: Extras) => min && max ? "target range" : min ? "minimum" : "maximum";
+/** How far a number is from the limit it's on the wrong side of, or has to spare. Nothing inside a range, where there are two answers. */
+export function distance(value: number, extras: Extras, at: number): number | undefined {
+  const { min, max, compare } = extras, verdict = judge(value, extras, at);
+  const limit = verdict && (verdict === "below" ? min : verdict === "above" ? max : min && max ? undefined : min ?? max) || verdict && compare?.at;
+  return limit && gap(value, limit(at));
+}
 /** The target itself, such as "the minimum of 90%". */
 function readTarget(extras: Extras, at: number, say: (v: number) => string) {
   const { min, max } = extras;
   return `the ${nameTarget(extras)} of ${min && max ? `${say(min(at))} to ${say(max(at))}` : say((min ?? max)!(at))}`;
 }
 
-/** How one number compares, in a sentence. `at` is its place in the answer. */
-export function sayNow(value: number, at: number, extras: Extras, format: Format, when = ""): string {
+/** How one number compares, in a sentence. `at` is its place in the answer. `isExact` says how far it is from its target too. */
+export function sayNow(value: number, at: number, extras: Extras, format: Format, when = "", isExact = false): string {
   const verdict = judge(value, extras, at), { max, compare } = extras, limit = tooClose(value, verdict, extras, at, format.spoken);
   if (!verdict) return "";
-  if (limit !== undefined) return `${upper(format.gap(value - limit, true))} ${verdict} ${readTarget(extras, at, format.spoken)}${when}.`;
-  if (!compare) return `${{ met: max ? "Within" : "Meets", below: "Below", above: "Above" }[verdict]} ${readTarget(extras, at, format.spoken)}${when}.`;
+  const far = isExact && !compare ? distance(value, extras, at) : undefined;
+  if (far && verdict !== "met" || limit !== undefined) return `${upper(format.gap(far || value - limit!, true))} ${verdict} ${readTarget(extras, at, format.spoken)}${when}.`;
+  if (!compare) return `${{ met: max ? "Within" : "Meets", below: "Below", above: "Above" }[verdict]} ${readTarget(extras, at, format.spoken)}${when}${far ? `, with ${format.gap(far, true)} to spare` : ""}.`;
   return `${verdict === "met" ? "The same as" : `${upper(format.gap(value - compare.at(at), true))} ${verdict}`} ${lower(compare.label)}${when}.`;
 }
 

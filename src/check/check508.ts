@@ -280,7 +280,7 @@ const ratio = (value: number) => `${(Math.floor(value * 100) / 100).toFixed(2)} 
 const count = (n: number, thing: string) => `${n} ${thing}${n === 1 ? "" : "s"}`;
 const some = (items: string[]) => `${items.slice(0, 5).join(". ")}${items.length > 5 ? `. And ${items.length - 5} more` : ""}.`;
 const describe = (e: Element) => {
-  const words = (e.getAttribute("aria-label") ?? e.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40);
+  const words = (e.getAttribute("aria-label") ?? (e.querySelector(":scope > .head .name") ?? e).textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40);
   return `<${e.tagName.toLowerCase()}>${words ? ` "${words}"` : ""}`;
 };
 
@@ -289,7 +289,7 @@ function sameDashes(chart: Element) {
   const seen = new Map<string, string>(), bad: string[] = [];
   for (const line of chart.querySelectorAll("path:not(.tools *, .texture)")) {
     const { stroke, strokeDasharray, fill } = getComputedStyle(line);
-    if (stroke === "none" || fill !== "none" && readColor(fill)?.alpha !== 0) continue; // A filled shape isn't a line.
+    if (stroke === "none" || /z\s*$/i.test(line.getAttribute("d") ?? "") || fill !== "none" && readColor(fill)?.alpha !== 0) continue; // A filled shape isn't a line, and neither is one that closes.
     if (seen.has(strokeDasharray) && seen.get(strokeDasharray) !== stroke) bad.push(`${describe(chart)} has two lines with the same dashes`);
     seen.set(strokeDasharray, stroke);
   }

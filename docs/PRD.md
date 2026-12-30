@@ -255,7 +255,7 @@ TypeScript, in layers that only know about the one below:
 
 - Connecting to databases, joining tables, cleaning data, logins and permissions.
 - A drag-and-drop dashboard builder. The app decides the layout.
-- Pies, 3D, two different scales on one chart, gauges, word clouds.
+- Pies, 3D, two different scales on one chart, word clouds. (Gauges were on this list. The plan added them.)
 - Settings for every detail. **The answer to a new setting is no, until a second app needs it.**
 - Maps, live streaming data, and editing data. Perhaps later.
 

@@ -189,9 +189,9 @@ test("a tooltip can be turned off, and its mark is never in a picture", async ()
 test("settings that can't work are refused in plain words", async () => {
   const { page } = await browser.open("/try");
   for (const [view, why] of [
-    [{ ...TREND, upright: true }, /"Trend" can't be upright\. Only bars can\./], [{ ...BARS, upright: "yes" }, /Use true or false/], [{ ...BARS, tooltip: "both" }, /Use one, all or none/],
+    [{ ...TREND, upright: true }, /"Trend" is a trend, which can't have upright bars\. Use bars\./], [{ ...BARS, upright: "yes" }, /Use true or false/], [{ ...BARS, tooltip: "both" }, /Use one, all or none/],
     [{ ...BARS, description: "n" }, /"n" can't be a description\. Use a text or category column\./], [{ ...BARS, description: "nope" }, /"nope" isn't a column/],
-    [{ kind: "number", title: "One", value: "n", description: "about" }, /nowhere to show a description/], [{ ...BARS, by: "about" }, /"about" isn't a category or groups column/],
+    [{ kind: "number", title: "One", value: "n", description: "about" }, /is one number, which can't have a description\. Use trend, bars or overlap\./], [{ ...BARS, by: "about" }, /"about" isn't a category or groups column/],
   ] as [View, RegExp][]) assert.match(await show(page, [view]), why);
   await page.close();
 });

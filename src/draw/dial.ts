@@ -1,0 +1,37 @@
+// What a gauge and a level share: round numbers for their ends, and marks for the target and the earlier period.
+import type { Format } from "../data/format.ts";
+import { html, svg } from "./dom.ts";
+import type { Extras } from "./extras.ts";
+import type { Shown } from "./view.ts";
+
+const ROUND = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+/** The next round number up, that this format can write in full. */
+export function roundUp(value: number, { step }: Format) {
+  const least = Math.max(value, step), power = 10 ** Math.floor(Math.log10(least) + 1e-9), enough = least * (1 - 1e-9);
+  return tidy(ROUND.map(r => r * power).find(r => r >= enough && isWhole(r / step)) ?? Math.ceil(least / step - 1e-9) * step);
+}
+const isWhole = (n: number) => Math.abs(n - Math.round(n)) < 1e-6;
+/** Without the noise from adding up decimals. */
+export const tidy = (n: number) => Number(n.toPrecision(12));
+export const px = (n: number) => +n.toFixed(2);
+
+export type Mark = { name: string; at: number; isBefore: boolean };
+/** Everything the number is held up against, apart from what has no number. */
+export function marksOf({ answer, extras: { min, max, compare, before } }: Pick<Shown, "answer" | "extras">): Mark[] {
+  const all: [string, Extras["min"], boolean][] = [["Minimum", min, false], ["Maximum", max, false], [compare?.label ?? "", compare === before ? undefined : compare?.at, false], [before?.label ?? "", before?.at, true]];
+  return answer.values.length ? all.flatMap(([name, at, isBefore]) => at && !Number.isNaN(at(0)) ? [{ name, at: at(0), isBefore }] : []) : [];
+}
+
+/** Points down at 0, 0, from just past where a target's line ends. It's hollow, and a target is a line, so the two never depend on color. */
+export const pointer = (transform?: string) => svg("path", { class: "before", d: "M0 -6L-5 -15H5Z", transform });
+/** A line in a gap of its own, so it's clear on any color. */
+export const limit = (x1: number, y1: number, x2: number, y2: number) => ["gap", "limit"].map((name, i) => svg("line", { class: name, x1: px(x1), y1: px(y1), x2: px(x2), y2: px(y2), "data-decoration": !i }));
+
+/** Says what each mark is. */
+export function keyOfMarks() {
+  const list = html("ul", { class: "key" });
+  return { list, draw(marks: Mark[], format: Format) {
+    list.replaceChildren(...marks.map(({ name, at, isBefore }) => html("li", {}, svg("svg", { "aria-hidden": "true", viewBox: "-7 -17 14 14" }, isBefore ? pointer() : svg("line", { class: "limit", x1: 0, y1: -17, x2: 0, y2: -3 })), `${name}: ${format.short(at)}`)));
+    list.hidden = !marks.length;
+  } };
+}

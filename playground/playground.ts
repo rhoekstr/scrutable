@@ -96,14 +96,16 @@ get("pale").addEventListener("click", () => {
   said.textContent = fix ? `Scrutable fixed it: ${fix.detail}` : `The accent is now ${PALE}, which is easy to see here, so nothing had to change.`;
 });
 
-kind.addEventListener("change", () => { get("split").hidden = kind.value === "number"; });
+/** Kinds that show one number, so there's nothing to split. */
+const ONE = ["number", "gauge", "level"];
+kind.addEventListener("change", () => { get("split").hidden = ONE.includes(kind.value); });
 adding.addEventListener("submit", event => {
   event.preventDefault();
   if (wanted.length >= MOST_CHARTS) { said.textContent = `That's ${MOST_CHARTS} charts, which is plenty for one page. Choose Start over to clear them.`; return; }
   const name = (select: HTMLSelectElement) => select.selectedOptions[0]!.text, plain = name(value);
-  const split = { trend: `${plain} over time by ${name(by).toLowerCase()}`, bars: `${plain} by ${name(by).toLowerCase()}`, upright: `${plain} by ${name(by).toLowerCase()}`, number: plain, overlap: `How ${name(by).toLowerCase()} overlap, by ${plain.toLowerCase()}` };
+  const split = { trend: `${plain} over time by ${name(by).toLowerCase()}`, bars: `${plain} by ${name(by).toLowerCase()}`, upright: `${plain} by ${name(by).toLowerCase()}`, number: plain, gauge: plain, level: `${plain} against the year before`, overlap: `How ${name(by).toLowerCase()} overlap, by ${plain.toLowerCase()}` };
   const chosen = kind.value as keyof typeof split;
-  const chart = { kind: chosen === "upright" ? "bars" : chosen, title: split[chosen], value: value.value, ...(chosen === "number" ? {} : { by: by.value }), ...(chosen === "upright" && { upright: true }) } as DashboardSpec["views"][number];
+  const chart = { kind: chosen === "upright" ? "bars" : chosen, title: split[chosen], value: value.value, ...(!ONE.includes(chosen) && { by: by.value }), ...(chosen === "upright" && { upright: true }), ...(chosen === "level" && { earlier: true }) } as DashboardSpec["views"][number];
   void draw([...wanted, chart], `Added ${split[chosen]}, at the end. The filters are off again.`);
 });
 get("reset").addEventListener("click", () => { void draw([...sample.views], "The sample is back to how it started."); });

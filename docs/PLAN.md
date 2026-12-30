@@ -180,10 +180,10 @@ Robert's list from December 30, in the order to build it. Each stage ends with s
 - **Five lines at most on a trend,** counting "All others". Beyond that, they're too hard to follow.
 - **Bars across or upright.** Upright bars suit short names, and lie down when there isn't room. A bar for each date isn't built, because a trend does that job so far.
 
-### B. One number and its target
-- **First,** put what each kind of chart can do in one typed list, in `src/draw/view.ts`. Today a new kind quietly gets defaults, and could be accepted with settings it can't show.
-- **A gauge,** with its target, the earlier period, or both.
-- **A builder's level,** with a bubble that shows how far a number is from its target.
+### Built: B. One number and its target
+- **One list of what each kind of chart can do,** in `src/draw/kinds.ts`. A new kind has to fill it in, and settings it can't show are refused.
+- **A gauge,** with its target, a plan, the earlier period, or a target and the earlier period. It moves from the earlier number to the new one.
+- **A builder's level,** with a bubble that shows how far a number is from its target, a plan or the earlier period. The target is always in the middle, and the ends say how far away they are.
 
 ### C. The shape of the data
 - **First,** let a tooltip point at something other than a date and a name, such as a cell, a dot or a flow.

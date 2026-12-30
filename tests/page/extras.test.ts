@@ -276,7 +276,7 @@ test("settings that can't work are refused, with a way to fix them", async () =>
   for (const [view, words] of [
     [{ ...trend, value: "n", target: { min: 1 }, compare: "plan" }, /a target or a comparison, and not both/], [{ ...trend, value: "n", target: {} }, /needs a min, a max or both/],
     [{ ...trend, value: "n", target: { min: 5, max: 1 } }, /min above its max/], [{ ...trend, value: "n", target: { min: "nope" } }, /"nope" isn't a number column/], [{ ...trend, value: "n", target: { min: NaN } }, /Use a number/],
-    [{ ...trend, value: "n", by: "area", compare: "plan" }, /use bars/], [{ ...trend, value: "n", by: "area", target: { min: "plan" } }, /one number for all of them/], [{ ...bars, value: "n", projection: { value: "guess" } }, /Only a trend can/],
+    [{ ...trend, value: "n", by: "area", compare: "plan" }, /use bars/], [{ ...trend, value: "n", by: "area", target: { min: "plan" } }, /one number for all of them/], [{ ...bars, value: "n", projection: { value: "guess" } }, /can't have projections\. Use trend\./],
     [{ ...trend, value: "n", by: "area", projection: { value: "guess", ranges: [range] } }, /no room for ranges/], [{ ...trend, value: "n", projection: { value: "guess", ranges: [range, range, range] } }, /up to 2 ranges/],
     [{ ...trend, value: "n", projection: { value: "guess", ranges: [{ ...range, level: 100 }] } }, /such as 95/], [{ ...trend, value: "n", projection: { value: "guess", ranges: [{ ...range, low: "rate" }] } }, /is a rate/], [{ ...trend, value: "n", goal: 5 }, /isn't a setting/],
     [{ ...trend, value: "n", compare: "rate" }, /one is a rate and the other is an amount/], [{ ...one, value: "n", target: { min: "rate" } }, /one is a rate/], [{ ...one, value: "n", compare: "hires" }, /same overTime/],

@@ -138,7 +138,7 @@ test("moving pictures are offered only for charts that move, while motion is on"
   await page.close();
 });
 
-for (const [sample, view] of [["Library visits", "trend"], ["Library visits", "bars"], ["Trail repairs", "overlap"]] as const) test(`a moving picture of a ${view} chart grows once, and ends as the finished chart`, async () => {
+for (const [sample, view] of [["Library visits", "trend"], ["Library visits", "bars"], ["Trail repairs", "overlap"], ["Bus service", "gauge"], ["Bus service", "level"]] as const) test(`a moving picture of a ${view} chart grows once, and ends as the finished chart`, async () => {
   const { page, complaints } = await open(sample);
   const chart = page.locator(`#charts [data-view=${view}]`).first();
   const save = async (name: string) => {

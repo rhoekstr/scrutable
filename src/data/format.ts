@@ -15,6 +15,7 @@ export type Format = {
   gap(difference: number, isSpoken?: boolean): string;
   /** The smallest difference this format can show. */
   step: number;
+  isPercent: boolean;
 };
 
 export function format(code: string): Format {
@@ -46,6 +47,7 @@ export function format(code: string): Format {
     short, spoken,
     unit: scale && [scale, dollar && "dollars"].filter(Boolean).join(" of "),
     step: 10 ** -places * (percent ? 0.01 : size),
+    isPercent: percent,
   };
 }
 

@@ -6,9 +6,26 @@ An app hands over one plain table. Scrutable draws the charts and links their fi
 
 Every chart can say where its numbers came from, and can be saved as a picture or a spreadsheet file.
 
-**Early.** The code is private for now, and the playground is public. So far there's a trend, bars, a number, an overlap donut, linked filters, targets, comparisons, changes from a year earlier, projections, hidden small counts, charts that move and can be saved moving, tooltips, seven color palettes, a high contrast setting, a table, Info and Menu on every chart, and the 508 checker. [The plan](docs/PLAN.md) says what comes next. The goal is a chart you can read in five seconds, and that hasn't been tested with people. Nobody who uses a screen reader every day has tested it either.
+**Early.** The code is private for now, and the playground is public. The goal is a chart you can read in five seconds, and that hasn't been tested with people. Nobody who uses a screen reader every day has tested it either. [The plan](docs/PLAN.md) says what comes next.
 
 ![Four linked charts about made-up city jobs: employees now, average pay now, a line chart of employees over time, and a bar chart of the largest departments.](playground/share.png)
+
+## What it does
+
+- **Charts:** a trend (line chart), bars across or upright (column chart), an overlap donut, which is like a Venn diagram that counts, single numbers, a gauge, and a builder's level for how far a number is from its target.
+- **Linked filters:** choosing a name in one chart filters the others.
+- **Comparisons:** targets, plans, the same dates a year earlier (year-over-year), and projections with confidence ranges.
+- **Tooltips** that work with a mouse, touch or the keyboard.
+- **A table for every chart,** and a summary in words.
+- **A 508 checker** on every chart, which also checks zoom.
+- **Exports** as PNG, SVG, animated GIF or CSV, with the filters and source in the file.
+- **The reader's own settings:** light and dark, high contrast, patterns on colors, forced colors, and less movement (`prefers-reduced-motion`).
+- **Seven color palettes,** or your own colors, adjusted to a contrast of at least 3 to 1.
+- **Hidden small counts,** when the data asks for it. People can still work out some hidden numbers, and the numbers are still in the page, so [read the limits](docs/HOW_IT_WORKS.md#hide-small-counts).
+
+**When to use it:** you have one table, up to about 5 million rows, and people need to explore it with a keyboard, a screen reader, a mouse or touch.
+
+**When not to:** you need a map or a scatter plot, or you need to be sure it works in Safari or Firefox. So far it's been tested only in Chromium, which Chrome and Edge are built on. There's no license or npm package yet.
 
 ## Try it
 
@@ -54,7 +71,18 @@ const board = await dashboard(document.getElementById("charts"), {
   ],
 });
 
-board.check(); // What passed, what was fixed, what failed, and what still needs a person.
+const results = board.check(); // What passed, what was fixed, what failed, and what still needs a person.
+```
+
+`check()` gives back a list with one entry for each rule, such as:
+
+```js
+[
+  { result: "passed", rule: "Text contrast", standard: "1.4.3 Contrast (minimum)", in508: true, detail: "23 pieces of text pass." },
+  { result: "passed", rule: "Keyboard reach", standard: "2.1.1 Keyboard", in508: true, detail: "13 controls took focus." },
+  { result: "person", rule: "Screen reader use", standard: "Section 508, 302.1", in508: true, detail: "Someone who uses a screen reader every day should try it." },
+  // and 21 more
+]
 ```
 
 How it works, and every setting: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
