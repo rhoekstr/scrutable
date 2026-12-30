@@ -111,7 +111,7 @@ for (const font of [undefined, "Verdana"]) test(`names fit where there's room, a
   const { page } = await browser.open("/try", { acceptDownloads: true });
   await show(page, { groups: THREE, n: [42, 30, 18, 16, 9, 12, 7], font });
   const labels = await page.locator("#charts .overlap > svg text").allTextContents();
-  for (const name of ["Safety", "Training", "Wages", "42", "16", "7"]) assert.ok(labels.includes(name), `${name} in ${labels}`);
+  for (const name of ["Safety", "Training", "Wages", "alone", "42", "16", "7"]) assert.ok(labels.includes(name), `${name} in ${labels}`);
   await page.locator("#charts .view").first().getByRole("button", { name: /Menu/ }).click();
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByText("Download picture (SVG)").first().click()]);
   const chunks: Buffer[] = []; for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);

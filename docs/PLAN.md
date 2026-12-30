@@ -94,6 +94,7 @@ It keeps a record of every fix, measures again each time, checks what filters ad
 
 The last of the first four charts. It shows how much two or three groups share, and the area of every piece matches its number. One group alone has a color, and the dark middle is in all of them. With three groups, any two together are gray and shorter. Every piece also has a button with its name, its number and a small picture of where it is, so nothing depends on color.
 
+- A group's own piece says "alone" under its name, because its number leaves out everyone who is also in another group.
 - It needs a groups column with 2 or 3 groups. More than that, or a rate, is refused with a reason.
 - Rows in none of the groups aren't drawn. The summary says what they add up to.
 - Numbers below zero can't be drawn as areas, so the summary points to the table.

@@ -67,7 +67,8 @@ export function ringSize(names: string[], { wide, high, rem, width }: Space) {
 export function placeLabels({ hole, pieces, gaps }: Layout, words: { name(set: number): string; amount(set: number): string; gap(set: number): string }, radius: number, { wide, high, rem, width }: Space): Label[] {
   const labels: Label[] = [], all = words.name(4) ? 7 : 3;
   const inside = (x: number, y: number, text: string, color: string, size: number, bold = true) => labels.push({ x, y, text, color, size, bold, anchor: "middle" });
-  type Outside = { angle: number; name: string; amount: string; soft: boolean };
+  /** What goes under the name, best first. Each one is a list of lines. */
+  type Outside = { angle: number; name: string; notes: string[][]; soft: boolean };
   const outside: Outside[] = [];
 
   for (const { set, from, to, outer } of pieces.toSorted((a, b) => b.to - b.from - (a.to - a.from))) {
@@ -77,34 +78,41 @@ export function placeLabels({ hole, pieces, gaps }: Layout, words: { name(set: n
     const fits = depth > 1.5 * rem && across > Math.hypot(long, 0.75 * rem) && (depth > long || upright);
     if (fits) inside(middle * Math.cos(angle), middle * Math.sin(angle), amount, `on-${paint(set, all)}`, LARGE);
     const name = isOne(set) ? words.name(set) : "";
-    if (name || !fits) outside.push({ angle, name, amount: fits ? "" : amount, soft: false });
+    // Without "alone", a group's own piece would look like everyone in the group.
+    if (name) outside.push({ angle, name, notes: fits ? [["alone"]] : [[`${amount} alone`], [amount, "alone"], ["alone"]], soft: false });
+    else if (!fits) outside.push({ angle, name, notes: [[amount]], soft: false });
   }
   if (hole) {
     const word = all === 3 ? "Both" : "All 3", amount = words.amount(all);
     if (hole > 1.75 * rem && 1.6 * hole > Math.max(width(amount, 1.125, true), width(word, SMALL))) {
       inside(0, -0.6 * rem, word, "background", SMALL, false);
       inside(0, 0.6 * rem, amount, "background", 1.125);
-    } else if (hole > 0.75 * rem && 1.8 * hole > width(amount, SMALL, true)) inside(0, 0, amount, "background", SMALL);
+    } else {
+      const size = [SMALL, 0.75].find(size => hole > 0.75 * rem && 2 * Math.sqrt(hole ** 2 - (0.4 * size * rem) ** 2) > width(amount, size, true));
+      if (size) inside(0, 0, amount, "background", size);
+    }
   }
-  for (const { set, angle } of gaps) outside.push({ angle, name: words.name(set), amount: words.gap(set), soft: true });
+  for (const { set, angle } of gaps) outside.push({ angle, name: words.name(set), notes: [[words.gap(set)]], soft: true });
 
   // Names matter most, so they choose their places first.
   const taken: { left: number; right: number; top: number; bottom: number }[] = [];
-  for (const label of outside.sort((a, b) => Number(!a.name) - Number(!b.name))) for (const offset of OFFSETS) {
+  for (const label of outside.sort((a, b) => Number(!a.name) - Number(!b.name))) search: for (const note of label.notes) for (const offset of OFFSETS) {
     const angle = label.angle + offset, across = Math.cos(angle), down = Math.sin(angle);
     const x = (radius + (0.8 + Math.abs(across) * 0.3) * rem) * across, anchor = across > 0.35 ? "start" : across < -0.35 ? "end" : "middle";
-    const room = anchor === "middle" ? wide - 2 * Math.abs(x) : wide / 2 - Math.abs(x), isBold = (text: string) => !label.soft && text !== label.amount, long = (text: string) => width(text, SMALL, isBold(text)), fits = (text: string) => long(text) <= room;
+    const room = anchor === "middle" ? wide - 2 * Math.abs(x) : wide / 2 - Math.abs(x);
+    const long = (text: string, bold: boolean) => width(text, SMALL, bold), isBold = !label.soft;
     // A name can be shortened, but a shortened number would be a different number.
-    const lines = [shorten(label.name, fits), fits(label.amount) ? label.amount : ""].filter(Boolean);
-    if (!lines.length || label.name && lines[0] === label.amount) continue;
+    const name = shorten(label.name, text => long(text, isBold) <= room);
+    if (label.name && !name || note.some(text => long(text, false) > room)) continue;
+    const lines = [...(name ? [{ text: name, bold: isBold }] : []), ...note.map(text => ({ text, bold: false }))];
     // Labels grow away from the ring.
     const first = (radius + rem) * down - (lines.length - 1) * (down < -0.35 ? 1 : down > 0.35 ? 0 : 0.5) * LINE * rem;
-    const most = Math.max(...lines.map(long)), left = anchor === "start" ? x : anchor === "end" ? x - most : x - most / 2;
+    const most = Math.max(...lines.map(line => long(line.text, line.bold))), left = anchor === "start" ? x : anchor === "end" ? x - most : x - most / 2;
     const box = { left, right: left + most, top: first - LINE / 2 * rem, bottom: first + (lines.length - 0.5) * LINE * rem };
     if (box.top < -high / 2 || box.bottom > high / 2 || taken.some(t => t.left < box.right && box.left < t.right && t.top < box.bottom && box.top < t.bottom)) continue;
     taken.push(box);
-    lines.forEach((text, i) => labels.push({ x, y: first + i * LINE * rem, text, color: label.soft ? "soft" : "ink", size: SMALL, bold: isBold(text), anchor }));
-    break;
+    lines.forEach(({ text, bold }, i) => labels.push({ x, y: first + i * LINE * rem, text, color: label.soft ? "soft" : "ink", size: SMALL, bold, anchor }));
+    break search;
   }
   return labels;
 }
