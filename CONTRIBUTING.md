@@ -1,0 +1,64 @@
+# Contributing to Scrutable
+
+Scrutable draws accessible charts that filter each other, from one plain table. It's early, and it has no license yet, so please open an issue before you write any code.
+
+## What fits
+
+- **Everyone gets the same information.** Every chart works from the keyboard, has a summary in words, and has a real data table. Color is never the only difference between two things.
+- **The numbers are honest.** Missing is never zero. Anything that can't be added up is left out, and the chart says why.
+- **It runs anywhere.** It has no runtime dependencies, collects nothing, and works offline and under a strict content security policy.
+- **It's plain.** Settings and messages use everyday words. An error says how to fix the problem.
+
+## What doesn't fit
+
+- A chart that can't be read without a mouse or without seeing it.
+- Anything that sends data somewhere, or loads code, fonts or styles from another site.
+- Forecasting. Scrutable shows projections that come with the data, and doesn't make its own.
+- Claims that a page is "508 compliant". No automatic check can know that.
+
+## Build and test
+
+You need Node 22.18 or later.
+
+```bash
+npm install
+```
+
+```bash
+npx playwright install chromium
+```
+
+```bash
+npm run types
+```
+
+```bash
+npm test
+```
+
+```bash
+npm run test:page
+```
+
+`npm run proof` serves the examples and the playground on your own computer. [How it works](docs/HOW_IT_WORKS.md) explains the code, and lists every command and setting.
+
+## The accessibility checks
+
+The page tests run two checkers: Scrutable's own, and [axe](https://github.com/dequelabs/axe-core). Both have to find nothing wrong in light mode, dark mode and forced colors, and at 320 pixels wide. For a new chart or control, also try these yourself:
+
+1. Do everything with only the keyboard. You should always see where focus is.
+2. Read the summary without looking at the chart. It should make sense alone.
+3. Turn on high contrast and patterns, one at a time.
+4. Make the text twice the size.
+
+If you test with a screen reader, say which one, and which browser.
+
+## A good pull request
+
+- Does one thing, and says why it's needed.
+- Has a test that fails without the change.
+- Checks numbers against something other than Scrutable, such as sums done by hand or in DuckDB.
+- Updates [How it works](docs/HOW_IT_WORKS.md) when a setting or behavior changes.
+- Includes a picture for anything people will see, in light and dark.
+- Says what you didn't test.
+- Has no private data, passwords or real people's records, including in test data.

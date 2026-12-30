@@ -2,11 +2,15 @@
 .env
 .env.*
 !.env.example
-.claude/settings.local.json
-.claude/worktrees/
 node_modules/
 dist/
 test-results/
 .ipynb_checkpoints/
 anaconda_projects/
 .virtual_documents/
+
+# Notes for our own coding agents
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+.claude/
