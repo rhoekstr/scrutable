@@ -57,7 +57,7 @@ export async function dashboard(element: HTMLElement, spec: DashboardSpec): Prom
   if (!Array.isArray(spec.views) || !spec.views.length) fail("The dashboard needs at least one view.");
   if (spec.level !== undefined && ![1, 2, 3, 4, 5].includes(spec.level)) fail("The dashboard's level must be a whole number from 1 to 5.");
   makeTheme(spec.look, "light"); // Finds mistakes in the look before anything is drawn.
-  const call = ++calls, menus = spec.filters ?? [], questions = spec.views.map(questionFor);
+  const call = ++calls, menus = spec.filters ?? [], questions = spec.views.map(v => questionFor(v, spec.table));
   spec = { ...spec, table: slim(spec.table, questions, menus) };
   const counter = await startCounter(spec.table, questions, menus, spec.worker);
   try {
@@ -118,7 +118,7 @@ class Board {
     });
 
     this.views = spec.views.map(v => new View(v, spec.table.spec, {
-      level: level + 1, pick: v.by ? name => this.toggle(v.by!, name) : undefined,
+      level: level + 1, groups: v.by && this.coded[v.by]!.members ? groupsIn(this.coded[v.by]!) : [], pick: v.by ? name => this.toggle(v.by!, name) : undefined,
       check: view => { this.checker.repair(); return this.checker.inspect(view.element); }, say: text => { this.status.textContent = `${v.title}: ${text}.`; },
     }));
     this.board = html("div", { class: "board", lang: "en", dir: "ltr", tabindex: -1 },

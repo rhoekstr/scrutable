@@ -3,12 +3,14 @@ import type { Result } from "../check/check508.ts";
 import { isOthers, partsOf, STATUS, type Answer, type Question } from "../data/answer.ts";
 import { fail, onlyThese } from "../data/error.ts";
 import { format, readDate, type Format } from "../data/format.ts";
-import type { NumberSpec, TableSpec } from "../data/table.ts";
+import { groupsIn } from "../data/filter.ts";
+import type { NumberSpec, Table, TableSpec } from "../data/table.ts";
 import { DASHES } from "../look/theme.ts";
 import { bars } from "./bars.ts";
 import { html, newId, tableParts } from "./dom.ts";
 import { copyTable, download, toCsv, type Cell } from "./export.ts";
 import { number } from "./number.ts";
+import { overlap } from "./overlap.ts";
 import { copyPicture, toPng, toSvg } from "./picture.ts";
 import { Tools } from "./tools.ts";
 import { trend } from "./trend.ts";
@@ -18,6 +20,8 @@ import { nameItem, readPeriod, readSource, readValue, someMissing, whyEmpty } fr
 export type ViewSpec = { title: string; value: string } & (
   | { kind: "trend"; by?: string }
   | { kind: "bars"; by: string }
+  /** `by` is a groups column with two or three groups. */
+  | { kind: "overlap"; by: string }
   | { kind: "number"; by?: undefined });
 
 export type Shown = {
@@ -43,21 +47,30 @@ const KINDS = {
   trend: { make: trend, eachDate: true, most: DASHES.length },
   bars: { make: bars, eachDate: false, most: 12 },
   number: { make: number, eachDate: false, most: undefined },
+  overlap: { make: overlap, eachDate: false, most: undefined },
 };
 
 /** Checks a view, and says what it needs to know. */
-export function questionFor(view: { kind: ViewSpec["kind"]; title: string; value: string; by?: string }): Question {
-  if (!Object.hasOwn(KINDS, view?.kind)) fail(`"${view?.kind}" isn't a kind of chart. Use trend, bars or number.`);
+export function questionFor(view: { kind: ViewSpec["kind"]; title: string; value: string; by?: string }, { spec, coded }: Table): Question {
+  if (!Object.hasOwn(KINDS, view?.kind)) fail(`"${view?.kind}" isn't a kind of chart. Use trend, bars, number or overlap.`);
   if (typeof view.title !== "string" || !view.title.trim()) fail(`Every chart needs a title. Add one to the ${view.kind} of "${view.value}".`);
   if (view.kind === "number" && view.by) fail(`"${view.title}" is one number, so it can't be split by "${view.by}". Use bars instead.`);
   onlyThese(view, ["kind", "title", "value", "by"], `"${view.title}"`);
   if (view.kind === "bars" && !view.by) fail(`"${view.title}" needs by: "...", the category to compare.`);
+  if (view.kind === "overlap") {
+    const column = coded[view.by ?? ""], groups = column?.members ? groupsIn(column).length : 0;
+    if (!groups) fail(`"${view.title}" needs by: "...", a groups column.`);
+    if (groups < 2 || groups > 3) fail(`"${view.title}" can show how 2 or 3 groups overlap, and "${view.by}" has ${groups}. Use bars instead.`);
+    if (partsOf(spec, view.value)?.length === 2) fail(`"${view.title}" can't show "${view.value}", because a rate can't be split into pieces that add up. Use bars instead.`);
+  }
   const { eachDate, most } = KINDS[view.kind];
   return { value: view.value, by: view.by, eachDate, most: view.by ? most : undefined };
 }
 
 /** What a chart gets from the dashboard it's in. */
 export type Around = {
+  /** Every group in the column it's split by. */
+  groups: string[];
   level: number;
   /** Called when someone clicks a name. */
   pick?: (name: string) => void;
@@ -83,11 +96,11 @@ export class View {
   /** The filters that are on, in words. */
   private filters: string[] = [];
 
-  constructor(spec: ViewSpec, table: TableSpec, { level, pick, check, say }: Around) {
+  constructor(spec: ViewSpec, table: TableSpec, { level, groups, pick, check, say }: Around) {
     this.spec = spec; this.source = table; this.pick = pick;
     const { label, format: code } = Object.hasOwn(table.rates ?? {}, spec.value) ? table.rates![spec.value]! : table.columns[spec.value] as NumberSpec;
     this.meaning = { label, format: format(code) };
-    this.chart = KINDS[spec.kind].make();
+    this.chart = KINDS[spec.kind].make(groups);
 
     const id = newId();
     this.details = html("details", {}, html("summary", {}, "Show as a table"),

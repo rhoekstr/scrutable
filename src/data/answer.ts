@@ -30,7 +30,7 @@ export const STATUS = {
 } as const;
 
 /** One name, or everything that didn't fit, with how many names that is. */
-export type Item = { name: string } | { others: number };
+export type Item = { name: string; /** The groups in it, when the column is a groups column. */ groups?: string[] } | { others: number };
 export const isOthers = (item: Item): item is { others: number } => "others" in item;
 
 export type Answer = {
@@ -170,7 +170,8 @@ export class Answers {
     const chosen = this.chosen.get(q.by), isChosen = chosen ? keeps(this.small.coded[q.by]!, chosen) : [];
     const present = all.filter(hasRows).sort((a, b) => Number(isChosen[b] ?? 0) - Number(isChosen[a] ?? 0) || bySize(a, b));
     const shown = present.slice(0, q.most).sort(bySize), rest = q.most ? present.slice(q.most) : [];
-    const items: Item[] = shown.map(code => ({ name: names[code]! })), codes = shown.map(code => [code]);
+    const { members } = this.small.coded[q.by]!;
+    const items: Item[] = shown.map(code => ({ name: names[code]!, ...(members && { groups: members[code]! }) })), codes = shown.map(code => [code]);
     if (rest.length) { items.push({ others: rest.length }); codes.push(rest); }
     return { items, codes, largerInOthers: rest.some(code => rank[code]! > rank[shown[0]!]!) };
   }

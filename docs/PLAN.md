@@ -90,17 +90,22 @@ Both are ordinary buttons, reached and closed by keyboard. Focus returns to the 
 
 It keeps a record of every fix, measures again each time, checks what filters add, moves focus to every control that's showing, and fails a chart it can't measure. [HOW_IT_WORKS.md](HOW_IT_WORKS.md) lists what it checks and what it doesn't.
 
-## Next: the overlap donut
+## Built: the overlap donut
 
-It's the last of the first four charts. Before it's drawn:
-- An answer has to say which groups each piece belongs to, not only its name.
-- Each piece needs a label or a pattern, because color alone fails the standard.
+The last of the first four charts. It shows how much two or three groups share, and the area of every piece matches its number. One group alone has a color, two together are gray and shorter, and the middle is in all of them. Every piece also has a button with its name, its number and a small picture of where it is, so nothing depends on color.
 
-## Built, and not online: a playground for scrutable.awrylabs.com
+- It needs a groups column with 2 or 3 groups. More than that, or a rate, is refused with a reason.
+- Rows in none of the groups aren't drawn. The summary says how many there are.
+- Numbers below zero can't be drawn as areas, so the summary points to the table.
+- Not built yet: the shrink and grow animation from the original idea.
 
-Robert asked for it on December 29. It has three made-up samples that anyone can filter, add charts to, recolor and check. It uses the real build, not pictures of it, and follows light and dark mode.
+## Online: a playground at scrutable.awrylabs.com
 
-He adds the DNS, and he decides when it goes online, because a public page gives away the built code. Where it's hosted is also still open. Until launch, it asks search engines not to list it. Remove that line in `playground/index.html` when it goes live.
+Robert asked for it on December 29, and had it put online the same day. It has three made-up samples that anyone can filter, add charts to, recolor and check. It uses the real build, not pictures of it, and follows light and dark mode.
+
+- `.github/workflows/playground.yml` runs every test on each push to `main`, then publishes `dist/playground` to GitHub Pages. If a test fails, the old page stays up.
+- Only those built files are public. The repository is private.
+- It asks search engines not to list it until launch. Remove that line in `playground/index.html` then.
 
 ## Step 2: The table
 

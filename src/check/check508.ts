@@ -130,6 +130,8 @@ export class Checker {
     report("Target size", controls.filter(c => { const { width, height } = c.getBoundingClientRect(); return width < 24 || height < 24; }).map(describe), "Every control is at least 24 by 24 pixels.");
     const looksClickable = all.filter(e => {
       if (isControl(e) || e.closest("button, a, summary, label, select")) return false;
+      const twin = e.getAttribute("data-twin"); // A button that does the same thing.
+      if (twin && controls.some(c => c.id === twin)) return false;
       const role = e.getAttribute("role") ?? "";
       return e.hasAttribute("onclick") || /^(button|link|menuitem|checkbox|tab|switch)$/.test(role) || getComputedStyle(e).cursor === "pointer";
     });
@@ -250,8 +252,8 @@ const describe = (e: Element) => {
 function sameDashes(chart: Element) {
   const seen = new Map<string, string>(), bad: string[] = [];
   for (const line of chart.querySelectorAll("path")) {
-    const { stroke, strokeDasharray } = getComputedStyle(line);
-    if (stroke === "none") continue;
+    const { stroke, strokeDasharray, fill } = getComputedStyle(line);
+    if (stroke === "none" || fill !== "none") continue;
     if (seen.has(strokeDasharray) && seen.get(strokeDasharray) !== stroke) bad.push(`${describe(chart)} has two lines with the same dashes`);
     seen.set(strokeDasharray, stroke);
   }

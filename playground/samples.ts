@@ -78,10 +78,10 @@ export const SAMPLES: Sample[] = [
     views: [
       { kind: "number", title: "Open repairs now", value: "open" },
       { kind: "number", title: "Cost of each repair", value: "each" },
-      { kind: "bars", title: "Open repairs by reason", value: "open", by: "reasons" },
+      { kind: "overlap", title: "Why repairs are open", value: "open", by: "reasons" },
       { kind: "trend", title: "Open repairs over time", value: "open", by: "trail" },
     ],
-    ideas: ["One repair can have several reasons. Pick Safety from the Reasons menu to keep every repair that includes it.", "Then choose Safety only in the bars, for repairs with no other reason.",
+    ideas: ["One repair can have several reasons. Pick Safety from the Reasons menu to keep every repair that includes it.", "Then choose Safety only in the donut, for repairs with no other reason.",
       "Choose a trail, open the Menu on a chart, and download it. The file says which filters were on."],
   },
 ];

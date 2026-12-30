@@ -11,6 +11,7 @@ export async function start(rules?: string) {
   return {
     async open(path = "/", options: Parameters<typeof browser.newPage>[0] = {}) {
       const page = await browser.newPage({ viewport: { width: 1200, height: 900 }, ...options }), complaints: string[] = [];
+      page.setDefaultTimeout(10_000);
       page.on("console", m => { if (["error", "warning"].includes(m.type())) complaints.push(m.text()); });
       page.on("pageerror", e => complaints.push(e.message));
       await page.goto(address + path);

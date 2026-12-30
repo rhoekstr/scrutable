@@ -32,13 +32,17 @@ ${views.map(v => `    ${write(v)},`).join("\n")}
 });`;
 }
 
+/** The charts on the page now. */
+let shown = views;
 async function draw(message = "") {
   results.hidden = true; // They were about the old charts.
   try { board = await dashboard(get("charts"), settings()); } catch (error) {
     if ((error as Error).name === "AbortError") return; // Something newer is on its way.
+    views = shown; // Leaves out the chart that was refused.
     said.textContent = error instanceof SpecError ? error.message : "The charts couldn't be drawn. Reload the page to try again.";
     return;
   }
+  shown = views;
   Object.assign(window, { board }); // To try from the browser's console.
   showCode();
   said.textContent = message;
@@ -82,7 +86,7 @@ adding.addEventListener("submit", event => {
   event.preventDefault();
   if (views.length >= MOST_CHARTS) { said.textContent = `That's ${MOST_CHARTS} charts, which is plenty for one page. Choose Start over to clear them.`; return; }
   const name = (select: HTMLSelectElement) => select.selectedOptions[0]!.text, plain = name(value);
-  const split = { trend: `${plain} over time by ${name(by).toLowerCase()}`, bars: `${plain} by ${name(by).toLowerCase()}`, number: plain };
+  const split = { trend: `${plain} over time by ${name(by).toLowerCase()}`, bars: `${plain} by ${name(by).toLowerCase()}`, number: plain, overlap: `How ${name(by).toLowerCase()} overlap, by ${plain.toLowerCase()}` };
   const chosen = kind.value as keyof typeof split;
   views = [...views, { kind: chosen, title: split[chosen], value: value.value, ...(chosen === "number" ? {} : { by: by.value }) } as DashboardSpec["views"][number]];
   void draw(`Added ${split[chosen]}, at the end. The filters are off again.`);

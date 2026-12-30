@@ -61,9 +61,10 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 | --- | --- | --- |
 | `trend` | `title`, `value`, and `by` for a line for each name | Up to 5 lines, plus "All others" |
 | `bars` | `title`, `value`, `by` | Up to 12 bars, plus "All others" |
+| `overlap` | `title`, `value`, and `by` for a groups column | A groups column with 2 or 3 groups. No rates, because their pieces don't add up |
 | `number` | `title`, `value` | One number |
 
-**Dates:** bars and numbers use the latest date for `"last"` columns, and add up every date showing for `"sum"` columns. A rate can have one of each. The line under the title says which dates.
+**Dates:** bars, numbers and donuts use the latest date for `"last"` columns, and add up every date showing for `"sum"` columns. A rate can have one of each. The line under the title says which dates.
 
 **Order:** largest first, by the latest number. Rates are ordered by the rate itself, so a very small group can come first.
 
