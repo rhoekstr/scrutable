@@ -110,7 +110,7 @@ function checkSpec(spec: TableSpec) {
 
 function readNumbers(name: string, data: ArrayLike<unknown>) {
   if (data instanceof Float64Array || data instanceof Float32Array) {
-    if (data.some(v => v === Infinity || v === -Infinity)) fail(`"${name}" holds an infinite number.`);
+    for (let i = 0; i < data.length; i++) if (data[i] === Infinity || data[i] === -Infinity) fail(`"${name}" holds an infinite number.`);
     return data;
   }
   return Float64Array.from(data, (v, row) => {

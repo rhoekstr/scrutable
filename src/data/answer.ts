@@ -1,8 +1,8 @@
 // Answers each view's question about the table, with the current filters applied.
 import { fail, list, SpecError } from "./error.ts";
 import { checkFilter, keeps, type Filter } from "./filter.ts";
-import { shrink, type SmallTable } from "./shrink.ts";
-import type { NumberSpec, Table, TableSpec } from "./table.ts";
+import { HAS_GAP, HAS_NUMBER, shrink, type SmallTable } from "./shrink.ts";
+import type { Codes, NumberSpec, Table, TableSpec } from "./table.ts";
 
 /** What a view needs to know. */
 export type Question = {
@@ -46,8 +46,8 @@ export type Answer = {
   largerInOthers: boolean;
 };
 
-/** Totals for each date and name. */
-type Totals = { sum: Float64Array; seen: Uint8Array; gaps: Uint8Array };
+/** Totals for each date and name. Marks say whether numbers, gaps or both went in, and 0 means no rows did. */
+type Totals = { sum: Float64Array; marks: Uint8Array };
 type Cell = { value: number; status: number };
 
 /** Past this, a chart would need gigabytes. No chart anyone can read comes close. */
@@ -67,6 +67,8 @@ export class Answers {
   private totals: Totals[][] = [];
   private from = 0;
   private to: number;
+  /** The most rows on any date. */
+  private longest: number;
 
   /** `filters` names the columns people can filter by, besides those the views split by. */
   constructor(table: Table, questions: Question[], filters: string[] = []) {
@@ -77,9 +79,10 @@ export class Answers {
     this.small = shrink(table, categories, numbers);
     this.fails = new Uint8Array(this.small.rows);
     this.to = this.small.dates.length - 1;
+    this.longest = this.small.dates.reduce((most, _, d) => Math.max(most, this.small.starts[d + 1]! - this.small.starts[d]!), 0);
   }
 
-  all(): Answer[] { return this.questions.map((q, i) => this.answer(q, i)); }
+  all(): Answer[] { this.count(this.questions.map(() => true)); return this.questions.map((q, i) => this.answer(q, i)); }
 
   /** Changes any number of filters, then counts once. A view whose answer can't have changed gets null. */
   filter(...filters: Filter[]): (Answer | null)[] {
@@ -90,11 +93,10 @@ export class Answers {
       this.from = this.small.dates.indexOf(f.from); this.to = this.small.dates.indexOf(f.to);
       changed.add("");
     }
-    return this.questions.map((q, i) => {
-      // A chart ignores a filter on what it's split by, so people can still see the other choices.
-      const onlyOwn = !!q.by && [...changed].every(column => column === q.by);
-      return onlyOwn && !q.most ? null : this.answer(q, i, onlyOwn);
-    });
+    // A chart ignores a filter on what it's split by, so people can still see the other choices.
+    const onlyOwn = this.questions.map(q => !!q.by && [...changed].every(column => column === q.by));
+    this.count(this.questions.map((_, i) => !onlyOwn[i] || !this.totals[i]));
+    return this.questions.map((q, i) => onlyOwn[i] && !q.most ? null : this.answer(q, i));
   }
 
   private mark(column: string, names: string[]) {
@@ -106,10 +108,9 @@ export class Answers {
     for (let i = 0; i < codes.length; i++) fails[i] = fails[i]! & others | failing[codes[i]!]!;
   }
 
-  private answer(q: Question, index: number, sameTotals = false): Answer {
+  private answer(q: Question, index: number): Answer {
     const names = q.by ? this.small.coded[q.by]!.names : [""], columns = partsOf(this.spec, q.value)!;
-    const parts = sameTotals && this.totals[index] || columns.map(part => this.total(part, q, names.length));
-    this.totals[index] = parts;
+    const parts = this.totals[index]!;
     const dates = q.eachDate ? this.small.dates.slice(this.from, this.to + 1) : [this.small.dates[this.to]!];
     const { items, codes, largerInOthers } = this.choose(q, parts, names, dates.length);
 
@@ -127,24 +128,27 @@ export class Answers {
     return !q.eachDate && (this.spec.columns[part] as NumberSpec).overTime === "last" ? this.to : this.from;
   }
 
-  /** Adds one column up for a question. */
-  private total(part: string, q: Question, width: number): Totals {
-    const { starts, numbers, coded } = this.small, { values, gaps: missing } = numbers[part]!, { fails } = this;
-    const codes = q.by ? coded[q.by]!.codes : undefined;
-    const heeds = this.active & ~(q.by ? this.bits.get(q.by)! : 0);
-    const first = this.firstDate(part, q), height = q.eachDate ? this.to - this.from + 1 : 1;
-    if (height * width > MOST_CELLS) fail(`${height} dates by ${width} names is too much to chart. Group some of the names or dates first.`);
-    const sum = new Float64Array(height * width), seen = new Uint8Array(sum.length), gaps = new Uint8Array(sum.length);
-    for (let d = first; d <= this.to; d++) {
-      const base = q.eachDate ? (d - first) * width : 0, end = starts[d + 1]!;
-      for (let i = starts[d]!; i < end; i++) {
-        if (heeds && fails[i]! & heeds) continue;
-        const at = codes ? base + codes[i]! : base, value = values[i]!;
-        if (value === value) { sum[at]! += value; seen[at] = 1; }
-        if (missing && missing[i]) gaps[at] = 1;
-      }
+  /** Adds up everything the needed views ask for, a date at a time. Views that heed the same filters share one list of the rows that pass. */
+  private count(needed: boolean[]) {
+    const { starts, numbers, coded } = this.small, lists = new Map<number, { rows: Uint32Array; length: number }>();
+    const jobs = this.questions.flatMap((q, index) => {
+      if (!needed[index]) return [];
+      const split = q.by ? coded[q.by] : undefined, width = split?.names.length ?? 1, height = q.eachDate ? this.to - this.from + 1 : 1, size = height * width;
+      if (size > MOST_CELLS) fail(`${height} dates by ${width} names is too much to chart. Group some of the names or dates first.`);
+      const heeds = this.active & ~(q.by ? this.bits.get(q.by)! : 0), list = lists.get(heeds) ?? { rows: new Uint32Array(this.longest), length: 0 };
+      lists.set(heeds, list);
+      this.totals[index] = [];
+      return partsOf(this.spec, q.value)!.map(part => {
+        const { values, marks } = numbers[part]!, totals = { sum: new Float64Array(size), marks: new Uint8Array(size) };
+        this.totals[index]!.push(totals);
+        return { list, codes: split?.codes, values, marks, totals, step: q.eachDate ? width : 0, first: this.firstDate(part, q), add: marks ? split ? addMarkedSplit : addMarkedAll : split ? addSplit : addAll };
+      });
+    });
+    for (let d = Math.min(...jobs.map(j => j.first)); d <= this.to; d++) {
+      for (const [heeds, list] of lists) list.length = passing(this.fails, heeds, starts[d]!, starts[d + 1]!, list.rows);
+      for (const { list, codes, values, marks, totals, step, first, add } of jobs)
+        if (d >= first) add(list.rows, list.length, values, (d - this.from) * step, totals, codes, marks);
     }
-    return { sum, seen, gaps };
   }
 
   /** Picks which names to show, and puts them in order. Anything someone chose is shown first. */
@@ -155,7 +159,7 @@ export class Answers {
     const rank = all.map(code => { const { value } = read(parts, [code], latest); return Number.isNaN(value) ? -Infinity : value; });
     const bySize = (a: number, b: number) => rank[a] === rank[b] ? a - b : rank[b]! - rank[a]!;
     const hasRows = (code: number) => {
-      for (let at = code; at < dates * width; at += width) if (parts.some(p => p.seen[at] || p.gaps[at])) return true;
+      for (let at = code; at < dates * width; at += width) if (parts.some(p => p.marks[at])) return true;
       return false;
     };
 
@@ -170,10 +174,11 @@ export class Answers {
 
 /** Adds up some names on one date, and says what's behind the result. */
 function read(parts: Totals[], codes: number[], base: number): Cell {
-  const [top, bottom] = parts.map(({ sum, seen, gaps }) => {
-    let value = 0, any = 0, gap = 0;
-    for (const code of codes) { value += sum[base + code]!; any |= seen[base + code]!; gap |= gaps[base + code]!; }
-    return any ? { value, status: gap ? STATUS.partial : STATUS.known } : { value: NaN, status: gap ? STATUS.missing : STATUS.noRows };
+  const [top, bottom] = parts.map(({ sum, marks }) => {
+    let value = 0, mark = 0;
+    for (const code of codes) { value += sum[base + code]!; mark |= marks[base + code]!; }
+    const gap = mark & HAS_GAP;
+    return mark & HAS_NUMBER ? { value, status: gap ? STATUS.partial : STATUS.known } : { value: NaN, status: gap ? STATUS.missing : STATUS.noRows };
   }) as [Cell, Cell?];
   if (!bottom) return top;
   if (top.status === STATUS.noRows && bottom.status === STATUS.noRows) return top;
@@ -201,3 +206,32 @@ export function columnsFor({ spec, coded }: Table, questions: Question[], filter
   if (categories.size > 8) throw new SpecError("One dashboard can split and filter by up to 8 columns.");
   return { categories: [...categories], numbers: [...numbers] };
 }
+
+/** Lists the rows that pass. Every row is written, but the place only moves on after one that passes, so there's no branch to guess wrong. */
+function passing(fails: Uint8Array, heeds: number, start: number, end: number, rows: Uint32Array) {
+  let length = 0;
+  for (let i = start; i < end; i++) { rows[length] = i; length += (fails[i]! & heeds) - 1 >>> 31; }
+  return length;
+}
+
+// One loop for each case, because asking "is it split?" and "is it missing?" on every row takes longer than the adding.
+// Keep them as separate functions. One function that chooses inside made Chromium take twice as long (118 ms against 61).
+type Add = (rows: Uint32Array, length: number, values: Float64Array, base: number, totals: Totals, codes?: Codes, rowMarks?: Uint8Array) => void;
+const addAll: Add = (rows, length, values, base, { sum, marks }) => {
+  let total = sum[base]!;
+  for (let k = 0; k < length; k++) total += values[rows[k]!]!;
+  sum[base] = total;
+  if (length) marks[base] = HAS_NUMBER;
+};
+const addSplit: Add = (rows, length, values, base, { sum, marks }, codes) => {
+  for (let k = 0; k < length; k++) { const i = rows[k]!, at = base + codes![i]!; sum[at]! += values[i]!; marks[at] = HAS_NUMBER; }
+};
+// Missing numbers were stored as 0 with a mark, so there's nothing to ask here either.
+const addMarkedAll: Add = (rows, length, values, base, { sum, marks }, _codes, rowMarks) => {
+  let total = sum[base]!, mark = marks[base]!;
+  for (let k = 0; k < length; k++) { const i = rows[k]!; total += values[i]!; mark |= rowMarks![i]!; }
+  sum[base] = total; marks[base] = mark;
+};
+const addMarkedSplit: Add = (rows, length, values, base, { sum, marks }, codes, rowMarks) => {
+  for (let k = 0; k < length; k++) { const i = rows[k]!, at = base + codes![i]!; sum[at]! += values[i]!; marks[at]! |= rowMarks![i]!; }
+};

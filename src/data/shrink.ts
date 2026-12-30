@@ -1,5 +1,5 @@
 // Keeps only what the views use: drops spare columns, sorts by date, and adds up rows that match.
-import { codesFor, type Codes, type CodedColumn, type Table } from "./table.ts";
+import { codesFor, type CodedColumn, type Table } from "./table.ts";
 
 export type SmallTable = {
   rows: number;
@@ -8,72 +8,68 @@ export type SmallTable = {
   starts: Uint32Array;
   coded: Record<string, CodedColumn>;
   numbers: Record<string, {
+    /** A row whose numbers are all missing holds 0 here, and `marks` says so. */
     values: Float64Array;
-    /** 1 where a missing number went into a row. Left out when nothing is missing. */
-    gaps?: Uint8Array;
+    /** What went into each row: HAS_NUMBER, HAS_GAP or both. Left out when nothing is missing. */
+    marks?: Uint8Array;
   }>;
 };
 
+export const HAS_NUMBER = 1, HAS_GAP = 2;
+
 export function shrink(table: Table, categories: string[], numbers: string[]): SmallTable {
-  const date = table.coded[table.spec.date]!, order = sortByDate(date);
-  const columns = categories.map(name => table.coded[name]!);
-  const inputs = numbers.map(name => table.numbers[name]!);
-  const firstRow = new Uint32Array(table.rows), starts = new Uint32Array(date.names.length + 1);
-  const sums = inputs.map(() => new Float64Array(table.rows));
-  const gaps = inputs.map(values => values.some(Number.isNaN) ? new Uint8Array(table.rows) : undefined);
-
-  // Each combination of categories gets one number, so rows can be matched quickly.
-  const combinations = columns.reduce((n, c) => n * c.names.length, 1);
-  const canMatch = combinations <= Number.MAX_SAFE_INTEGER;
-  const slots = new Slots(largestDate(order.starts));
-  let rows = 0;
-  for (let d = 0; d < date.names.length; d++) {
-    starts[d] = rows;
-    slots.clear();
-    for (let at = order.starts[d]!; at < order.starts[d + 1]!; at++) {
-      const row = order.rows[at]!;
-      let target = rows;
-      if (canMatch) {
-        let key = 0;
-        for (const c of columns) key = key * c.names.length + c.codes[row]!;
-        target = slots.find(key, rows);
-      }
-      const isNew = target === rows;
-      if (isNew) { firstRow[rows] = row; rows++; }
-      for (let n = 0; n < inputs.length; n++) {
-        const value = inputs[n]![row]!, sum = sums[n]!;
-        if (Number.isNaN(value)) { gaps[n]![target] = 1; if (isNew) sum[target] = NaN; }
-        else sum[target] = isNew || Number.isNaN(sum[target]!) ? value : sum[target]! + value;
-      }
-    }
-  }
-  starts[date.names.length] = rows;
-
-  const small: SmallTable = { rows, dates: date.names, starts, coded: {}, numbers: {} };
+  const date = table.coded[table.spec.date]!, columns = categories.map(name => table.coded[name]!);
+  const { rows, starts, into } = match(date, columns), small: SmallTable = { rows, dates: date.names, starts, coded: {}, numbers: {} };
   columns.forEach((column, i) => {
-    const codes: Codes = codesFor(column.names.length, rows);
-    for (let r = 0; r < rows; r++) codes[r] = column.codes[firstRow[r]!]!;
+    const codes = codesFor(column.names.length, rows);
+    for (let r = 0; r < into.length; r++) codes[into[r]!] = column.codes[r]!;
     small.coded[categories[i]!] = { ...column, codes };
   });
-  numbers.forEach((name, n) => {
-    small.numbers[name] = { values: sums[n]!.slice(0, rows), ...(gaps[n] && { gaps: gaps[n]!.slice(0, rows) }) };
-  });
+  for (const name of numbers) small.numbers[name] = addUp(table.numbers[name]!, into, rows);
   return small;
 }
 
-function sortByDate({ codes, names }: CodedColumn) {
-  const starts = new Uint32Array(names.length + 1), rows = new Uint32Array(codes.length);
-  for (let i = 0; i < codes.length; i++) starts[codes[i]! + 1]!++;
-  for (let d = 0; d < names.length; d++) starts[d + 1]! += starts[d]!;
-  const next = starts.slice();
-  for (let i = 0; i < codes.length; i++) rows[next[codes[i]!]!++] = i;
-  return { starts, rows };
+/** Finds which new row each row goes into. Rows with the same date and categories share one. */
+function match({ codes: days, names }: CodedColumn, columns: CodedColumn[]) {
+  const from = new Uint32Array(names.length + 1), starts = new Uint32Array(names.length + 1);
+  for (let i = 0; i < days.length; i++) from[days[i]! + 1]!++;
+  const most = from.reduce((a, b) => Math.max(a, b));
+  for (let d = 0; d < names.length; d++) from[d + 1]! += from[d]!;
+
+  // Each combination of categories gets one number, so rows can be matched quickly. The numbers are put in date order.
+  const canMatch = columns.reduce((n, c) => n * c.names.length, 1) <= Number.MAX_SAFE_INTEGER;
+  const keys = new Float64Array(days.length), next = from.slice(), slots = new Slots(most);
+  for (let i = 0; i < days.length; i++) {
+    let key = 0;
+    if (canMatch) for (const c of columns) key = key * c.names.length + c.codes[i]!;
+    keys[next[days[i]!]!++] = key;
+  }
+  const found = new Uint32Array(days.length);
+  let rows = 0;
+  for (let d = 0; d < names.length; d++) {
+    starts[d] = rows;
+    slots.clear();
+    for (let at = from[d]!; at < from[d + 1]!; at++) if ((found[at] = canMatch ? slots.find(keys[at]!, rows) : rows) === rows) rows++;
+  }
+  starts[names.length] = rows;
+
+  const into = new Uint32Array(days.length);
+  next.set(from);
+  for (let i = 0; i < days.length; i++) into[i] = found[next[days[i]!]!++]!;
+  return { rows, starts, into };
 }
 
-function largestDate(starts: Uint32Array) {
-  let most = 0;
-  for (let d = 1; d < starts.length; d++) most = Math.max(most, starts[d]! - starts[d - 1]!);
-  return most;
+function addUp(values: Float32Array | Float64Array, into: Uint32Array, rows: number) {
+  const sums = new Float64Array(rows);
+  let i = 0;
+  while (i < values.length && values[i] === values[i]) i++; // Only a missing number isn't equal to itself.
+  if (i === values.length) { for (let r = 0; r < values.length; r++) sums[into[r]!]! += values[r]!; return { values: sums }; }
+  const marks = new Uint8Array(rows);
+  for (let r = 0; r < values.length; r++) {
+    const value = values[r]!, row = into[r]!;
+    if (value !== value) marks[row]! |= HAS_GAP; else { sums[row]! += value; marks[row]! |= HAS_NUMBER; }
+  }
+  return { values: sums, marks };
 }
 
 /** A small lookup from key to row. It's reused for each date, which keeps it small and fast. */
