@@ -364,3 +364,99 @@ test("a hidden number is never called missing, in the summary, the key or what's
   assert.doesNotMatch(text, /[Nn]o data/);
   await page.close();
 });
+
+test("sentences are in Info and for screen readers, and only caveats are in sight", async () => {
+  const { page } = await browser.open("/try");
+  const seen = () => page.locator("#charts .caveats").evaluateAll(all => all.map(p => [...p.querySelectorAll("span:not(.said)")].map(s => s.getBoundingClientRect().height > 10 ? s.textContent : "").join("")));
+  await show(page, [{ ...bars, value: "n" }, { ...one, value: "n", target: { min: 70 } }]);
+  assert.deepEqual(await seen(), ["", ""]);
+  assert.match((await page.locator("#charts [data-view=bars]").ariaSnapshot()), /Highest: South, with 48\. Lowest: North, with 24\./);
+  await page.locator("#charts [data-view=number]").getByRole("button", { name: /Info|About/ }).first().click();
+  assert.match((await page.locator("#charts [data-view=number] .panel").first().textContent())!, /In shortMeets the minimum of 70\./);
+  assert.deepEqual(await page.locator("#charts [data-view=number] .marks li").allTextContents(), ["Minimum: 70"]);
+  await north(page);
+  assert.deepEqual(await seen(), ["", "The target is for the total without these filters, so it's hidden."]);
+  await page.close();
+});
+
+test("a key under the bars says what their marks are", async () => {
+  const { page } = await browser.open("/try");
+  for (const [more, says] of [[{}, []], [{ target: { min: 30 } }, ["Minimum: 30"]], [{ target: { min: 20, max: 50 } }, ["Minimum: 20", "Maximum: 50"]], [{ target: { min: "plan" } }, ["Minimum"]], [{ target: { min: "plan", max: "of" } }, ["Minimum and maximum"]], [{ compare: "plan" }, ["Plan"]]] as const) for (const upright of [false, true]) {
+    assert.equal(await show(page, [{ ...bars, value: "n", upright, ...more }]), "");
+    assert.deepEqual(await page.locator("#charts .marks li").allTextContents(), says);
+    assert.doesNotMatch((await page.locator("#charts .view").textContent())!, /mark on each bar/);
+  }
+  await page.close();
+});
+
+test("a chart shortens long numbers, and its table, tooltip and files keep them in full", async () => {
+  const { page, complaints } = await browser.open("/try", { viewport: { width: 1000, height: 900 } });
+  await page.evaluate(async () => {
+    const { table, dashboard } = window.scrutable;
+    window.board = await dashboard(document.getElementById("charts")!, { title: "Money", views: [{ kind: "bars", title: "Bars", value: "n", by: "a" }, { kind: "number", title: "One", value: "n" }, { kind: "trend", title: "Trend", value: "n" }, { kind: "bars", title: "Up", value: "n", by: "a", upright: true }],
+      table: table({ source: "Test", asOf: "2026-02-28", date: "day", columns: { day: { type: "date", label: "Day" }, a: { type: "category", label: "Area" }, n: { type: "number", label: "Spending", format: "$,.2f", across: "sum", overTime: "sum" } } },
+        { day: ["2026-01", "2026-02", "2026-02"], a: ["North", "North", "South"], n: [3e9 + 0.25, 2989204113.02, 86123456.5] }) });
+  });
+  const view = (title: string) => page.locator("#charts .view", { has: page.locator("h3", { hasText: title }) });
+  assert.deepEqual(await view("Bars").locator(".amount").allTextContents(), ["$5,989M", "$86M"]);
+  assert.match((await view("Bars").textContent())!, /Spending, in millions of dollars\./);
+  assert.equal(await view("One").locator(".number").textContent(), "$6,075M");
+  await view("Bars").locator(".bar").first().hover();
+  assert.match((await page.locator("#charts .tip:not([hidden])").first().textContent())!, /\$5,989,204,113\.27/);
+  await page.mouse.move(0, 0);
+  await view("Bars").locator(".tools button[aria-pressed=false]").click();
+  assert.match((await view("Bars").locator("table").textContent())!, /\$5,989,204,113\.27.*\$86,123,456\.50/);
+  assert.doesNotMatch((await view("Bars").textContent())!, /in millions/);
+  assert.deepEqual(await page.evaluate(() => window.board.check().filter(r => r.result === "failed")), []);
+  assert.deepEqual(complaints, []);
+  await page.close();
+});
+
+test("one number can be held up against a plan and the year before together", async () => {
+  const { page, complaints } = await browser.open("/try", { viewport: { width: 1000, height: 900 } });
+  const tip = page.locator("#charts .tip:not([hidden])");
+  for (const kind of ["level", "gauge", "number"]) {
+    assert.equal(await years(page, [{ kind, title: "Both", value: "n", compare: "of", earlier: true }]), "");
+    assert.deepEqual(await page.locator("#charts .marks li").allTextContents(), ["Applications: 1,800", "The year before: 453"]);
+    assert.match((await page.locator("#charts .view [data-summary]").last().textContent())!, /1,332 below applications\. Up 3\.3% from 453 for Jan 2025 to Mar 2025\./);
+    if (kind !== "number") {
+    // The triangle is always the year before, and a line is always the plan.
+    assert.deepEqual([await page.locator("#charts [data-mark=before] .before").count(), await page.locator("#charts [data-mark=compare] .before").count()], [1, 0]);
+    const box = (await page.locator("#charts [data-mark=before] .hit").boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    assert.match((await tip.textContent())!, /The year before \(Jan 2025 to Mar 2025\)453.*Change\+15Change \(%\)\+3\.3%$/);
+    await page.mouse.move(0, 0);
+    }
+    assert.deepEqual(await cells(page), [["Dates", "Hires", "Applications", "Difference", "The year before", "Change", "Change (%)"], ["Jan 2026 to Mar 2026", "468", "1,800", "−1,332", "453", "+15", "+3.3%"]]);
+  }
+  assert.match(await years(page, [{ ...bars, value: "n", by: "area", compare: "of", earlier: true }]), /not both\. Use number, gauge or level/);
+  assert.deepEqual([await page.evaluate(() => window.board.check().filter(r => r.result === "failed")), complaints], [[], []]);
+  await page.close();
+});
+
+test("pointing at a mark says what it is and its number, and the keyboard hears it with the bar", async () => {
+  const { page, complaints } = await browser.open("/try", { viewport: { width: 1000, height: 900 } });
+  const tip = page.locator("#charts .tip:not([hidden])"), words = () => tip.evaluate(e => [...e.querySelectorAll("p, .tip-name, strong, dt, dd")].map(x => x.textContent));
+  for (const upright of [false, true]) {
+    await show(page, [{ ...bars, value: "n", upright, target: { min: 20, max: "of" } }]);
+    for (const [mark, says] of [["min", ["South", "Minimum", "20", "Cases", "48", "Target", "Met"]], ["max", ["South", "Maximum", "80", "Cases", "48", "Target", "Met"]]] as const) {
+      await page.locator(`#charts .bar .goal[data-mark=${mark}]`).first().hover();
+      assert.deepEqual(await words(), says);
+    }
+    await page.locator("#charts .bar .label").first().hover();
+    assert.deepEqual((await words()).slice(0, 3), ["South", "Cases", "48"]);
+    await page.mouse.move(0, 0); await tip.waitFor({ state: "detached" }).catch(() => {});
+  }
+  await years(page, [{ ...bars, value: "n", by: "area", earlier: true }], undefined);
+  await page.locator("#charts .goal[data-mark=compare]:not([hidden])").first().hover();
+  assert.match((await words())[1]!, /^The year before \(Jan 2025 to Mar 2025\)$/);
+  for (const kind of ["gauge", "level"]) {
+    await show(page, [{ kind, title: "Dial", value: "n", compare: "plan" }]);
+    const box = (await page.locator("#charts .hit").first().boundingBox())!; // A line has no width of its own.
+    await page.mouse.move(box.x + box.width / 2 + 3, box.y + box.height / 2);
+    assert.deepEqual(await words(), ["Cases", "Plan", "60", "Cases", "72", "Difference", "+12"]);
+    assert.deepEqual(await page.locator("#charts .marks li").allTextContents(), ["Plan: 60"], "the keyboard doesn't need the tooltip, because the key says it");
+  }
+  assert.deepEqual(complaints, []);
+  await page.close();
+});

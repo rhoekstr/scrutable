@@ -1,0 +1,204 @@
+// Scales and places, against slow and simple versions of the same thing.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { Answers, type Answer, type Question } from "../src/data/answer.ts";
+import { format } from "../src/data/format.ts";
+import { levelsFor } from "../src/data/field.ts";
+import { ABOVE, axisFor, BELOW, joinSmall, MISSING, placeOf, placesOn, stepOf, stepsIn, valueAt } from "../src/data/shape.ts";
+import { table } from "../src/data/table.ts";
+import { contours } from "../src/draw/contour.ts";
+import { random } from "./made-up.ts";
+
+const next = random(5), bell = () => next() + next() + next() + next() - 2;
+const whole = format(",.0f"), tenths = format(",.1f");
+
+test("ranges have round ends, and there are always enough of them", () => {
+  const pay = Array.from({ length: 5000 }, () => 60_000 + bell() * 12_000), axis = axisFor(pay, whole);
+  assert.equal(axis.isLog, false);
+  assert.ok(axis.parts.length >= 8 && axis.parts.length <= 21, `${axis.parts.length}`);
+  for (const edge of axis.edges) assert.equal(edge % 1000, 0);
+  assert.deepEqual(axisFor([1, 2, 3, 3], whole).edges, [1, 2, 3], "never finer than the format");
+  assert.deepEqual(axisFor([7, 7], whole).edges, [7, 8]);
+  assert.deepEqual(axisFor([NaN, NaN], whole).edges, [0, 1]);
+  assert.deepEqual(axisFor([0.1, 0.2, 0.3, 0.7], tenths).edges, [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7]);
+});
+
+test("numbers that grow by multiplying get a logarithmic scale, and zero or below never does", () => {
+  const sizes = Array.from({ length: 5000 }, () => Math.exp(6 + bell() * 3));
+  const axis = axisFor(sizes, whole);
+  assert.equal(axis.isLog, true);
+  for (const edge of axis.edges) assert.match(String(edge), /^[125]0*$/);
+  assert.equal(axisFor(sizes, whole, { log: false }).isLog, false);
+  assert.equal(axisFor([...sizes, 0], whole).isLog, false);
+  assert.equal(axisFor([...sizes, -1], whole, { log: true }).isLog, false);
+  assert.equal(axisFor(Array.from({ length: 5000 }, () => 50 + bell()), whole).isLog, false);
+});
+
+test("a few far-off numbers don't squeeze the rest, unless every number has to be on the scale", () => {
+  const values = [...Array.from({ length: 5000 }, () => 50 + bell() * 10), 1e6], axis = axisFor(values, whole);
+  assert.ok(axis.edges.at(-1)! < 200);
+  assert.equal(placesOn(axis, values).at(-1), stepsIn(axis) + ABOVE);
+  assert.deepEqual(axis.isCut, [false, true]);
+  assert.ok(axisFor(values, whole, {}, 480, Infinity).edges.at(-1)! >= 1e6);
+  assert.deepEqual([axisFor(values, whole, { from: 13, to: 77 }).edges.at(0), axisFor(values, whole, { from: 13, to: 77 }).edges.at(-1)], [13, 77]);
+});
+
+test("every number is counted in the range it's in, even right on a line", () => {
+  for (const [values, code] of [[Array.from({ length: 3000 }, () => Math.round(next() * 70) / 10), tenths], [Array.from({ length: 3000 }, () => Math.exp(next() * 12)), whole], [Array.from({ length: 3000 }, () => Math.round(bell() * 50)), whole]] as const) {
+    const all = [...values, NaN], axis = axisFor(all, code), steps = stepsIn(axis), places = placesOn(axis, all), last = axis.parts.length - 1;
+    assert.equal(places.at(-1), steps + MISSING);
+    values.forEach((v, r) => {
+      let left = places[r]!, i = 0;
+      if (left >= steps) { assert.equal(left, steps + (v < axis.edges[0]! ? BELOW : ABOVE)); return; }
+      while (left >= axis.parts[i]!) left -= axis.parts[i++]!;
+      assert.ok(v >= axis.edges[i]! && (v < axis.edges[i + 1]! || i === last && v === axis.edges[i + 1]), `${v} is in ${axis.edges[i]} to ${axis.edges[i + 1]}`);
+      const near = valueAt(axis, places[r]!), far = valueAt(axis, places[r]! + 1);
+      assert.ok(v >= near - Math.abs(near) * 1e-9 && v <= far + Math.abs(far) * 1e-9);
+    });
+  }
+});
+
+test("the middle is where half of them are below", () => {
+  const values = Array.from({ length: 4001 }, () => 100 + bell() * 20), axis = axisFor(values, tenths), counts = new Float64Array(stepsIn(axis) + 3);
+  for (const place of placesOn(axis, values)) counts[place]!++;
+  const middle = valueAt(axis, stepOf(counts.subarray(0, stepsIn(axis)), 0.5, counts[stepsIn(axis) + BELOW], counts[stepsIn(axis) + ABOVE]));
+  assert.ok(Math.abs(middle - values.toSorted((a, b) => a - b)[2000]!) < 0.4);
+  assert.ok(Number.isNaN(stepOf([0, 0], 0.5)));
+});
+
+test("small ranges join until none is too small", () => {
+  assert.deepEqual(joinSmall([[1, 9, 0, 2, 2, 7, 1]], 7, 5), [0, 2, 3, 6, 7].slice(0, 0).concat([0, 2, 3, 7]));
+  for (let t = 0; t < 500; t++) {
+    const ranges = 1 + Math.floor(next() * 12), lists = Array.from({ length: 1 + Math.floor(next() * 3) }, () => Array.from({ length: ranges }, () => Math.floor(next() ** 3 * 12)));
+    const good = lists.filter(l => l.reduce((a, b) => a + b, 0) >= 5), starts = joinSmall(good, ranges, 5);
+    assert.equal(starts[0], 0); assert.equal(starts.at(-1), ranges);
+    for (const list of good) for (let i = 1; i < starts.length; i++) { const sum = list.slice(starts[i - 1], starts[i]).reduce((a, b) => a + b, 0); assert.ok(sum === 0 || sum >= 5, `${list} at ${starts}`); }
+  }
+});
+
+const day = "2026-10", people = 6000, areas = ["East", "North", "South", "West", "Tiny"];
+const who = Array.from({ length: people }, () => ({ date: next() < 0.5 ? "2026-09" : day, area: areas[next() < 0.002 ? 4 : Math.floor(next() ** 2 * 4)]!, kind: next() < 0.3 ? "Part time" : "Full time", age: next() < 0.02 ? null : Math.round(18 + next() * 25 + next() * 25), pay: 40_000 + next() * 50_000 + (next() < 0.001 ? 1e6 : 0), staff: 1 + Math.floor(next() * 5) }));
+const make = (list: typeof who, hide?: { below: number; count?: string }) => {
+  const column = <K extends keyof (typeof who)[0]>(name: K) => list.map(p => p[name]);
+  return table({
+    source: "Made up", asOf: "2026-10-31", date: "date", ...(hide && { hide }), rates: { each: { label: "Pay each", format: "$,.0f", divide: ["pay", "staff"] } },
+    columns: {
+      date: { type: "date", label: "Month" }, area: { type: "category", label: "Area" }, kind: { type: "category", label: "Kind" },
+      age: { type: "number", label: "Age", format: ",.0f", across: "none", overTime: "all" }, pay: { type: "number", label: "Pay", format: "$,.0f", across: "sum", overTime: "sum" }, staff: { type: "number", label: "Staff", format: ",.0f", across: "sum", overTime: "last" },
+    },
+  }, { date: column("date"), area: column("area"), kind: column("kind"), age: column("age"), pay: column("pay"), staff: column("staff") });
+};
+/** How many are in each range, for each name. The first and last include what's off the scale only when they're open. */
+const rangesOf = ({ items, spread }: Answer) => {
+  const { steps, starts } = spread!, many = steps.length / items.length;
+  return items.map((_, k) => starts.slice(0, -1).map((start, i) => steps.slice(k * many + start, k * many + starts[i + 1]!).reduce((a, b) => a + b, 0)));
+};
+
+test("a distribution counts the same rows as a slow version, whatever the filters are", () => {
+  const questions: Question[] = [{ value: "age", shape: {} }, { value: "age", by: "area", most: 5, shape: {} }, { value: "pay", by: "kind", shape: { count: "staff" } }, { value: "each", shape: { scale: { from: 0, to: 60_000 } } }];
+  const answers = new Answers(make(who), questions, ["kind"]);
+  const read = [(p: (typeof who)[0]) => p.age, (p: (typeof who)[0]) => p.age, (p: (typeof who)[0]) => p.pay, (p: (typeof who)[0]) => p.pay / p.staff];
+  const check = (all: (Answer | null)[], passes: (p: (typeof who)[0], own: string) => boolean) => all.forEach((answer, i) => {
+    if (!answer) return;
+    const q = questions[i]!, { axis, below, above } = answer.spread!, isStaff = q.shape!.count === "staff", isNow = i >= 2; // Staff are counted at a moment, so only the last month is.
+    answer.items.forEach((item, k) => {
+      const mine = who.filter(p => passes(p, q.by ?? "") && (!q.by || p[q.by as "area"] === (item as { name: string }).name) && (!isNow || p.date === day)), value = read[i]!, weigh = (list: typeof who) => list.reduce((sum, p) => sum + (isStaff ? p.staff : 1), 0);
+      const known = mine.filter(p => value(p) !== null), last = axis.edges.length - 2, wanted = axis.parts.map((_, r) => weigh(known.filter(p => value(p)! >= axis.edges[r]! && (value(p)! < axis.edges[r + 1]! || r === last && value(p) === axis.edges[r + 1]))));
+      assert.deepEqual(rangesOf(answer)[k], wanted);
+      assert.deepEqual([below[k], above[k], answer.values[k]], [weigh(known.filter(p => value(p)! < axis.edges[0]!)), weigh(known.filter(p => value(p)! > axis.edges.at(-1)!)), weigh(known)]);
+    });
+  });
+  check(answers.all(), () => true);
+  check(answers.filter({ kind: "keep", column: "kind", names: ["Part time"] }), (p, own) => own === "kind" || p.kind === "Part time");
+  check(answers.filter({ kind: "keep", column: "area", names: ["West", "East"] }), (p, own) => (own === "kind" || p.kind === "Part time") && (own === "area" || ["West", "East"].includes(p.area)));
+});
+
+test("numbers that can't be added up are only for distributions", () => {
+  assert.throws(() => new Answers(make(who), [{ value: "age" }]), /"age" can't be added up, so only a distribution or a density field can show it/);
+  assert.throws(() => new Answers(make(who), [{ value: "pay", shape: { count: "age" } }]), /"age" can't say how many each row stands for/);
+  assert.throws(() => table({ source: "x", asOf: day, date: "date", columns: { date: { type: "date", label: "Month" }, age: { type: "number", label: "Age", format: ",.0f", across: "none", overTime: "sum" } } }, { date: [day], age: [1] }), /say which dates count/);
+});
+
+test("with small counts hidden, no range has too few, and neither does what's left of a total", () => {
+  for (let t = 0; t < 300; t++) {
+    const list = Array.from({ length: 20 + Math.floor(next() * 150) }, () => who[Math.floor(next() * people)]!);
+    const answers = new Answers(make(list, { below: 5 }), [{ value: "age", by: "area", most: 5, shape: {} }, { value: "age", shape: {} }], ["kind"]);
+    for (const [split, whole] of [answers.all(), next() < 0.5 ? answers.filter({ kind: "keep", column: "kind", names: ["Full time"] }) : answers.all()] as Answer[][]) {
+      const ends = (a: Answer) => a.spread!.starts, isEnough = (n: number) => n < 0.001 || n > 4.999, upTo = (a: Answer, k: number, end: number) => a.spread!.steps.slice(k * a.spread!.steps.length / a.items.length, k * a.spread!.steps.length / a.items.length + end).reduce((x, y) => x + y, 0);
+      for (const a of [split!, whole!]) for (const list of rangesOf(a)) for (const n of list) assert.ok(isEnough(n), `${list}`);
+      if (Number.isNaN(whole!.values[0]!)) continue;
+      // Everyone, minus the names that show, between any two places where both charts have an end.
+      const both = ends(split!).filter(e => ends(whole!).includes(e));
+      for (let i = 1; i < both.length; i++) {
+        const between = (a: Answer, k: number) => upTo(a, k, both[i]!) - upTo(a, k, both[i - 1]!);
+        assert.ok(isEnough(between(whole!, 0) - split!.items.reduce((sum, _, k) => sum + between(split!, k), 0)));
+      }
+      assert.deepEqual([...split!.spread!.below, ...split!.spread!.above].filter(Boolean), []);
+    }
+  }
+});
+
+test("a density field counts the same rows as a slow version, and its dots are real rows in thin places", () => {
+  const list = who.map(p => ({ ...p, pay: p.pay * p.staff })), shape = { along: { value: "age" } };
+  const questions: Question[] = [{ value: "each", shape }, { value: "each", by: "area", most: 3, shape: { ...shape, count: "staff" } }], answers = new Answers(make(list), questions, ["kind"]);
+  const check = (all: (Answer | null)[], passes: (p: (typeof who)[0], own: string) => boolean) => all.forEach((answer, i) => {
+    if (!answer) return;
+    const { x, y, starts, counts, off, far, middles, shares, edges } = answer.field!, weigh = (some: typeof who) => some.reduce((sum, p) => sum + (i ? p.staff : 1), 0), ranges = starts.length - 1, size = stepsIn(x) * stepsIn(y);
+    // Staff are counted at a moment, so only the last month is.
+    const now = list.filter(p => p.date === day && p.age !== null && passes(p, questions[i]!.by ?? "")), isOn = (axis: typeof x, v: number) => v >= axis.edges[0]! && v <= axis.edges.at(-1)!;
+    answer.items.forEach((item, k) => {
+      const names = answer.items.flatMap(it => "name" in it ? [it.name] : []), mine = !i ? now : now.filter(p => "name" in item ? p.area === item.name : !names.includes(p.area)), shown = mine.filter(p => isOn(x, p.age!) && isOn(y, p.pay / p.staff));
+      assert.deepEqual([...counts.subarray(k * ranges, (k + 1) * ranges)], x.parts.map((_, r) => weigh(shown.filter(p => p.age! >= x.edges[r]! && (p.age! < x.edges[r + 1]! || r === ranges - 1 && p.age === x.edges[r + 1])))));
+      assert.equal(off[k], weigh(mine) - weigh(shown));
+      for (let r = 0; r < ranges; r++) {
+        const inside = shown.filter(p => p.age! >= x.edges[r]! && p.age! < x.edges[r + 1]!).sort((a, b) => a.pay / a.staff - b.pay / b.staff), middle = middles[(k * ranges + r) * 3 + 1]!;
+        if (i || r === ranges - 1 || inside.length < 30) continue;
+        const [low, high] = [0.45, 0.55].map(s => { const p = inside[Math.floor(s * inside.length)]!; return p.pay / p.staff; }) as [number, number], step = valueAt(y, middle + 1) - valueAt(y, middle);
+        assert.ok(valueAt(y, middle) >= low - step && valueAt(y, middle) <= high + step);
+      }
+      const dots = far.filter(f => f.k === k), edge = edges[k]!, [most, least] = levelsFor(shares.subarray(k * size, (k + 1) * size), [0.97, 0.99]) as [number, number];
+      assert.ok(edge >= least && edge <= most);
+      assert.ok(dots.length <= 40);
+      for (const dot of dots) {
+        assert.ok(shown.some(p => p.age === dot.x && p.pay / p.staff === dot.y && (i ? p.staff : 1) === dot.count));
+        const cell = placesOn(x, [dot.x])[0]! * stepsIn(y) + placesOn(y, [dot.y])[0]!;
+        assert.ok(shares[k * size + cell]! < edge, "none is in the crowd");
+      }
+    });
+  });
+  check(answers.all(), () => true);
+  check(answers.filter({ kind: "keep", column: "kind", names: ["Part time"] }), p => p.kind === "Part time");
+  check(answers.filter({ kind: "keep", column: "area", names: ["West"] }), (p, own) => p.kind === "Part time" && (own === "area" || p.area === "West"));
+});
+
+test("with small counts hidden, a density field has no dots and no small ranges, and every chart joins the same ones", () => {
+  for (let t = 0; t < 60; t++) {
+    const list = Array.from({ length: 30 + Math.floor(next() * 300) }, () => who[Math.floor(next() * people)]!), along = { value: "age" };
+    const questions: Question[] = [{ value: "each", shape: { along } }, { value: "each", by: "area", most: 3, shape: { along } }, { value: "age", shape: {} }, { value: "age", by: "kind", shape: {} }];
+    const answers = new Answers(make(list, { below: 5 }), questions, ["kind"]), all = (next() < 0.5 ? answers.filter({ kind: "keep", column: "kind", names: ["Full time"] }) : answers.all()).map((a, i) => a ?? answers.all()[i]!);
+    for (const { field } of all.slice(0, 2)) {
+      assert.deepEqual(field!.far, []);
+      for (const n of field!.counts) assert.ok(n < 0.001 || n > 4.999, `${n}`);
+    }
+    // The same number has the same ranges everywhere, or comparing two charts would give a small count away.
+    const edges = (axis: { edges: number[]; parts: number[] }, starts: number[]) => starts.map(s => Math.round(valueAt(axis as never, s))).join();
+    assert.equal(new Set(all.map(a => a.field ? edges(a.field.x, a.field.starts) : edges(a.spread!.axis, a.spread!.starts))).size, 1);
+  }
+});
+
+test("a value's own place on the scale is where it reads back", () => {
+  for (const [values, code] of [[Array.from({ length: 500 }, () => 40 + bell() * 30), tenths], [Array.from({ length: 500 }, () => Math.exp(next() * 12)), whole]] as const) {
+    const axis = axisFor(values, code, {}, 96);
+    for (const v of values) if (v >= axis.edges[0]! && v <= axis.edges.at(-1)!) assert.ok(Math.abs(valueAt(axis, placeOf(axis, v)) / v - 1) < 1e-9);
+  }
+});
+
+test("a contour holds exactly the cells above its level, and always closes", () => {
+  for (let t = 0; t < 200; t++) {
+    const across = 3 + Math.floor(next() * 12), up = 3 + Math.floor(next() * 12), field = Array.from({ length: across * up }, () => next() < 0.2 ? 0 : next()), level = 0.1 + next() * 0.8, loops = contours(field, across, up, level);
+    // Even and odd, the way a loop inside another one is a hole.
+    const isInside = (x: number, y: number) => loops.reduce((sum, loop) => sum + loop.filter(([ax, ay], i) => { const [bx, by] = loop[(i + 1) % loop.length]!; return ay > y !== by > y && x < (bx - ax) * (y - ay) / (by - ay) + ax; }).length, 0) % 2 === 1;
+    for (let x = 0; x < across; x++) for (let y = 0; y < up; y++) { const v = field[x * up + y]!; if (Math.abs(v - level) > 1e-6) assert.equal(isInside(x + 0.5, y + 0.5 + 1e-7), v > level, `${x}, ${y} of ${across} by ${up}`); }
+  }
+  assert.deepEqual(contours([0, 0, 0, 0], 2, 2, 0), []);
+});

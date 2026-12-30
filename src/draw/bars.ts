@@ -1,21 +1,37 @@
 import { isOthers, STATUS } from "../data/answer.ts";
+import { fitted } from "../data/format.ts";
+import { keyList, markIcon } from "./dial.ts";
 import { arrange, choice, html, measure, remOf, tick } from "./dom.ts";
 import { GROW, moveFrom, SHIFT } from "./motion.ts";
-import { spotFor } from "./tip.ts";
-import type { Chart } from "./view.ts";
-import { keyOf, nameItem, readValue } from "./words.ts";
+import { spotFor, type MarkName } from "./tip.ts";
+import type { Chart, Shown } from "./view.ts";
+import { keyOf, nameBefore, nameItem, readValue } from "./words.ts";
 
 /** `end` is where its bar stops now, and `place` is where the whole of it was last seen. */
 type Row = { end?: Keyframe; place?: { x: number; y: number; wide: number }; item: HTMLElement; body: HTMLElement; name: HTMLElement; amount: HTMLElement; bar: HTMLElement; goals: HTMLElement[] };
 
 /** Sizes of an upright bar, in rem: the space between two, the space around its words, and the letters in its name. */
 const GAP = 0.5, PAD = 0.5, SMALL = 0.875;
+const MARKS: MarkName[] = ["min", "max", "compare"];
+/** How long a number can be when upright bars are tight. */
+const SHORT = 6;
 /** How many lines a name can take under an upright bar. */
 const LINES = 3;
 
+/** What the marks on the bars are. A target that's the same for every bar comes with its number. */
+function wordsOf({ answer: { items }, extras: { min, max, compare, before }, format }: Shown) {
+  const names = items.flatMap((item, k) => isOthers(item) ? [] : [k]), limits = ([["Minimum", min], ["Maximum", max]] as const).flatMap(([name, at]) => {
+    const found = at ? names.map(at).filter(v => !Number.isNaN(v)) : [];
+    return found.length ? [found.every(v => v === found[0]) ? `${name}: ${format.short(found[0]!)}` : name] : [];
+  });
+  // They look the same, so without numbers they share one place.
+  if (limits.join() === "Minimum,Maximum") return ["Minimum and maximum"];
+  return [...limits, ...(compare && names.some(k => !Number.isNaN(compare.at(k))) ? [nameBefore(compare, before)] : [])];
+}
+
 /** `wantsUpright` asks for bars that stand up. They take the whole row when their names or numbers need it, and lie down when even that isn't enough. */
 export function bars({ upright: wantsUpright }: { upright?: boolean } = {}): Chart {
-  const element = html("ul", { class: "bars" }), rows = new Map<string, Row>();
+  const element = html("ul", { class: "bars" }), key = keyList(), rows = new Map<string, Row>();
   let wasUpright = false;
   /** Whether every name and number has room under its own upright bar. */
   const hasRoom = (names: string[], amounts: string[], width: ReturnType<typeof measure>, rem: number) => {
@@ -27,22 +43,32 @@ export function bars({ upright: wantsUpright }: { upright?: boolean } = {}): Cha
     return [false, true].some(isWhole => { view.classList.toggle("whole", isWhole); return fits(); }) || (view.classList.remove("whole"), false);
   };
   return {
-    element,
+    element: html("div", {}, element, key.list),
     ...(wantsUpright && { fitsWidth: true as const }),
     pointed: {
       find(target, place) {
         const bar = target.closest(".bar");
-        return bar ? spotFor(bar, wasUpright ? undefined : place) : undefined;
+        if (!bar) return;
+        const mark = target.closest<HTMLElement>(".goal")?.dataset.mark as MarkName | undefined;
+        return { ...spotFor(bar, wasUpright ? undefined : place), ...(mark && { mark }) };
       },
     },
-    draw({ answer, format, kept, pick, extras, ink }, moves) {
+    draw(shown, moves) {
+      const { answer, kept, pick, extras, ink } = shown;
+      let { format } = shown;
       const { items, values } = answer, marks = [extras.min, extras.max, extras.compare?.at];
       const known = [...values, ...marks.flatMap(m => m ? items.flatMap((item, k) => isOthers(item) ? [] : [m(k)]) : [])].filter(v => !Number.isNaN(v));
       const low = Math.min(0, ...known), size = Math.max(0, ...known) - low || 1;
-      const amounts = items.map((_, k) => readValue(answer, k, format));
+      let amounts = items.map((_, k) => readValue(answer, k, format));
       // Every amount gets the same room, so the bars line up. Digits are all as wide as a zero here, and a chosen row is bold.
       const width = measure(element), part = (share: number) => `${(share * 100).toFixed(2)}%`, rem = remOf();
-      const upright = !!wantsUpright && hasRoom(items.map(nameItem), amounts, width, rem), sides = upright ? ["height", "bottom"] as const : ["width", "marginInlineStart"] as const;
+      let upright = !!wantsUpright && hasRoom(items.map(nameItem), amounts, width, rem);
+      // Shorter numbers are better than bars that lie down.
+      if (wantsUpright && !upright) {
+        const shorter = fitted(format, known, SHORT), tries = items.map((_, k) => readValue(answer, k, shorter));
+        if (shorter !== format && hasRoom(items.map(nameItem), tries, width, rem)) { upright = true; format = shorter; amounts = tries; }
+      }
+      const sides = upright ? ["height", "bottom"] as const : ["width", "marginInlineStart"] as const;
       if (element.classList.toggle("upright", upright) !== wasUpright) for (const row of rows.values()) { row.end = row.place = undefined; row.bar.getAnimations().forEach(a => a.cancel()); row.bar.removeAttribute("style"); for (const goal of row.goals) goal.removeAttribute("style"); }
       wasUpright = upright;
       element.style.setProperty("--room", `${Math.max(...amounts.map(a => width(a.replace(/\d/g, "0"), 16, 600) / 16)).toFixed(2)}rem`);
@@ -79,6 +105,8 @@ export function bars({ upright: wantsUpright }: { upright?: boolean } = {}): Cha
         if (!others && pick) row.body.setAttribute("aria-pressed", String(kept.has(key)));
         return row.item;
       }));
+      key.draw(wordsOf({ ...shown, format }).map(words => ({ words, icon: markIcon(false, upright) })));
+      return format;
     },
     summary({ answer: { items, values, status, largerInOthers }, format }) {
       const known = items.map((_, k) => k).filter(k => !isOthers(items[k]!) && !Number.isNaN(values[k]!));
@@ -94,7 +122,7 @@ export function bars({ upright: wantsUpright }: { upright?: boolean } = {}): Cha
 function build(act?: () => void): Row {
   const name = html("span"), amount = html("span", { class: "amount" });
   const bar = html("span", { class: "fill" });
-  const goals = [0, 1, 2].map(() => html("span", { class: "goal", hidden: true }));
+  const goals = MARKS.map(mark => html("span", { class: "goal", "data-mark": mark, hidden: true }));
   const body = choice("bar", act, html("span", { class: "label" }, tick(), name), html("span", { class: "track", "data-decoration": true }, bar, ...goals), amount);
   return { item: html("li", {}, body), body, name, amount, bar, goals };
 }

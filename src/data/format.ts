@@ -2,9 +2,11 @@
 import { fail } from "./error.ts";
 
 /** What each scale divides by, and its letter. */
-const SCALES = { "": [1, ""], thousands: [1e3, "K"], millions: [1e6, "M"], billions: [1e9, "B"] } as const;
+const SCALES = { "": [1, ""], thousands: [1e3, "K"], millions: [1e6, "M"], billions: [1e9, "B"], trillions: [1e12, "T"] } as const;
 
 export type Format = {
+  /** What it was made from. */
+  code: string;
   /** For charts and tables, such as "$4.2M". */
   short(value: number): string;
   /** For sentences and screen readers, such as "4.2 million dollars". */
@@ -18,8 +20,9 @@ export type Format = {
   isPercent: boolean;
 };
 
+const CODE = /^(\$?)(,?)\.(\d)([f%])(?: (thousands|millions|billions|trillions))?$/;
 export function format(code: string): Format {
-  const match = /^(\$?)(,?)\.(\d)([f%])(?: (thousands|millions|billions))?$/.exec(code);
+  const match = CODE.exec(code);
   if (!match || (match[4] === "%" && (match[1] || match[5])))
     return fail(`"${code}" isn't a number format. Try ",.0f" for 1,234, "$,.1f millions" for $4.2M, or ".1%" for 12.4%.`);
   const [, dollar, comma, digits, kind] = match, scale = (match[5] ?? "") as keyof typeof SCALES, [size, letter] = SCALES[scale];
@@ -37,6 +40,7 @@ export function format(code: string): Format {
   const word = scale && ` ${scale.slice(0, -1)}`;
   const short = (value: number) => write(value, n => percent ? `${n}%` : `${dollar}${n}${letter}`), spoken = (value: number) => write(value, n => percent ? `${n} percent` : `${n}${word}${dollar && " dollars"}`).replace("−", "minus ");
   return {
+    code,
     gap(difference, isSpoken) {
       if (Number.isNaN(difference)) return "No data";
       const size = Math.abs(difference), sign = isSpoken || !difference ? "" : difference < 0 ? "−" : "+";
@@ -49,6 +53,33 @@ export function format(code: string): Format {
     step: 10 ** -places * (percent ? 0.01 : size),
     isPercent: percent,
   };
+}
+
+/** The longest a number can be on a chart, without its minus sign. "$1,234,567" fits, and "$1,234,567.89" doesn't. */
+export const LONGEST = 10;
+const MOST_PLACES = 2;
+/**
+ * The same format, shortened as little as it takes for the largest of these numbers to fit. First it gives up decimals, and then it counts in larger units.
+ * Every number in a chart shares one format, so they stay easy to compare. It keeps enough decimals for the smallest one to show, up to 2.
+ */
+export function fitted(usual: Format, numbers: Iterable<number>, longest = LONGEST): Format {
+  let largest = 0, smallest = Infinity;
+  for (const n of numbers) { const size = Math.abs(n); if (size > largest) largest = size; if (size && size < smallest) smallest = size; }
+  const fits = (f: Format) => f.short(largest).length <= longest;
+  if (usual.isPercent || !largest || fits(usual)) return usual;
+  const [, dollar, comma, digits, , scale = ""] = CODE.exec(usual.code)!, names = Object.keys(SCALES) as (keyof typeof SCALES)[], first = names.indexOf(scale as keyof typeof SCALES);
+  const make = (places: number, name: string) => format(`${dollar}${comma}.${places}f${name && ` ${name}`}`);
+  // "$12.5" isn't how anyone writes dollars and cents.
+  for (let places = dollar && !scale ? 0 : Number(digits) - 1; places >= 0; places--) { const f = make(places, scale); if (fits(f)) return f; }
+  let last = usual;
+  for (const name of names.slice(first + 1)) {
+    const [size] = SCALES[name], tens = (n: number) => Math.floor(Math.log10(n / size) + 1e-9);
+    if (largest < size) break;
+    // Decimals that still wouldn't show the smallest one are only in the way.
+    const least = -tens(smallest) > MOST_PLACES ? 0 : -tens(smallest);
+    for (let places = Math.min(MOST_PLACES, Math.max(0, 2 - tens(largest), least)); places >= 0; places--) if (fits(last = make(places, name)) && largest < size * 1e4) return last;
+  }
+  return last;
 }
 
 /** How much a number grew, as a share of where it started. NaN when a percent would mislead: from zero, or from or to a number below it. */

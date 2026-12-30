@@ -139,11 +139,12 @@ export class Checker {
     // What people use.
     const plain = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
     report("Control names", controls.filter(c => !this.nameOf(c)).map(describe), `${count(controls.length, "control")} with a name.`);
-    report("Names match the words shown", controls.filter(c => c.matches("button, a, summary") && !plain(this.nameOf(c)).includes(plain(c.textContent!))).map(describe), "What's written on a control is also in its name.");
+    // A long name can be cut short with "…". What's left of it still counts.
+    report("Names match the words shown", controls.filter(c => c.matches("button, a, summary, [role=button]") && !c.textContent!.split("…").every(part => plain(this.nameOf(c)).includes(plain(part)))).map(describe), "What's written on a control is also in its name.");
     report("Target size", controls.filter(c => { const { width, height } = c.getBoundingClientRect(); return width < 24 || height < 24; }).map(describe), "Every control is at least 24 by 24 pixels.");
     const looksClickable = all.filter(e => {
-      if (isControl(e) || e.closest("button, a, summary, label, select")) return false;
-      const twin = e.getAttribute("data-twin"); // The id of a button that does the same thing. It has to be showing, and turned on.
+      if (isControl(e) || e.closest("button, a, summary, label, select, [role=button][tabindex='0']")) return false;
+      const twin = e.closest("[data-twin]")?.getAttribute("data-twin"); // The id of a button that does the same thing. It has to be showing, and turned on.
       if (twin && controls.some(c => c.id === twin && c.matches(":enabled"))) return false;
       const role = e.getAttribute("role") ?? "";
       return e.hasAttribute("onclick") || /^(button|link|menuitem|checkbox|tab|switch)$/.test(role) || getComputedStyle(e).cursor === "pointer";
@@ -189,7 +190,9 @@ export class Checker {
       if (this.root.activeElement !== control) { if (!(control as HTMLButtonElement).disabled) stuck.push(control); continue; }
       if (!control.matches(":focus-visible")) continue;
       tested++;
-      const { outlineStyle, outlineWidth, outlineColor } = getComputedStyle(control), ring = readColor(outlineColor);
+      const { outlineStyle, outlineWidth, outlineColor } = getComputedStyle(control), drawn = control.closest("svg")?.querySelector(".focus"); // A shape's ring is drawn beside it.
+      if (drawn && isShown(drawn)) { if (contrast(readColor(getComputedStyle(drawn).stroke)!.rgb, measurer()({ item: parentOf(control)!, property: "color", least: SHAPE }).behind) < SHAPE) faded.push(control); continue; }
+      const ring = readColor(outlineColor);
       const around = measurer()({ item: parentOf(control)!, property: "color", least: SHAPE }).behind;
       if (outlineStyle === "none" || parseFloat(outlineWidth) < 1 || ring && contrast(ring.rgb, around) < SHAPE) faded.push(control);
     }
@@ -288,7 +291,7 @@ const describe = (e: Element) => {
 /** Lines in one chart that differ only by color. */
 function sameDashes(chart: Element) {
   const seen = new Map<string, string>(), bad: string[] = [];
-  for (const line of chart.querySelectorAll("path:not(.tools *, .texture)")) {
+  for (const line of chart.querySelectorAll("path:not(.tools *, .texture, [data-decoration])")) {
     const { stroke, strokeDasharray, fill } = getComputedStyle(line);
     if (stroke === "none" || /z\s*$/i.test(line.getAttribute("d") ?? "") || fill !== "none" && readColor(fill)?.alpha !== 0) continue; // A filled shape isn't a line, and neither is one that closes.
     if (seen.has(strokeDasharray) && seen.get(strokeDasharray) !== stroke) bad.push(`${describe(chart)} has two lines with the same dashes`);

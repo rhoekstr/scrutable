@@ -5,7 +5,7 @@ import type { Extras } from "./extras.ts";
 import { canTurnInto, carryOn, GROW, moveFrom, SHIFT } from "./motion.ts";
 import { textured } from "./texture.ts";
 import { spotFor } from "./tip.ts";
-import type { Chart } from "./view.ts";
+import type { Chart, Shown } from "./view.ts";
 import { isHidden, keyOf, lower, nameItem, readValue } from "./words.ts";
 
 /** Sizes in rem, so the picture follows the reader's own text size. `LETTER` is about as wide as one gets in a label, for a reader who spaces letters out. */
@@ -16,10 +16,10 @@ const FEW = 12;
 const MANY = 5_000;
 
 /** Uncovers something from left to right. The edges leave room for thick lines. Browsers can't blend this with having no edges, so it needs both ends. */
-const REVEAL = [{ clipPath: "inset(-9px 100% -9px -9px)" }, { clipPath: "inset(-9px)" }];
+export const REVEAL = [{ clipPath: "inset(-9px 100% -9px -9px)" }, { clipPath: "inset(-9px)" }];
 /** The size of the dot on whatever is being pointed at. */
-const DOT = 5;
-type Look = { color: string; dash: string };
+export const DOT = 5;
+export type LineLook = { color: string; dash: string };
 /** Dashes for a line that hasn't happened yet. */
 const AHEAD = "3 4";
 
@@ -30,12 +30,12 @@ export function trend({ title }: { title: string }): Chart {
   const slider = html("input", { type: "range", class: "slide", min: 0, "aria-label": `Dates: ${title}` });
   const element = html("div", { class: "trend" }, picture, slider, lines);
   /** Where everything was drawn, for pointing at it. */
-  let plot: { answer: Answer; x(d: number): number; y(v: number): number; look: Look[]; wide: number; top: number; bottom: number } | undefined, guide: SVGElement | undefined;
+  let plot: { answer: Answer; x(d: number): number; y(v: number): number; look: LineLook[]; wide: number; top: number; bottom: number } | undefined, guide: SVGElement | undefined;
   /** The parts that move: everything but the scale and its words. They're in two groups, because the scale goes between them. */
   let groups: SVGElement[] = [], parts = new Map<string, SVGElement>();
   /** The place of the newest real date. Focus can land on a name while the chart is still being drawn, before `plot` is up to date. */
   let newest = 0;
-  const labels = new Map<string, HTMLElement>();
+  const beside = namesBeside(lines);
 
   return {
     element,
@@ -48,14 +48,13 @@ export function trend({ title }: { title: string }): Chart {
         const { answer: { dates, items, values }, x, y, wide, top, bottom } = plot, name = target.closest("button.line-name, .line-name:not(.key)");
         if (name) return spotFor(name, place, newest);
         const box = picture.getBoundingClientRect(), scale = box.width / wide || 1;
-        const near = (many: number, far: (i: number) => number) => { let best = 0; for (let i = 1; i < many; i++) if (!(far(i) >= far(best))) best = i; return best; };
         if (place && !picture.contains(target)) return;
-        const at = place && { x: (place.x - box.left) / scale, y: (place.y - box.top) / scale }, d = at ? near(dates.length, d => Math.abs(x(d) - at.x)) : Number(slider.value);
+        const at = place && { x: (place.x - box.left) / scale, y: (place.y - box.top) / scale }, d = at ? nearest(dates.length, d => Math.abs(x(d) - at.x)) : Number(slider.value);
         // It goes under the lines, so it never hides one, and moving down reaches it.
         const spot = { d, x: box.left + x(d) * scale, top: box.top + top * scale, bottom: box.top + bottom * scale };
         if (isAll || !at) return spot;
         // A missing number is never the nearest, unless they all are.
-        return { ...spot, k: near(items.length, k => { const v = values[d * items.length + k]!; return Number.isNaN(v) ? Infinity : Math.abs(y(v) - at.y); }) };
+        return { ...spot, k: nearest(items.length, k => { const v = values[d * items.length + k]!; return Number.isNaN(v) ? Infinity : Math.abs(y(v) - at.y); }) };
       },
       mark(spot) {
         guide?.remove(); guide = undefined;
@@ -70,22 +69,14 @@ export function trend({ title }: { title: string }): Chart {
         })));
       },
     },
-    draw({ answer, format, kept, pick, extras, label: meaning, ink }, moves) {
+    draw(shown, moves) {
+      const { answer, format, kept, extras, label: meaning, ink } = shown;
       const { dates, items, values, projected } = answer, width = items.length, last = projected - 1, latest = last * width, isAlone = width === 1 && !nameItem(items[0]!), key = explain(answer, extras, format, meaning, isAlone), look = items.map(item => { const { color, dash } = ink(item); return { color: `var(--${color})`, dash }; });
 
       newest = last;
       lines.hidden = isAlone && !key.length;
-      for (const key of labels.keys()) if (!items.some(item => keyOf(item) === key)) labels.delete(key);
       lines.querySelectorAll(".key").forEach(old => old.remove());
-      if (!isAlone) arrange(lines, items.map((item, k) => {
-        const others = isOthers(item), key = keyOf(item);
-        const label = labels.get(key) ?? html("li", {}, choice("line-name", pick && !others ? () => pick(key) : undefined, tick(), svg("svg", { "aria-hidden": "true" }, sample("path")), html("span", { class: "text" })));
-        labels.set(key, label);
-        paint(label.querySelector("line")!, look[k]!);
-        label.querySelector(".text")!.textContent = `${nameItem(item)}: ${readValue(answer, latest + k, format)}`;
-        if (pick && !others) label.firstElementChild!.setAttribute("aria-pressed", String(kept.has(key)));
-        return label;
-      }));
+      if (!isAlone) beside(shown, look, k => readValue(answer, latest + k, format));
       lines.append(...key);
 
       const rem = remOf(), TOP = SPACE.top * rem, BOTTOM = SPACE.bottom * rem, HEIGHT = SPACE.height * rem, wide = Math.max(picture.clientWidth, 160), ticks = scale(withExtras(values, extras), format), high = ticks.at(-1)!, low = ticks[0]!;
@@ -176,10 +167,29 @@ export function trend({ title }: { title: string }): Chart {
   };
 }
 
-const shade = (kind: string, d: string) => svg("path", { class: kind, "data-decoration": true, d });
+/** The names beside a chart with lines, each with a piece of its line and what `read` says about it. */
+export function namesBeside(lines: Element) {
+  const labels = new Map<string, HTMLElement>();
+  return ({ answer: { items }, kept, pick }: Shown, look: LineLook[], read: (k: number) => string) => {
+    for (const key of labels.keys()) if (!items.some(item => keyOf(item) === key)) labels.delete(key);
+    arrange(lines, items.map((item, k) => {
+      const others = isOthers(item), key = keyOf(item);
+      const label = labels.get(key) ?? html("li", {}, choice("line-name", pick && !others ? () => pick(key) : undefined, tick(), svg("svg", { "aria-hidden": "true" }, sample("path")), html("span", { class: "text" })));
+      labels.set(key, label);
+      paint(label.querySelector("line")!, look[k]!);
+      label.querySelector(".text")!.textContent = `${nameItem(item)}: ${read(k)}`;
+      if (pick && !others) label.firstElementChild!.setAttribute("aria-pressed", String(kept.has(key)));
+      return label;
+    }));
+  };
+}
+/** Which one is the least far. One that's NaN never is, unless they all are. */
+export const nearest = (many: number, far: (i: number) => number) => { let best = 0; for (let i = 1; i < many; i++) if (!(far(i) >= far(best))) best = i; return best; };
+
+export const shade = (kind: string, d: string) => svg("path", { class: kind, "data-decoration": true, d });
 /** A short line to go beside a name. */
-const sample = (kind: string) => svg("line", { class: kind, x1: 1, x2: 27, y1: 6, y2: 6 });
-function paint<L extends SVGElement>(line: L, { color, dash }: Look) {
+export const sample = (kind: string) => svg("line", { class: kind, x1: 1, x2: 27, y1: 6, y2: 6 });
+export function paint<L extends SVGElement>(line: L, { color, dash }: LineLook) {
   line.style.stroke = color;
   line.style.strokeDasharray = dash;
   return line;

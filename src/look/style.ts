@@ -52,6 +52,8 @@ button { cursor: pointer; text-align: start; } button:hover { background: var(--
 .bar .label { overflow-wrap: anywhere; } .bar .track { position: relative; display: block; background: var(--track); border-radius: .25rem; }
 .bar .fill { position: relative; display: block; height: .875rem; border-radius: .25rem; background: var(--series-1); }
 .bar .goal { position: absolute; inset-block: -.1875rem; width: 3px; margin-inline-start: -1.5px; background: var(--ink); box-shadow: 0 0 0 1px var(--background); }
+/* The marks are thin, so this is what a pointer can hit. */
+.goal::before { content: ""; position: absolute; inset: -.25rem -.375rem; } .upright .goal::before { inset: -.375rem 0; } .hit { fill: none; pointer-events: all; stroke: transparent; stroke-width: 16; }
 .bar .track:has(.fill[hidden]) { height: .875rem; }
 .bar .amount { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .bars.upright { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .5rem; }
@@ -65,15 +67,18 @@ button { cursor: pointer; text-align: start; } button:hover { background: var(--
 .tip { z-index: 2; max-width: min(20rem, 90cqi); padding: .5rem .75rem; font-size: .875rem; overflow-wrap: anywhere; }
 .tip-title { font-weight: 600; } .tip-line { display: flex; gap: .5rem; align-items: center; } .tip-line svg { width: 1.75rem; height: .75rem; flex: none; } .tip-name { flex: 1; } .tip strong { font-weight: 600; font-variant-numeric: tabular-nums; } .tip li .soft { display: block; }
 .tip dl { margin: .25rem 0 0; padding-top: .25rem; border-top: 1px solid var(--line); } .tip dl div { display: flex; gap: 1rem; justify-content: space-between; } .tip dd { margin: 0; font-variant-numeric: tabular-nums; }
+.tall > svg { height: 19rem; } .band { fill-opacity: .13; } .outline { fill: none; stroke-width: 1.25; } .trend .halo { stroke-width: 5.5; stroke-linejoin: round; } .far { stroke: var(--background); stroke-width: 1; } .ring { fill: none; stroke: var(--ink); stroke-width: 1.5; } .trend svg .axis { fill: var(--ink); font-weight: 600; }
+.middle { fill: none; stroke-width: 1.75; } .base { stroke: var(--edge); stroke-width: 1.5; } .slot { fill: var(--track); }
 .trend svg text { fill: var(--soft); font: .8125rem var(--font); }
-.overlap > svg { display: block; width: 100%; overflow: visible; } .overlap > svg text { font-family: var(--font); pointer-events: none; }
-.piece, .texture { stroke: var(--background); stroke-width: 2; stroke-linejoin: round; } .piece[data-twin] { cursor: pointer; } .chosen { stroke: var(--ink); stroke-width: 4; }
+.overlap > svg { display: block; width: 100%; overflow: visible; } .overlap > svg text { font-family: var(--font); }
+.piece, .texture { stroke: var(--background); stroke-width: 2; stroke-linejoin: round; } .slice:is([role], [data-twin]) { cursor: pointer; } .outlined { fill: none; stroke: var(--ink); stroke-width: 4; stroke-linejoin: round; pointer-events: none; } .press { fill: transparent; } .plate { fill: var(--background); } .leader { fill: none; stroke: var(--edge); stroke-width: 1.25; }
+.slice:focus-visible { outline: none; } .focus, .halo { fill: none; stroke: var(--focus); stroke-width: 3; pointer-events: none; } .halo { stroke: var(--background); stroke-width: 7; } .slice[aria-pressed=true] { font-weight: inherit; }
 .patterns { position: absolute; } .patterns path { stroke: var(--background); }
 .texture { display: none; pointer-events: none; }
 [data-textures] .texture, .texture.reused { display: inline; } [data-textures] .overlap text { paint-order: stroke; stroke: var(--halo, none); stroke-width: .35em; stroke-linejoin: round; }
 :is([data-textures] .fill, .fill.reused)::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 ${Object.entries(BAR_TEXTURES).map(([name, image]) => `.fill[data-texture=${name}]::after { background: ${image}; }`).join("\n")}
-.overlap .lines { max-width: 11.5rem; } .overlap .line-name svg { width: 1.5rem; height: 1.5rem; }
+.overlap .lines { max-width: 11.5rem; } .overlap .line-name svg { width: 1.5rem; height: 1.5rem; } .overlap + .marks { justify-content: center; } .overlap + .marks svg { width: 1.25rem; height: 1.25rem; }
 .grid { stroke: var(--line); stroke-width: 1; } .area, .good, .range { fill: var(--wash); } .future { fill: var(--ground); } .range { stroke: var(--series-1); stroke-width: 1; } .range.inner, .over { fill: var(--tint); } .under { fill: var(--edge); } .texture.on { display: inline; stroke: none; }
 .goal { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 10 4; } .trend svg .note { fill: var(--ink); paint-order: stroke; stroke: var(--background); stroke-width: 4; stroke-linejoin: round; }
 .mark { fill: var(--series-1); stroke: var(--background); stroke-width: 1.5; } .path { fill: none; stroke-width: 2.25; stroke-linejoin: round; }
@@ -83,14 +88,15 @@ button.line-name:not(:hover, [aria-pressed=true]) { background: var(--ground); }
 .panel summary { cursor: pointer; font-size: .875rem; min-height: max(24px, 1.75rem); padding: .25rem 0; width: fit-content; }
 .scroll { position: relative; overflow-x: auto; } .more { align-self: start; }
 table { width: 100%; border-collapse: collapse; font-size: .875rem; font-variant-numeric: tabular-nums; }
-/* It repeats the name and dates above it, so only screen readers get it. */
-caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Only screen readers get these. A caption repeats the name and dates above it, and Info has a chart's main points. */
+caption, .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 th, td { padding: .25rem .75rem .25rem 0; border-bottom: 1px solid var(--line); text-align: end; } tr > :first-child { text-align: start; } th { font-weight: 500; } thead th { color: var(--soft); } .dated th { white-space: nowrap; }
+.caveats { font-size: .875rem; color: var(--soft); }
 .foot { margin-top: 1.25rem; }
 [data-high] .view { border-color: var(--edge); } [data-high] .path { stroke-width: 3; } [data-high] .overlap .line-name path:not(.on) { fill: var(--track) !important; stroke: var(--line) !important; } [data-high] :focus-visible { outline-width: 4px; } [data-high] [aria-pressed=true] { border-width: 2px; }
 /* For people who ask for less movement. What Scrutable moves itself is in motion.ts, which asks first. */
 [data-still] *, [data-still] ::before, [data-still] ::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 @container (max-width: 34rem) { .trend, .overlap { grid-template-columns: minmax(0, 1fr); } .trend .lines, .overlap .lines { max-width: none; } .bar { grid-template-columns: 1fr auto; } .bar .track { grid-area: 2 / 1 / 3 / 3; } }
-@media (forced-colors: active) { .bar .fill { forced-color-adjust: none; background: CanvasText !important; } .path { stroke: CanvasText !important; } .area, .good, .future { fill: none; } .good { stroke: GrayText; stroke-dasharray: 1 5; } .range, .goal { stroke: CanvasText; } .range { fill: none; } .over { fill: Highlight; } .bar .goal { forced-color-adjust: none; background: Highlight; box-shadow: 0 0 0 1px Canvas; } .trend circle, .trend svg text, .overlap svg text { fill: CanvasText !important; }
-  .overlap path:not(.texture) { fill: Canvas !important; stroke: CanvasText !important; } .overlap .texture, .patterns path { stroke: CanvasText; } .rail, .dial .good, .level .inside { fill: Canvas; stroke: CanvasText; } .value, .dial text { fill: CanvasText; } .dial .texture { display: none; } .tube, .limit, .before { stroke: CanvasText; } .gap { stroke: Canvas; } .overlap svg text { stroke: Canvas !important; } .overlap .line-name .on { fill: Highlight !important; } .piece.chosen { stroke: Highlight !important; stroke-width: 6; } }
+@media (forced-colors: active) { .bar .fill { forced-color-adjust: none; background: CanvasText !important; } .path { stroke: CanvasText !important; } .area, .good, .future { fill: none; } .good { stroke: GrayText; stroke-dasharray: 1 5; } .range, .goal { stroke: CanvasText; } .range { fill: none; } .over { fill: Highlight; } :is(.outline, .middle, .ring, .base) { stroke: CanvasText !important; } .halo, .far { stroke: Canvas; } .far { fill: CanvasText !important; } .band { fill: CanvasText !important; fill-opacity: .07; } .bar .goal { forced-color-adjust: none; background: Highlight; box-shadow: 0 0 0 1px Canvas; } .trend circle, .trend svg text, .overlap svg text { fill: CanvasText !important; }
+  .overlap path:not(.texture), .overlap + .marks path { fill: Canvas !important; stroke: CanvasText !important; } .overlap .texture, .patterns path { stroke: CanvasText; } .rail, .dial .good, .level .inside { fill: Canvas; stroke: CanvasText; } .value, .dial text { fill: CanvasText; } .dial .texture { display: none; } .tube, .limit, .before { stroke: CanvasText; } .gap { stroke: Canvas; } .overlap svg text { paint-order: stroke; stroke: Canvas !important; } :is(.overlap .line-name, .overlap + .marks) .on { fill: Highlight !important; stroke: CanvasText; } .piece.chosen { stroke: Highlight !important; stroke-width: 6; } }
 `;

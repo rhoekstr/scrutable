@@ -52,7 +52,7 @@ export function arrange(parent: Element, items: Element[]) {
   const place = focused ? [...parent.children].findIndex(item => item.contains(focused)) : -1;
   parent.replaceChildren(...items);
   if (!focused || place < 0) return;
-  const nearest = () => [...items.slice(0, place + 1).reverse(), ...items.slice(place + 1)].map(item => item.querySelector("button")).find(Boolean);
+  const nearest = () => [...items.slice(0, place + 1).reverse(), ...items.slice(place + 1)].map(item => item.matches("[tabindex]") ? item as SVGElement : item.querySelector("button")).find(Boolean);
   const next = parent.contains(focused) ? focused : nearest() ?? parent.closest(".view")?.querySelector<HTMLElement>(".tools button");
   next?.focus({ preventScroll: true });
 }

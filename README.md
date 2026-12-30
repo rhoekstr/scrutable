@@ -13,10 +13,11 @@ Every chart can say where its numbers came from, and can be saved as a picture o
 ## What it does
 
 - **Charts:** a trend (line chart), bars across or upright (column chart), single numbers, a gauge chart (or KPI gauge), a level, and an overlap donut, which works like a Venn diagram with numbers. The level shows how far one number is from its target, like the bubble in a builder's level. It can do some of the work of a bullet chart.
+- **How numbers are spread out:** a distribution curve, instead of a histogram, and a density field, which shades where most of the points are and draws only the outliers as dots.
 - **Linked filters:** choosing a name in one chart filters the others.
 - **Comparisons:** targets, plans, the same dates a year earlier (year-over-year), and projections with confidence ranges.
 - **Tooltips** that work with a mouse, touch or the keyboard.
-- **A table for every chart,** and a summary in words.
+- **A table for every chart,** and a summary in words, in Info and for screen readers.
 - **A 508 checker** for each chart, and for the whole dashboard, where it also checks zoom.
 - **Exports** as PNG, SVG, animated GIF or CSV, with the filters and source in the file.
 - **The reader's own settings:** light and dark, high contrast, patterns on colors, forced colors, and less movement (`prefers-reduced-motion`).
@@ -25,7 +26,7 @@ Every chart can say where its numbers came from, and can be saved as a picture o
 
 **When to use it:** you have one table, and people need to explore it by keyboard, mouse or touch, with a table and a summary for screen readers. It's been timed with up to 5 million rows, on one fast Mac.
 
-**When not to:** you need a map or a scatter plot, or you need to be sure it works in Safari or Firefox. So far it's been tested only in Chromium, which Chrome and Edge are built on. There's no license or npm package yet.
+**When not to:** you need a map, or a scatter plot with every dot, or you need to be sure it works in Safari or Firefox. So far it's been tested only in Chromium, which Chrome and Edge are built on. There's no license or npm package yet.
 
 ## Try it
 

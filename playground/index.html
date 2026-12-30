@@ -71,6 +71,7 @@
     <ul id="ideas">
       <li>Choose a department in any chart that lists them. Every other chart changes to match.</li>
       <li>Choose a second department to compare them, then choose it again to let it go.</li>
+      <li>Point at a dot in Pay and years worked. Each one is a team far from the rest. With the keyboard, Tab to the chart and hold the right arrow key.</li>
       <li>Open Info, the i beside Average pay now, to see how it was worked out, and what it's compared with.</li>
       <li>Choose the grid at the top of a chart to see its table, then again for the chart.</li>
       <li>Put the mouse away. Tab moves, Space and Enter choose, and Escape closes a menu.</li>
@@ -85,8 +86,9 @@
     <fieldset>
       <legend>Add a chart</legend>
       <div class="row">
-        <label class="field">Kind <select id="kind"><option value="bars">Bars</option><option value="upright">Upright bars</option><option value="trend">Trend</option><option value="overlap">Overlap donut</option><option value="number">One number</option><option value="gauge">Gauge</option><option value="level">Level, against the year before</option></select></label>
+        <label class="field">Kind <select id="kind"><option value="bars">Bars</option><option value="upright">Upright bars</option><option value="trend">Trend</option><option value="distribution">Distribution</option><option value="density">Density field</option><option value="overlap">Overlap donut</option><option value="number">One number</option><option value="gauge">Gauge</option><option value="level">Level, against the year before</option></select></label>
         <label class="field">Showing <select id="value"></select></label>
+        <label class="field" id="across" hidden>Against <select id="along"></select></label>
         <label class="field" id="split">Split by <select id="by"></select></label>
         <button type="submit">Add it</button>
         <button type="button" id="reset">Start over</button>
@@ -113,13 +115,17 @@
     <ul>
       <li><time datetime="2026-12-30">December 30, 2026</time>:
         <ul>
+          <li>Two new charts show how things are spread out. A distribution is a smooth curve, and a density field shows how two numbers go together, with dots for the ones far from the rest. Both are in City jobs.</li>
           <li>City jobs now opens with one of every kind of chart, and each department has the same color in all of them.</li>
-          <li>A gauge and a builder's level show one number against its target, a plan or the year before.</li>
+          <li>Charts are simpler. Their sentences moved to Info, marks have a key at the bottom, and pointing at a mark says what it is.</li>
+          <li>A number that's too long for a chart is shortened, such as $5,989M. The table and the files have it in full.</li>
+          <li>The overlap donut puts every number in the same place, and its pieces are buttons. The list beside it is now optional.</li>
+          <li>A gauge and a builder's level show one number against its target, a plan or the year before. The year before is a small triangle, and it can go along with a target or a plan.</li>
           <li>Point at a chart, tap it or use the keyboard to read its numbers and notes. Library visits has notes, and bars that stand up.</li>
           <li>Charts can compare with the same dates a year earlier, and City jobs does. They can also show a target, a plan, or a projection with confidence ranges, as in Bus service.</li>
           <li>Charts grow when they load and shift when you filter. You can turn that off, or download it as a moving picture.</li>
           <li>There are seven palettes, high contrast, patterns on colors, and a button on each chart that shows its table.</li>
-          <li>A table can ask to hide numbers that come from too few people. City jobs has that rule, but its numbers are all large, so open Info on a chart to read it.</li>
+          <li>A table can ask to hide numbers that come from too few people. Trail repairs has that rule.</li>
           <li>The 508 checker tests zoom.</li>
         </ul>
       </li>

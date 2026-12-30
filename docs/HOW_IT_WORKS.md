@@ -31,7 +31,7 @@ Every column needs the same number of rows.
 | `text` | Words to show with a number, such as why a month looks odd. `null` or empty text means there are none. Nothing can be split or filtered by it. See "Add tooltips and descriptions" |
 | `number` | Numbers, with `null` for missing. Needs `format`, `across` and `overTime` |
 
-**`across: "sum"`** adds rows up. It's the only choice so far. **`overTime`** is `"sum"` for things that happen, such as hires, or `"last"` for things you count at a moment, such as employees.
+**`across: "sum"`** adds rows up. **`across: "none"`** is for numbers that mean nothing added up, such as ages. Only a distribution or a density field can show those, and their `overTime` is `"last"`, or `"all"` to count every row. **`overTime`** is `"sum"` for things that happen, such as hires, or `"last"` for things you count at a moment, such as employees.
 
 **For a large table,** send a column as `{ codes, names }`, where each code points into the list of names, and send numbers as a `Float64Array`. In a `Float64Array`, write a missing number as `NaN`. JavaScript turns `null` into 0 there, and Scrutable can't tell that it was missing.
 
@@ -52,7 +52,7 @@ This is often called small-number suppression, and it has limits, which are belo
 - A projection is hidden when the latest real number is.
 - Hidden names come after the rest, in alphabetical order, so their order doesn't say which is larger. "All others" is still last.
 - A name with no rows says "No data", because nothing was counted.
-- Hidden numbers read "Hidden" in the chart, the table and the files. The summary and Info say what the rule is.
+- Hidden numbers read "Hidden" in the chart, the table and the files. A line on the chart and Info say what the rule is.
 
 **This isn't full protection.** The numbers are still in the page for anyone who looks at its code. Someone can also subtract, by:
 
@@ -86,7 +86,9 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 | --- | --- | --- |
 | `trend` | `title`, `value`, and `by` for a line for each name | Up to 5 lines. With more names than that, the 4 largest and "All others" |
 | `bars` | `title`, `value`, `by`. `upright: true` stands them up. They take the whole row when their names need it, and lie down when even that isn't enough | Up to 12 bars. With more names than that, the 11 largest and "All others" |
-| `overlap` | `title`, `value`, and `by`, a groups column with 2 or 3 groups. `value` can't be a rate, because the pieces of a rate don't add up | A donut with a piece for each group alone and each overlap. Rows in no group aren't drawn, but they have a button and are in the summary. If any number is below zero, there's no donut, only the buttons and the table |
+| `overlap` | `title`, `value`, and `by`, a groups column with 2 or 3 groups. `value` can't be a rate, because the pieces of a rate don't add up. `list: true` adds a list beside it, with every combination in words | A donut with a piece for each group alone and each overlap. Every number is just outside its piece, apart from the middle's. The pieces are buttons. Rows in no group aren't drawn, and a line under the donut says how many there are. If any number is below zero, there's no donut, only the list and the table |
+| `distribution` | `title`, `value`, and `by` for a curve for each name. See "Show how numbers are spread out" | A smooth curve, highest where most of the numbers are, with a line at the middle. Up to 5 curves |
+| `density` | `title`, `value`, `along`, a number to go across, and `by` for a color for each name | Shading where most rows are, a line through the middle of them, and dots for the ones farthest away. Up to 3 colors |
 | `number` | `title`, `value` | One number |
 | `gauge` | `title`, `value`. `scale: { from, to }` sets its ends | One number, as half a ring that fills up to it |
 | `level` | `title`, `value`, and `target`, `compare` or `earlier`. `reach` sets how far past the target its ends are | A builder's level. Its bubble shows how far one number is from where it should be |
@@ -105,13 +107,42 @@ A chart refuses settings it can't show, and says which kinds can.
 { kind: "level", title: "Riders, against the plan", value: "riders", compare: "plan" }
 ```
 
-Both can have a `target`, a `compare` column or an `earlier` period, or a target and an earlier period together. A target or a plan is a solid line, and the earlier period is a hollow triangle. A key under the chart names each one with its number. With a `target`, the part that meets it is shaded.
+Both can have a `target` or a `compare` column, an `earlier` period, or one of the first two with an earlier period. A target or a plan is a solid line, and the earlier period is a hollow triangle. A key under the chart names each one with its number. With a `target`, the part that meets it is shaded.
 
 - **A gauge** starts at 0 and ends at a round number past everything on it, or at 100% for a percent. With numbers below zero, it starts below zero, and the ring fills from zero. `scale: { from: 0.5 }` changes that, but starting above zero makes small differences look larger. Its two ends are always written under it.
 - **A level** keeps its target in the middle, and says how far off the number is. The whole bubble is inside the lines when the target is met, and touches a line when it isn't, however small the miss. With only a minimum or a maximum, there's one line, and the shaded side is fine. Its two ends say how far past the target they are. They start at about a tenth of the target, or a quarter of a target range if that's more, so a small miss looks small. `reach` sets that distance in the number's own units, so `reach: 0.05` is 5 points on a percentage.
 - **Nothing is cut off.** When a number wouldn't fit, the scale or the reach gets longer.
 - **They move when they load.** With an earlier period, the ring and the bubble start at the earlier number and go to the new one. Without one, the ring fills from zero, and the bubble starts on target.
-- **When there's nothing to be level with,** only the number shows, and the summary says why. This happens when a filter puts away a fixed target, the plan has no numbers, or the data has no earlier period. A total with `earlier` starts that way, until someone chooses dates.
+- **When there's nothing to be level with,** only the number shows, and a line under it says why. This happens when a filter puts away a fixed target, the plan has no numbers, or the data has no earlier period. A total with `earlier` starts that way, until someone chooses dates.
+
+### Show how numbers are spread out
+
+A total or an average can hide a lot. These two charts look at each row's own number:
+
+```js
+{ kind: "distribution", title: "How long people have worked here", value: "years", count: "employees" }
+{ kind: "density", title: "Pay and years worked", value: "averagePay", along: "years", by: "department" }
+```
+
+- **A distribution** (a density curve, and an alternative to a histogram) shows where most of the numbers are, and the middle one, or median. Every curve holds the same area, so a small group's shape is as easy to see as a large one's. The table has the counts.
+- **A density field** (a density plot, in place of a scatter plot) shows how two numbers go together. The darker the shading, the more rows are there. The lightest part holds at least 97% of them, and the outline holds the half that's closest together. Rows outside the shading are dots, up to 40 for each name.
+
+| Setting | What it does |
+| --- | --- |
+| `count: "employees"` | How many each row stands for. Without it, each row is one |
+| `scale: { from, to, log }` | Where the scale starts and ends, and `log: true` for one where each step multiplies |
+| `alongScale` | The same, for `along` in a density field |
+| `tooltip: "none"` | Turns off the tooltip and the keyboard slider |
+
+- **Each row you send is one number,** so send people if you want to see people. A row for each team shows teams.
+- **Rows that are averages** can use a rate, such as pay divided by employees. The curve is then of the rows' averages, and not of each person's pay.
+- **The scale is picked once,** from all the data, so it doesn't jump when people filter. It's logarithmic when the numbers are all above zero and spread out by multiplying, and the chart says so. `log: false` turns that off.
+- **A few numbers far from the rest can be past the end of the scale.** The chart says how many. Set `scale` to include them.
+- **The curves are smoothed,** so use the table for exact counts. A curve stops at the smallest and largest numbers, and doesn't run past them.
+- **For numbers counted at a moment,** only the latest date is used, as on other charts. With `overTime: "all"`, every row counts.
+- **By keyboard,** Tab to the chart. The arrow keys move from range to range, and then from dot to dot in a density field. The table lists the same things.
+- **A dot can be one person.** When the table hides small counts, no dots are drawn, small ranges are joined to the ones beside them, and nothing says how many are past the end of the scale.
+- They can't have a target, a comparison or a description.
 
 ### Add tooltips and descriptions
 
@@ -132,7 +163,7 @@ Both can have a `target`, a `compare` column or an `earlier` period, or a target
 
 ### Compare with a target, a plan or last year
 
-These go on a view. A view can have one of `target`, `compare` or `earlier`. The exceptions show one number: `number`, `gauge` and `level` can have a `target` and `earlier` together. `earlier` can't go with a `projection`. None of these go on a donut.
+These go on a view. A view can have one of `target`, `compare` or `earlier`. The exceptions show one number: `number`, `gauge` and `level` can have `earlier` along with either of the others. `earlier` can't go with a `projection`. None of these go on a donut.
 
 | Setting | On | What it shows |
 | --- | --- | --- |
@@ -141,23 +172,27 @@ These go on a view. A view can have one of `target`, `compare` or `earlier`. The
 | `earlier: true` | `trend` without `by`, `bars`, `number`, `gauge`, `level` | The change from the same dates a year earlier, often called a year-over-year comparison |
 | `projection: { value, ranges }` | `trend` | What's expected after the last real date. `ranges` is optional. It has one or two, such as `{ level: 95, low: "low95", high: "high95" }`, and needs a trend without `by` |
 
-- **A target can be a number or a column.** A column adds up with the filters, so it's always the right size. One fixed number isn't, unless the value is a rate. So on a total, the whole target is hidden when a filter changes what the total covers, and the summary says so. That means a filter on another column. For anything but a trend, if it adds up every date, it also means a date filter. On a trend with a line for each name, the target has to be one number.
-- **Columns can put a minimum above its maximum.** Then nothing can meet the target, so nothing is judged or shaded there, and the summary says why. Fixed numbers like that are refused.
+- **A target can be a number or a column.** A column adds up with the filters, so it's always the right size. One fixed number isn't, unless the value is a rate. So on a total, the whole target is hidden when a filter changes what the total covers, and the chart says so. That means a filter on another column. For anything but a trend, if it adds up every date, it also means a date filter. On a trend with a line for each name, the target has to be one number.
+- **Columns can put a minimum above its maximum.** Then nothing can meet the target, so nothing is judged or shaded there, and the chart says why. Fixed numbers like that are refused.
 - **Compare like with like.** A rate can't be measured against an amount. On everything but a trend, both need the same `overTime`, or one would be a single month and the other a whole year.
-- **An earlier period is the same part of the year.** January to March 2026 is compared with January to March 2025. If the dates showing cover more than a year, it goes back as many years as it takes not to overlap, and says so. If the data doesn't go back that far, everything but a trend has no comparison, and the summary says why. A trend compares the dates it can, and the table says "No data" for the rest. For daily data, a day that isn't there uses the last one in the week before it.
+- **An earlier period is the same part of the year.** January to March 2026 is compared with January to March 2025. If the dates showing cover more than a year, it goes back as many years as it takes not to overlap, and says so. If the data doesn't go back that far, everything but a trend has no comparison, and the chart says why. A trend compares the dates it can, and the table says "No data" for the rest. For daily data, a day that isn't there uses the last one in the week before it.
 - **Choose dates first for a trend or a total.** Every date is showing when a dashboard loads, so there's nothing earlier to compare with. Call `board.dates("2026-01", "2026-12")` after it loads, or let people choose. Everything else that uses only the latest date compares right away.
 - **Amounts change by percent. Rates change by the difference:** points for a percentage, such as 2.1 points, and the plain amount for anything else, such as $518. There's no percent when the earlier number is zero, or when either one is below zero.
 - **A month that isn't over** is compared with a full month. Scrutable says so when `asOf` is before the month's end.
 - **Projections come from your data.** Scrutable doesn't work them out. Give the later dates their own rows, with `null` in the real columns. Those dates show only in views with a `projection`, and aren't in the date menus. So another chart of a plan that runs into the future stops at the last real date too. That's `asOf`, or later if the projection's own `value` has real numbers after it.
 - **A projection shows only while To is the latest date.**
 - **`low` and `high` are number columns,** and not rates.
-- **Ranges can't be added up.** The 95% range for two departments isn't the sum of their ranges. Where several rows are combined, the range is hidden and the summary says why.
-- **Missing numbers behind a target or a plan** are left out, like any others. The summary and the table say when that happens, because the comparison is only approximate.
+- **Ranges can't be added up.** The 95% range for two departments isn't the sum of their ranges. Where several rows are combined, the range is hidden and the chart says why.
+- **Missing numbers behind a target or a plan** are left out, like any others. The chart and the table say when that happens, because the comparison is only approximate.
 - **Being above a plan or the year before isn't called good or bad,** because that depends on what's counted.
 
-The table and the CSV have all the numbers, and the summary has the main ones in words. With two ranges, the summary gives the wider one. On a trend with a line for each name, the table has the target, and the summary says how many lines meet it.
+The table and the CSV have all the numbers, and the summary has the main ones in words. The summary is in Info, and screen readers find it on the chart too. A chart shows a sentence only when something would mislead without it, such as hidden or missing numbers. With two ranges, the summary gives the wider one. On a trend with a line for each name, the table has the target, and the summary says how many lines meet it.
 
 **Dates:** everything but a trend uses the latest date for `"last"` columns, and adds up every date showing for `"sum"` columns. A rate can have one of each. The line under the title says which dates.
+
+**Long numbers are shortened to fit.** When one would be longer than 10 characters, or 6 on upright bars, the chart leaves out decimals first. If that isn't enough, it uses thousands, millions, billions or trillions, with up to 2 decimals. Every number in a chart uses the same unit, and the line under the title names it. The table, the tooltip and the files have the numbers in the format you chose. Percents are never shortened.
+
+**Marks say what they are.** A target, a plan or an earlier period is named in a key under the chart. Pointing at one gives its name, dates and number.
 
 **Order:** largest first, by the latest number. Rates are ordered by the rate itself, so a very small group can come first.
 

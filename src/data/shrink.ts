@@ -13,19 +13,25 @@ export type SmallTable = {
     /** What went into each row: HAS_NUMBER, HAS_GAP or both. Left out when nothing is missing. */
     marks?: Uint8Array;
   }>;
+  /** Numbers that are never added up. Where rows matched, it's one of them. */
+  exact: Record<string, Float64Array>;
 };
 
 export const HAS_NUMBER = 1, HAS_GAP = 2;
 
-export function shrink(table: Table, categories: string[], numbers: string[]): SmallTable {
+export function shrink(table: Table, categories: string[], numbers: string[], exact: Record<string, ArrayLike<number>> = {}): SmallTable {
   const date = table.coded[table.spec.date]!, columns = categories.map(name => table.coded[name]!);
-  const { rows, starts, into } = match(date, columns), small: SmallTable = { rows, dates: date.names, starts, coded: {}, numbers: {} };
+  const { rows, starts, into } = match(date, columns), small: SmallTable = { rows, dates: date.names, starts, coded: {}, numbers: {}, exact: {} };
   columns.forEach((column, i) => {
     const codes = codesFor(column.names.length, rows);
     for (let r = 0; r < into.length; r++) codes[into[r]!] = column.codes[r]!;
     small.coded[categories[i]!] = { ...column, codes };
   });
   for (const name of numbers) small.numbers[name] = addUp(table.numbers[name]!, into, rows);
+  for (const [name, values] of Object.entries(exact)) {
+    const kept = small.exact[name] = new Float64Array(rows);
+    for (let r = 0; r < into.length; r++) kept[into[r]!] = values[r]!;
+  }
   return small;
 }
 

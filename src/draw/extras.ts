@@ -4,6 +4,7 @@ import { fail, onlyThese } from "../data/error.ts";
 import { growth, readDate, readGrowth, type Format } from "../data/format.ts";
 import { isUsable } from "../data/table.ts";
 import { KINDS, kindsThat, type Kind } from "./kinds.ts";
+import type { MarkName } from "./tip.ts";
 import type { ViewSpec } from "./view.ts";
 import { lower, readRange, upper } from "./words.ts";
 
@@ -24,14 +25,14 @@ type At = (at: number) => number;
 export type Extras = {
   min?: At; max?: At;
   compare?: { label: string; at: At };
-  /** The same dates earlier. It's the comparison too, unless there's a target. */
+  /** The same dates earlier. It's the comparison too, unless there's a target or another one. */
   before?: { label: string; at: At; from: string; to: string };
   /** True when an earlier period was asked for, and the data doesn't have it. */
   isTooEarly: boolean;
   /** Widest first. */
   ranges: { level: number; low: At; high: At; /** True where several rows were combined, so there's no range. */ isMixed(at: number): boolean; /** Drawn darker. */ isInner: boolean }[];
   /** True when some of the rows behind a target or comparison had no number. */
-  isPartial(from: "min" | "max" | "compare", at: number): boolean;
+  isPartial(from: MarkName, at: number): boolean;
   hasGaps: boolean;
   /** True when a target with a fixed number is put away, because filters changed what the total covers. */
   isPaused: boolean;
@@ -45,7 +46,7 @@ export function askFor({ kind, title, by, target, compare, projection, earlier }
   const also: { value: string; alone?: boolean }[] = [], where = `"${title}"`, { isOne, eachDate }: Kind = KINDS[kind], isSplit = eachDate && by;
   if (earlier !== undefined && typeof earlier !== "boolean") fail(`${where} has earlier: "${earlier}". Use true or false.`);
   if (earlier) {
-    if (compare !== undefined) fail(`${where} can be compared with "${compare}" or an earlier period, and not both.`);
+    if (compare !== undefined && !isOne) fail(`${where} can be compared with "${compare}" or an earlier period, and not both. Use ${kindsThat(k => k.isOne)} for that.`);
     if (projection) fail(`${where} can show projections or an earlier period, and not both.`);
     if (target && !isOne) fail(`${where} can show a target or an earlier period, and not both. Use ${kindsThat(k => k.isOne)} for that.`);
     if (isSplit) fail(`${where} has a line for each name, so there's no room for an earlier period. Leave out by, or use bars.`);
@@ -88,8 +89,8 @@ export function readExtras(spec: Spec, answer: Answer, labelOf: (value: string) 
   const column = (name: string, alone?: boolean): At => { const { values } = numbers(name, alone); return at => values[at]!; };
   isPaused &&= typeof target?.min === "number" || typeof target?.max === "number";
   const limit = (l?: number | string) => l === undefined || isPaused ? undefined : typeof l === "string" ? column(l) : () => l;
-  const statuses = { min: target?.min, max: target?.max, compare }, statusOf = (from: keyof typeof statuses) => { const name = statuses[from]; return typeof name === "string" ? numbers(name).status : from === "compare" ? earlier?.status : undefined; };
-  const besides = (["min", "max", "compare"] as const).flatMap(from => statusOf(from)?.subarray(0, projected * items.length) ?? []);
+  const statuses = { min: target?.min, max: target?.max, compare, before: undefined }, statusOf = (from: keyof typeof statuses) => { const name = statuses[from]; return typeof name === "string" ? numbers(name).status : from === "compare" || from === "before" && compare !== undefined ? earlier?.status : undefined; };
+  const besides = (["min", "max", "compare", "before"] as const).flatMap(from => statusOf(from)?.subarray(0, projected * items.length) ?? []);
   const before = earlier ? { label: earlier.years === 1 ? "The year before" : `${earlier.years} years before`, at: (at: number) => earlier.values[at]!, from: earlier.from, to: earlier.to } : undefined;
   const min = limit(target?.min), max = limit(target?.max);
   return {
@@ -191,17 +192,20 @@ export function sayAhead({ dates, values, projected, items }: Answer, { ranges }
   return `Projected to be ${format.spoken(values[at]!)} in ${readDate(dates.at(-1)!)}${range}.`;
 }
 
+/** What a number is compared with: a plan, the same dates earlier, or both. The first is always called "compare", so a chart with room for one needs no other name. */
+export const othersIn = ({ compare, before }: Pick<Extras, "compare" | "before">) => [...new Set([compare, before])].flatMap((other, i, all) => other ? [{ ...other, from: i && all[0] ? "before" as const : "compare" as const, isBefore: other === before }] : []);
+
 /** More columns for the table and the CSV file. Numbers are kept as numbers, so a file can have them in full. */
-export type Column = { label: string; /** The setting it comes from, for saying when some of it is missing. */ from?: "min" | "max" | "compare"; cell(at: number): number | string; write?(value: number): string };
+export type Column = { label: string; /** The setting it comes from, for saying when some of it is missing. */ from?: MarkName; cell(at: number): number | string; write?(value: number): string };
 export function extraColumns(value: At, extras: Extras, format: Format, isAhead: (at: number) => boolean, isRate: boolean): Column[] {
-  const { min, max, before, ranges } = extras, compare = extras.compare ?? before;
+  const { min, max, before, ranges } = extras;
   /** Real dates have no range. */
   const ahead = (limit: At, isMixed: (at: number) => boolean) => (at: number) => !isAhead(at) ? "" : isMixed(at) ? "Can't be added up" : limit(at);
   const target = (at: number) => { const verdict = judge(value(at), extras, at); return `${isTooClose(value(at), verdict, extras, at, format.short) ? "just " : ""}${verdict ?? ""}`; };
   return [
     ...(min ? [{ label: "Minimum", cell: min, from: "min" as const }] : []), ...(max ? [{ label: "Maximum", cell: max, from: "max" as const }] : []),
     ...(min || max ? [{ label: "Target", cell: (at: number) => upper(target(at)) }] : []),
-    ...(compare ? [{ label: compare.label, cell: compare.at, from: "compare" as const }, { label: "Difference", cell: (at: number) => gap(value(at), compare.at(at)), write: (v: number) => format.gap(v) }] : []),
+    ...othersIn(extras).flatMap(({ label, at: other, from }) => [{ label, cell: other, from }, { label: from === "before" ? "Change" : "Difference", cell: (at: number) => gap(value(at), other(at)), write: (v: number) => format.gap(v) }]),
     ...(before && !isRate ? [{ label: "Change (%)", cell: (at: number) => { const share = growth(value(at), before.at(at)); return Number.isNaN(share) ? Number.isNaN(value(at) + before.at(at)) ? "" : "No percent" : share * 100; }, write: (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${readGrowth(v / 100)}` }] : []),
     ...ranges.flatMap(({ level, low, high, isMixed }) => [{ label: `${level}% range, low`, cell: ahead(low, isMixed) }, { label: `${level}% range, high`, cell: ahead(high, isMixed) }]),
   ];

@@ -1,6 +1,8 @@
 // What a gauge and a level share: round numbers for their ends, and marks for the target and the earlier period.
 import type { Format } from "../data/format.ts";
 import { html, svg, type measure } from "./dom.ts";
+import { othersIn } from "./extras.ts";
+import type { MarkName } from "./tip.ts";
 import type { Shown } from "./view.ts";
 
 const ROUND = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
@@ -13,12 +15,13 @@ export function roundUp(value: number, { step }: Format) {
 const isWhole = (n: number) => Math.abs(n - Math.round(n)) < 1e-6;
 export const px = (n: number) => +n.toFixed(2);
 
-export type Mark = { name: string; at: number; isBefore: boolean };
+export type Mark = { name: string; from: MarkName; at: number; isBefore: boolean };
+/** A mark people can point at. They're thin, so what they can hit is wider. */
+export const marked = (from: MarkName, shapes: SVGElement[]) => { const hit = shapes.at(-1)!.cloneNode() as SVGElement; hit.setAttribute("class", "hit"); hit.setAttribute("data-decoration", "true"); return svg("g", { "data-mark": from }, ...shapes, hit); };
 /** Everything the number is held up against, apart from what has no number. */
-export function marksOf({ answer, extras: { min, max, compare, before } }: Pick<Shown, "answer" | "extras">): Mark[] {
-  // There's never both a comparison and an earlier period.
-  const other = compare ?? before, all = [["Minimum", min], ["Maximum", max], [other?.label ?? "", other?.at]] as const;
-  return answer.values.length ? all.flatMap(([name, at]) => at && !Number.isNaN(at(0)) ? [{ name, at: at(0), isBefore: at === before?.at }] : []) : [];
+export function marksOf({ answer, extras }: Pick<Shown, "answer" | "extras">): Mark[] {
+  const all = [{ from: "min" as const, label: "Minimum", at: extras.min, isBefore: false }, { from: "max" as const, label: "Maximum", at: extras.max, isBefore: false }, ...othersIn(extras)];
+  return answer.values.length ? all.flatMap(({ from, label: name, at, isBefore }) => at && !Number.isNaN(at(0)) ? [{ name, from, at: at(0), isBefore }] : []) : [];
 }
 
 /** Points down at 0, 0, from just past where a target's line ends. It's hollow, and a target is a line, so the two never depend on color. */
@@ -34,11 +37,14 @@ export function endLabels([first, last]: [string, string], left: number, right: 
 /** In rem: the size of those words, and of a line of them. */
 const SMALL = 0.8125, LINE = 1.125;
 
-/** Says what each mark is. */
-export function keyOfMarks() {
-  const list = html("ul", { class: "marks" });
-  return { list, draw(marks: Mark[], format: Format) {
-    list.replaceChildren(...marks.map(({ name, at, isBefore }) => html("li", {}, svg("svg", { "aria-hidden": "true", viewBox: "-7 -17 14 14" }, isBefore ? pointer() : svg("line", { class: "limit", x1: 0, y1: -17, x2: 0, y2: -3 })), `${name}: ${format.short(at)}`)));
+/** Says what each mark is, under a chart. */
+export function keyList() {
+  const list = html("ul", { class: "marks", hidden: true });
+  return { list, draw(marks: { words: string; icon?: SVGElement }[]) {
+    list.replaceChildren(...marks.map(({ words, icon }) => html("li", {}, icon, words)));
     list.hidden = !marks.length;
   } };
 }
+/** What stands for a mark in the key: a target's line, or the pointer for an earlier period. `isLevel` is for a line across an upright bar. */
+export const markIcon = (isBefore = false, isLevel = false) => svg("svg", { "aria-hidden": "true", viewBox: "-7 -17 14 14" }, isBefore ? pointer() : svg("line", { class: "limit", ...(isLevel ? { x1: -7, y1: -10, x2: 7, y2: -10 } : { x1: 0, y1: -17, x2: 0, y2: -3 }) }));
+export const sayMark = ({ name, at }: Mark, format: Format) => `${name}: ${format.short(at)}`;

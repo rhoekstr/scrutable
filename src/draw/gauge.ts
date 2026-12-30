@@ -1,11 +1,13 @@
 // Half a ring that fills up to the number, with its target and the earlier period marked on it.
 import type { Format } from "../data/format.ts";
-import { endLabels, keyOfMarks, limit, marksOf, pointer, px, roundUp } from "./dial.ts";
+import { endLabels, keyList, limit, markIcon, marked, marksOf, pointer, px, roundUp, sayMark } from "./dial.ts";
 import { html, measure, remOf, svg } from "./dom.ts";
 import { GROW, moveFrom, SHIFT } from "./motion.ts";
 import { figure } from "./number.ts";
+import { findMark } from "./tip.ts";
 import { textured } from "./texture.ts";
-import type { Chart, Scale } from "./view.ts";
+import type { Scale } from "../data/shape.ts";
+import type { Chart } from "./view.ts";
 
 /** In rem: the widest it gets, the ring, its corners, the room for marks around it, and the line for its two ends. The corners are as round as a bar's, for how thick the ring is. */
 const WIDEST = 20, THICK = 1.5, CORNER = THICK * 2 / 7, EDGE = 1.125, ENDS = 1.5;
@@ -20,16 +22,17 @@ export function endsOf(numbers: number[], { from = 0, to }: Scale, format: Forma
 }
 
 export function gauge({ scale = {} }: { scale?: Scale }): Chart {
-  const picture = svg("svg", { "aria-hidden": "true" }), { element: words, draw: write } = figure(), key = keyOfMarks();
+  const picture = svg("svg", { "aria-hidden": "true" }), { element: words, draw: write } = figure(), key = keyList();
   const element = html("div", { class: "dial gauge" }, picture, words, key.list), amount = words.firstElementChild!, change = words.lastElementChild!;
   /** What the ring shows now, to move from. `read` finds the number in a shape that's on its way. */
   let now: { value: number; ring?: Element; read(d: string): number } | undefined;
   return {
     element,
     fitsWidth: true,
+    pointed: { find: findMark },
     draw(shown, moves) {
       const { answer, format } = shown, value = answer.values[0] ?? NaN, marks = marksOf(shown), numbers = [value, ...marks.map(m => m.at)].filter(v => !Number.isNaN(v));
-      write(shown); key.draw(marks, format);
+      write(shown); key.draw(marks.map(m => ({ words: sayMark(m, format), icon: markIcon(m.isBefore) })));
       picture.toggleAttribute("hidden", !numbers.length);
       const was = now;
       now = undefined;
@@ -49,7 +52,7 @@ export function gauge({ scale = {} }: { scale?: Scale }): Chart {
       picture.style.width = `${px(wide)}px`;
       picture.replaceChildren(svg("path", { class: "rail", d: band(first, last), "data-decoration": true }), ...good ? [svg("path", { class: "good", d: good, "data-decoration": true })] : [],
         svg("g", { "data-grow": value < zero ? "back" : "across" }, ...fill),
-        ...marks.flatMap(({ at: v, isBefore }) => { const angle = turn(v), [x, y] = [Math.cos(angle), Math.sin(angle)]; return isBefore ? [pointer(`translate(${at(outer, angle)}) rotate(${px(angle * 180 / Math.PI + 90)})`)] : limit((hole - 4) * x, (hole - 4) * y, (outer + 4) * x, (outer + 4) * y); }),
+        ...marks.map(({ at: v, from, isBefore }) => { const angle = turn(v), [x, y] = [Math.cos(angle), Math.sin(angle)]; return marked(from, isBefore ? [pointer(`translate(${at(outer, angle)}) rotate(${px(angle * 180 / Math.PI + 90)})`)] : limit((hole - 4) * x, (hole - 4) * y, (outer + 4) * x, (outer + 4) * y)); }),
         ...labels);
 
       // The number sits inside the ring when it fits there, and under it when it doesn't.

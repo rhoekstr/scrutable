@@ -61,13 +61,13 @@ test("anyone can add a chart, check it all and start over, by keyboard", async (
   await page.locator("#kind").selectOption("overlap");
   await page.getByRole("button", { name: "Add it" }).click();
   await page.waitForFunction(() => /needs by: "...", a groups column/.test(document.querySelector("#said")!.textContent!));
-  assert.equal(await page.locator("#charts .view").count(), 8, "a chart that's refused leaves the others alone");
+  assert.equal(await page.locator("#charts .view").count(), 10, "a chart that's refused leaves the others alone");
   await page.locator("#by").selectOption({ label: "Courses" });
   await page.locator("#value").selectOption({ label: "Employees" });
   await page.getByRole("button", { name: "Add it" }).click();
   await page.locator("#charts .overlap").nth(1).waitFor();
   await page.getByRole("button", { name: "Start over" }).click();
-  await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelectorAll(".view").length === 7);
+  await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelectorAll(".view").length === 9);
   for (let i = 0; i < 10; i++) { await page.getByRole("button", { name: "Add it" }).click(); await page.waitForTimeout(100); }
   assert.match((await page.locator("#said").textContent())!, /16 charts, which is plenty/);
   assert.deepEqual(complaints, []);

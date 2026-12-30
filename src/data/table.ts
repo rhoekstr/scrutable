@@ -4,10 +4,10 @@ import { format } from "./format.ts";
 
 export type NumberSpec = {
   type: "number"; label: string; format: string;
-  /** How rows combine on one date. */
-  across: "sum";
-  /** How dates combine. "last" is for things you count at a moment, such as employees. */
-  overTime: "sum" | "last";
+  /** How rows combine on one date. "none" is for a number about one thing, such as an age, that means nothing when it's added up. */
+  across: "sum" | "none";
+  /** How dates combine. "last" is for things you count at a moment, such as employees. With across: "none", use "all" for things that happen, so every date counts. */
+  overTime: "sum" | "last" | "all";
 };
 export type ColumnSpec =
   | { type: "date"; label: string }
@@ -103,7 +103,8 @@ function checkSpec(spec: TableSpec) {
     if (c.type === "date" && name !== spec.date) fail(`Only one date column is supported, and "${name}" is a second one.`);
     if (c.type !== "number") continue;
     number(where, c.format);
-    if (c.across !== "sum" || !["sum", "last"].includes(c.overTime))
+    if (c.across === "none" && !["all", "last"].includes(c.overTime)) fail(`"${name}" isn't added up, so say which dates count: overTime: "all" for things that happen, or "last" for things you count at a moment.`);
+    if (c.across !== "none" && (c.across !== "sum" || !["sum", "last"].includes(c.overTime)))
       fail(`Say how "${name}" adds up: across: "sum", and overTime: "sum" for things that happen or "last" for things you count at a moment.`);
   }
   for (const [name, rate] of Object.entries(rates)) {
@@ -114,6 +115,7 @@ function checkSpec(spec: TableSpec) {
     number(where, rate.format);
     if (!Array.isArray(rate.divide) || rate.divide.length !== 2) fail(`${where} needs divide: ["the top", "the bottom"].`);
     for (const part of rate.divide) if (column(part)?.type !== "number") fail(`${where} uses "${part}", which isn't a number column.`);
+      else if ((column(part) as NumberSpec).across === "none") fail(`${where} uses "${part}", which can't be added up. A rate divides one total by another.`);
   }
   checkHide(spec);
 }
@@ -122,7 +124,7 @@ function checkHide({ hide, columns }: TableSpec) {
   if (hide === undefined) return;
   onlyThese(hide, ["below", "count"], "The table's hide");
   if (!Number.isInteger(hide.below) || hide.below < 2) fail(`hide needs below: a whole number of 2 or more, such as 5. It has "${hide.below}".`);
-  if (hide.count !== undefined && !(Object.hasOwn(columns, hide.count) && columns[hide.count]!.type === "number")) fail(`hide counts "${hide.count}", which isn't a number column.`);
+  if (hide.count !== undefined && !(Object.hasOwn(columns, hide.count) && columns[hide.count]!.type === "number" && (columns[hide.count] as NumberSpec).across === "sum")) fail(`hide counts "${hide.count}", which isn't a number column that adds up.`);
 }
 
 /** Millions of numbers this large still add up without overflowing. */

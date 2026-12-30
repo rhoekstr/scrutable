@@ -185,7 +185,7 @@ test("an app can give names their own colors, and the console says what changed"
   await page.evaluate(colors => { window.board.look({ colors }); window.board.look({ colors, textures: true }); }, colors);
   const bar = (name: string) => page.locator("#charts .bar", { hasText: name }).locator(".fill").evaluate(f => getComputedStyle(f).backgroundColor);
   assert.equal(await bar("Fire"), "rgb(179, 38, 30)");
-  assert.equal(await page.locator("#charts .line-name", { hasText: "Fire" }).locator("line").evaluate(l => getComputedStyle(l).stroke), "rgb(179, 38, 30)");
+  assert.equal(await page.locator("#charts .line-name", { hasText: "Fire" }).first().locator("line").first().evaluate(l => getComputedStyle(l).stroke), "rgb(179, 38, 30)");
   assert.equal(await page.locator("#charts .piece").evaluateAll(all => all.some(p => getComputedStyle(p).fill === "rgb(15, 110, 86)")), true);
   assert.equal(said.length, 2, "each thing is said once");
   assert.match(said[0]!, /^Scrutable: #ffe680 for "Water" became #\w{6}, to reach a contrast of 3 to 1/);

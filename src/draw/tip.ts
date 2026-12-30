@@ -3,13 +3,22 @@
 import { html, newId } from "./dom.ts";
 
 /** What it points at. Without `k`, it's every name on that date. The rest are places on the screen. It opens under `bottom`, or over `top` when there's no room. With `beside`, it opens next to `x` when there's room, so it isn't in the way of a pointer moving up or down. */
-export type Spot = { d: number; k?: number; x: number; top: number; bottom: number; beside?: boolean };
+export type Spot = { d: number; k?: number; /** One of the marks there, such as a target. */ mark?: MarkName; x: number; top: number; bottom: number; beside?: boolean };
+/** Which setting a mark comes from. An earlier period is something to compare with. */
+export type MarkName = "min" | "max" | "compare" | "before";
 type Place = { x: number; y: number };
 /** The spot for a name, from the part of the chart that stands for it. With a pointer, it's beside that. */
 export function spotFor(part: Element, place?: Place, d = 0): Spot {
   const { left, width, top, bottom } = part.getBoundingClientRect(), item = part.parentElement!;
   return { d, k: [...item.parentElement!.children].indexOf(item), beside: !!place, x: place?.x ?? left + width / 2, top, bottom };
 }
+/** For a chart whose only parts to point at are its marks. */
+export const findMark = (target: Element, place?: Place): Spot | undefined => {
+  const mark = target.closest<SVGElement>("[data-mark]");
+  if (!mark) return;
+  const { left, width, top, bottom } = mark.getBoundingClientRect();
+  return { d: 0, k: 0, mark: mark.dataset.mark as MarkName, beside: true, x: place?.x ?? left + width / 2, top, bottom };
+};
 /** What a chart needs so people can point at it. */
 export type Pointed = {
   /** What's here, if anything. Without a place, the target has focus. */
@@ -24,7 +33,7 @@ export type Pointed = {
 /** `lines` are the numbers, and `more` is what goes with them, such as a target. */
 export type Words = { title: string; about?: string; lines: { name: string; value: string; note?: string; k: number }[]; more: [name: string, value: string][] };
 
-const keyOf = ({ d, k }: Spot) => `${d} ${k}`;
+const keyOf = ({ d, k, mark }: Spot) => `${d} ${k} ${mark}`;
 /** Time to move the pointer from the chart onto the box, in milliseconds. */
 const LINGER = 250, GAP = 4, BESIDE = 14;
 

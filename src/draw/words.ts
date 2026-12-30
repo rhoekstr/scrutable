@@ -42,3 +42,5 @@ export function readPeriod({ covers }: Answer, labelOf: (column: string) => stri
   const ranges = covers.map(({ from, to }) => readRange(from, to, day));
   return new Set(ranges).size === 1 ? ranges[0]! : covers.map(({ column }, i) => `${labelOf(column)}: ${ranges[i]}`).join(". ");
 }
+/** What a number is compared with. An earlier period comes with its dates. */
+export const nameBefore = (compare: { label: string }, before?: { label: string; from: string; to: string }) => compare === before ? `${before.label} (${readRange(before.from, before.to)})` : compare.label;

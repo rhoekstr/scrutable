@@ -12,14 +12,15 @@ const spec: TableSpec = {
     hires: { type: "number", label: "Hires", format: ",.0f thousands", across: "sum", overTime: "sum" },
     pay: { type: "number", label: "Pay", format: "$,.1f billions", across: "sum", overTime: "last" },
     ...Object.fromEntries(["goal", "guess", "low80", "high80", "low95", "high95"].map(name => [name, { type: "number", label: name, format: ",.0f thousands", across: "sum", overTime: name === "goal" ? "sum" : "last" } as const])),
+    ...Object.fromEntries(["years", "wage"].map(name => [name, { type: "number", label: name, format: ",.1f", across: "none", overTime: "all" } as const])),
   },
   rates: { average: { label: "Average pay", format: "$,.0f", divide: ["pay", "people"] } },
 };
 
 /** "spread" gives every row its own mix, so nothing can be added up. "typical" repeats mixes, as real records do. "missing" is spread, with 1 number in 10 left out. */
 type Kind = "spread" | "typical" | "missing";
-/** "bars" is eight bar charts with a target from a column, and "hidden" also hides small counts. "extras" has targets, a gauge, a comparison, and projections with two ranges for the last 12 months. */
-type Charts = "linked" | "bars" | "hidden" | "extras";
+/** "bars" is eight bar charts with a target from a column, and "hidden" also hides small counts. "extras" has targets, a gauge, a comparison, and projections with two ranges for the last 12 months. "shapes" has distributions and density fields of every row. */
+type Charts = "linked" | "bars" | "hidden" | "extras" | "shapes";
 function make(rows: number, kind: Kind, charts: Charts) {
   const next = random(11), dates = 250, column = <T>(make: () => T, into: { [i: number]: T }) => { for (let i = 0; i < rows; i++) into[i] = make(); };
   const pick = (n: number) => () => Math.floor(next() * n), few = kind === "typical";
@@ -30,7 +31,8 @@ function make(rows: number, kind: Kind, charts: Charts) {
   if (kind === "missing") for (const numbers of [people, hires, pay]) for (let i = 0; i < rows; i++) if (next() < 0.1) numbers[i] = NaN;
   const more: Record<string, Float64Array> = {}, blank = () => new Float64Array(rows);
   for (const name of Object.keys(spec.columns).slice(9)) more[name] = blank();
-  if (charts !== "linked") for (let i = 0; i < rows; i++) {
+  if (charts === "shapes") for (let i = 0; i < rows; i++) { const years = more.years![i] = (next() + next() + next()) * 10; more.wage![i] = 40 + years * 2 + (next() + next()) * 20; }
+  else if (charts !== "linked") for (let i = 0; i < rows; i++) {
     const isAhead = charts === "extras" && month[i]! >= dates - 12;
     more.goal![i] = isAhead ? NaN : 1;
     for (const [name, part] of [["guess", 1], ["low80", 0.9], ["high80", 1.1], ["low95", 0.8], ["high95", 1.2]] as const) more[name]![i] = isAhead ? people[i]! * part : NaN;
@@ -57,6 +59,11 @@ const VIEWS: Record<Charts, DashboardSpec["views"]> = {
     { kind: "trend", title: "Against the goal", value: "hires", compare: "goal" },
     { kind: "trend", title: "Expected", value: "people", projection: { value: "guess", ranges: [{ level: 80, low: "low80", high: "high80" }, { level: 95, low: "low95", high: "high95" }] } },
     ...["department", "place", "job", "age", "courses"].map(by => bar("hires", by)), { kind: "gauge", title: "Hires", value: "hires", compare: "goal" },
+  ],
+  shapes: [
+    { kind: "distribution", title: "Years", value: "years" }, { kind: "distribution", title: "Wages by department", value: "wage", by: "department" }, { kind: "distribution", title: "Years by age", value: "years", by: "age" },
+    { kind: "density", title: "Wages and years", value: "wage", along: "years" }, { kind: "density", title: "Wages and years by department", value: "wage", along: "years", by: "department" },
+    { kind: "level", title: "Hires", value: "hires", compare: "goal" }, ...["place", "job"].map(by => ({ kind: "bars" as const, title: `Hires by ${by}`, value: "hires", by })),
   ],
 };
 
@@ -88,7 +95,7 @@ async function measure(rows: number, kind: Kind, charts: Charts) {
   return { rows, kind, charts, kept: board.rows.kept, load, middle: at(ms, 0.5), most: at(ms, 0.95), best: Math.max(...steps.map(([w]) => Math.min(...times.filter(t => t.what === w).map(t => t.ms)))), slowest };
 }
 
-export async function run(tests: [number, Kind, Charts?][] = [[1e5, "spread"], [1e6, "spread"], [5e6, "typical"], [5e6, "spread"], [5e6, "missing"], [5e6, "spread", "bars"], [5e6, "spread", "hidden"], [5e6, "spread", "extras"]]) {
+export async function run(tests: [number, Kind, Charts?][] = [[1e5, "spread"], [1e6, "spread"], [5e6, "typical"], [5e6, "spread"], [5e6, "missing"], [5e6, "spread", "bars"], [5e6, "spread", "hidden"], [5e6, "spread", "extras"], [5e6, "spread", "shapes"]]) {
   const results = [];
   for (const [rows, kind, charts = "linked"] of tests) {
     const r = await measure(rows, kind, charts); results.push(r);

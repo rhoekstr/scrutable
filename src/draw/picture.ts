@@ -38,7 +38,7 @@ export function copyPicture(blocks: Element[], background: string, title: string
 }
 
 function copy(element: Element, x: number, y: number, scale: number): Mark[] {
-  if (element.tagName === "CAPTION") return []; // Only for screen readers. The picture has the title already.
+  if (element.matches("caption, .said")) return []; // Only for screen readers.
   const style = getComputedStyle(element), { fontSize: size, fontWeight: weight, fontFamily: family } = style;
   const name = element.getAttribute("data-texture") as Texture | null, texture = name ? { name, color: style.getPropertyValue("--background").trim() } : undefined;
   if (element instanceof SVGGraphicsElement) {
@@ -71,6 +71,7 @@ function outline(e: Element) {
   if (e.tagName === "path") return e.getAttribute("d")!;
   if (e.tagName === "line") return `M${n("x1")} ${n("y1")}L${n("x2")} ${n("y2")}`;
   if (e.tagName === "circle") return `M${n("cx") - n("r")} ${n("cy")}a${n("r")} ${n("r")} 0 1 0 ${2 * n("r")} 0a${n("r")} ${n("r")} 0 1 0 ${-2 * n("r")} 0Z`;
+  if (e.tagName === "rect") { const r = n("rx"), [w, h] = [n("width") - 2 * r, n("height") - 2 * r], turn = (x: number, y: number) => `a${r} ${r} 0 0 1 ${x} ${y}`; return `M${n("x") + r} ${n("y")}h${w}${turn(r, r)}v${h}${turn(-r, r)}h${-w}${turn(-r, -r)}v${-h}${turn(r, -r)}Z`; }
   // Leaving a shape out without a word would make the picture wrong.
   if (e instanceof SVGGeometryElement) throw new Error(`Pictures can't copy <${e.tagName}> yet.`);
   return "";

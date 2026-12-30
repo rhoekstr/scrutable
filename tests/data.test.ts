@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Answers, STATUS, type Answer, type Question } from "../src/data/answer.ts";
-import { format, readDate } from "../src/data/format.ts";
+import { fitted, format, readDate } from "../src/data/format.ts";
 import { table, type Input, type TableSpec } from "../src/data/table.ts";
 import { madeUp, spec } from "./made-up.ts";
 
@@ -347,4 +347,24 @@ test("a missing number doesn't cover for a hidden one", () => {
   assert.deepEqual([...amounts([2, 6, 50, 60], [70, null, 500, 600]).values], [600, NaN, NaN, NaN]);
   // Two are left for "All others": the hidden one and the missing one.
   assert.equal(amounts([50, 60, 70, 2, 6], [500, 600, 700, 70, null], 4).status.at(-1), STATUS.hidden);
+});
+
+test("long numbers are shortened as little as it takes, and one chart writes them all the same way", () => {
+  for (const [code, numbers, reads] of [
+    ["$,.2f", [25159.25, 80.5], "$25,159.25 $80.50"], // Short enough already.
+    ["$,.2f", [125159.25, 80], "$125,159 $80"], // Cents go first.
+    ["$,.2f", [5989204113.27, 86e6], "$5,989M $86M"], ["$,.2f", [12345678.12, 45000], "$12.35M $0.05M"], ["$,.2f", [5989204113.27, 4500], "$5,989M less than $1M"],
+    ["$,.0f", [-12345678], "−$12.3M"], [",.0f", [1234567890, -88e6], "1,235M −88M"], ["$,.0f", [3.4e15], "$3,400T"], ["$,.1f millions", [5989.2e6], "$5,989.2M"], [".1%", [123456], "12345600.0%"],
+  ] as const) {
+    const short = fitted(format(code), numbers);
+    assert.equal(numbers.map(short.short).join(" "), reads);
+  }
+  assert.equal(fitted(format("$,.2f"), [0, NaN]).code, "$,.2f");
+  // Any size, with any limit a chart uses.
+  for (let power = 0; power < 15; power += 0.25) for (const code of [",.0f", "$,.2f", ",.1f thousands"]) for (const longest of [6, 10]) {
+    const value = 1.2345 * 10 ** power, usual = format(code), short = fitted(usual, [value], longest), text = short.short(value);
+    if (usual.short(value).length <= longest) assert.equal(short, usual); else if (!text.startsWith("less")) assert.ok(text.length <= longest, `${usual.short(value)} became ${text}`);
+    const read = Number(text.replace(/[$,KMBT]/g, "")) * { thousands: 1e3, millions: 1e6, billions: 1e9, trillions: 1e12, "": 1 }[short.unit.split(" ")[0]!]!;
+    if (!text.startsWith("less")) assert.ok(Math.abs(read / value - 1) < 0.06 || Math.abs(read - value) <= usual.step, `${value} became ${text}`);
+  }
 });

@@ -187,10 +187,16 @@ Robert's list from December 30, in the order to build it. Each stage ends with s
 - **A gauge,** with its target, a plan, the earlier period, or a target and the earlier period. It moves from the earlier number to the new one.
 - **A builder's level,** with a bubble that shows how far a number is from its target, a plan or the earlier period. The target is always in the middle, and the ends say how far away they are.
 
-### C. The shape of the data
-- **First,** let a tooltip point at something other than a date and a name, such as a cell, a dot or a flow.
+### Built: C. The shape of the data
 - **A distribution:** a real curve of how values spread. It isn't bars with another name.
 - **A field:** where two numbers meet, drawn as shaded density for up to three categories. Only outliers are single dots. The goal is the trend and the outliers, and not every dot.
+- **With small counts hidden,** a field draws no dots, and every chart of the same number joins the same small ranges. Otherwise, comparing two charts could give a small count away.
+- **Robert's requests along the way:**
+  - The donut has no list beside it unless an app asks. Its numbers are always in the same places.
+  - Sentences are in Info, and not on the chart. Only a warning stays, such as hidden or missing numbers.
+  - Targets and other marks have a key under the chart, and pointing at one says what it is.
+  - Numbers too long for a chart are shortened as little as it takes.
+  - One number can have a plan and the year before together. The year before is a small triangle on a gauge and a level, and a line on bars, where many triangles would crowd it.
 
 ### D. Flows
 - **A Sankey chart,** from one category to the next, with the smallest flows grouped.
@@ -219,8 +225,8 @@ Robert's list from December 30, in the order to build it. Each stage ends with s
 ### For Robert to decide, before the stage that needs it
 - **E: whose boundaries.** Natural Earth is free to use and covers countries and states, but any set takes a side on disputed borders. The Info panel should name the source.
 
-### The largest unknown
-Today, rows that match are added up, and that's why it's fast. A distribution or a field needs separate values, so stage C starts with a speed test on 5 million rows. Robert expects that working things out ahead of time and keeping them will be enough, so try that first. Filters can combine in too many ways to keep every answer.
+### The largest unknown, answered
+Rows that match are added up, and that's why it's fast. A distribution or a field needs separate values. Robert expected that working things out ahead of time would be enough, and it is, so the stack stays as it is. Each number gets its place on the scale when the data loads, and a filter only counts places. In a trial with 5 million rows on one thread of one fast Mac, that took 126 ms at load. After a filter, 10 curves took 6 ms, and a field with 3 names and its outliers took 11 ms.
 
 ## Step 2: The table
 

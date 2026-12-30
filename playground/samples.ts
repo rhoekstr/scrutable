@@ -60,11 +60,13 @@ function buses(): Input {
   };
 }
 
-/** The city's jobs, with how many are funded and what was set aside for pay. */
+/** The city's jobs, with how many are funded, what was set aside for pay, and how long each team has worked there. */
 function jobs(): Input {
-  const next = random(3), input = madeUp(200_000, { missing: 0 }), { employees, pay, month } = input as unknown as { employees: Float64Array; pay: Float64Array; month: { codes: Uint16Array } };
+  const next = random(3), input = madeUp(200_000, { missing: 0 }), { employees, pay, month, department } = input as unknown as { employees: Float64Array; pay: Float64Array; month: { codes: Uint16Array }; department: { codes: Uint8Array } };
   // Fewer jobs are empty each month.
-  return { ...input, funded: employees.map((n, i) => n + Math.floor(next() * n * (0.6 - month.codes[i]! * 0.0075))), budget: pay.map(n => n * (0.93 + next() * 0.11)) };
+  return { ...input, funded: employees.map((n, i) => n + Math.floor(next() * n * (0.6 - month.codes[i]! * 0.0075))), budget: pay.map(n => n * (0.93 + next() * 0.11)),
+    // Teams with more years are paid more, apart from a few. People stay longest in Fire.
+    years: employees.map((n, i) => { const usual = (pay[i]! / n - 44_000) / 2600 + (department.codes[i] ? 5 : 13), far = next() < 0.01 ? 8 + next() * 8 : 0; return Math.max(0.5, Math.round((usual + (next() + next() + next() - 1.5) * 4 + far) * 10) / 10); }) };
 }
 
 const month = { type: "date", label: "Month" } as const, sums = { type: "number", across: "sum", overTime: "sum" } as const;
@@ -72,21 +74,24 @@ export const SAMPLES: Sample[] = [
   {
     name: "City jobs", title: "Who works for the city", data: jobs, filters: ["job", "courses"],
     spec: {
-      ...city, hide: { below: 5, count: "employees" },
-      columns: { ...city.columns, funded: { type: "number", across: "sum", overTime: "last", label: "Funded jobs", format: ",.0f" }, budget: { type: "number", across: "sum", overTime: "last", label: "Pay budget", format: "$,.1f millions" } },
+      ...city,
+      columns: { ...city.columns, funded: { type: "number", across: "sum", overTime: "last", label: "Funded jobs", format: ",.0f" }, budget: { type: "number", across: "sum", overTime: "last", label: "Pay budget", format: "$,.1f millions" }, years: { type: "number", across: "none", overTime: "last", label: "Years worked", format: ",.1f" } },
       rates: { ...city.rates, filled: { label: "Jobs filled", format: ".1%", divide: ["employees", "funded"] } },
     },
     // One of each kind, so everything can be seen at once.
     views: [
       { kind: "number", title: "Average pay now", value: "averagePay", earlier: true },
-      { kind: "level", title: "Pay, against the budget", value: "pay", compare: "budget" },
+      { kind: "level", title: "Pay, against the budget", value: "pay", compare: "budget", earlier: true },
       { kind: "gauge", title: "Jobs filled now", value: "filled", target: { min: 0.9 }, earlier: true },
       { kind: "trend", title: "Employees over time", value: "employees", by: "department" },
       { kind: "bars", title: "Largest departments", value: "employees", by: "department", earlier: true },
       { kind: "bars", title: "Employees by area", value: "employees", by: "area", upright: true },
       { kind: "overlap", title: "Courses people took", value: "employees", by: "courses" },
+      { kind: "distribution", title: "How long people have worked here", value: "years", count: "employees" },
+      { kind: "density", title: "Pay and years worked, team by team", value: "averagePay", along: "years", by: "department" },
     ],
     ideas: ["Choose a department in any chart that lists them. Every other chart changes to match.", "Choose a second department to compare them, then choose it again to let it go.",
+      "Point at a dot in Pay and years worked. Each one is a team far from the rest. With the keyboard, Tab to the chart and hold the right arrow key.",
       "Open Info, the i beside Average pay now, to see how it was worked out, and what it's compared with."],
   },
   {
@@ -108,7 +113,7 @@ export const SAMPLES: Sample[] = [
   {
     name: "Trail repairs", title: "Trail repairs", data: trails, filters: ["reasons"],
     spec: {
-      source: "Made-up trail data", asOf: "2026-12-31", date: "month",
+      source: "Made-up trail data", asOf: "2026-12-31", date: "month", hide: { below: 5, count: "open" },
       columns: { month, trail: { type: "category", label: "Trail" }, reasons: { type: "groups", label: "Reasons" }, open: { type: "number", across: "sum", overTime: "last", label: "Open repairs", format: ",.0f" }, finished: { ...sums, label: "Finished repairs", format: ",.0f" }, cost: { ...sums, label: "Cost", format: "$,.0f thousands" } },
       rates: { each: { label: "Cost of each repair", format: "$,.0f", divide: ["cost", "finished"] } },
     },
@@ -119,7 +124,7 @@ export const SAMPLES: Sample[] = [
       { kind: "trend", title: "Open repairs over time", value: "open", by: "trail" },
     ],
     ideas: ["One repair can have several reasons. Pick Safety from the Reasons menu to keep every repair that includes it.", "Set Reasons back to All, then choose Safety only in the donut, for repairs with no other reason.",
-      "Choose a trail, open the Menu on a chart, and download it. The file says which filters were on."],
+      "Choose a trail, open the Menu on a chart, and download it. The file says which filters were on.", "This data hides any number that comes from fewer than 5 repairs. Choose Access only in the donut, and see which months of the trend are hidden."],
   },
   {
     name: "Bus service", title: "How the buses are doing", data: buses, filters: ["route"],

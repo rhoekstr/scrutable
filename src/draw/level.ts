@@ -1,11 +1,12 @@
 // A builder's level. The bubble sits between the lines when the number is where it should be, and drifts away as it misses.
 import type { Format } from "../data/format.ts";
-import { endLabels, keyOfMarks, limit, marksOf, pointer, px, roundUp } from "./dial.ts";
+import { endLabels, keyList, limit, markIcon, marked, marksOf, pointer, px, roundUp, sayMark } from "./dial.ts";
 import { html, measure, remOf, svg } from "./dom.ts";
 import { distance, judge, showChange } from "./extras.ts";
 import { GROW, moveFrom, SHIFT } from "./motion.ts";
 import { figure } from "./number.ts";
 import { textured } from "./texture.ts";
+import { findMark } from "./tip.ts";
 import type { Chart } from "./view.ts";
 
 /** In rem: the widest it gets, the tube, the bubble, and the room above and below for marks and its two ends. */
@@ -19,7 +20,7 @@ export function pastOf(numbers: number[], [low, high]: [number, number], reach: 
 }
 
 export function level({ reach }: { reach?: number }): Chart {
-  const picture = svg("svg", { "aria-hidden": "true" }), key = keyOfMarks();
+  const picture = svg("svg", { "aria-hidden": "true" }), key = keyList();
   const { element: words, draw: write } = figure(({ answer, extras, format, isRate }) => {
     if (extras.compare && extras.compare === extras.before) return showChange(answer.values[0]!, extras, format, isRate);
     const far = distance(answer.values[0]!, extras, 0);
@@ -31,11 +32,12 @@ export function level({ reach }: { reach?: number }): Chart {
   return {
     element,
     fitsWidth: true,
+    pointed: { find: findMark },
     draw(shown, moves) {
       const { answer, format, extras: { min, max, compare } } = shown, value = answer.values[0] ?? NaN, marks = marksOf(shown);
       write(shown);
       const least = (min ?? max ?? compare?.at)?.(0) ?? NaN, most = (max ?? min ?? compare?.at)?.(0) ?? NaN, isDrawn = !Number.isNaN(value) && least <= most, was = now;
-      key.draw(isDrawn ? marks : [], format);
+      key.draw(isDrawn ? marks.map(m => ({ words: sayMark(m, format), icon: markIcon(m.isBefore) })) : []);
       picture.toggleAttribute("hidden", !isDrawn);
       now = undefined;
       if (!isDrawn) return;
@@ -50,12 +52,12 @@ export function level({ reach }: { reach?: number }): Chart {
       const dot = `M${px(x - r)} ${px(round)}a${px(r)} ${px(r)} 0 1 1 ${px(2 * r)} 0a${px(r)} ${px(r)} 0 1 1 ${px(-2 * r)} 0Z`;
       const bubble = svg("g", { "data-grow": "slide", "data-by": px(start - x) }, svg("path", { class: "value", d: dot }), textured("series-1", dot));
       // With only a minimum, everything to its right is fine, so there's no line on that side.
-      const low = min || !max ? place(least) - gap : undefined, high = max || !min ? place(most) + gap : undefined, sides = [low, high].filter(side => side !== undefined);
+      const low = min || !max ? place(least) - gap : undefined, high = max || !min ? place(most) + gap : undefined, sides = ([[low, min ? "min" : "compare"], [high, max ? "max" : "compare"]] as const).filter(([side]) => side !== undefined);
       const { labels, more } = endLabels([format.gap(-past), format.gap(past)], 0, wide, tall + 1.1 * rem, rem, measure(element));
       picture.setAttribute("viewBox", `0 ${px(-ABOVE * rem)} ${px(wide)} ${px((ABOVE + TALL + BELOW) * rem + more)}`);
       picture.style.width = `${px(wide)}px`;
-      picture.replaceChildren(svg("path", { class: "inside", d: tube(), "data-decoration": true }), ...(min || max ? [svg("path", { class: "good", d: tube(low, high), "data-decoration": true })] : []), svg("path", { class: "tube", d: tube() }), ...sides.flatMap(side => limit(side, 0, side, tall)), bubble,
-        ...(before ? [pointer(`translate(${px(place(before.at))} 0)`)] : []),
+      picture.replaceChildren(svg("path", { class: "inside", d: tube(), "data-decoration": true }), ...(min || max ? [svg("path", { class: "good", d: tube(low, high), "data-decoration": true })] : []), svg("path", { class: "tube", d: tube() }), ...sides.map(([side, from]) => marked(from, limit(side!, 0, side!, tall))), bubble,
+        ...(before ? [marked(before.from, [pointer(`translate(${px(place(before.at))} 0)`)])] : []),
         ...labels);
       now = { bubble, x };
 

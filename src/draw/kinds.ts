@@ -29,7 +29,9 @@ export const KINDS: Kinds = {
   // Past this many lines there are no more dashes to tell them apart.
   trend: { name: "a trend", isOne: false, eachDate: true, most: DASHES.length, by: "maybe", tellsApart: true, moves: true, saysDistance: false, takes: ["target", "compare", "earlier", "projection", ...POINTED] },
   bars: { ...SPLIT, name: "a bar chart", most: 12, takes: ["target", "compare", "earlier", "upright", ...POINTED] },
-  overlap: { ...SPLIT, name: "a donut", most: undefined, tellsApart: true, takes: [...POINTED] },
+  overlap: { ...SPLIT, name: "a donut", most: undefined, tellsApart: true, takes: ["list", ...POINTED] },
+  distribution: { ...SPLIT, name: "a distribution", most: DASHES.length, by: "maybe", tellsApart: true, takes: ["count", "scale", "tooltip"] },
+  density: { ...SPLIT, name: "a density field", most: 3, by: "maybe", tellsApart: true, takes: ["along", "count", "scale", "alongScale", "tooltip"] },
   number: { ...ONE, name: "one number", moves: false, takes: ["target", "compare", "earlier"] },
   gauge: { ...ONE, name: "a gauge", moves: true, takes: ["target", "compare", "earlier", "scale"] },
   level: { ...ONE, name: "a level", moves: true, saysDistance: true, takes: ["target", "compare", "earlier", "reach"] },
@@ -38,7 +40,7 @@ export const KINDS: Kinds = {
 export const kindsThat = (can: (kind: Kind) => boolean) => listOf(Object.entries(KINDS).filter(([, kind]) => can(kind)).map(([name]) => name));
 
 const WORDS: Record<Setting, string> = {
-  target: "a target", compare: "a comparison", earlier: "an earlier period", projection: "projections", upright: "upright bars", tooltip: "a tooltip", description: "a description", scale: "a scale", reach: "a reach",
+  target: "a target", compare: "a comparison", earlier: "an earlier period", projection: "projections", upright: "upright bars", tooltip: "a tooltip", description: "a description", scale: "a scale", reach: "a reach", count: "a count", along: "a number to go along", alongScale: "a second scale", list: "a list",
 };
 export const SETTINGS = Object.keys(WORDS) as Setting[];
 const listOf = (names: string[]) => names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`;

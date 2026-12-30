@@ -199,7 +199,7 @@ test("a picture wraps long words, and refuses a shape it can't copy", async () =
   const hebrew = marks.find(m => m.text === "פארקים וגנים")!, range = await page.locator("#charts [data-view=bars] .bar .label", { hasText: "פארקים" }).evaluate(e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().left - e.closest(".bars")!.getBoundingClientRect().left + 16; });
   assert.ok(Math.abs(hebrew.x - range) < 2, `${hebrew.x} and ${range}`);
 
-  await page.evaluate(() => { const picture = document.querySelector("#charts")!.shadowRoot!.querySelector("[data-view=trend] .trend > svg")!, box = document.createElementNS("http://www.w3.org/2000/svg", "rect"); for (const [n, v] of Object.entries({ width: 20, height: 20 })) box.setAttribute(n, String(v)); picture.append(box); });
+  await page.evaluate(() => { const picture = document.querySelector("#charts")!.shadowRoot!.querySelector("[data-view=trend] .trend > svg")!, box = document.createElementNS("http://www.w3.org/2000/svg", "ellipse"); for (const [n, v] of Object.entries({ rx: 20, ry: 10 })) box.setAttribute(n, String(v)); picture.append(box); });
   await (await open(page, "Line", "Menu")).getByRole("button", { name: "Download picture (PNG)" }).click();
   await page.locator("#charts .tools .soft", { hasText: "That didn't work" }).waitFor();
   await page.close();
