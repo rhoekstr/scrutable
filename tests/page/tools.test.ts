@@ -31,7 +31,7 @@ test("Info says where the number comes from, and keeps up with the filters", asy
   await page.evaluate(() => window.board.filter("job", ["Field"]));
   assert.equal((await facts())["Filters in use"], "Department: Parks; Kind of job: Field. This chart ignores its own Department filter, so you can compare your choices with the rest.");
   const trend = await open(page, "Employees over time", "Info");
-  assert.match((await trend.locator("dl").textContent())!, /Your choices and the next largest are shown, 5 in all\. The other 5 are added up as "All others"\./);
+  assert.match((await trend.locator("dl").textContent())!, /Your choices and the next largest are shown, 4 in all\. The other 6 are added up as "All others"\./);
   assert.deepEqual(complaints, []);
   await page.close();
 });

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { contrast, nudge, readHex } from "../src/look/color.ts";
+import { PALETTES, type PaletteName } from "../src/look/palettes.ts";
 import { HIGH, makeTheme, SHAPE, TEXT } from "../src/look/theme.ts";
 import { random } from "./made-up.ts";
 
@@ -26,8 +27,9 @@ test("nudging keeps the hue", () => {
 });
 
 test("every color passes in light, dark and high contrast, and a pale accent is reported as fixed", () => {
-  for (const mode of ["light", "dark"] as const) for (const contrast of ["auto", "high"] as const) {
-    const { colors } = makeTheme({ contrast }, mode), isHigh = contrast === "high";
+  const palettes: (PaletteName | string[])[] = [...Object.keys(PALETTES) as PaletteName[], ["#ffe680", "#ffffff", "#000000", "#808080", "#00ff41"]];
+  for (const palette of palettes) for (const mode of ["light", "dark"] as const) for (const contrast of ["auto", "high"] as const) {
+    const { colors } = makeTheme({ contrast, palette }, mode), isHigh = contrast === "high";
     const surfaces = ["ground", "background", "track"], chosen = [...surfaces, "wash"]; // The wash is behind anything chosen.
     for (const [name, color] of Object.entries(colors)) if (![...chosen, "line", "tint"].includes(name)) {
       const isText = name.startsWith("on-") || ["ink", "soft", "accent"].includes(name);
@@ -36,7 +38,7 @@ test("every color passes in light, dark and high contrast, and a pale accent is 
     }
     // Only these two are drawn on the darker shading, and a pale accent mustn't disappear there either.
     for (const accent of [undefined, "#ffe680", "#808080"]) {
-      const { colors } = makeTheme({ contrast, accent }, mode);
+      const { colors } = makeTheme({ contrast, palette, accent }, mode);
       for (const name of ["ink", "series-1"]) assert.ok(ratio(colors[name]!, colors.tint!) >= (isHigh ? HIGH : SHAPE), `${mode} ${contrast} ${name} on tint with ${accent}`);
     }
   }
@@ -44,4 +46,15 @@ test("every color passes in light, dark and high contrast, and a pale accent is 
   assert.equal(fixes.length, 1);
   assert.ok(fixes[0]!.detail.includes(`became ${colors["series-1"]}`));
   assert.equal(makeTheme({}, "light").fixes.length, 0);
+});
+
+test("an app can send its own palette, and hears what had to change", () => {
+  const { colors, fixes } = makeTheme({ palette: ["#0F6E56", "#ffe680"] }, "light");
+  assert.equal(colors["series-1"], "#0f6e56");
+  assert.equal(colors["series-3"], PALETTES.violet.light[2], "Scrutable's own colors fill in the rest");
+  assert.deepEqual(fixes.map(f => [f.rule, f.detail]), [["Palette colors", `#ffe680 became ${colors["series-2"]}, to reach a contrast of 3 to 1 against the background`]]);
+  assert.equal(makeTheme({ palette: "navy", accent: "#0f6e56" }, "light").colors["series-1"], "#0f6e56", "an accent wins over the palette's first color");
+  assert.throws(() => makeTheme({ palette: "beige" as "navy" }, "light"), /"beige" isn't a palette\. Use violet, .+, or a list/);
+  for (const bad of [[], ["#000000", "#000000", "#000000", "#000000", "#000000", "#000000"]]) assert.throws(() => makeTheme({ palette: bad }, "light"), /a list of 1 to 5 colors/);
+  assert.throws(() => makeTheme({ palette: ["red"] }, "light"), /isn't a color/);
 });

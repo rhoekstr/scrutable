@@ -76,7 +76,7 @@ test("a group can't read the same as an intersection", () => {
 test("a chart keeps what was chosen in it, and adds up the rest", () => {
   const answers = new Answers(table(spec, madeUp(5000, { missing: 0 })), [{ value: "employees", by: "department", most: 3 }, { value: "employees" }]);
   const [first, all] = answers.all(), smallest = "Water";
-  assert.equal(names(first!).at(-1), "others 7");
+  assert.equal(names(first!).at(-1), "others 8", "all others take one of the three places");
   assert.equal(total(first!), all!.values[0]);
   const [after] = answers.filter({ kind: "keep", column: "department", names: [smallest] });
   assert.ok(names(after!).includes(smallest));

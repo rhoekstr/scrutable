@@ -12,6 +12,8 @@ export type NumberSpec = {
 export type ColumnSpec =
   | { type: "date"; label: string }
   | { type: "category"; label: string }
+  /** Words to show with a number, such as why a month looks odd. It can be empty, and nothing can be split or filtered by it. */
+  | { type: "text"; label: string }
   /** Overlapping categories. Each row is one intersection, such as ["Safety", "Training"]. */
   | { type: "groups"; label: string }
   | NumberSpec;
@@ -95,7 +97,7 @@ function checkSpec(spec: TableSpec) {
 
   for (const [name, c] of Object.entries(columns)) {
     const where = `Column "${name}"`;
-    if (!["date", "category", "groups", "number"].includes(c?.type)) fail(`${where} has type "${c?.type}". Use date, category, groups or number.`);
+    if (!["date", "category", "groups", "text", "number"].includes(c?.type)) fail(`${where} has type "${c?.type}". Use date, category, groups, text or number.`);
     onlyThese(c, c.type === "number" ? ["type", "label", "format", "across", "overTime"] : ["type", "label"], where);
     label(where, c.label);
     if (c.type === "date" && name !== spec.date) fail(`Only one date column is supported, and "${name}" is a second one.`);
@@ -139,7 +141,7 @@ function readNumbers(name: string, data: ArrayLike<unknown>) {
   });
 }
 
-type Kind = "date" | "category" | "groups";
+type Kind = "date" | "category" | "groups" | "text";
 
 function readNames(name: string, type: Kind, data: ArrayLike<unknown> | Coded<unknown>): CodedColumn {
   const { raw, codes } = isCoded(data) ? checkCodes(name, data) : findCodes(data);
@@ -193,6 +195,7 @@ function checkCodes(name: string, { codes, names }: Coded<unknown>) {
 }
 
 function readName(name: string, type: Kind, value: unknown): string {
+  if (type === "text" && (value === null || value === undefined || typeof value === "string")) return value?.trim() ?? "";
   if (typeof value !== "string" || !value.trim()) return fail(`"${name}" has an empty or unreadable value (${show(value)}). Send text, such as "Not stated".`);
   if (type === "date" && !isDate(value)) return fail(`"${name}" has "${value}". Write dates as 2026-10 or 2026-10-31.`);
   return value;

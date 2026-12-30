@@ -18,6 +18,7 @@ export type Result = {
 
 const STANDARDS = {
   "Accent color": "1.4.11 Non-text contrast",
+  "Palette colors": "1.4.11 Non-text contrast",
   "Text contrast": "1.4.3 Contrast (minimum)",
   "Shape contrast": "1.4.11 Non-text contrast",
   "More than color": "1.4.1 Use of color",
@@ -101,6 +102,8 @@ export class Checker {
   /** Measures everything again, for one chart or the whole dashboard. */
   inspect(view?: Element): Result[] {
     settle(this.root); // What's still on its way is measured where it's going.
+    // Focus opens tooltips, so it's tried before anything is measured.
+    const { stuck, faded, tested } = this.tryFocus(this.shown(view ?? this.root).filter(isControl));
     const { root } = this, scope = view ?? root, results: Result[] = [], measure = measurer();
     const all = this.shown(scope), controls = all.filter(isControl), charts = view ? [view] : all.filter(e => e.matches("[data-view]"));
     const add = (result: Result["result"], rule: Rule, detail: string) => {
@@ -120,7 +123,7 @@ export class Checker {
 
     // What people see.
     const words = textPaints(all), shapes = shapePaints(all);
-    if (this.record.some(f => f.rule === "Accent color")) report("Accent color", [], "");
+    for (const rule of ["Accent color", "Palette colors"] as const) if (this.record.some(f => f.rule === rule)) report(rule, [], "");
     report("Text contrast", faint(words), `${words.length} pieces of text pass.`);
     report("Shape contrast", faint(shapes), `${shapes.length} shapes and borders pass.`);
     const alike = charts.flatMap(sameDashes), colorful = charts.filter(manyFills);
@@ -141,7 +144,6 @@ export class Checker {
       const role = e.getAttribute("role") ?? "";
       return e.hasAttribute("onclick") || /^(button|link|menuitem|checkbox|tab|switch)$/.test(role) || getComputedStyle(e).cursor === "pointer";
     });
-    const { stuck, faded, tested } = this.tryFocus(controls);
     report("Keyboard reach", [...looksClickable.map(e => `${describe(e)} looks clickable, but the keyboard can't reach it`), ...stuck.map(e => `${describe(e)} can't take focus`)], `${count(controls.length, "control")} took focus.`);
     report("Keyboard order", controls.filter(c => c.tabIndex > 0).map(describe), "Focus follows the page's own order.");
     report("Reading order", all.filter(e => { const { order, flexDirection } = getComputedStyle(e); return order !== "0" || flexDirection.endsWith("reverse"); }).map(describe), "Things are read in the order they're shown.");

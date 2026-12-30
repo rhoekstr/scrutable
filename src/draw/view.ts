@@ -10,21 +10,28 @@ import { bars } from "./bars.ts";
 import { button, html, newId, tableParts } from "./dom.ts";
 import { copyMarkdown, copyPng, copyTable, download, toCsv, type Cell } from "./export.ts";
 import { askFor, extraColumns, readExtras, sayAhead, sayChange, sayCount, sayDates, sayNow, type Column, type Extras, type ExtraSpec } from "./extras.ts";
+import type { Notes } from "../data/notes.ts";
 import { settle, type Moves } from "./motion.ts";
 import { number } from "./number.ts";
 import { overlap } from "./overlap.ts";
 import { copyPicture, toMovingGif, toPng, toSvg } from "./picture.ts";
+import { Tip, type Pointed, type Spot, type Words } from "./tip.ts";
 import { Tools, type Offers } from "./tools.ts";
 import { trend } from "./trend.ts";
-import { isHidden, lower, nameItem, readPeriod, readRange, readSource, readValue, sayHidden, someEmpty, someHidden, someMissing, whyEmpty } from "./words.ts";
+import { isHidden, keyOf, lower, nameItem, readPeriod, readRange, readSource, readValue, sayHidden, someEmpty, someHidden, someMissing, whyEmpty } from "./words.ts";
 
 /** `value` is a number column or a rate, and `by` is the category or groups column to split it by. */
 export type ViewSpec = { title: string; value: string } & (
   | { kind: "trend"; by?: string }
-  | { kind: "bars"; by: string }
+  | { kind: "bars"; by: string; /** Bars that stand up. They lie down when there isn't room for their names. */ upright?: boolean }
   /** `by` is a groups column with two or three groups. */
   | { kind: "overlap"; by: string }
-  | { kind: "number"; by?: undefined }) & ExtraSpec;
+  | { kind: "number"; by?: undefined }) & ExtraSpec & {
+  /** What opens when someone points at the chart. `one` is about one thing, and `all` has every line's number on that date. Without this, it's `one`. */
+  tooltip?: "one" | "all" | "none";
+  /** A text or category column with words to show beside each number. */
+  description?: string;
+};
 
 export type Shown = {
   answer: Answer;
@@ -47,6 +54,8 @@ export type Chart = {
   summary(shown: Shown): string;
   /** True when it has to be drawn again at a new width. */
   fitsWidth?: true;
+  /** How people point at its parts. */
+  pointed?: Pointed;
 };
 
 const KINDS = {
@@ -58,11 +67,12 @@ const KINDS = {
 };
 
 /** Checks a view, and says what it needs to know. */
-export function questionFor(view: { kind: ViewSpec["kind"]; title: string; value: string; by?: string } & ExtraSpec, { spec, coded }: Table): Question {
+export function questionFor(view: { kind: ViewSpec["kind"]; title: string; value: string; by?: string; upright?: boolean } & Pick<ViewSpec, "tooltip" | "description"> & ExtraSpec, { spec, coded }: Table): Question {
   if (!Object.hasOwn(KINDS, view?.kind)) fail(`"${view?.kind}" isn't a kind of chart. Use trend, bars, number or overlap.`);
   if (typeof view.title !== "string" || !view.title.trim()) fail(`Every chart needs a title. Add one to the ${view.kind} of "${view.value}".`);
   if (view.kind === "number" && view.by) fail(`"${view.title}" is one number, so it can't be split by "${view.by}". Use bars instead.`);
-  onlyThese(view, ["kind", "title", "value", "by", "target", "compare", "projection", "earlier"], `"${view.title}"`);
+  onlyThese(view, ["kind", "title", "value", "by", "target", "compare", "projection", "earlier", "upright", "tooltip", "description"], `"${view.title}"`);
+  checkWords(view);
   if (view.kind === "bars" && !view.by) fail(`"${view.title}" needs by: "...", the category to compare.`);
   if (view.kind === "overlap") {
     const column = coded[view.by ?? ""], groups = column ? groupsIn(column).length : 0;
@@ -82,6 +92,13 @@ export function questionFor(view: { kind: ViewSpec["kind"]; title: string; value
   return { value: view.value, by: view.by, eachDate, most: view.by ? most : undefined, ...askFor(view) };
 }
 
+function checkWords({ kind, title, upright, tooltip, description }: Parameters<typeof questionFor>[0]) {
+  if (upright !== undefined && typeof upright !== "boolean") fail(`"${title}" has upright: "${upright}". Use true or false.`);
+  if (upright && kind !== "bars") fail(`"${title}" can't be upright. Only bars can.`);
+  if (tooltip !== undefined && !["one", "all", "none"].includes(tooltip)) fail(`"${title}" has the tooltip "${tooltip}". Use one, all or none.`);
+  if (description !== undefined && kind === "number") fail(`"${title}" is one number, so there's nowhere to show a description.`);
+}
+
 /** How many rows of a table show at first, and how many more each press adds. */
 const FIRST = 10, MORE = 50;
 
@@ -93,6 +110,8 @@ const specOf = ({ columns, rates = {} }: TableSpec, name: string) => Object.hasO
 
 /** What a chart gets from the dashboard it's in. */
 export type Around = {
+  /** The words that go with its numbers. */
+  notes?: Notes;
   /** Every group in the column it's split by. */
   groups: string[];
   level: number;
@@ -124,16 +143,21 @@ export class View {
   private meaning: { label: string; format: Format; isRate: boolean };
   private pick?: (name: string) => void;
   private tools: Tools;
+  private tip?: Tip;
+  private notesFor?: Notes;
   private allowed?: Offers;
   private title: HTMLElement;
   /** The filters that are on, in words. */
   private filters: string[] = [];
 
-  constructor(spec: ViewSpec, table: TableSpec, { level, lastReal, groups, pick, check, say, changed }: Around) {
-    this.spec = spec; this.lastReal = lastReal; this.source = table; this.pick = pick;
+  constructor(spec: ViewSpec, table: TableSpec, { level, lastReal, groups, notes, pick, check, say, changed }: Around) {
+    this.spec = spec; this.notesFor = notes; this.lastReal = lastReal; this.source = table; this.pick = pick;
     const { label, format: code } = specOf(table, spec.value) as NumberSpec;
     this.meaning = { label, format: format(code), isRate: Object.hasOwn(table.rates ?? {}, spec.value) };
-    this.chart = KINDS[spec.kind].make(groups);
+    this.chart = KINDS[spec.kind].make({ groups, title: spec.title, upright: spec.kind === "bars" && spec.upright });
+    const { element: drawn, pointed } = this.chart;
+    if (pointed && spec.tooltip !== "none") this.tip = new Tip(drawn, pointed, spec.tooltip === "all", spot => this.describe(spot));
+    else pointed?.slider?.remove();
 
     const id = newId();
     this.tableBox = html("div", { class: "scroll", tabindex: 0, role: "region", "aria-label": `Table: ${spec.title}`, hidden: true }, this.table);
@@ -164,7 +188,7 @@ export class View {
     });
     this.table.classList.toggle("dated", KINDS[spec.kind].eachDate);
     this.element = html("section", { class: "view", "data-view": spec.kind, "aria-labelledby": id },
-      html("div", { class: "head" }, this.title, this.tools.bar), this.tools.panels, this.about, this.chart.element, this.tableBox, this.more, this.summary);
+      html("div", { class: "head" }, this.title, this.tools.bar), this.tools.panels, this.about, drawn, this.tableBox, this.more, this.summary, this.tip?.element);
     this.more.hidden = true;
   }
 
@@ -185,6 +209,30 @@ export class View {
     this.tableIsOld = true;
     if (!this.tableBox.hidden) this.fillTable();
     this.tools.update();
+    this.tip?.update();
+  }
+
+  /** What the tooltip says. It reads like the table, so the two always agree. */
+  private describe({ d, k }: Spot): Words {
+    const { answer, label } = this.shown, { items, dates, projected } = answer, width = items.length, isAll = k === undefined;
+    const when = KINDS[this.spec.kind].eachDate ? `${readDate(dates[d]!)}${d >= projected ? " (projected)" : ""}` : "", name = isAll ? "" : nameItem(items[k]!), at = d * width + (k ?? 0);
+    const lines = (isAll ? items.map((_, i) => i) : [k]).map(i => ({ k: i, name: isAll && nameItem(items[i]!) || label, value: this.readCell(d * width + i), note: this.noteAt(d * width + i) }));
+    const more = !isAll && isOthers(items[k]!) ? [] : this.columns(isAll && width > 1).map((c): [string, string] => [c.label, String(this.readColumn(c, at, false))]).filter(([, value]) => value);
+    return { title: name || when || label, ...(name && when && { about: when }), lines, more };
+  }
+  private noteAt(at: number) {
+    const { answer } = this.shown, { items, dates, status } = answer, width = items.length;
+    return status[at] === STATUS.hidden ? "" : this.notesFor?.at(keyOf(items[at % width]!), dates[Math.floor(at / width)]!) ?? "";
+  }
+  private readCell(at: number) { const { answer, format } = this.shown; return readValue(answer, at, format) + (answer.status[at] === STATUS.partial ? " (some missing)" : ""); }
+  /** What goes beside each number. With many lines, there's no room for whether each one meets the target. */
+  private columns(isShared: boolean) {
+    const { answer: { values, items, projected }, extras, format, isRate } = this.shown;
+    return extraColumns(at => values[at]!, extras, format, at => at >= projected * items.length, isRate).filter(c => !isShared || c.label !== "Target");
+  }
+  private readColumn({ cell, from, write = this.shown.format.short }: Column, at: number, isFile: boolean): Cell {
+    const { answer, extras } = this.shown, value = cell(at);
+    return typeof value === "string" ? value : Number.isNaN(value) && isHidden(answer, at) ? "Hidden" : isFile ? full(value) : write(value) + (from && extras.isPartial(from, at) ? " (some missing)" : "");
   }
 
   /** What the marks on the bars are, and where projections end. */
@@ -258,6 +306,7 @@ export class View {
   }
 
   private picture() {
+    this.tip?.close(); // Its mark is drawn on the chart.
     settle(this.element.getRootNode() as ShadowRoot);
     const notes = this.notes(), text = (name: string) => `${name}: ${notes.find(([n]) => n === name)![1]}`;
     const foot = html("p", { class: "soft" }, `${text("Filters")}. ${text("Source")}`);
@@ -275,13 +324,15 @@ export class View {
 
   /** The first row holds the column names, and `most` stops it early. A file gets numbers in full, and dates as they are in the data. */
   private layOut(isFile: boolean, most?: number): Cell[][] {
-    const { answer, label, extras, format } = this.shown, { dates, items, projected, values, status } = answer, { kind, by } = this.spec, width = items.length, { eachDate } = KINDS[kind];
-    const day = isFile ? (date: string) => date : readDate, isAhead = (at: number) => at >= projected * width;
-    const cell = (at: number) => isFile && status[at] !== STATUS.hidden ? full(values[at]!) : readValue(answer, at, format) + (status[at] === STATUS.partial ? " (some missing)" : "");
-    const extra = ({ cell, from, write = format.short }: Column, at: number) => { const value = cell(at); return typeof value === "string" ? value : Number.isNaN(value) && isHidden(answer, at) ? "Hidden" : isFile ? full(value) : write(value) + (from && extras.isPartial(from, at) ? " (some missing)" : ""); };
-    // With many lines, there's no room for whether each one meets the target.
-    const more = extraColumns(at => values[at]!, extras, format, isAhead, this.shown.isRate).filter(c => !eachDate || width === 1 || c.label !== "Target");
-    if (isFile && projected < dates.length) more.push({ label: "Projected", cell: at => isAhead(at) ? "Yes" : "No" });
+    const { answer, label } = this.shown, { dates, items, projected, values, status } = answer, { kind, by } = this.spec, width = items.length, { eachDate } = KINDS[kind];
+    const day = isFile ? (date: string) => date : readDate;
+    const cell = (at: number) => isFile && status[at] !== STATUS.hidden ? full(values[at]!) : this.readCell(at), extra = (c: Column, at: number) => this.readColumn(c, at, isFile);
+    const more = this.columns(eachDate && width > 1);
+    if (isFile && projected < dates.length) more.push({ label: "Projected", cell: at => at >= projected * width ? "Yes" : "No" });
+    // Each line that has words gets a column for them.
+    if (this.notesFor) items.forEach((item, k) => {
+      if (eachDate ? dates.some((_, d) => this.noteAt(d * width + k)) : !k) more.push({ label: eachDate && width > 1 ? `${nameItem(item)}: ${this.notesFor!.label}` : this.notesFor!.label, cell: at => this.noteAt(at + (eachDate ? k : 0)) });
+    });
     if (eachDate) return [["Date", ...items.map(i => nameItem(i) || label), ...more.map(c => c.label)],
       ...dates.slice(0, most).map((date, d) => [day(date) + (d >= projected && !isFile ? " (projected)" : ""), ...items.map((_, k) => cell(d * width + k)), ...more.map(c => extra(c, d * width))])];
     // A number can include many dates, so its row says all of them.
@@ -310,7 +361,7 @@ export class View {
     this.table.caption!.textContent = caption;
     old.forEach((row, i) => [...row.cells].forEach((cell, k) => { if (cell.textContent !== rows[i]![k]) cell.textContent = rows[i]![k]!; }));
   }
-  resize() { if (this.chart.fitsWidth) this.redraw(); }
+  resize() { if (this.chart.fitsWidth) this.redraw(); else this.tip?.update(); }
   /** For a change that text sizes depend on, such as the font. */
-  redraw() { this.chart.draw(this.shown); }
+  redraw() { this.chart.draw(this.shown); this.tip?.update(); }
 }

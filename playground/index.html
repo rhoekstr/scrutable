@@ -54,6 +54,7 @@
         <label><input type="radio" name="mode" value="dark"> Dark</label>
       </div>
       <div class="row">
+        <label class="field">Palette <select id="palette"></select></label>
         <label class="field">Accent color <input type="color" id="accent" value="#4b3fa6"></label>
         <button type="button" id="pale">Try one that's too pale</button>
       </div>
@@ -84,7 +85,7 @@
     <fieldset>
       <legend>Add a chart</legend>
       <div class="row">
-        <label class="field">Kind <select id="kind"><option value="bars">Bars</option><option value="trend">Trend</option><option value="overlap">Overlap donut</option><option value="number">One number</option></select></label>
+        <label class="field">Kind <select id="kind"><option value="bars">Bars</option><option value="upright">Upright bars</option><option value="trend">Trend</option><option value="overlap">Overlap donut</option><option value="number">One number</option></select></label>
         <label class="field">Showing <select id="value"></select></label>
         <label class="field" id="split">Split by <select id="by"></select></label>
         <button type="submit">Add it</button>
@@ -110,6 +111,7 @@
     <h2 id="new">What's new</h2>
     <p>Scrutable is early, and still changing.</p>
     <ul>
+      <li><time datetime="2026-12-30">December 30, 2026</time>: Point at a chart, tap it or use the keyboard to read its numbers and notes. There are also seven palettes, and bars that stand up. Library visits has all of it.</li>
       <li><time datetime="2026-12-30">December 30, 2026</time>: Charts can compare with the same dates a year earlier, and hide numbers that come from too few people. City jobs does both. The 508 checker tests zoom.</li>
       <li><time datetime="2026-12-30">December 30, 2026</time>: Charts grow when they load and shift when you filter. You can turn that off, or download it as a moving picture.</li>
       <li><time datetime="2026-12-30">December 30, 2026</time>: Charts can show a target, a comparison with a plan, or a projection with confidence ranges. Bus service has all three.</li>

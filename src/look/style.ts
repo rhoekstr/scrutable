@@ -23,7 +23,7 @@ button { cursor: pointer; text-align: start; } button:hover { background: var(--
 .views { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(min(100%, 24rem), 40%), 1fr)); gap: 1.5rem; }
 /* Cards in a row match, until one opens. Then the others keep their own height. */
 .views:has(.panel:not([hidden]), .scroll:not([hidden])) { align-items: start; }
-.view { display: flex; flex-direction: column; min-width: 0; padding: 1rem min(1.125rem, 4%); background: var(--background); border: 1px solid var(--line); border-radius: .875rem; } .view > * + *:not(.panels) { margin-top: .375rem; }
+.view { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 1rem min(1.125rem, 4%); background: var(--background); border: 1px solid var(--line); border-radius: .875rem; } .view > * + *:not(.panels, .tip) { margin-top: .375rem; }
 .head { display: flex; flex-wrap: wrap; gap: .25rem .75rem; align-items: center; } .head .name { flex: 1 1 10rem; }
 .tools { position: relative; display: flex; gap: .375rem; align-items: center; margin-inline-start: auto; }
 .icon { display: grid; place-items: center; width: 2.25rem; padding: 0; color: var(--soft); background: none; border-color: transparent; } .icon svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; }
@@ -43,10 +43,18 @@ button { cursor: pointer; text-align: start; } button:hover { background: var(--
 .bar .goal { position: absolute; inset-block: -.1875rem; width: 3px; margin-inline-start: -1.5px; background: var(--ink); box-shadow: 0 0 0 1px var(--background); }
 .bar .track:has(.fill[hidden]) { height: .875rem; }
 .bar .fill.others { background: var(--others); } .bar .amount { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bars.upright { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .5rem; }
+.upright .bar { grid-template: auto auto 1fr / minmax(0, 1fr); justify-items: center; align-items: start; gap: .375rem; width: 100%; height: 100%; margin: 0; padding: .25rem; } .upright .bar .label { grid-area: 3 / 1; max-width: 100%; font-size: .875rem; line-height: 1.3; text-align: center; }
+.upright .bar .amount { grid-area: 1 / 1; text-align: center; } .upright .bar .track { grid-area: 2 / 1; width: 100%; max-width: 4rem; height: 11rem; } .upright .bar .fill { position: absolute; inset-inline: 0; height: auto; } .upright .bar .goal { inset-block: auto; inset-inline: -.1875rem; width: auto; height: 3px; margin: 0 0 -1.5px; }
 [aria-pressed=true] { border-color: var(--accent); background: var(--wash); font-weight: 600; }
 .tick { display: none; } [aria-pressed=true] .tick { display: inline; }
 .trend, .overlap { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: start; }
-.trend svg { display: block; width: 100%; height: 15rem; overflow: visible; }
+.trend > svg { display: block; width: 100%; height: 15rem; overflow: visible; }
+.trend { position: relative; touch-action: pan-y; } .slide { grid-area: 1 / 1; margin: 0; appearance: none; background: none; pointer-events: none; border-radius: .25rem; } .slide::-webkit-slider-thumb { appearance: none; width: 1px; height: 1px; opacity: 0; } .slide::-moz-range-thumb { opacity: 0; } .slide::-moz-range-track { background: none; }
+.trend > svg { grid-area: 1 / 1; } .guide { stroke: var(--edge); stroke-width: 1; } .spot { stroke: var(--background); stroke-width: 1.5; }
+.tip { position: absolute; z-index: 2; width: max-content; max-width: min(20rem, 90cqi); padding: .5rem .75rem; background: var(--background); border: 1px solid var(--edge); border-radius: .5rem; box-shadow: 0 .25rem 1rem rgb(0 0 0 / .2); font-size: .875rem; overflow-wrap: anywhere; }
+.tip-title { font-weight: 600; } .tip-line { display: flex; gap: .5rem; align-items: center; } .tip-line svg { width: 1.75rem; height: .75rem; flex: none; } .tip-name { flex: 1; } .tip strong { font-weight: 600; font-variant-numeric: tabular-nums; } .tip li .soft { display: block; }
+.tip dl { margin: .25rem 0 0; padding-top: .25rem; border-top: 1px solid var(--line); } .tip dl div { display: flex; gap: 1rem; justify-content: space-between; } .tip dd { margin: 0; font-variant-numeric: tabular-nums; }
 .trend svg text { fill: var(--soft); font: .8125rem var(--font); }
 .overlap > svg { display: block; width: 100%; overflow: visible; } .overlap > svg text { font-family: var(--font); pointer-events: none; }
 .piece { stroke: var(--background); stroke-width: 2; stroke-linejoin: round; } .piece[data-twin] { cursor: pointer; } .piece.chosen { stroke: var(--ink); stroke-width: 4; }
@@ -72,7 +80,7 @@ th, td { padding: .25rem .75rem .25rem 0; border-bottom: 1px solid var(--line); 
 [data-high] .view { border-color: var(--edge); } [data-high] .path { stroke-width: 3; } [data-high] .overlap .line-name path:not(.on) { fill: var(--track) !important; stroke: var(--line) !important; } [data-high] :focus-visible { outline-width: 4px; } [data-high] [aria-pressed=true] { border-width: 2px; }
 /* For people who ask for less movement. What Scrutable moves itself is in motion.ts, which asks first. */
 [data-still] *, [data-still] ::before, [data-still] ::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
-@container (max-width: 34rem) { .trend, .overlap { grid-template-columns: 1fr; } .trend .lines, .overlap .lines { max-width: none; } .bar { grid-template-columns: 1fr auto; } .bar .track { grid-area: 2 / 1 / 3 / 3; } }
+@container (max-width: 34rem) { .trend, .overlap { grid-template-columns: minmax(0, 1fr); } .trend .lines, .overlap .lines { max-width: none; } .bar { grid-template-columns: 1fr auto; } .bar .track { grid-area: 2 / 1 / 3 / 3; } }
 @media (forced-colors: active) { .bar .fill { forced-color-adjust: none; background: CanvasText !important; } .path { stroke: CanvasText !important; } .area, .good, .future { fill: none; } .good { stroke: GrayText; stroke-dasharray: 1 5; } .range, .goal { stroke: CanvasText; } .range { fill: none; } .over { fill: Highlight; } .bar .goal { forced-color-adjust: none; background: Highlight; box-shadow: 0 0 0 1px Canvas; } .trend circle, .trend svg text, .overlap svg text { fill: CanvasText !important; }
   .overlap path:not(.texture) { fill: Canvas !important; stroke: CanvasText !important; } .overlap .texture, .patterns path { stroke: CanvasText; } .overlap svg text { stroke: Canvas !important; } .overlap .line-name .on { fill: Highlight !important; } .piece.chosen { stroke: Highlight !important; stroke-width: 6; } }
 `;

@@ -6,8 +6,8 @@ import { svg } from "./dom.ts";
 import { toGif } from "./gif.ts";
 
 type Matrix = [number, number, number, number, number, number];
-/** How a part appears in a moving picture: uncovered from left to right, from right to left, or growing out from the middle of this box. */
-type Grow = { way: "across" | "back" | "out"; x: number; y: number; width: number; height: number };
+/** How a part appears in a moving picture: uncovered from one side to the other, or growing out from the middle of this box. */
+type Grow = { way: "across" | "back" | "up" | "down" | "out"; x: number; y: number; width: number; height: number };
 type Mark = { matrix: Matrix; grow?: Grow } & (
   | { text: string; color: string; size: string; weight: string; family: string; anchor: "start" | "middle" | "end"; /** How wide its outline is, when that's all there is to draw. */ halo?: number }
   | { path: string; fill: string; stroke: string; width: number; dash: string; texture?: { name: Texture; color: string } });
@@ -105,9 +105,9 @@ const texturesIn = (marks: Mark[]) => new Map(marks.flatMap(m => "texture" in m 
 /** Leaves room for thick lines at the edges of what's being uncovered. */
 const ROOM = 9;
 /** Plays once, and not at all for someone who asked their device for less movement. */
-const STYLE = `@keyframes wipe { from { transform: scaleX(0); } } @keyframes out { from { transform: scale(0); } }
-.across, .back { transform-box: fill-box; animation: wipe ${LONG * 10}ms ease-in-out both; } .across { transform-origin: 0 0; } .back { transform-origin: 100% 0; } .out { animation: out ${LONG * 10}ms ease-in-out both; }
-@media (prefers-reduced-motion: reduce) { .across, .back, .out { animation: none; } }`;
+const STYLE = `@keyframes wipe { from { transform: scaleX(0); } } @keyframes rise { from { transform: scaleY(0); } } @keyframes out { from { transform: scale(0); } }
+.across, .back { transform-box: fill-box; animation: wipe ${LONG * 10}ms ease-in-out both; } .up, .down { transform-box: fill-box; animation: rise ${LONG * 10}ms ease-in-out both; } .across, .down { transform-origin: 0 0; } .back { transform-origin: 100% 0; } .up { transform-origin: 0 100%; } .out { animation: out ${LONG * 10}ms ease-in-out both; }
+@media (prefers-reduced-motion: reduce) { .across, .back, .up, .down, .out { animation: none; } }`;
 
 /** `moves` makes a picture that grows when it's opened. */
 export function toSvg({ width, height, background, title, words, marks }: Picture, moves = false): Blob {
@@ -166,10 +166,10 @@ function paintAll(pen: CanvasRenderingContext2D, background: string, marks: Mark
   for (const m of marks) {
     pen.save();
     if (m.grow && share < 1) {
-      const { way, x, y, width, height } = m.grow, wide = (width + 2 * ROOM) * share, middle = [x + width / 2, y + height / 2] as const;
+      const { way, x, y, width, height } = m.grow, isTall = way === "up" || way === "down", wide = (width + 2 * ROOM) * (isTall ? 1 : share), tall = (height + 2 * ROOM) * (isTall ? share : 1), middle = [x + width / 2, y + height / 2] as const;
       pen.setTransform(sharp, 0, 0, sharp, 0, 0);
       if (way === "out") { pen.translate(...middle); pen.scale(share, share); pen.translate(-middle[0], -middle[1]); }
-      else { const cover = new Path2D(); cover.rect(way === "across" ? x - ROOM : x + width + ROOM - wide, y - ROOM, wide, height + 2 * ROOM); pen.clip(cover); }
+      else { const cover = new Path2D(); cover.rect(way === "back" ? x + width + ROOM - wide : x - ROOM, way === "up" ? y + height + ROOM - tall : y - ROOM, wide, tall); pen.clip(cover); }
     } else pen.setTransform(sharp, 0, 0, sharp, 0, 0);
     pen.transform(...m.matrix);
     paintOne(pen, m, tiles);

@@ -157,7 +157,7 @@ const STEPS = 12;
 /** The picture's height, in rem. */
 const HEIGHT = 17;
 
-export function overlap(groups: string[]): Chart {
+export function overlap({ groups }: { groups: string[] }): Chart {
   const count = groups.length as 2 | 3, all = 2 ** count - 1; // questionFor() refuses any other number.
   // The picture is hidden from screen readers. The buttons, the summary and the table say the same thing better.
   const picture = svg("svg", { "aria-hidden": "true", "data-grow": "out" }), list = html("ul", { class: "lines" }), element = html("div", { class: "overlap" }, picture, list);
@@ -179,6 +179,14 @@ export function overlap(groups: string[]): Chart {
   return {
     element,
     fitsWidth: true,
+    pointed: {
+      find(target, place) {
+        const button = target.closest(".line-name") ?? list.querySelector(`#${CSS.escape(target.closest<SVGElement>("[data-twin]")?.dataset.twin ?? "none")}`);
+        if (!button) return;
+        const box = button.getBoundingClientRect(), k = [...list.children].indexOf(button.parentElement!);
+        return place ? { d: 0, k, beside: true, x: place.x, top: place.y, bottom: place.y } : { d: 0, k, x: box.left + box.width / 2, top: box.top, bottom: box.bottom };
+      },
+    },
     draw({ answer, format, kept, pick }, moves) {
       const { sets, amounts, missing, hidden, canDraw } = read(answer, groups), keys = answer.items.map(nameItem);
       for (const key of rows.keys()) if (!keys.includes(key)) rows.delete(key);
@@ -209,7 +217,7 @@ export function overlap(groups: string[]): Chart {
 
       const paths = outlines(layout, all).map(({ set, path }) => {
         const key = keys[sets.indexOf(set)]!, chosen = kept.has(key);
-        const piece = svg("path", { d: path, class: chosen ? "piece chosen" : "piece" }, svg("title", {}, `${key}: ${amount(set)}`));
+        const piece = svg("path", { d: path, class: chosen ? "piece chosen" : "piece" });
         piece.style.fill = `var(--${paint(set, all)})`;
         // For people who point. Everyone else has the button of the same name.
         if (pick) { piece.dataset.twin = rows.get(key)!.id; piece.addEventListener("click", () => pick(key)); }

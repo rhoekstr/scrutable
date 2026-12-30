@@ -15,13 +15,20 @@ const FEW = 12;
 
 /** Uncovers something from left to right. The edges leave room for thick lines. Browsers can't blend this with having no edges, so it needs both ends. */
 const REVEAL = [{ clipPath: "inset(-9px 100% -9px -9px)" }, { clipPath: "inset(-9px)" }];
+/** The size of the dot on whatever is being pointed at. */
+const DOT = 5;
+type Look = { color: string; dash: string };
 /** Dashes for a line that hasn't happened yet. */
 const AHEAD = "3 4";
 
-export function trend(): Chart {
+export function trend({ title }: { title: string }): Chart {
   // The picture is hidden from screen readers. The summary, the line names and the table say the same thing better.
   const picture = svg("svg", { "aria-hidden": "true" }), lines = html("ul", { class: "lines" });
-  const element = html("div", { class: "trend" }, picture, lines);
+  // It lies over the lines, and shows only when it has focus. The arrow keys, Home and End move it.
+  const slider = html("input", { type: "range", class: "slide", min: 0, "aria-label": `Dates: ${title}` });
+  const element = html("div", { class: "trend" }, picture, slider, lines);
+  /** Where everything was drawn, for pointing at it. */
+  let plot: { answer: Answer; x(d: number): number; y(v: number): number; look: Look[]; wide: number; top: number; bottom: number } | undefined, guide: SVGElement | undefined;
   /** The parts that move: everything but the scale and its words. They're in two groups, because the scale goes between them. */
   let groups: SVGElement[] = [], parts = new Map<string, SVGElement>();
   const labels = new Map<string, HTMLElement>(), looks = new Map<string, number>();
@@ -42,6 +49,36 @@ export function trend(): Chart {
   return {
     element,
     fitsWidth: true,
+    pointed: {
+      slider,
+      sample: k => svg("svg", { "aria-hidden": "true" }, paint(sample("path"), plot!.look[k]!)),
+      find(target, place, isAll) {
+        if (!plot) return;
+        const { answer: { dates, items, values, projected }, x, y, wide, top, bottom } = plot, name = target.closest("button.line-name, .line-name:not(.key)");
+        if (name) { const box = name.getBoundingClientRect(), beside = !!place; return { d: projected - 1, k: [...lines.children].indexOf(name.parentElement!), beside, x: beside ? place.x : box.left + box.width / 2, top: box.top, bottom: box.bottom }; }
+        const box = picture.getBoundingClientRect(), scale = box.width / wide || 1;
+        const near = (many: number, far: (i: number) => number) => { let best = 0; for (let i = 1; i < many; i++) if (!(far(i) >= far(best))) best = i; return best; };
+        if (place && !picture.contains(target)) return;
+        const at = place && { x: (place.x - box.left) / scale, y: (place.y - box.top) / scale }, d = at ? near(dates.length, d => Math.abs(x(d) - at.x)) : Number(slider.value);
+        // It goes under the lines, so it never hides one, and moving down reaches it.
+        const spot = { d, x: box.left + x(d) * scale, top: box.top + top * scale, bottom: box.top + bottom * scale };
+        if (isAll || !at) return spot;
+        // A missing number is never the nearest, unless they all are.
+        return { ...spot, k: near(items.length, k => { const v = values[d * items.length + k]!; return Number.isNaN(v) ? Infinity : Math.abs(y(v) - at.y); }) };
+      },
+      mark(spot) {
+        guide?.remove(); guide = undefined;
+        if (!spot || !plot) return;
+        const { answer: { items, values }, x, y, look, top, bottom } = plot, at = x(spot.d).toFixed(1);
+        picture.append(guide = svg("g", {}, svg("line", { class: "guide", "data-decoration": true, x1: at, x2: at, y1: top, y2: bottom }), ...items.flatMap((_, k) => {
+          const v = values[spot.d * items.length + k]!;
+          if (Number.isNaN(v) || spot.k !== undefined && spot.k !== k) return [];
+          const dot = svg("circle", { class: "spot", "data-decoration": true, cx: at, cy: y(v), r: DOT });
+          dot.style.fill = look[k]!.color;
+          return [dot];
+        })));
+      },
+    },
     draw({ answer, format, kept, pick, extras, label: meaning }, moves) {
       const { dates, items, values, projected } = answer, width = items.length, last = projected - 1, latest = last * width, isAlone = width === 1 && !nameItem(items[0]!), key = explain(answer, extras, format, meaning, isAlone), look = chooseLooks(answer);
 
@@ -70,6 +107,11 @@ export function trend(): Chart {
       // On a small screen with large text, there's only room for the last date. The line above the chart has both.
       const ends: [number, string][] = span ? [...(isTight ? [] : [[0, "start"] as [number, string]]), [final, "end"]] : [[0, "middle"]];
       picture.setAttribute("viewBox", `0 0 ${wide} ${HEIGHT}`);
+      // New dates start the slider at the newest real one.
+      if (plot?.answer.dates.join() !== dates.join()) { slider.max = String(final); slider.value = String(last); }
+      slider.hidden = !final;
+      slider.style.marginInlineStart = `${left}px`; slider.style.width = `${right - left}px`; slider.style.height = `${HEIGHT - BOTTOM}px`;
+      plot = { answer, x, y, look, wide, top: TOP, bottom: HEIGHT - BOTTOM };
       // A line on its own is shaded down to zero. More than one would hide each other.
       const { min, max, compare, ranges } = extras, isPlain = !min && !max && !compare && !ranges.length && projected === dates.length;
       const shaded = width === 1 && isPlain ? trace(answer, 0, x, y).area : "";
@@ -145,7 +187,7 @@ export function trend(): Chart {
 
 /** A short line to go beside a name. */
 const sample = (kind: string) => svg("line", { class: kind, x1: 1, x2: 27, y1: 6, y2: 6 });
-function paint<L extends SVGElement>(line: L, { color, dash }: { color: string; dash: string }) {
+function paint<L extends SVGElement>(line: L, { color, dash }: Look) {
   line.style.stroke = color;
   line.style.strokeDasharray = dash;
   return line;

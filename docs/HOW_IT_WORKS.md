@@ -28,6 +28,7 @@ Every column needs the same number of rows.
 | `date` | `2026-10` or `2026-10-31`, the same kind throughout |
 | `category` | Text, one for each row. It can't be empty, so send something like "Not stated" |
 | `groups` | A list of names for each row, such as `["Safety", "Training"]`. This is how overlapping categories work: each row is one intersection |
+| `text` | Words to show with a number, such as why a month looks odd. `null` or empty text means there are none. Nothing can be split or filtered by it. See "Tooltips and descriptions" |
 | `number` | Numbers, with `null` for missing. Needs `format`, `across` and `overTime` |
 
 **`across: "sum"`** adds rows up. It's the only choice so far. **`overTime`** is `"sum"` for things that happen, such as hires, or `"last"` for things you count at a moment, such as employees.
@@ -65,16 +66,35 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 | --- | --- |
 | `title`, `table`, `views` | Required |
 | `filters` | Category or groups columns that get their own menu |
-| `look` | `accent`, a color such as `#185FA5`. Without one it's purple, a little lighter in dark mode. `font`, one already on the page, in place of Inter. `mode`: `light`, `dark` or `auto`, which follows the system. `auto` unless you say otherwise. `contrast`, `motion` and `textures` are under "Settings for the reader" |
+| `look` | `palette`, the colors for lines, bars and pieces: see "Colors". `accent`, one color such as `#185FA5`, in place of the palette's first. `font`, one already on the page, in place of Inter. `mode`: `light`, `dark` or `auto`, which follows the system. `auto` unless you say otherwise. `contrast`, `motion` and `textures` are under "Settings for the reader" |
 | `worker` | The address of `scrutable-worker.js`, which `npm run build` puts in `dist`. It has to be on the page's own site. Without it, counting runs in the page, which is fine for small tables |
 | `level` | The heading level of the title, from 1 to 5. 2 unless you say otherwise. Chart titles are one level below it |
 
 | View | Needs | Shows |
 | --- | --- | --- |
-| `trend` | `title`, `value`, and `by` for a line for each name | Up to 5 lines, plus "All others" |
-| `bars` | `title`, `value`, `by` | Up to 12 bars, plus "All others" |
+| `trend` | `title`, `value`, and `by` for a line for each name | Up to 5 lines. With more names than that, the 4 largest and "All others" |
+| `bars` | `title`, `value`, `by`. `upright: true` stands them up | Up to 12 bars. With more names than that, the 11 largest and "All others" |
 | `overlap` | `title`, `value`, and `by`, a groups column with 2 or 3 groups. `value` can't be a rate, because the pieces of a rate don't add up | A donut with a piece for each group alone and each overlap. Rows in no group aren't drawn, but they have a button and are in the summary. If any number is below zero, there's no donut, only the buttons and the table |
 | `number` | `title`, `value` | One number |
+
+**Upright bars** suit a few short names. When a name or number wouldn't fit under or over its bar, the bars lie down, and they stand up again when there's room. They're in order of size either way. There are no bars for each date yet, so use a trend.
+
+### Tooltips and descriptions
+
+`tooltip` goes on a trend, bars or a donut, and says what opens when someone points at it:
+
+| `tooltip` | What it shows |
+| --- | --- |
+| `"one"` | One thing: its name, date and number, with its target or difference. On a trend, it's the nearest line. This is what you get without the setting |
+| `"all"` | Every line's number on that date, changing together as people slide along. Bars and donuts have one number at each point, so there it's the same as `"one"` |
+| `"none"` | Nothing |
+
+`description: "note"` adds words from a `text` or `category` column. **They show only when every row behind a mark has the same ones,** because there's no honest way to pick. For bars and donuts, that means every row with that name. For a trend, it's every row with that name on that date. Filters don't change it. A hidden number has no description. The table and the CSV have the words too.
+
+- **By keyboard,** Tab to a bar or a name and its tooltip opens. Each trend also has a slider over its lines, which is invisible until it has focus. The arrow keys move it a date at a time, Home and End go to the first and last, and it says every line's number.
+- **By touch,** tap or slide sideways. Tapping somewhere else closes it. A tap on a bar or a name filters by it too.
+- **Escape closes it** without moving the pointer, and the pointer can move onto it.
+- It says the same as the table, in the same words.
 
 ### Targets, comparisons and projections
 
@@ -110,7 +130,7 @@ The table and the CSV have all the numbers, and the summary has the main ones in
 | `filter(column, names)` | Keeps only these names. An empty list turns the filter off. It refuses a column or name that isn't there |
 | `dates(from, to)` | Moves each end to the nearest date inside the range you ask for. It refuses a range with no data |
 | `clear()` | Turns every filter off |
-| `look(look)` | Changes only the settings you send, and keeps the filters. Send `accent: undefined` to go back to Scrutable's own color |
+| `look(look)` | Changes only the settings you send, and keeps the filters. Send `accent: undefined` or `palette: undefined` to go back to Scrutable's own colors |
 | `check()` | Runs the 508 checker |
 | `remove()` | Takes the dashboard away. **Call it before taking the element off the page,** or its worker keeps running |
 | `rows` | How many rows were sent, and how many were left after adding up |
@@ -123,6 +143,23 @@ One dashboard can split and filter by up to 8 columns. Making a second dashboard
 **The font is Inter,** and it's built in, so nothing is fetched and it works offline. It covers Latin letters. Other alphabets use the reader's own font, and so does everything if Inter can't load. It adds 64 KB to the library, or 51 KB compressed. Inter's license lets anyone include it, as long as the license goes along, so publish `dist/inter-license.txt` beside `scrutable.js`.
 
 Each chart is a rounded card on a tinted background, two across where there's room. The dashboard paints that background itself, so it looks the same on any page. A line on its own is shaded down to zero, unless it has a target, a comparison or a projection. It has a dot at each date when there are 12 or fewer, and otherwise only at the latest. Every color has to have enough contrast with everything it can appear on: the background, a card, the track behind a bar, and the tint behind anything chosen.
+
+### Colors
+
+| `palette` | Its colors |
+| --- | --- |
+| `violet` | Purple, gold, blue, green and red. This is what you get without the setting |
+| `blue-green` | Blues, greens and teal |
+| `landscape` | Forest, sky, sand, sage and clay |
+| `seasons` | Slate, green, gold, rust and blue |
+| `navy` | Navy and lighter blues |
+| `gray` | Grays |
+| `americana` | Blue, red, gray, sky and maroon |
+
+- **Or send up to 5 of your own,** such as `palette: ["#0F6E56", "#286EA9"]`. Scrutable's own colors fill in the rest.
+- The first color is the accent, unless `accent` says otherwise.
+- **Each color gets darker or lighter until it can be seen,** in light, dark and high contrast. For your own colors, the 508 checker's report says what changed.
+- In `navy` and `gray`, some colors look much alike, and in high contrast some are the same. Each line still has its own dashes, and its name beside it.
 
 ## Settings for the reader
 
@@ -209,11 +246,11 @@ Each file and copy carries the title, dates, filters, summary and source. In a C
 | **Zoom and small screens** | For an instant it draws the dashboard as it would be at 200% zoom, with only the text at twice the size, at 320 pixels wide (400% zoom in a 1,280-pixel window), and with wider letter spacing. Each time, it looks for anything cut off, and for words in a picture that leave their chart or cover each other. The doubled text is skipped where there's less room than the 320-pixel check gives |
 | **Motion** | Nothing keeps moving. Charts stop within a second of loading or changing |
 
-There is one list of colors, in `src/look/theme.ts`. The checker measures what the browser drew, so the two can't drift apart.
+The colors are in `src/look/theme.ts` and `src/look/palettes.ts`. The checker measures what the browser drew, so the two can't drift apart.
 
 **What it doesn't check:** real use with a screen reader, whether a summary makes sense, and the page around the charts, including how that page zooms. It lists these for a person to test. It also doesn't check:
 
-- Anything that's hidden, such as a closed menu or Info panel, or a chart while its table is showing. For a closed table, it checks only the caption and headers. Show it, then run `board.check()`. "Check 508" closes the menu and Info first.
+- Anything that's hidden, such as a closed menu, Info panel or tooltip, or a chart while its table is showing. For a closed table, it checks only the caption and headers. Show it, then run `board.check()`. "Check 508" closes the menu and Info first.
 - Whether a control works when you press a key. It only checks that the control can take focus.
 - Whether filled shapes in different colors also have labels. It asks a person to look.
 - Valid ARIA.

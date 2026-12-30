@@ -4,6 +4,7 @@ import { startCounter, type Counter } from "../data/counter.ts";
 import { fail, onlyThese } from "../data/error.ts";
 import { checkFilter, groupsIn, keeps, type Filter } from "../data/filter.ts";
 import { readDate } from "../data/format.ts";
+import { readNotes, type Notes } from "../data/notes.ts";
 import type { CodedColumn, Table } from "../data/table.ts";
 import { Checker, type Result } from "../check/check508.ts";
 import { makeTheme, type Look, type Mode } from "../look/theme.ts";
@@ -65,7 +66,9 @@ export async function dashboard(element: HTMLElement, spec: DashboardSpec): Prom
   for (const [name, on] of Object.entries(spec.menu ?? {})) if (on !== undefined && typeof on !== "boolean") fail(`The menu's ${name} is "${on}". Use true or false.`);
   makeTheme(spec.look, "light"); // Finds mistakes in the look before anything is drawn.
   const call = ++calls, menus = spec.filters ?? [], questions = spec.views.map(v => questionFor(v, spec.table));
-  spec = { ...spec, table: slim(spec.table, questions, menus) };
+  const whole = spec.table;
+  spec = { ...spec, table: slim(whole, questions, menus) };
+  const notes = spec.views.map((v, i) => v.description === undefined ? undefined : readNotes(whole, v.description, v.by, !!questions[i]!.eachDate));
   const [counter] = await Promise.all([startCounter(spec.table, questions, menus, spec.worker), loadFont()]);
   try {
     if ((drawn.get(element) ?? 0) > call) throw new DOMException("A newer dashboard took this one's place.", "AbortError");
@@ -73,7 +76,7 @@ export async function dashboard(element: HTMLElement, spec: DashboardSpec): Prom
     if (length > MOST_CHOICES) fail(`The table has ${length} dates, and a dashboard can have up to ${MOST_CHOICES}. Group them by month or year first.`);
     for (const column of menus) if (spec.table.coded[column]!.names.length > MOST_CHOICES) fail(`"${column}" has too many names for a menu, which can list up to ${MOST_CHOICES}.`);
     boards.get(element)?.remove();
-    const { api } = new Board(element, spec, counter, menus);
+    const { api } = new Board(element, spec, counter, menus, notes);
     boards.set(element, api); drawn.set(element, call);
     return api;
   } catch (error) { counter.stop(); throw error; }
@@ -105,7 +108,7 @@ class Board {
   private counter: Counter;
 
   private device = { dark: matchMedia("(prefers-color-scheme: dark)"), contrast: matchMedia("(prefers-contrast: more)"), still: matchMedia("(prefers-reduced-motion: reduce)") };
-  constructor(element: HTMLElement, spec: DashboardSpec, counter: Counter, menus: string[]) {
+  constructor(element: HTMLElement, spec: DashboardSpec, counter: Counter, menus: string[], notes: (Notes | undefined)[]) {
     this.spec = spec; this.counter = counter; this.answers = [...counter.first]; this.range = this.allDates;
     const { columns } = spec.table.spec, level = spec.level ?? 2, { dates } = counter;
     for (const column of [...menus, ...spec.views.map(v => v.by)]) if (column) this.coded[column] = spec.table.coded[column]!;
@@ -126,8 +129,8 @@ class Board {
       return label;
     });
 
-    this.views = spec.views.map(v => new View(v, spec.table.spec, {
-      level: level + 1, lastReal: counter.dates.at(-1)!, groups: v.by ? groupsIn(this.coded[v.by]!) : [], pick: v.by ? name => this.toggle(v.by!, name) : undefined,
+    this.views = spec.views.map((v, i) => new View(v, spec.table.spec, {
+      level: level + 1, notes: notes[i], lastReal: counter.dates.at(-1)!, groups: v.by ? groupsIn(this.coded[v.by]!) : [], pick: v.by ? name => this.toggle(v.by!, name) : undefined,
       check: view => { this.checker.repair(); return this.checker.inspect(view.element); }, say: text => { this.status.textContent = `${v.title}: ${text}.`; }, changed: () => this.repairSoon(),
     }));
     this.board = html("div", { class: "board", lang: "en", dir: "ltr", tabindex: -1 },

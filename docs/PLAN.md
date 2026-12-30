@@ -169,13 +169,13 @@ Robert's list from December 30, in the order to build it. Each stage ends with s
 - **Moving downloads,** as a GIF or an SVG.
 - **A zoom test** in the 508 checker and in the browser tests.
 
-### A. Read and compare what's there now
+### Built: A. Read and compare what's there now
 - **Color palettes.** A few built in, adapted from a set of card themes Robert uses, such as blue-green, landscape, seasons, navy and gray. An app can also send its own. Each color is adjusted until it passes, in light and dark, and lines keep their dashes.
 - **Two kinds of tooltip,** and the app picks one:
   - **One thing:** its name, a description from a text column, the number, and its target or difference.
   - **Everything at one point:** slide along the axis, and every line's number changes together.
-- **Five lines at most on a trend,** counting "All others". Beyond that, they're too hard to follow. Today it's five and "All others".
-- **Bars across or upright.** Upright bars suit short names and periods.
+- **Five lines at most on a trend,** counting "All others". Beyond that, they're too hard to follow.
+- **Bars across or upright.** Upright bars suit short names, and lie down when there isn't room. A bar for each date isn't built, because a trend does that job so far.
 
 ### B. One number and its target
 - **A gauge,** with its target, the earlier period, or both.

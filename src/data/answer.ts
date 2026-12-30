@@ -282,7 +282,8 @@ export class Answers {
 
     const chosen = this.chosen.get(q.by), isChosen = chosen ? keeps(this.small.coded[q.by]!, chosen) : [];
     const present = all.filter(hasRows).sort((a, b) => Number(isChosen[b] ?? 0) - Number(isChosen[a] ?? 0) || bySize(a, b));
-    const shown = present.slice(0, q.most).sort(bySize), rest = q.most ? present.slice(q.most) : [];
+    // "All others" takes one of the places, so it never stands for a single name.
+    const places = q.most && present.length > q.most ? q.most - 1 : present.length, shown = present.slice(0, places).sort(bySize), rest = present.slice(places);
     if (counts) {
       const hidden = this.tooFew(parts, counts, [...shown.map(code => [code]), ...(rest.length ? [rest] : [])], latest);
       shown.forEach((code, k) => { if (hidden.has(k)) rank[code] = -Infinity; });
@@ -358,7 +359,7 @@ function columnsFor({ spec, coded }: Table, questions: Question[], filters: stri
     for (const { value, alone } of also) if (alone && Object.hasOwn(rates, value)) fail(`"${value}" is a rate, and a range needs number columns.`);
   }
   if (spec.hide?.count) numbers.add(spec.hide.count);
-  const usable = Object.keys(coded).filter(c => c !== spec.date);
+  const usable = Object.keys(coded).filter(c => ["category", "groups"].includes(columns[c]!.type));
   for (const name of categories) if (!usable.includes(name)) fail(`"${name}" isn't a category or groups column, so views can't split or filter by it. These are: ${list(usable)}.`);
   if (categories.size > 8) throw new SpecError("One dashboard can split and filter by up to 8 columns.");
   return { categories: [...categories], numbers: [...numbers] };

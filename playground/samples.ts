@@ -14,15 +14,19 @@ function* every(dates: string[], ...lists: string[][]): Generator<[date: number,
 }
 
 const BRANCHES = ["Downtown", "Eastside", "Hill Street", "Lakeview", "Riverside", "West End"], TIMES = ["Morning", "Afternoon", "Evening"];
+const ABOUT = ["The main library", "Has a children's room", "In the old post office", "On the lake path", "Shares a building with the pool", "The newest branch"];
 function libraries(): Input {
   const dates = months(48), next = random(11), rows = [...every(dates, BRANCHES, TIMES)];
+  // Nobody counted at Lakeview while it was being repaired.
+  const isClosed = ([d, branch]: number[]) => branch === 3 && d! >= 30 && d! <= 33;
   const visits = rows.map(([d, branch, time]) => {
-    if (branch === 3 && d >= 30 && d <= 33) return null; // Nobody counted at Lakeview while it was being repaired.
+    if (isClosed([d, branch!])) return null;
     const summer = 1 + 0.25 * Math.sin((d % 12 - 3) / 12 * 2 * Math.PI), growth = 1 + d * [0.002, 0.012, -0.004, 0.006, 0.003, 0.009][branch!]!;
     return Math.round([5200, 2100, 2600, 1800, 1500, 1100][branch!]! * [0.8, 1.3, 0.6][time!]! * summer * growth * (0.93 + next() * 0.14));
   });
   return {
     month: rows.map(r => dates[r[0]]!), branch: rows.map(r => BRANCHES[r[1]!]!), time: rows.map(r => TIMES[r[2]!]!), visits,
+    about: rows.map(r => ABOUT[r[1]!]!), note: rows.map(r => isClosed(r) ? "Closed for repairs" : null),
     loans: visits.map(v => v === null ? null : Math.round(v * (0.5 + next() * 0.2))),
     hours: rows.map(([, branch, time]) => time === 2 ? [80, 40, 40, 20, 20, 20][branch!]! : 100),
   };
@@ -73,16 +77,16 @@ export const SAMPLES: Sample[] = [
     name: "Library visits", title: "How the libraries are used", data: libraries, filters: ["time"],
     spec: {
       source: "Made-up library data", asOf: "2026-12-31", date: "month",
-      columns: { month, branch: { type: "category", label: "Branch" }, time: { type: "category", label: "Time of day" }, visits: { ...sums, label: "Visits", format: ",.0f" }, loans: { ...sums, label: "Loans", format: ",.0f" }, hours: { ...sums, label: "Hours open", format: ",.0f" } },
+      columns: { month, branch: { type: "category", label: "Branch" }, time: { type: "category", label: "Time of day" }, about: { type: "text", label: "About" }, note: { type: "text", label: "Note" }, visits: { ...sums, label: "Visits", format: ",.0f" }, loans: { ...sums, label: "Loans", format: ",.0f" }, hours: { ...sums, label: "Hours open", format: ",.0f" } },
       rates: { busy: { label: "Visits for each open hour", format: ",.1f", divide: ["visits", "hours"] } },
     },
     views: [
       { kind: "number", title: "Visits", value: "visits" },
-      { kind: "trend", title: "Visits each month", value: "visits", by: "branch" },
-      { kind: "bars", title: "Busiest branches", value: "busy", by: "branch" },
-      { kind: "bars", title: "Loans by time of day", value: "loans", by: "time" },
+      { kind: "trend", title: "Visits each month", value: "visits", by: "branch", tooltip: "all", description: "note" },
+      { kind: "bars", title: "Busiest branches", value: "busy", by: "branch", description: "about" },
+      { kind: "bars", title: "Loans by time of day", value: "loans", by: "time", upright: true },
     ],
-    ideas: ["Choose Lakeview. Its line has a gap, because nobody counted during repairs. A missing number is never shown as zero.", "Set From and To to 2026. Every total then covers only those months, and says so.",
+    ideas: ["Slide across Visits each month to read every line at once. With the keyboard, Tab to the chart and use the arrow keys.", "Point at a bar in Busiest branches to read about that branch.", "Choose Lakeview. Its line has a gap, because nobody counted during repairs. A missing number is never shown as zero.", "Set From and To to 2026. Every total then covers only those months, and says so.",
       "Pick Evening from the Time of day menu, and see which branch gets busier."],
   },
   {

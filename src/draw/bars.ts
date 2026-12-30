@@ -1,23 +1,48 @@
 import { isOthers, STATUS } from "../data/answer.ts";
-import { arrange, choice, html, measure, tick } from "./dom.ts";
+import { arrange, choice, html, measure, remOf, tick } from "./dom.ts";
 import { GROW, moveFrom, SHIFT } from "./motion.ts";
 import type { Chart } from "./view.ts";
 import { keyOf, nameItem, readValue } from "./words.ts";
 
-/** `end` is where its bar stops now, and `top` is where the row was last seen. */
-type Row = { end?: Keyframe; top?: number; item: HTMLElement; body: HTMLElement; name: HTMLElement; amount: HTMLElement; bar: HTMLElement; goals: HTMLElement[] };
+/** `end` is where its bar stops now, and `place` is where the whole of it was last seen. */
+type Row = { end?: Keyframe; place?: { x: number; y: number }; item: HTMLElement; body: HTMLElement; name: HTMLElement; amount: HTMLElement; bar: HTMLElement; goals: HTMLElement[] };
 
-export function bars(): Chart {
+/** Sizes of an upright bar, in rem: the space between two, the space around its words, and the letters in its name. */
+const GAP = 0.5, PAD = 0.5, SMALL = 0.875;
+/** How many lines a name can take under an upright bar. */
+const LINES = 3;
+
+/** `wantsUpright` asks for bars that stand up. They lie down whenever their names or numbers wouldn't fit. */
+export function bars({ upright: wantsUpright }: { upright?: boolean } = {}): Chart {
   const element = html("ul", { class: "bars" }), rows = new Map<string, Row>();
+  let wasUpright = false;
+  /** Whether every name and number has room under its own upright bar. */
+  const hasRoom = (names: string[], amounts: string[], width: ReturnType<typeof measure>, rem: number) => {
+    const room = (element.clientWidth + GAP * rem) / names.length - (GAP + PAD) * rem, wide = (text: string, size: number) => width(text, size * rem, 600);
+    return amounts.every(a => wide(a, 1) <= room) && names.every(name => name.split(" ").every(word => wide(word, SMALL) <= room) && wide(name, SMALL) <= room * (LINES - 0.5));
+  };
   return {
     element,
+    ...(wantsUpright && { fitsWidth: true as const }),
+    pointed: {
+      find(target, place) {
+        const bar = target.closest(".bar");
+        if (!bar) return;
+        const k = [...element.children].indexOf(bar.parentElement!), box = bar.getBoundingClientRect();
+        const beside = !!place && !wasUpright;
+        return { d: 0, k, beside, x: beside ? place.x : box.left + box.width / 2, top: box.top, bottom: box.bottom };
+      },
+    },
     draw({ answer, format, kept, pick, extras }, moves) {
       const { items, values } = answer, marks = [extras.min, extras.max, extras.compare?.at];
       const known = [...values, ...marks.flatMap(m => m ? items.flatMap((item, k) => isOthers(item) ? [] : [m(k)]) : [])].filter(v => !Number.isNaN(v));
       const low = Math.min(0, ...known), size = Math.max(0, ...known) - low || 1;
       const amounts = items.map((_, k) => readValue(answer, k, format));
       // Every amount gets the same room, so the bars line up. Digits are all as wide as a zero here, and a chosen row is bold.
-      const width = measure(element), part = (share: number) => `${(share * 100).toFixed(2)}%`;
+      const width = measure(element), part = (share: number) => `${(share * 100).toFixed(2)}%`, rem = remOf();
+      const upright = !!wantsUpright && hasRoom(items.map(nameItem), amounts, width, rem), sides = upright ? ["height", "bottom"] as const : ["width", "marginInlineStart"] as const;
+      if (element.classList.toggle("upright", upright) !== wasUpright) for (const row of rows.values()) { row.end = row.place = undefined; row.bar.removeAttribute("style"); for (const goal of row.goals) goal.removeAttribute("style"); }
+      wasUpright = upright;
       element.style.setProperty("--room", `${Math.max(...amounts.map(a => width(a.replace(/\d/g, "0"), 16, 600) / 16)).toFixed(2)}rem`);
       for (const key of rows.keys()) if (!items.some(item => keyOf(item) === key)) rows.delete(key);
       arrange(element, items.map((item, k) => {
@@ -28,26 +53,24 @@ export function bars(): Chart {
         row.amount.textContent = amounts[k]!;
         // Bars start at zero, so ones below zero run the other way.
         row.bar.hidden = !value;
-        row.bar.dataset.grow = value < 0 ? "back" : "across"; // For moving pictures.
-        const width = `max(2px, ${part(Math.abs(value) / size)})`, zero = part(-low / size), start = low < 0 ? part((Math.min(value, 0) - low) / size) : "";
+        row.bar.dataset.grow = value < 0 ? upright ? "down" : "back" : upright ? "up" : "across"; // For moving pictures.
+        const [length, start] = sides, goal = { [length]: `max(2px, ${part(Math.abs(value) / size)})`, [start]: part((Math.min(value, 0) - low) / size) }, none = { [length]: "0px", [start]: part(-low / size) };
         // Where it is now, if it's still on its way.
-        const from = moves && row.end ? { width: moves.midway(row.bar, "width") || row.end.width!, marginInlineStart: moves.midway(row.bar, "marginInlineStart") || row.end.marginInlineStart! } : { width: "0px", marginInlineStart: zero };
-        row.bar.style.width = width;
-        row.bar.style.marginInlineStart = start;
-        const isFirst = !row.end, isSame = row.end?.width === width && row.end.marginInlineStart === (start || "0%"), { bar, item: whole } = row;
-        row.end = value ? { width, marginInlineStart: start || "0%" } : { width: "0px", marginInlineStart: zero };
-        const mine = row;
+        const { bar, item: whole, end } = row, from = moves && end ? Object.fromEntries(sides.map(side => [side, moves.midway(bar, side) || end[side]!])) : none;
+        for (const side of sides) bar.style[side] = goal[side]!;
+        const isFirst = !end, isSame = sides.every(side => end?.[side] === goal[side]), mine = row;
+        row.end = value ? goal : none;
         if (value && !isSame) moves?.add(() => () => moveFrom(bar, from, isFirst ? GROW : SHIFT));
         moves?.add(() => {
-          const top = whole.offsetTop - element.offsetTop, was = mine.top;
-          mine.top = top;
-          if (was !== undefined && was !== top) return () => moveFrom(whole, { transform: `translateY(${was - top}px)` }, SHIFT);
+          const now = { x: whole.offsetLeft - element.offsetLeft, y: whole.offsetTop - element.offsetTop }, was = mine.place;
+          mine.place = now;
+          if (was && (was.x !== now.x || was.y !== now.y)) return () => moveFrom(whole, { transform: `translate(${was.x - now.x}px, ${was.y - now.y}px)` }, SHIFT);
         });
         // "All others" adds up many names, so one name's target isn't right for it.
         row.goals.forEach((goal, i) => {
           const at = others ? NaN : marks[i]?.(k) ?? NaN;
           goal.hidden = Number.isNaN(at);
-          if (!goal.hidden) goal.style.insetInlineStart = part((at - low) / size);
+          if (!goal.hidden) goal.style[upright ? "bottom" : "insetInlineStart"] = part((at - low) / size);
         });
         if (!others && pick) row.body.setAttribute("aria-pressed", String(kept.has(key)));
         return row.item;

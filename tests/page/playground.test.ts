@@ -136,3 +136,17 @@ test("the page makes sense to readers that don't run scripts, and its shared pic
   assert.equal(await size("icon.svg"), "48 by 48");
   assert.deepEqual(complaints, []);
 });
+
+test("a palette brings its own accent, and shows in the settings", async () => {
+  const { page, complaints } = await browser.open("/playground/");
+  const accent = () => page.locator("#accent").inputValue(), bar = () => page.locator("#charts .fill").first().evaluate(f => getComputedStyle(f).backgroundColor);
+  await page.getByLabel("Palette").selectOption("landscape");
+  assert.equal(await accent(), "#0f6e56");
+  assert.equal(await bar(), "rgb(15, 110, 86)");
+  assert.match((await page.locator("#code").textContent())!, /palette: "landscape"/);
+  await page.getByLabel("Palette").selectOption("violet");
+  assert.equal(await accent(), "#4b3fa6");
+  assert.equal(await page.evaluate(() => window.board.check().filter(r => r.result === "failed").length), 0);
+  assert.deepEqual(complaints, []);
+  await page.close();
+});

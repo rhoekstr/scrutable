@@ -17,7 +17,7 @@ const stopAt = (page: Page, share: number) => page.evaluate(share => { for (cons
 const finish = (page: Page) => page.evaluate(() => document.querySelector("#charts")!.shadowRoot!.getAnimations().forEach(a => a.finish()));
 /** Does something, and waits until just after its motion starts. */
 const act = (page: Page, code: string) => page.evaluate(`(async () => { await ${code}; await new Promise(done => requestAnimationFrame(() => setTimeout(done))); })()`);
-const widths = (page: Page) => page.locator("#charts .fill").evaluateAll(bars => bars.map(b => Math.round(b.getBoundingClientRect().width)));
+const widths = (page: Page) => page.locator("#charts .bars:not(.upright) .fill").evaluateAll(bars => bars.map(b => Math.round(b.getBoundingClientRect().width)));
 const line = (page: Page) => page.locator("#charts .trend > svg .path").last().evaluate(p => getComputedStyle(p).getPropertyValue("d").match(/[\d.]+/g)!.map(Number));
 /** How much of the trend's lines is uncovered, from 0 to 100. */
 const uncovered = (page: Page) => page.locator("#charts .trend > svg > g").last().evaluate(g => 100 - Number(getComputedStyle(g).clipPath.match(/([\d.]+)%/)?.[1] ?? 0));

@@ -48,7 +48,7 @@ test("the areas really drawn match the numbers", async () => {
       const path = e as SVGPathElement, box = path.getBBox(), point = path.ownerSVGElement!.createSVGPoint();
       let inside = 0;
       for (point.x = box.x; point.x < box.x + box.width; point.x += 0.75) for (point.y = box.y; point.y < box.y + box.height; point.y += 0.75) if (path.isPointInFill(point)) inside++;
-      return { inside, number: Number(/: ([\d,]+)$/.exec(path.textContent!)![1]) };
+      return { inside, number: Number(/: ([\d,]+)$/.exec((path.getRootNode() as ShadowRoot).getElementById(path.dataset.twin!)!.textContent!)![1]) };
     }));
     const each = drawn.reduce((sum, d) => sum + d.inside, 0) / drawn.reduce((sum, d) => sum + d.number, 0);
     assert.equal(drawn.length, small.n.filter(Boolean).length);
@@ -61,7 +61,7 @@ test("a piece and its button do the same thing, and keep exactly those rows", as
   const { page } = await browser.open("/try");
   await show(page, { groups: THREE, n: [42, 30, 18, 16, 9, 12, 7] });
   const total = page.locator("#charts .view").nth(1), button = page.locator("#charts .line-name", { hasText: "Safety + Wages: 12" });
-  await page.locator("#charts .piece", { hasText: "Safety + Wages: 12" }).click();
+  await page.locator(`#charts .piece[data-twin="${await button.getAttribute("id")}"]`).click();
   await total.getByText("12", { exact: true }).first().waitFor();
   assert.equal(await button.getAttribute("aria-pressed"), "true");
   assert.equal(await page.locator("#charts .piece.chosen").count(), 1);

@@ -4,3 +4,4 @@ export { dashboard, type Dashboard, type DashboardSpec } from "./draw/dashboard.
 export type { ViewSpec } from "./draw/view.ts";
 export type { Result } from "./check/check508.ts";
 export type { Look } from "./look/theme.ts";
+export { PALETTES } from "./look/palettes.ts";

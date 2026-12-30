@@ -1,12 +1,12 @@
 // The playground page. It uses the same built file that an app would, and nothing from inside Scrutable.
-import { dashboard, SpecError, table, type Dashboard, type DashboardSpec, type Look, type Result, type Table } from "scrutable";
+import { dashboard, PALETTES, SpecError, table, type Dashboard, type DashboardSpec, type Look, type Result, type Table } from "scrutable";
 import { SAMPLES, type Sample } from "./samples.ts";
 
 const MOST_CHARTS = 8, PALE = "#ffe680";
 const get = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
 const make = <T extends keyof HTMLElementTagNameMap>(tag: T, props: { className?: string; value?: string; type?: string; name?: string } = {}, ...children: (Node | string)[]) => { const e = document.createElement(tag); Object.assign(e, props); e.append(...children); return e; };
 const form = get<HTMLFormElement>("setup"), adding = get<HTMLFormElement>("add"), accent = get<HTMLInputElement>("accent"), said = get("said"), results = get("results");
-const kind = get<HTMLSelectElement>("kind"), value = get<HTMLSelectElement>("value"), by = get<HTMLSelectElement>("by");
+const kind = get<HTMLSelectElement>("kind"), value = get<HTMLSelectElement>("value"), by = get<HTMLSelectElement>("by"), palette = get<HTMLSelectElement>("palette");
 
 let sample = SAMPLES[0]!, views = [...sample.views], board: Dashboard | undefined;
 const tables = new Map<Sample, Table>();
@@ -15,7 +15,7 @@ let ownAccent = false;
 const dark = matchMedia("(prefers-color-scheme: dark)"), contrast = matchMedia("(prefers-contrast: more)");
 function look(): Look {
   const chosen = new FormData(form);
-  return { mode: chosen.get("mode") as Look["mode"], ...(ownAccent && { accent: accent.value }), ...(chosen.has("contrast") && { contrast: "high" }), ...(chosen.has("textures") && { textures: true }), ...(chosen.has("still") && { motion: "reduced" }) };
+  return { mode: chosen.get("mode") as Look["mode"], ...(palette.value !== "violet" && { palette: palette.value as Look["palette"] }), ...(ownAccent && { accent: accent.value }), ...(chosen.has("contrast") && { contrast: "high" }), ...(chosen.has("textures") && { textures: true }), ...(chosen.has("still") && { motion: "reduced" }) };
 }
 
 function settings(views: DashboardSpec["views"]): DashboardSpec {
@@ -77,14 +77,17 @@ function changeLook(message = "") {
   if (mode === "auto") delete document.documentElement.dataset.mode; else document.documentElement.dataset.mode = mode;
   // The charts follow this attribute too.
   if (asked === "high" || contrast.matches) document.documentElement.dataset.contrast = "high"; else delete document.documentElement.dataset.contrast;
-  if (!ownAccent) accent.value = mode === "dark" || mode === "auto" && dark.matches ? "#9184d9" : "#4b3fa6";
-  board?.look({ accent: undefined, contrast: "auto", textures: false, motion: "auto", ...look() });
+  if (!ownAccent) accent.value = PALETTES[palette.value as keyof typeof PALETTES][mode === "dark" || mode === "auto" && dark.matches ? "dark" : "light"][0];
+  board?.look({ accent: undefined, palette: undefined, contrast: "auto", textures: false, motion: "auto", ...look() });
   results.hidden = true;
   showCode();
   said.textContent = message;
 }
 for (const radio of form.querySelectorAll("[name=mode], [name=contrast], [name=textures], [name=still]")) radio.addEventListener("change", () => changeLook());
 for (const device of [dark, contrast]) device.addEventListener("change", () => changeLook(said.textContent!));
+palette.append(...Object.keys(PALETTES).map(name => make("option", { value: name }, name[0]!.toUpperCase() + name.slice(1))));
+// Choosing a palette brings its own accent.
+palette.addEventListener("change", () => { ownAccent = false; changeLook(); });
 accent.addEventListener("input", () => { ownAccent = true; changeLook(); });
 get("pale").addEventListener("click", () => {
   accent.value = PALE; ownAccent = true;
@@ -98,9 +101,9 @@ adding.addEventListener("submit", event => {
   event.preventDefault();
   if (wanted.length >= MOST_CHARTS) { said.textContent = `That's ${MOST_CHARTS} charts, which is plenty for one page. Choose Start over to clear them.`; return; }
   const name = (select: HTMLSelectElement) => select.selectedOptions[0]!.text, plain = name(value);
-  const split = { trend: `${plain} over time by ${name(by).toLowerCase()}`, bars: `${plain} by ${name(by).toLowerCase()}`, number: plain, overlap: `How ${name(by).toLowerCase()} overlap, by ${plain.toLowerCase()}` };
+  const split = { trend: `${plain} over time by ${name(by).toLowerCase()}`, bars: `${plain} by ${name(by).toLowerCase()}`, upright: `${plain} by ${name(by).toLowerCase()}`, number: plain, overlap: `How ${name(by).toLowerCase()} overlap, by ${plain.toLowerCase()}` };
   const chosen = kind.value as keyof typeof split;
-  const chart = { kind: chosen, title: split[chosen], value: value.value, ...(chosen === "number" ? {} : { by: by.value }) } as DashboardSpec["views"][number];
+  const chart = { kind: chosen === "upright" ? "bars" : chosen, title: split[chosen], value: value.value, ...(chosen === "number" ? {} : { by: by.value }), ...(chosen === "upright" && { upright: true }) } as DashboardSpec["views"][number];
   void draw([...wanted, chart], `Added ${split[chosen]}, at the end. The filters are off again.`);
 });
 get("reset").addEventListener("click", () => { void draw([...sample.views], "The sample is back to how it started."); });
