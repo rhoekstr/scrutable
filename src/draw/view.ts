@@ -25,7 +25,7 @@ import { copyPicture, toMovingGif, toPng, toSvg } from "./picture.ts";
 import { Tip, type MarkName, type Pointed, type Spot, type Words } from "./tip.ts";
 import { Tools, type Offers } from "./tools.ts";
 import { trend } from "./trend.ts";
-import { isHidden, keyOf, lower, nameBefore, nameItem, readPeriod, readRange, readSource, readValue, sayHidden, someEmpty, someHidden, someMissing, whyEmpty } from "./words.ts";
+import { full, isHidden, keyOf, lower, nameBefore, nameItem, readPeriod, readRange, readSource, readValue, sayHidden, someEmpty, someHidden, someMissing, whyEmpty } from "./words.ts";
 
 /** `value` is a number column or a rate, and `by` is the category or groups column to split it by. */
 export type ViewSpec = { title: string; value: string } & (
@@ -34,7 +34,7 @@ export type ViewSpec = { title: string; value: string } & (
   /** `by` is a groups column with two or three groups. */
   | { kind: "overlap"; by: string; /** A list of every piece beside the donut, with those in none of the groups. */ list?: boolean } & WordSpec
   /** A curve that shows how a number is spread out, a row at a time. */
-  | { kind: "distribution"; by?: string; /** The column that says how many each row stands for, such as employees. Without it, each row is one. */ count?: string; /** Where the scale starts and ends, and whether each step multiplies. Without it, all of the data decides. */ scale?: Scale } & Pick<WordSpec, "tooltip">
+  | { kind: "distribution"; by?: string; /** The column that says how many each row stands for, such as employees. Without it, each row is one. */ count?: string; /** Where the scale starts and ends, and whether each step multiplies. Without it, all of the data decides. */ scale?: Scale; /** A box plot over the curve, for each name. */ boxplot?: boolean } & Pick<WordSpec, "tooltip">
   /** How two numbers go together, a row at a time. `value` goes up, and `along` goes across. It's shaded where the crowd is, with dots for the ones farthest from it. */
   | { kind: "density"; along: string; by?: string; count?: string; scale?: Scale; /** The same as `scale`, for `along`. */ alongScale?: Scale } & Pick<WordSpec, "tooltip">
   /** How a total goes from the names in one column to the names in the next. `stages` is two to four category or groups columns, in order. */
@@ -59,10 +59,10 @@ type WordSpec = {
 };
 
 /** A view with every setting any kind can have, to check or read one without knowing its kind. */
-export type AnyView = { kind: ViewSpec["kind"]; title: string; value: string; by?: string; stages?: string[]; upright?: boolean; list?: boolean } & ExtraSpec & WordSpec & Omit<OneSpec, "scale"> & { scale?: Scale; count?: string; along?: string; alongScale?: Scale };
+export type AnyView = { kind: ViewSpec["kind"]; title: string; value: string; by?: string; stages?: string[]; upright?: boolean; list?: boolean; boxplot?: boolean } & ExtraSpec & WordSpec & Omit<OneSpec, "scale"> & { scale?: Scale; count?: string; along?: string; alongScale?: Scale };
 
-/** A column a chart is split by: which of its names the filters keep, how each looks, and what choosing one does. */
-export type Split = { label: string; kept: ReadonlySet<string>; ink(item: Item): Ink; pick?(name: string): void };
+/** A column a chart is split by: which of its names the filters keep, how each looks, and what choosing one does. `isColored` is only about Sankey charts. */
+export type Split = { label: string; kept: ReadonlySet<string>; isColored(): boolean; ink(item: Item): Ink; pick?(name: string): void };
 export type Shown = {
   answer: Answer;
   label: string;
@@ -77,7 +77,7 @@ export type Shown = {
   extras: Extras;
   /** How a name looks, the same in every chart. */
   ink(item: Item): Ink;
-  /** Every column it's split by. The three above are about the first one. */
+  /** Every column it's split by. `kept`, `ink` and `pick` are about the first one. */
   splits: Split[];
   /** What a question about shape counts. Without a column of its own, it has no name to use in a sentence. */
   counted?: { label: string; format: Format; isNamed: boolean };
@@ -129,14 +129,13 @@ export function questionFor(view: AnyView, { spec, coded }: Table): Question {
     const column = coded[view.by ?? ""], groups = column ? groupsIn(column).length : 0;
     if (!groups) fail(`"${view.title}" needs by: "...", a groups column.`);
     if (groups < 2 || groups > 3) fail(`"${view.title}" can show how 2 or 3 groups overlap, and "${view.by}" has ${groups}. Use bars instead.`);
-    if (partsOf(spec, view.value)?.length === 2) fail(`"${view.title}" can't show "${view.value}", because a rate can't be split into pieces that add up. Use bars instead.`);
   }
   if (view.kind === "sankey") {
     const { stages } = view as { stages?: unknown };
     if (!Array.isArray(stages) || stages.length < 2 || stages.length > 4 || stages.some(s => typeof s !== "string")) fail(`"${view.title}" needs stages: ["...", "..."], two to four category columns in order.`);
     if (new Set(stages as string[]).size < (stages as string[]).length) fail(`"${view.title}" has the same column twice in its stages. Use each one once.`);
-    if (partsOf(spec, view.value)?.length === 2) fail(`"${view.title}" can't show "${view.value}", because a rate can't be split into flows that add up. Use bars instead.`);
   }
+  if (["overlap", "sankey"].includes(view.kind) && partsOf(spec, view.value)?.length === 2) fail(`"${view.title}" can't show "${view.value}", because a rate can't be split into ${view.kind === "sankey" ? "flows" : "pieces"} that add up. Use bars instead.`);
   // Names that aren't there are refused later, with the ones to choose from.
   const inUse = (name: string) => partsOf(spec, name)?.map(part => spec.columns[part] as NumberSpec), main = inUse(view.value);
   for (const name of [view.target?.min, view.target?.max, view.compare, view.projection?.value]) {
@@ -148,9 +147,10 @@ export function questionFor(view: AnyView, { spec, coded }: Table): Question {
   return { value: view.value, by: view.by, ...(view.stages && { stages: view.stages }), eachDate, most: columnsOf(view).length ? most : undefined, ...askFor(view), ...(takes.includes("count") && { shape: { count: view.count, scale: view.scale, ...(view.along !== undefined && { along: { value: view.along, scale: view.alongScale } }) } }) };
 }
 
-function checkSettings({ kind, title, value, along, upright, list, tooltip, count, scale: anyScale, alongScale, reach, target, compare, earlier }: AnyView) {
+function checkSettings({ kind, title, value, along, upright, list, boxplot, tooltip, count, scale: anyScale, alongScale, reach, target, compare, earlier }: AnyView) {
   if (upright !== undefined && typeof upright !== "boolean") fail(`"${title}" has upright: "${upright}". Use true or false.`);
   if (list !== undefined && typeof list !== "boolean") fail(`"${title}" has list: "${list}". Use true or false.`);
+  if (boxplot !== undefined && typeof boxplot !== "boolean") fail(`"${title}" has boxplot: "${boxplot}". Use true or false.`);
   if (tooltip !== undefined && !["one", "all", "none"].includes(tooltip)) fail(`"${title}" has the tooltip "${tooltip}". Use one, all or none.`);
   for (const [scale, what] of [[anyScale, "scale"], [alongScale, "alongScale"]] as const) if (scale !== undefined) {
     onlyThese(scale, ["from", "to", ...(kind === "gauge" ? [] : ["log"])], `The ${what} of "${title}"`);
@@ -171,9 +171,6 @@ function checkSettings({ kind, title, value, along, upright, list, tooltip, coun
 
 /** How many rows of a table show at first, and how many more each press adds. */
 const FIRST = 10, MORE = 50;
-
-/** A number for a file, without the noise from adding up decimals. */
-const full = (value: number) => Number.isNaN(value) ? "" : Number(value.toPrecision(15));
 
 /** What a chart gets from the dashboard it's in. */
 export type Around = {
@@ -269,7 +266,7 @@ export class View {
     // A target of 100,000 people is wrong for one department. A rate's target is right for everyone.
     const isPaused = column?.type === "number" && (narrowed.names || narrowed.dates && !eachDate && column.overTime === "sum");
     const extras = readExtras(spec, answer, name => this.labelOf(name), isPaused);
-    const splits = this.around.splits.map(({ ink, pick }, i): Split => ({ label: this.labelOf(columnsOf(spec)[i]!), kept: kept[i]!, ink, pick }));
+    const splits = this.around.splits.map(({ isColored, ink, pick }, i): Split => ({ label: this.labelOf(columnsOf(spec)[i]!), kept: kept[i]!, isColored, ink, pick }));
     this.shown = { answer, ...this.meaning, kept: splits[0]?.kept ?? new Set(), pick: splits[0]?.pick, extras, ink: splits[0]?.ink ?? (() => MAIN), splits };
     this.filters = filters;
     this.short = this.shorten();

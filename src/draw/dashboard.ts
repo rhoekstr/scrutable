@@ -142,7 +142,7 @@ class Board {
     });
 
     this.views = spec.views.map((v, i) => new View(v, spec.table.spec, {
-      level: level + 1, notes: notes[i], lastReal: counter.dates.at(-1)!, splits: columnsOf(v).map(column => ({ groups: groupsIn(this.coded[column]!), ink: item => this.inks.get(column)!.of(item), pick: name => this.toggle(column, name) })),
+      level: level + 1, notes: notes[i], lastReal: counter.dates.at(-1)!, splits: columnsOf(v).map(column => ({ groups: groupsIn(this.coded[column]!), isColored: () => this.colored.has(column), ink: item => this.inks.get(column)!.of(item), pick: name => this.toggle(column, name) })),
       check: view => { this.checker.repair(); return this.checker.inspect(view.element); }, say: text => { this.status.textContent = `${v.title}: ${text}.`; }, changed: () => this.repairSoon(),
     }));
     this.board = html("div", { class: "board", lang: "en", dir: "ltr", tabindex: -1 },
@@ -302,7 +302,7 @@ class Board {
     for (const [column, inks] of this.inks) inks.update(views.flatMap((view, i) => {
       const { kind, by } = view, { items, flow } = this.answers[i]!;
       if (!columnsOf(view).includes(column) || !KINDS[kind].tellsApart) return [];
-      if (flow) return this.coloredIn(view).includes(column) ? [namesIn(flow.stages.find(s => s.column === column)!.items)] : [];
+      if (flow) return this.colored.has(column) ? [namesIn(flow.stages.find(s => s.column === column)!.items)] : [];
       // A donut has one color for each group, whether or not it has a piece of its own right now.
       return [kind === "overlap" ? groupsIn(this.coded[by!]!).map(group => nameGroups([group])) : namesIn(items)];
     }));
@@ -317,10 +317,14 @@ class Board {
     }
     this.repairSoon();
   }
-  /** The stages of a Sankey chart that need colors: the ones that have them in another chart, or else the first. Colors in every stage would look like the same names. */
-  private coloredIn(sankey: AnyView) {
-    const others = new Set(this.spec.views.flatMap(({ kind, by }) => by && KINDS[kind].tellsApart ? [by] : [])), both = sankey.stages!.filter(s => others.has(s));
-    return both.length ? both : [sankey.stages![0]!];
+  /** The columns whose names need colors in a Sankey chart: the ones that have them in another kind of chart, or that the look gives colors. Without either, it's one stage, and the same one in as many Sankey charts as possible. Colors in every stage would look like the same names. */
+  private get colored() {
+    const { views } = this.spec, flows = views.flatMap(({ stages }: AnyView) => stages ? [stages] : []), many = (stage: string) => flows.filter(s => s.includes(stage)).length;
+    const colored = new Set([...views.flatMap(({ kind, by }) => by && KINDS[kind].tellsApart ? [by] : []), ...[...this.inks].flatMap(([column, { own }]) => Object.keys(own.colors).length ? [column] : [])]);
+    /** Whether every chart that has it still needs a color. */
+    const isFree = (stage: string) => !flows.some(s => s.includes(stage) && s.some(other => colored.has(other)));
+    for (const stages of flows) if (!stages.some(s => colored.has(s))) colored.add(stages.toSorted((a, b) => Number(isFree(b)) - Number(isFree(a)) || many(b) - many(a))[0]!);
+    return colored;
   }
   /** New parts get checked too, once people have stopped changing things. */
   private repairSoon() {

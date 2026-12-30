@@ -1,5 +1,5 @@
 // How answers read in words, the same in every chart, table and export.
-import { isOthers, STATUS, type Answer, type Item } from "../data/answer.ts";
+import { isOthers, STATUS, type Answer, type Item, type Numbers } from "../data/answer.ts";
 import { readDate, type Format } from "../data/format.ts";
 import type { TableSpec } from "../data/table.ts";
 
@@ -7,10 +7,12 @@ import type { TableSpec } from "../data/table.ts";
 export const keyOf = (item: Item) => isOthers(item) ? "" : item.name;
 export const nameItem = (item: Item) => isOthers(item) ? `All others (${item.others})` : item.name;
 
-export function readValue({ values, status }: Answer, at: number, format: Format, isSpoken = false) {
+export function readValue({ values, status }: Numbers, at: number, format: Format, isSpoken = false) {
   return status[at] === STATUS.dividedByZero ? "Can't divide by 0" : status[at] === STATUS.hidden ? "Hidden" : format[isSpoken ? "spoken" : "short"](values[at]!);
 }
 
+/** A number for a file, without the noise from adding up decimals. */
+export const full = (value: number) => Number.isNaN(value) ? "" : Number(value.toPrecision(15));
 export const upper = (text: string) => text.slice(0, 1).toUpperCase() + text.slice(1);
 /** A label in the middle of a sentence. One like "FTE plan" keeps its capitals. */
 export const lower = (text: string) => /^\p{Lu}\p{Ll}/u.test(text) ? text[0]!.toLowerCase() + text.slice(1) : text;

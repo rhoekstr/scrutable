@@ -79,6 +79,21 @@ test("a few far-off numbers don't squeeze the rest, unless every number has to b
   assert.deepEqual([axisFor(values, whole, { from: 13, to: 77 }).edges.at(0), axisFor(values, whole, { from: 13, to: 77 }).edges.at(-1)], [13, 77]);
 });
 
+test("the scale stops about 3 deviations from the average, and only when that leaves out a long stretch", () => {
+  const many = 5000, list = (make: (i: number) => number) => Array.from({ length: many }, (_, i) => make(i)), topOf = (values: number[]) => axisFor(values, whole).edges.at(-1)!;
+  const crowd = list(() => 50 + bell() * 10), isAt = (top: number) => assert.ok(top >= 60 && top <= 110, `${top}`);
+  isAt(topOf(crowd));
+  // Three huge ones would stretch a plain deviation so far that they'd hardly be cut off.
+  isAt(topOf([...crowd, 5000, 5000, 5000]));
+  isAt(topOf(crowd.map((v, i) => i % 200 ? v : 300 + v)));
+  for (const values of [list(() => next() * 100), list(i => (i % 2 ? 20 : 80) + bell() * 5), [1, 2, 3, 40]]) assert.deepEqual(axisFor(values, whole).isCut, [false, false], "nothing is far from the rest");
+  // A few far ones don't make it logarithmic.
+  assert.equal(axisFor(list(i => i % 250 ? 1 + next() * 20 : 4000), whole).isLog, false);
+  // Nearly all the same number, so most deviations are zero.
+  const same = axisFor(list(i => i % 500 ? 5 : 5 + next() * 100), whole);
+  assert.ok(same.edges[0]! <= 5 && same.edges.at(-1)! > 5);
+});
+
 test("every number is counted in the range it's in, even right on a line", () => {
   for (const [values, code] of [[Array.from({ length: 3000 }, () => Math.round(next() * 70) / 10), tenths], [Array.from({ length: 3000 }, () => Math.exp(next() * 12)), whole], [Array.from({ length: 3000 }, () => Math.round(bell() * 50)), whole]] as const) {
     const all = [...values, NaN], axis = axisFor(all, code), steps = stepsIn(axis), places = placesOn(axis, all), last = axis.parts.length - 1;
@@ -142,6 +157,8 @@ test("a distribution counts the same rows as a slow version, whatever the filter
       const known = mine.filter(p => value(p) !== null), last = axis.edges.length - 2, wanted = axis.parts.map((_, r) => weigh(known.filter(p => value(p)! >= axis.edges[r]! && (value(p)! < axis.edges[r + 1]! || r === last && value(p) === axis.edges[r + 1]))));
       assert.deepEqual(rangesOf(answer)[k], wanted);
       assert.deepEqual([below[k], above[k], answer.values[k]], [weigh(known.filter(p => value(p)! < axis.edges[0]!)), weigh(known.filter(p => value(p)! > axis.edges.at(-1)!)), weigh(known)]);
+      const off = known.filter(p => !isStaff || p.staff > 0).map(p => value(p)!), least = Math.min(...off), most = Math.max(...off);
+      assert.deepEqual([answer.spread!.lowest[k], answer.spread!.highest[k]], [least < axis.edges[0]! ? least : NaN, most > axis.edges.at(-1)! ? most : NaN], "the farthest one past each end");
     });
   });
   check(answers.all(), () => true);

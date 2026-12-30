@@ -66,6 +66,10 @@ function showSample() {
   const splits = () => all.filter(([, c]) => c.type === "category" || c.type === "groups").map(option);
   by.replaceChildren(...splits()); then.replaceChildren(...splits());
   then.selectedIndex = Math.min(1, then.length - 1); // The same column twice would be refused.
+  // A Sankey chart goes from one column to another, so it needs two.
+  const flow = kind.querySelector<HTMLOptionElement>("[value=sankey]")!;
+  flow.hidden = flow.disabled = then.length < 2;
+  if (flow.disabled && kind.value === "sankey") { kind.value = "bars"; showFields(); }
   get("ideas").replaceChildren(...[...sample.ideas, "Choose the grid at the top of a chart to see its table, then again for the chart.", "Put the mouse away. Tab moves, Space and Enter choose, and Escape closes a menu."].map(idea => make("li", {}, idea)));
 }
 
@@ -102,7 +106,8 @@ get("pale").addEventListener("click", () => {
 
 /** Kinds that show one number, so there's nothing to split. */
 const ONE = ["number", "gauge", "level"];
-kind.addEventListener("change", () => { get("split").hidden = ONE.includes(kind.value); get("across").hidden = kind.value !== "density"; get("next").hidden = kind.value !== "sankey"; });
+const showFields = () => { get("split").hidden = ONE.includes(kind.value); get("across").hidden = kind.value !== "density"; get("next").hidden = kind.value !== "sankey"; };
+kind.addEventListener("change", showFields);
 adding.addEventListener("submit", event => {
   event.preventDefault();
   if (wanted.length >= MOST_CHARTS) { said.textContent = `That's ${MOST_CHARTS} charts, which is plenty for one page. Choose Start over to clear them.`; return; }

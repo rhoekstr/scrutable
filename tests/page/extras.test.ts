@@ -98,6 +98,7 @@ test("projections stay out of the date menus and every other chart", async () =>
   assert.equal(await page.locator("#charts select").nth(1).locator("option").last().textContent(), "Apr 2026");
   assert.equal(await page.locator("#charts .number").textContent(), "72");
   assert.equal(await page.locator("#charts .future").count(), 1);
+  assert.deepEqual(await page.locator("#charts .trend > svg .path").evaluateAll(all => all.map(p => p.nextElementSibling?.matches(".inlay") ? getComputedStyle(p.nextElementSibling).strokeDasharray : "solid")), ["solid", "none"], "projected numbers are hollow");
   await page.evaluate(() => window.board.dates("2026-01", "2026-03"));
   assert.equal(await page.locator("#charts .future").count(), 0, "they only follow the newest real date");
   await page.close();

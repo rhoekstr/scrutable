@@ -296,7 +296,7 @@ function sameLines(chart: Element) {
     const { stroke, strokeDasharray, fill } = getComputedStyle(line);
     if (stroke === "none" || /z\s*$/i.test(line.getAttribute("d") ?? "") || fill !== "none" && readColor(fill)?.alpha !== 0) continue; // A filled shape isn't a line, and neither is one that closes.
     // Marks inside a line are drawn over it, right after it.
-    const next = line.nextElementSibling, look = `${strokeDasharray}, ${next?.matches(".inside") ? getComputedStyle(next).strokeDasharray : "solid"}`;
+    const next = line.nextElementSibling, look = `${strokeDasharray}, ${next?.matches(".inlay") ? getComputedStyle(next).strokeDasharray : "solid"}`;
     if (seen.has(look) && seen.get(look) !== stroke) bad.push(`${describe(chart)} has two lines that differ only by color`);
     seen.set(look, stroke);
   }

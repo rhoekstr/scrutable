@@ -6,7 +6,7 @@ import type { Texture } from "./texture.ts";
 /** `color` is the name of a color in the theme, such as "series-2". With `isReused`, another name has that color too, so its pattern always shows. */
 export type Ink = { color: string; inside: string; texture: Texture; isReused?: boolean };
 export const MAIN: Ink = { color: "series-1", inside: INSIDES[0]!, texture: "series-1" };
-const OTHERS: Ink = { color: "others", inside: "2 8", texture: "others" };
+export const OTHERS: Ink = { color: "others", inside: "2 8", texture: "others" };
 /** The first five places each have their own color and pattern. The next five have the same colors with the next pattern, and so on. */
 const MANY = INSIDES.length, colorAt = (place: number) => place % MANY, patternAt = (place: number) => (place + Math.floor(place / MANY)) % MANY;
 const PLACES = Array.from({ length: MANY ** 2 }, (_, place) => place);
@@ -32,10 +32,10 @@ export class Inks {
   private choose(names: string[], charts: string[][], isFinal = false) {
     const now = new Map<string, number>();
     for (const name of names) {
-      const beside = charts.filter(c => c.includes(name)).flat().flatMap(n => now.get(n) ?? []), taken = new Set(now.values());
+      const beside = charts.filter(c => c.includes(name) && c.length <= MANY).flat().flatMap(n => now.get(n) ?? []), taken = new Set(now.values());
       const isNew = (place: number) => !taken.has(place), hasPattern = (place: number) => !beside.some(b => patternAt(b) === patternAt(place)), hasColor = (place: number) => !beside.some(b => colorAt(b) === colorAt(place));
       const was = this.before.get(name), all = [...was === undefined ? [] : [was], ...PLACES.filter(p => !this.own.near.includes(colorAt(p))), ...PLACES];
-      // In one chart, every name has its own pattern, and its own color too while there are enough.
+      // In one chart, every name has its own pattern, and its own color too while there are enough. With more names than patterns, no two have the same color and pattern.
       const place = all.find(p => isNew(p) && hasPattern(p) && hasColor(p)) ?? all.find(p => isNew(p) && hasPattern(p)) ?? all.find(hasPattern) ?? (isFinal ? 0 : undefined);
       if (place === undefined) return;
       now.set(name, place);

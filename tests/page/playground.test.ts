@@ -47,6 +47,13 @@ test("light, dark and accent change at once, and keep the filters", async () => 
 
 test("anyone can add a chart, check it all and start over, by keyboard", async () => {
   const { page, complaints } = await browser.open("/playground/");
+  // A sample with one column to split by can't have a Sankey chart.
+  const flow = page.locator("#kind [value=sankey]"), samples = page.locator("#samples input");
+  assert.equal(await flow.isDisabled(), false);
+  await page.locator("#kind").selectOption("sankey");
+  await samples.last().check();
+  assert.deepEqual([await flow.isDisabled(), await page.locator("#kind").inputValue(), await page.locator("#next").isVisible()], [true, "bars", false]);
+  await samples.first().check();
   await page.locator("#kind").selectOption("trend");
   await page.locator("#value").selectOption({ label: "Average pay" });
   await page.locator("#by").selectOption({ label: "Area" });

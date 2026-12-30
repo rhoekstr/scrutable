@@ -15,13 +15,15 @@ export type SmallTable = {
   }>;
   /** Numbers that are never added up. Where rows matched, it's one of them. */
   exact: Record<string, Float64Array>;
+  /** Where some of the rows sent ended up, in the same order. */
+  watched: Record<string, Uint32Array>;
 };
 
 export const HAS_NUMBER = 1, HAS_GAP = 2;
 
-export function shrink(table: Table, categories: string[], numbers: string[], exact: Record<string, ArrayLike<number>> = {}): SmallTable {
+export function shrink(table: Table, categories: string[], numbers: string[], exact: Record<string, ArrayLike<number>> = {}, watched: Record<string, Uint32Array> = {}): SmallTable {
   const date = table.coded[table.spec.date]!, columns = categories.map(name => table.coded[name]!);
-  const { rows, starts, into } = match(date, columns), small: SmallTable = { rows, dates: date.names, starts, coded: {}, numbers: {}, exact: {} };
+  const { rows, starts, into } = match(date, columns), small: SmallTable = { rows, dates: date.names, starts, coded: {}, numbers: {}, exact: {}, watched: {} };
   columns.forEach((column, i) => {
     const codes = codesFor(column.names.length, rows);
     for (let r = 0; r < into.length; r++) codes[into[r]!] = column.codes[r]!;
@@ -32,6 +34,7 @@ export function shrink(table: Table, categories: string[], numbers: string[], ex
     const kept = small.exact[name] = new Float64Array(rows);
     for (let r = 0; r < into.length; r++) kept[into[r]!] = values[r]!;
   }
+  for (const [name, some] of Object.entries(watched)) small.watched[name] = some.map(r => into[r]!);
   return small;
 }
 

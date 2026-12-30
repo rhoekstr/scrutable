@@ -27,6 +27,16 @@ test("names in one chart never share a look, even when two charts show more name
   assert.deepEqual(all.map(i => !!i.isReused), [false, false, false, false, false, true, true]);
 });
 
+test("a sixth name in one chart has a color and pattern together that no other has", () => {
+  const inks = new Inks(), names = [..."ABCDEF"];
+  inks.update([names]);
+  const all = names.map(name => inks.of({ name }));
+  assert.equal(new Set(all.map(i => i.color + i.texture)).size, 6);
+  assert.deepEqual(all.map(i => !!i.isReused), [false, false, false, false, false, true]);
+  inks.update([names.toReversed()]);
+  assert.deepEqual(names.map(name => inks.of({ name })), all);
+});
+
 test("whatever the charts show, names beside each other differ, and names that stay don't change", () => {
   let seed = 3; const pick = (n: number) => (seed = Math.imul(seed, 48271) >>> 0) % n;
   const inks = new Inks(), letters = [..."ABCDEFGHIJKL"];

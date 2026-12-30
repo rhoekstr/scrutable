@@ -238,7 +238,7 @@ test("with one date, lines keep the marks inside them, and right-to-left pages s
   const { page } = await browser.open("/try", { viewport: { width: 400, height: 800 } });
   await page.evaluate(() => { document.documentElement.dir = "rtl"; });
   await show(page, { data: { c: ["A", "B"], n: [10, 20] }, views: [{ ...trend, by: "c" }] });
-  assert.deepEqual([await page.locator("#charts .trend > svg .path").count(), await page.locator("#charts .trend > svg .inside").count()], [2, 1]);
+  assert.deepEqual([await page.locator("#charts .trend > svg .path").count(), await page.locator("#charts .trend > svg .inlay").count()], [2, 1]);
   assert.equal(await page.locator("#charts .trend > svg circle").count(), 0);
   await page.getByRole("button", { name: "Menu: Trend" }).click();
   const menu = (await page.locator("#charts .menu").boundingBox())!;
@@ -251,7 +251,7 @@ test("a line breaks only where data is missing, and its marks never do", async (
   const { page } = await browser.open("/try");
   const months = ["2026-01", "2026-02", "2026-03", "2026-04", "2026-05"], names = ["A", "B", "C", "D", "E"];
   await show(page, { data: { month: names.flatMap(() => months), c: names.flatMap(c => months.map(() => c)), n: names.flatMap((_, k) => months.map((_, i) => k === 1 && i === 2 ? null : 10 * (k + 1) + i)) }, views: [{ ...trend, by: "c" }] });
-  const lines = await page.locator("#charts .trend > svg .path").evaluateAll(all => all.map(p => { const next = p.nextElementSibling, inside = next?.matches(".inside") ? next : undefined, { strokeDasharray: dash, strokeWidth: wide } = getComputedStyle(p); return { dash, wide, parts: p.getAttribute("d")!.match(/M/g)!.length, look: inside ? getComputedStyle(inside).strokeDasharray : "solid", isSame: !inside || inside.getAttribute("d") === p.getAttribute("d") }; }));
+  const lines = await page.locator("#charts .trend > svg .path").evaluateAll(all => all.map(p => { const next = p.nextElementSibling, inside = next?.matches(".inlay") ? next : undefined, { strokeDasharray: dash, strokeWidth: wide } = getComputedStyle(p); return { dash, wide, parts: p.getAttribute("d")!.match(/M/g)!.length, look: inside ? getComputedStyle(inside).strokeDasharray : "solid", isSame: !inside || inside.getAttribute("d") === p.getAttribute("d") }; }));
   assert.equal(lines.length, 5);
   assert.deepEqual([...new Set(lines.map(l => [l.dash, l.wide, l.isSame].join()))], ["none,4.5px,true"], "every line is whole, and its marks follow it");
   assert.equal(new Set(lines.map(l => l.look)).size, 5, "each has its own marks");
@@ -259,11 +259,20 @@ test("a line breaks only where data is missing, and its marks never do", async (
   await page.close();
 });
 
+test("lines nobody chose are thinner", async () => {
+  const { page } = await browser.open("/try"), months = ["2026-01", "2026-02", "2026-03"], twice = [...months, ...months];
+  const lines = () => page.locator("#charts .trend > svg .path").evaluateAll(all => all.map(p => getComputedStyle(p).strokeWidth));
+  await show(page, { data: { month: twice, c: [...months.map(() => "A"), ...months.map(() => "B")], n: [1, 2, 3, 2, 3, 4] }, views: [{ ...trend, by: "c" }], filters: ["c"] });
+  await page.evaluate(() => window.board.filter("c", ["A"]));
+  assert.deepEqual((await lines()).sort(), ["2.5px", "4.5px"]);
+  await page.close();
+});
+
 test("high contrast reaches the lines, and fixes come back after a resize", async () => {
   const { page } = await browser.open("/try", { forcedColors: "active", colorScheme: "dark" });
-  await show(page, { data: { month: ["2026-01", "2026-02"], c: ["A", "A"], n: [10, 20] }, views: [{ ...trend, by: "c" }], look: { mode: "light" } });
+  await show(page, { data: { month: ["2026-01", "2026-02"], c: ["A", "A"], n: [10, 20] }, views: [{ ...trend, by: "c", target: { min: 5 } }], look: { mode: "light" } });
   const failed = () => page.evaluate(() => window.board.check().filter(r => r.result === "failed"));
-  const colors = () => page.locator("#charts .trend > svg").evaluate(e => { const box = document.createElement("i"); box.style.color = "CanvasText"; document.body.append(box); const ink = getComputedStyle(box).color; return [getComputedStyle(e.querySelector(".path")!).stroke === ink, getComputedStyle(e.querySelector("text")!).fill === ink]; });
+  const colors = () => page.locator("#charts .trend > svg").evaluate(e => { const box = document.createElement("i"); box.style.color = "CanvasText"; document.body.append(box); const ink = getComputedStyle(box).color; return [[...e.querySelectorAll(".path, .goal")].every(line => getComputedStyle(line).stroke === ink) && !!e.querySelector(".goal"), getComputedStyle(e.querySelector("text")!).fill === ink]; });
   assert.deepEqual([await colors(), await failed()], [[true, true], []]);
   await page.setViewportSize({ width: 700, height: 800 });
   await page.waitForTimeout(400);

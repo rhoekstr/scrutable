@@ -95,7 +95,7 @@ export const SAMPLES: Sample[] = [
       { kind: "bars", title: "Employees by area", value: "employees", by: "area", upright: true },
       { kind: "overlap", title: "Courses people took", value: "employees", by: "courses" },
       { kind: "sankey", title: "Where people came from, and the hours they work", value: "employees", stages: ["before", "department", "hours"] },
-      { kind: "distribution", title: "How long people have worked here", value: "years", count: "employees" },
+      { kind: "distribution", title: "How long people have worked here", value: "years", count: "employees", boxplot: true },
       { kind: "density", title: "Pay and years worked, team by team", value: "averagePay", along: "years", by: "department" },
     ],
     ideas: ["Choose a department in any chart that lists them. Every other chart changes to match.", "Choose a second department to compare them, then choose it again to let it go.",

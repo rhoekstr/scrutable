@@ -4,14 +4,15 @@ import { format as formatOf } from "../data/format.ts";
 import { px as n } from "./dial.ts";
 import { arrange, choice, html, linesOf, measure, newId, remOf, svg, tick } from "./dom.ts";
 import type { Cell } from "./export.ts";
-import { MAIN, type Ink } from "./inks.ts";
-import { GROW, moveFrom, REVEAL, SHIFT, type Moves } from "./motion.ts";
+import { OTHERS, type Ink } from "./inks.ts";
+import { GROW, moveFrom, REVEAL, SHIFT } from "./motion.ts";
 import { textured } from "./texture.ts";
-import type { Words } from "./tip.ts";
+import { spotFor, type Words } from "./tip.ts";
+import { within } from "./trend.ts";
 import type { Chart, Shown } from "./view.ts";
-import { keyOf, lower, nameItem } from "./words.ts";
+import { full, keyOf, lower, nameItem, readValue } from "./words.ts";
 
-/** Sizes in rem. `band` is how tall the whole total is, and `flow` is the least room for the bands between two columns, and they get `BANDS` of the width when the names can wrap. When three or more columns don't fit, they're drawn as pairs, one under the other. */
+/** Sizes in rem. `band` is how tall the whole total is, and `flow` is the least room for the bands between two columns. When names can wrap to make space, the bands share `BANDS` of the whole width instead. When three or more columns don't fit, they're drawn as pairs, one under the other. */
 const SIZE = { band: 11, bar: 0.5, gap: 0.375, between: 0.5, flow: 3, text: 0.875, line: 1.25, pad: 0.25, rows: 1.5 };
 const BANDS = 0.45;
 const PERCENT = formatOf(".1%");
@@ -25,17 +26,6 @@ export function sankey({ title, tooltip }: { title: string; tooltip?: "one" | "a
   const shapes = new Map<string, SVGPathElement>(), names = new Map<string, HTMLElement>();
   let shown: Shown | undefined, bands = new Map<number, { d: string; x: number; top: number; bottom: number }>();
 
-  /** Puts a shape in its place, and moves it there from where it was. */
-  function shapeFor(key: string, d: string, used: Set<string>, moves: Moves | undefined, isFirst: boolean) {
-    let shape = shapes.get(key);
-    used.add(key);
-    if (!shape) { shapes.set(key, shape = svg("path", { d })); if (!isFirst) moves?.add(() => () => moveFrom(shape!, { opacity: 0 }, SHIFT)); return shape; }
-    const was = moves?.midway(shape, "d") || `path("${shape.getAttribute("d")}")`;
-    shape.setAttribute("d", d);
-    if (was !== `path("${d}")`) moves?.add(() => () => moveFrom(shape!, { d: was }, SHIFT));
-    return shape;
-  }
-
   return {
     element,
     fitsWidth: true,
@@ -44,21 +34,21 @@ export function sankey({ title, tooltip }: { title: string; tooltip?: "one" | "a
       find(target, place) {
         if (!shown) return;
         const { links } = shown.answer.flow!, name = target.closest<HTMLElement>("[data-name]"), band = target === slider ? bands.get(Number(slider.value)) && slider : target.closest<SVGElement>("[data-link]");
-        if (name) { const { left, width, top, bottom } = name.getBoundingClientRect(); return { d: links.length + Number(name.dataset.name), beside: !!place, x: place?.x ?? left + width / 2, top, bottom }; }
+        if (name) return spotFor(name, place, links.length + Number(name.dataset.name));
         if (!band) return;
-        const d = target === slider ? Number(slider.value) : Number((band as SVGElement).dataset.link), { x, top, bottom } = bands.get(d)!, box = picture.getBoundingClientRect(), scale = box.width / picture.clientWidth || 1;
-        return { d, beside: !!place, x: place?.x ?? box.left + x * scale, top: place?.y ?? box.top + top * scale, bottom: place?.y ?? box.top + bottom * scale };
+        const d = target === slider ? Number(slider.value) : Number((band as SVGElement).dataset.link), { x, top, bottom } = bands.get(d)!;
+        return { ...within(picture, picture.clientWidth).spotAt(d, x, top, bottom), ...(place && { beside: true, x: place.x, top: place.y, bottom: place.y }) };
       },
       /** One band, or every band of a name. */
       mark(spot) {
         const { links } = shown!.answer.flow!, name = spot && spot.d >= links.length ? nameAt(shown!.answer.flow!, spot.d - links.length) : undefined;
-        rings.replaceChildren(...!spot ? [] : links.flatMap((link, i) => (name ? touches(link, name) : i === spot.d) && bands.has(i) ? [svg("path", { class: "ring", "data-decoration": true, d: bands.get(i)!.d })] : []));
+        rings.replaceChildren(...!spot ? [] : links.flatMap((link, i) => (name ? touches(link, name) : i === spot.d) && bands.get(i)?.d ? [svg("path", { class: "ring", "data-decoration": true, d: bands.get(i)!.d })] : []));
       },
     },
     draw(now, moves) {
       const { answer, splits } = shown = now, flow = answer.flow!, isFirst = !shapes.size, canDraw = !isNegative(flow) && answer.values[0]! > 0;
       const looks = looksIn(now), used = new Set<string>(), isKept = keptIn(now), sum = answer.values[0]!;
-      const rem = remOf(), wide = Math.max(element.clientWidth, 160), pen = measure(element), plain = measure(element, false), size = (name: keyof typeof SIZE) => SIZE[name] * rem, read = (stage: number, k: number) => readAt(flow.stages[stage]!, k, now);
+      const rem = remOf(), wide = Math.max(element.clientWidth, 160), pen = measure(element), plain = measure(element, false), size = (name: keyof typeof SIZE) => SIZE[name] * rem, read = (stage: number, k: number) => readValue(flow.stages[stage]!, k, now.format);
       const width = (text: string, weight = 400) => pen(text, size("text"), weight), pad = 2 * size("pad") + 2, side = size("bar") + size("gap");
       const longest = (texts: string[], pen: typeof plain) => pad + Math.max(...texts.map(text => pen(text, size("text"), 600)));
       const texts = flow.stages.map(({ items }, stage) => [splits[stage]!.label, ...items.flatMap((item, k) => [`✓ ${nameItem(item)}`, read(stage, k)])]);
@@ -90,35 +80,28 @@ export function sankey({ title, tooltip }: { title: string; tooltip?: "one" | "a
           return { stage, left: start + (isStart ? 0 : side), width: needs[i]!, top: y, bars: [...(isStart ? [] : [start]), ...(isEnd ? [] : [start + (isStart ? 0 : side) + needs[i]! + size("gap")])],
             places: slots[i]!.map(({ room, tall, high }) => { const place = { middle: at + high / 2, top: at + (high - tall) / 2, tall, room }; at += high + size("between") + spare; return place; }) };
         });
-        if (canDraw) columns.slice(1).forEach((to, i) => {
+        columns.slice(1).forEach((to, i) => {
           const from = columns[i]!, x1 = from.bars.at(-1)! + size("bar"), x2 = to.bars[0]!, down = from.places.map(p => p.top), up = to.places.map(p => p.top);
           flow.links.forEach((link, place) => {
-            if (link.stage !== from.stage || !(link.value > 0)) return;
-            const tall = link.value * scale, y1 = down[link.from]!, y2 = up[link.to]!, key = `${r} ${link.stage} ${JSON.stringify([link.from, link.to].map((k, end) => keyOf(flow.stages[link.stage + end]!.items[k]!)))}`, d = ribbon(x1, y1, x2, y2, tall);
+            if (link.stage !== from.stage) return;
+            // Without a band, the slider still has a place to stop.
+            if (!canDraw || !(link.value > 0)) { const middle = (from.places[link.from]!.middle + to.places[link.to]!.middle) / 2; bands.set(place, { d: "", x: (x1 + x2) / 2, top: middle, bottom: middle }); return; }
+            const tall = link.value * scale, y1 = down[link.from]!, y2 = up[link.to]!, key = `${r} ${link.stage} ${JSON.stringify([link.from, link.to].map((k, end) => keyOf(flow.stages[link.stage + end]!.items[k]!)))}`, d = ribbon(x1, y1, x2, y2, tall), data = { "data-link": place };
             down[link.from]! += tall; up[link.to]! += tall;
-            const { color } = looks[link.stage]![link.from]!.isPlain ? looks[link.stage + 1]![link.to]! : looks[link.stage]![link.from]!, band = shapeFor(key, d, used, moves, isFirst);
-            band.setAttribute("class", isKept ? "flow quiet" : "flow"); band.setAttribute("data-link", String(place));
-            band.style.fill = band.style.stroke = `var(--${color})`;
+            const start = looks[link.stage]![link.from]!, { color } = start === PLAIN ? looks[link.stage + 1]![link.to]! : start, part = isKept?.(link) ?? 0;
             bands.set(place, { d, x: (x1 + x2) / 2, top: Math.min(y1, y2), bottom: Math.max(y1, y2) + tall });
-            drawn.under.push(band);
-            const part = isKept?.(link) ?? 0;
-            if (!(part > 0)) return;
-            const inside = shapeFor(`${key} part`, ribbon(x1, y1, x2, y2, Math.min(tall, part * scale)), used, moves, isFirst);
-            inside.setAttribute("class", "flow part"); inside.setAttribute("data-link", String(place));
-            inside.style.fill = inside.style.stroke = `var(--${color})`;
-            drawn.over.push(inside);
+            drawn.under.push(shapeFor(key, d, isKept ? "flow quiet" : "flow", color, data));
+            if (part > 0) drawn.over.push(shapeFor(`${key} part`, ribbon(x1, y1, x2, y2, Math.min(tall, part * scale)), "flow part", color, data));
           });
         });
-        columns.forEach(({ stage, left, width, top, bars: starts, places }) => {
-          const { items } = flow.stages[stage]!, { label, kept, pick } = splits[stage]!, before = flow.stages.slice(0, stage).reduce((many, s) => many + s.items.length, 0), headId = `${r} ${stage}`;
+        columns.forEach(({ stage, left, width, top, bars: starts, places }, i) => {
+          const { items } = flow.stages[stage]!, { label, kept, pick } = splits[stage]!, before = flow.stages.slice(0, stage).reduce((many, s) => many + s.items.length, 0), headId = `${stage} ${r && !i ? "again" : "first"}`;
           places.forEach(({ top, tall }, k) => {
             if (!(tall > 0)) return;
-            const { color, ink } = looks[stage]![k]!;
+            const { color, texture, isReused } = looks[stage]![k]!;
             for (const [i, x] of starts.entries()) {
-              const key = `bar ${r} ${stage} ${i} ${JSON.stringify(keyOf(items[k]!))}`, d = block(x, top, size("bar"), Math.max(1.5, tall)), bar = shapeFor(key, d, used, moves, isFirst);
-              bar.setAttribute("class", "stop"); bar.setAttribute("data-name", String(before + k));
-              bar.style.fill = `var(--${color})`;
-              drawn.bars.push(bar, textured(ink.texture, d, false, ink.isReused));
+              const key = `bar ${r} ${stage} ${i} ${JSON.stringify(keyOf(items[k]!))}`, d = block(x, top, size("bar"), Math.max(1.5, tall));
+              drawn.bars.push(shapeFor(key, d, "stop", color, { "data-name": before + k }), textured(texture, d, false, isReused));
             }
           });
           const head = part(`head ${headId}`, () => html("p", { class: "axis", id: newId() })), group = part(`group ${headId}`, () => html("div", { role: "group", "aria-labelledby": head.id }, head));
@@ -138,12 +121,24 @@ export function sankey({ title, tooltip }: { title: string; tooltip?: "one" | "a
         });
         y = top + high + size("rows");
       });
+      /** Puts a shape in its place, and moves it there from where it was. */
+      function shapeFor(key: string, d: string, kind: string, color: string, data: Record<string, number>) {
+        const old = shapes.get(key), shape = old ?? svg("path"), was = old && (moves?.midway(old, "d") || `path("${old.getAttribute("d")}")`);
+        used.add(key); shapes.set(key, shape);
+        for (const [name, value] of Object.entries({ d, class: kind, ...data })) shape.setAttribute(name, String(value));
+        shape.style.fill = `var(--${color})`; if (kind !== "stop") shape.style.stroke = shape.style.fill;
+        if (old ? was !== `path("${d}")` : !isFirst) moves?.add(() => () => moveFrom(shape, old ? { d: was! } : { opacity: 0 }, SHIFT));
+        return shape;
+      }
       function part(key: string, make: () => HTMLElement) { used.add(key); let found = names.get(key); if (!found) names.set(key, found = make()); return found; }
       const height = y - size("rows");
       picture.style.height = `${n(height)}px`; picture.setAttribute("viewBox", `0 0 ${n(wide)} ${n(height)}`);
+      const active = (stages.getRootNode() as ShadowRoot).activeElement, focused = [...names].find(([, name]) => name === active)?.[0];
       for (const [key, shape] of shapes) if (!used.has(key)) { shape.remove(); shapes.delete(key); }
       for (const key of names.keys()) if (!used.has(key)) names.delete(key);
       arrange(under, drawn.under); arrange(over, drawn.over); arrange(bars, drawn.bars); arrange(stages, parts);
+      // A column that was there twice can be there once now.
+      if (focused && !used.has(focused)) names.get(focused.replace(" again ", " first "))?.focus({ preventScroll: true });
       slider.hidden = !flow.links.length;
       slider.max = String(Math.max(0, flow.links.length - 1));
       slider.style.height = `${n(height)}px`;
@@ -166,32 +161,38 @@ export function sankey({ title, tooltip }: { title: string; tooltip?: "one" | "a
       made: ({ label }) => `${label}, added up for each name, and for each pair of names next to each other.`,
       many: ({ answer: { flow } }) => flow!.links.length + flow!.stages.reduce((many, { items }) => many + items.length, 0),
       rows(now, isFile, most) {
-        const { answer, label, splits, format } = now, flow = answer.flow!, end = flow.stages.length - 1, hasPart = flow.links.some(l => l.part !== undefined), named = (stage: number, k: number) => `${end > 1 ? `${splits[stage]!.label}: ` : ""}${nameItem(flow.stages[stage]!.items[k]!)}`;
-        const cell = (value: number, status: number): Cell => status === STATUS.hidden ? "Hidden" : isFile ? Number.isNaN(value) ? "" : Number(value.toPrecision(15)) : format.short(value) + (status === STATUS.partial ? " (some missing)" : "");
-        const total = (stage: number, k: number): Cell => cell(flow.stages[stage]!.values[k]!, flow.stages[stage]!.status[k]!), more = (link?: Link): Cell[] => hasPart ? [link ? cell(link.part!, STATUS.known) : ""] : [];
+        const { answer, label, splits } = now, flow = answer.flow!, end = flow.stages.length - 1, hasPart = flow.links.some(l => l.part !== undefined), named = (stage: number, k: number) => `${end > 1 ? `${splits[stage]!.label}: ` : ""}${nameItem(flow.stages[stage]!.items[k]!)}`;
+        const cell = (value: number, status: number): Cell => isFile && status !== STATUS.hidden ? full(value) : write(value, status, now);
+        const total = (stage: number, k: number): Cell => cell(flow.stages[stage]!.values[k]!, flow.stages[stage]!.status[k]!), more = (link?: Link): Cell[] => hasPart ? [link ? cell(link.part!.value, link.part!.status) : ""] : [];
         const rows = flow.stages.flatMap(({ items }, stage) => items.flatMap((_, k): Cell[][] => stage === end ? [["Total", named(stage, k), total(stage, k), ...more()]]
           : [[named(stage, k), "Total", total(stage, k), ...more()], ...flow.links.filter(l => l.stage === stage && l.from === k).map((l): Cell[] => [named(stage, k), named(stage + 1, l.to), cell(l.value, l.status), ...more(l)])]));
         return [[...(end > 1 ? ["From", "To"] : splits.map(s => s.label)), label, ...(hasPart ? ["Kept by the filters"] : [])], ...rows.slice(0, most)];
       },
       read(now, { d }): Words {
-        const { answer, label, splits, format } = now, flow = answer.flow!, { links } = flow, write = (value: number, status: number) => (status === STATUS.hidden ? "Hidden" : format.short(value)) + (status === STATUS.partial ? " (some missing)" : "");
-        const shares = (value: number, of: number, name: string): [string, string][] => value > 0 && of > 0 ? [[`Share of ${name}`, PERCENT.short(value / of)]] : [], kept = (part?: number): [string, string][] => part === undefined ? [] : [["Kept by the filters", format.short(part)]];
+        const { answer, label, splits } = now, flow = answer.flow!, { links } = flow;
+        const shares = (value: number, of: number, name: string): [string, string][] => value > 0 && of > 0 ? [[`Share of ${name}`, PERCENT.short(value / of)]] : [], kept = (part?: Part): [string, string][] => part ? [["Kept by the filters", write(part.value, part.status, now)]] : [];
         const link = links[d];
         if (link) {
           const ends = [link.from, link.to].map((k, i) => ({ name: nameItem(flow.stages[link.stage + i]!.items[k]!), value: flow.stages[link.stage + i]!.values[k]! }));
-          return { title: between(flow, link), lines: [{ name: label, value: write(link.value, link.status), k: 0 }], more: [...ends.flatMap(({ name, value }) => shares(link.value, value, name)), ...kept(link.part)] };
+          return { title: between(flow, link), lines: [{ name: label, value: write(link.value, link.status, now), k: 0 }], more: [...ends.flatMap(({ name, value }) => shares(link.value, value, name)), ...kept(link.part)] };
         }
         const at = nameAt(flow, d - links.length);
         if (!at) return { title: label, lines: [], more: [] };
-        const { items, values, status } = flow.stages[at.stage]!, isEnd = at.stage === flow.stages.length - 1, mine = links.filter(l => touches(l, at)), out = mine.filter(l => isEnd || l.stage === at.stage), parts = out.map(l => l.part);
-        return { title: nameItem(items[at.k]!), about: splits[at.stage]!.label, lines: [{ name: label, value: write(values[at.k]!, status[at.k]!), k: 0 }],
-          more: [...shares(values[at.k]!, answer.values[0]!, "the total"), ...(parts.every(p => p !== undefined) && parts.length ? kept(parts.reduce((a, b) => a + b, 0)) : []),
-            ...(tooltip === "all" ? mine.map((l): [string, string] => [l.stage < at.stage ? `From ${nameItem(flow.stages[l.stage]!.items[l.from]!)}` : `To ${nameItem(flow.stages[l.stage + 1]!.items[l.to]!)}`, write(l.value, l.status)]) : [])] };
+        const { items, values, status } = flow.stages[at.stage]!, isEnd = at.stage === flow.stages.length - 1, mine = links.filter(l => touches(l, at)), out = mine.filter(l => isEnd || l.stage === at.stage), parts = out.flatMap(l => l.part ?? []);
+        return { title: nameItem(items[at.k]!), about: splits[at.stage]!.label, lines: [{ name: label, value: write(values[at.k]!, status[at.k]!, now), k: 0 }],
+          more: [...shares(values[at.k]!, answer.values[0]!, "the total"), ...(parts.length ? kept(together(parts)) : []),
+            ...(tooltip === "all" ? mine.map((l): [string, string] => [l.stage < at.stage ? `From ${nameItem(flow.stages[l.stage]!.items[l.from]!)}` : `To ${nameItem(flow.stages[l.stage + 1]!.items[l.to]!)}`, write(l.value, l.status, now)]) : [])] };
       },
     },
   };
 }
 
+type Part = NonNullable<Link["part"]>;
+/** Adds up what the filters keep, and says so when some of it is missing. */
+function together(parts: Part[]): Part {
+  const known = parts.filter(p => !Number.isNaN(p.value)), isWhole = known.length === parts.length && known.every(p => p.status === STATUS.known);
+  return known.length ? { value: known.reduce((sum, p) => sum + p.value, 0), status: isWhole ? STATUS.known : STATUS.partial } : { value: NaN, status: STATUS.missing };
+}
 type At = { stage: number; k: number };
 /** Names are counted from the first in the first column to the last in the last. */
 function nameAt({ stages }: Flow, i: number): At | undefined {
@@ -200,21 +201,20 @@ function nameAt({ stages }: Flow, i: number): At | undefined {
 }
 const touches = (l: Link, { stage, k }: At) => l.stage === stage && l.from === k || l.stage + 1 === stage && l.to === k;
 const between = ({ stages }: Flow, l: Link) => `${nameItem(stages[l.stage]!.items[l.from]!)} to ${nameItem(stages[l.stage + 1]!.items[l.to]!)}`;
-const isNegative = ({ stages, links }: Flow) => links.some(l => l.value < 0) || stages.some(s => s.values.some(v => v < 0));
-const readAt = ({ values, status }: Flow["stages"][number], k: number, { format }: Shown) => status[k] === STATUS.hidden ? "Hidden" : format.short(values[k]!);
+/** Rows below zero can also show in a part that's more than the whole. */
+const isNegative = ({ stages, links }: Flow) => links.some(l => l.value < 0 || l.part && (l.part.value < 0 || l.part.value > l.value * (1 + 1e-9))) || stages.some(s => s.values.some(v => v < 0));
+const write = (value: number, status: number, { format }: Shown) => status === STATUS.hidden ? "Hidden" : format.short(value) + (status === STATUS.partial ? " (some missing)" : "");
 
 /** How much of a band the filters keep, when one of this chart's own is on. With small counts hidden, it's all or nothing. */
 function keptIn({ answer: { flow }, splits }: Shown): ((link: Link) => number) | undefined {
   const on = splits.flatMap(({ kept }, stage) => kept.size ? [stage] : []);
   if (!on.length) return;
   const isIn = (stage: number, k: number) => splits[stage]!.kept.has(keyOf(flow!.stages[stage]!.items[k]!));
-  return link => link.part ?? (on.every(stage => stage === link.stage ? isIn(stage, link.from) : stage === link.stage + 1 && isIn(stage, link.to)) ? link.value : 0);
+  return link => link.part ? link.part.value : (on.every(stage => stage === link.stage ? isIn(stage, link.from) : stage === link.stage + 1 && isIn(stage, link.to)) ? link.value : 0);
 }
-/** Only columns whose names have colors get them. The rest are gray, or two columns would seem to share names. */
-function looksIn({ answer: { flow }, splits }: Shown): { color: string; ink: Ink; isPlain: boolean }[][] {
-  const all = flow!.stages.map(({ items }, stage) => items.map(item => splits[stage]!.ink(item))), isColored = all.map((inks, stage) => inks.some((ink, k) => ink !== MAIN && !isOthers(flow!.stages[stage]!.items[k]!))), one = !isColored.some(Boolean);
-  return all.map((inks, stage) => inks.map(ink => isColored[stage] || one ? { color: ink.color, ink, isPlain: false } : { color: "others", ink: { ...ink, color: "others", texture: "others" }, isPlain: true }));
-}
+/** For names in a column without colors, or two columns would seem to share names. It's a copy, because "All others" in a column with colors keeps its own gray bands. */
+const PLAIN: Ink = { ...OTHERS };
+const looksIn = ({ answer: { flow }, splits }: Shown) => flow!.stages.map(({ items }, stage) => items.map(item => splits[stage]!.isColored() ? splits[stage]!.ink(item) : PLAIN));
 
 /** A band as tall at both ends, with a bend on the way. */
 function ribbon(x1: number, y1: number, x2: number, y2: number, tall: number) {

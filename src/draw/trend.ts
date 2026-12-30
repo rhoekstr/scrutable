@@ -166,7 +166,8 @@ export const dotsAt = (look: LineLook[], only: number | undefined, cx: number | 
 });
 export const looksOf = ({ answer: { items }, ink }: Shown): LineLook[] => items.map(item => { const { color, inside } = ink(item); return { color: `var(--${color})`, inside }; });
 /** A short piece of a line, to go beside its name. */
-export const sampleOf = (look: LineLook, kind = "path") => svg("svg", { "aria-hidden": "true" }, ...lineOf(look, "M1 6H27", kind));
+const piece = (look: LineLook, kind?: string) => lineOf(look, "M1 6.5H27", kind);
+export const sampleOf = (look: LineLook) => svg("svg", { "aria-hidden": "true" }, ...piece(look));
 
 /** The names beside a chart with lines, each with a piece of its line and what `read` says about it. */
 export function namesBeside(lines: Element) {
@@ -175,7 +176,7 @@ export function namesBeside(lines: Element) {
     for (const key of labels.keys()) if (!items.some(item => keyOf(item) === key)) labels.delete(key);
     arrange(lines, items.map((item, k) => {
       const others = isOthers(item), key = keyOf(item);
-      const label = labels.get(key) ?? html("li", {}, choice("line-name", pick && !others ? () => pick(key) : undefined, tick(), sampleOf(look[k]!), html("span", { class: "text" })));
+      const label = labels.get(key) ?? html("li", {}, choice("line-name", pick && !others ? () => pick(key) : undefined, tick(), svg("svg"), html("span", { class: "text" })));
       labels.set(key, label);
       label.querySelector("svg")!.replaceWith(sampleOf(look[k]!));
       label.querySelector(".text")!.textContent = `${nameItem(item)}: ${read(k)}`;
@@ -195,7 +196,7 @@ export function lineOf({ color, inside }: LineLook, d: string, kind = "path") {
   const line = svg("path", { class: kind, d });
   line.style.stroke = color;
   if (!inside) return [line];
-  const marks = svg("path", { class: "inside", "data-decoration": true, d });
+  const marks = svg("path", { class: "inlay", "data-decoration": true, d });
   marks.style.strokeDasharray = inside;
   return [line, marks];
 }
@@ -263,7 +264,7 @@ function explain(answer: Answer, { min, max, compare, ranges }: Extras, format: 
   const { values, projected, dates } = answer;
   if (!min && !max && !compare && projected === dates.length) return [];
   const latest = (projected - 1) * (values.length / dates.length), box = "M0 0H28V12H0Z";
-  const entry = (text: string, ...shapes: SVGElement[]) => html("li", { class: "line-name key" }, svg("svg", { "aria-hidden": "true" }, ...shapes), html("span", {}, text)), piece = (look: LineLook, kind?: string) => lineOf(look, "M1 6H27", kind);
+  const entry = (text: string, ...shapes: SVGElement[]) => html("li", { class: "line-name key" }, svg("svg", { "aria-hidden": "true" }, ...shapes), html("span", {}, text));
   const fill = (kind: string) => shade(kind, box);
   const say = (limit: (at: number) => number) => Number.isNaN(limit(latest)) && isHidden(answer, latest) ? "Hidden" : format.short(limit(latest));
   const line = (inside: string) => piece({ color: "var(--series-1)", inside }, "path only");

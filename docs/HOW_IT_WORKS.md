@@ -60,7 +60,8 @@ This is often called small-number suppression, and it has limits, which are belo
 
 - two sets of filters, or a chart before and after choosing a name that was in "All others"
 - charts split by different columns, such as departments and the divisions they're in
-- a Sankey chart with bars that are filtered to one of its names
+- a Sankey chart with any other chart that's filtered by its names
+- the totals in a Sankey chart, when its names have only a few bands each or some numbers are missing
 - a trend with a total of all its dates, in a few cases that can't be covered, such as a name with only one date
 - a distribution or a density field with a chart that covers other dates, counts something else, or shows how many numbers are missing
 - two columns that hold the same number
@@ -128,7 +129,7 @@ Both can have a `target` or a `compare` column, an `earlier` period, or one of t
 A total or an average can hide a lot. These two charts look at each row's own number:
 
 ```js
-{ kind: "distribution", title: "How long people have worked here", value: "years", count: "employees" }
+{ kind: "distribution", title: "How long people have worked here", value: "years", count: "employees", boxplot: true }
 { kind: "density", title: "Pay and years worked", value: "averagePay", along: "years", by: "department" }
 ```
 
@@ -141,16 +142,20 @@ A total or an average can hide a lot. These two charts look at each row's own nu
 | `count: "employees"` | How many each row stands for. Without it, each row is one |
 | `scale: { from, to, log }` | Where the scale starts and ends, and `log: true` for a logarithmic one, where each step multiplies. That one can't show zero or below, so those numbers are off the scale |
 | `alongScale` | The same, for `along` in a density field |
+| `boxplot: true` | Adds a box plot over a distribution, one for each curve |
 | `tooltip: "none"` | Turns off the tooltip and the keyboard slider |
 
 - **Each row you send is one number,** so send people if you want to see people. A row for each team shows teams.
 - **Rows that are averages** can use a rate, such as pay divided by employees. The curve is then of the rows' averages, and not of each person's pay.
 - **The scale is picked once,** from all the data, so it doesn't jump when people filter. It's logarithmic when the numbers are all above zero and spread out by multiplying, and Info says so. `log: false` turns that off. A logarithmic scale starts at the smallest number the format can show or higher, so give small numbers enough decimals.
-- **A few numbers far from the rest can be past the end of the scale.** The chart says how many. Set `scale` to include them.
-- **The curves are smoothed,** so use the table for exact counts. A curve stops at the smallest and largest numbers, unless they're so close together that there'd be nothing to see.
+- **A distribution's scale stops before numbers that are far from the rest.** It ends about 3 standard deviations from the average, plus a little room, but only when that saves at least a sixth of the scale. The farthest 1% at each end are set aside while working that out, because a few huge numbers would stretch it. On a logarithmic scale, deviations are of the logarithms.
+- **What's past an end is one bar there,** with how many there are over it and the farthest one under it, such as "12" and "to 510". With more than one name, each has its own bar, and the number over them is for all of them. For the same share of its name's numbers, a bar has the same area as the curve. `scale` sets the ends instead.
+- **A box plot** marks percentiles. The box is the middle half (the 25th to the 75th percentile), the line in it is the middle one, and the whiskers run from the 5th to the 95th, so they hold the middle 90%. Many box plots end their whiskers somewhere else, so the key says what these mean. A whisker without a cap goes past the end of the scale.
+- **A density field's scales** leave out about the farthest 0.2% at each end when they're far from the rest, and the chart says how many.
+- **The curves are smoothed,** so use the table for exact counts. The middle and the percentiles are exact to about a 500th of the scale. A curve stops at the smallest and largest numbers, unless they're so close together that there'd be nothing to see.
 - **For numbers counted at a moment,** only the latest date is used, as on other charts. With `overTime: "all"`, every date showing counts. But if any column the chart uses is `"last"`, including `count` and `along`, only the latest date does.
-- **By keyboard,** Tab to the chart. The arrow keys move from range to range, and then from dot to dot in a density field. The table lists the same things.
-- **A dot can be one person.** When the table hides small counts, no dots are drawn, small ranges are joined to the ones beside them, and nothing says how many are past the end of the scale. The middle is given only as the range it's in. Charts of the same number then need the same `scale`, or they're refused.
+- **By keyboard,** Tab to the chart. The arrow keys move from range to range, bars past the ends included, and then from dot to dot in a density field. With a box plot, Home reads its numbers. The table lists the same things.
+- **A dot can be one person.** When the table hides small counts, no dots are drawn, small ranges are joined to the ones beside them, there's no box plot, and nothing says how many are past the end of the scale. The middle is given only as the range it's in. Charts of the same number then need the same `scale`, or they're refused.
 - They can't have a target, a comparison or a description.
 
 ### Follow a total from one column to the next
@@ -165,11 +170,11 @@ A Sankey chart shows how a total splits up, and how the parts mix again. It's al
 - **Every column holds the same total,** split another way. The wider a band, the more goes from one name to the next. `stages` says which columns, and in what order.
 - **It reads each row across,** so every row needs a name in each of those columns. It isn't for a list of links with a "from" and a "to", where a name can come back later.
 - **Choose a name to follow it.** The darker part of each band is what the filters keep, from the first column to the last. The rest stays, in a lighter color, so people can compare. The table and the tooltip say how much is kept.
-- **One column's names have colors.** It's the one that has them in another chart, or else the first. The other columns are gray, so two names never look related because they share a color. If other charts color two of the columns, both keep their colors.
+- **One column's names have colors,** and the others are gray, so two names never look related because they share a color. It's the column that has colors in another kind of chart, or that the look's `colors` names. Without either, it's one that as many of the Sankey charts as possible share, or else the first. If two of the columns have colors for those reasons, both keep them.
 - **The numbers are always under the names,** and a name takes more lines when it's long. When three or four columns don't fit, such as on a phone, each pair is drawn on its own, one under the other.
 - **By keyboard,** Tab goes to each name, and Space or Enter chooses it. After the names comes a slider that goes through every band. `tooltip: "all"` lists all of a name's bands when people point at it, and `"none"` turns off the tooltip and the slider.
-- **With small counts hidden,** a band that comes from too few isn't drawn, and the table says "Hidden". Another one is hidden with it when the name's total would give it away. Choosing a name then marks only the bands that touch it, because how much of the others is theirs could be a small count.
-- If any number is below zero, there are no bands, only the names, the table and a line that says why.
+- **With small counts hidden,** a band that comes from too few isn't drawn, and the table says "Hidden". Others are hidden with it when the names' totals would give it away. Choosing a name then marks only the bands that touch it, because how much of the others is theirs could be a small count.
+- If any number is below zero, or part of a band turns out larger than all of it because some rows are, there are no bands, only the names, the table and a line that says why.
 - It can't have a target, a comparison or a description.
 
 ### Add tooltips and descriptions
@@ -243,7 +248,7 @@ One dashboard can split and filter by up to 8 columns. Making a second dashboard
 
 Each chart is a rounded card on a tinted background, two across where there's room. The dashboard paints that background itself, so it looks the same on any page. A line on its own is shaded down to zero, unless it has a target, a comparison or a projection. It has a dot at each date when there are 12 or fewer, and otherwise only at the latest. Every color has to have enough contrast with everything it can appear on: the background, a card, the track behind a bar, and the tint behind anything chosen.
 
-**Lines are always solid, so a break means missing data.** What tells them apart, besides color, is marks along the inside: dashes, dots, or a hollow line. A projection of one line is hollow too.
+**Lines are always solid, so a break means a missing or hidden number.** What tells them apart, besides color, is marks along the inside: dashes, dots, or a hollow line. A projection of one line is hollow too.
 
 ### Colors
 
@@ -379,7 +384,7 @@ The browser tests run only in Chromium. They cover ARIA with axe, use the charts
 - It runs under a strict content security policy, with no inline code or styles. The worker needs `worker-src 'self'`.
 - With Trusted Types, allow the policy `scrutable-worker`. If the worker can't start within 5 seconds, crashes, or comes from a different build than the page, counting moves to the page and `background` is false. A page with two copies of Scrutable can only use the policy once, so the second copy counts in the page.
 - **Anyone who opens a page can read every row sent to it.** Filter or add up private data on the server first.
-- A dashboard that would need more than 20 million totals is refused, with a message. For each chart, that's its names, times its dates if it's a trend, times the columns it adds up. A distribution counts about 480 places for each name, and a density field about 6,000. A rate uses two columns, and targets, comparisons and projections from columns count too. A dashboard is also refused with more than 10,000 dates, counting projected ones, or 10,000 names in a menu.
+- A dashboard that would need more than 20 million totals is refused, with a message. For each chart, that's its names, times its dates if it's a trend, times the columns it adds up. A distribution counts about 480 places for each name, and a density field about 6,000. A Sankey chart needs the names in each column times the names in the next, and twice that while one of its own names is chosen, so it can be refused then. Group columns with thousands of names first. A rate uses two columns, and targets, comparisons and projections from columns count too. A dashboard is also refused with more than 10,000 dates, counting projected ones, or 10,000 names in a menu.
 
 ## The code
 

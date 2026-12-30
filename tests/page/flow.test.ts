@@ -74,8 +74,6 @@ test("choosing a name keeps focus, and follows its people all the way across", a
   await page.locator("#charts [role=status]", { hasText: "Filtered to Email" }).waitFor();
   assert.deepEqual([await email.getAttribute("aria-pressed"), await email.evaluate(e => (e.getRootNode() as ShadowRoot).activeElement === e)], ["true", true]);
   // Everyone who heard by email is in the darker parts of both steps.
-  const parts = await chart.locator(".flow.part").evaluateAll(all => all.map(p => { const [, , , , x, y, , low] = (p.getAttribute("d")!.match(/-?[\d.]+/g) ?? []).map(Number); return { x: Math.round(x!), tall: low! - y!, y }; }));
-  assert.equal(new Set(parts.map(p => p.x)).size >= 1, true);
   const total = await chart.locator(".flow.part").evaluateAll(all => { const sums: Record<string, number> = {}; for (const p of all) { const n = p.getAttribute("d")!.match(/-?[\d.]+/g)!.map(Number), step = String(Math.round(n[0]!)); sums[step] = (sums[step] ?? 0) + n.at(-1)! - n[1]!; } return Object.values(sums); });
   assert.equal(total.length, 2);
   assert.ok(Math.abs(total[0]! - total[1]!) < 0.5, `as tall in both steps: ${total}`);
@@ -110,6 +108,32 @@ test("a column has colors only when its names need them, and they match the othe
   assert.deepEqual([...new Set(all.slice(0, 6))], ["var(--others)"], "one column has colors at a time");
   const names = await view(page, "First steps").locator(".stages > div").nth(1).locator(".text").allTextContents();
   names.forEach((name, k) => assert.equal(all[6 + k], lines.find(([line]) => name.endsWith(line!))![1], name));
+  await page.close();
+});
+
+test("two Sankey charts that share a column color that one, and an app can choose another", async () => {
+  const { page } = await browser.open("/try");
+  await show(page, [{ ...TWO, title: "One" }, { ...TWO, title: "Two", stages: ["step", "end"] }]);
+  const grays = (title: string) => view(page, title).locator(".stages > div").evaluateAll(groups => groups.map(g => { const bars = [...g.closest(".view")!.querySelectorAll<SVGElement>(".stop")]; return [...g.querySelectorAll<HTMLElement>("[data-name]")].every(b => bars.filter(p => p.dataset.name === b.dataset.name).every(p => p.style.fill === "var(--others)")); }));
+  assert.deepEqual([await grays("One"), await grays("Two")], [[true, false], [false, true]]);
+  await page.evaluate(() => window.board.look({ colors: { source: { Email: "#8a3ffc" } } }));
+  assert.deepEqual(await grays("One"), [false, true]);
+  await page.close();
+});
+
+test("a name that's in two places keeps focus when the chart has room for one", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 320, height: 800 } });
+  await show(page, [THREE]);
+  const groups = view(page, "All the way").locator(".stages > div"), wait = (many: number) => page.waitForFunction(many => document.querySelector("#charts")!.shadowRoot!.querySelectorAll(".axis").length === many, many);
+  const focused = () => page.evaluate(() => { const at = document.querySelector("#charts")!.shadowRoot!.activeElement!; return [at.closest("div")!.querySelector(".axis")?.textContent, at.querySelector(".text")?.textContent]; });
+  for (const group of [1, 2, 3]) {
+    await groups.nth(group).locator("button").nth(1).focus();
+    const was = await focused();
+    await page.setViewportSize({ width: 1100, height: 800 }); await wait(3);
+    assert.deepEqual(await focused(), was);
+    await page.setViewportSize({ width: 320, height: 800 }); await wait(4);
+    assert.deepEqual(await focused(), was);
+  }
   await page.close();
 });
 
@@ -161,6 +185,8 @@ test("what can't be drawn is refused, or said in words", async () => {
   assert.equal(await show(page, [TWO], { negative: true, rows: 3 }), "");
   assert.equal(await page.locator("#charts .flow").count(), 0);
   assert.match((await page.locator("#charts [data-summary]").textContent())!, /below zero, so they can't be drawn as bands/);
+  await page.locator("#charts .sankey .slide").focus();
+  assert.ok(await page.locator("#charts .tip").isVisible(), "the slider still shows what it says");
   await page.evaluate(() => window.board.filter("source", []));
   assert.deepEqual(await failed(page), []);
   await page.close();

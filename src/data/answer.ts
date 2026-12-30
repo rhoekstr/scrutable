@@ -81,11 +81,13 @@ export type Flow = {
   /** Every pair that any rows have. `stage` is where it starts, and `from` and `to` are places in that stage's items and the next one's. */
   links: Link[];
 };
-export type Link = { stage: number; from: number; to: number; value: number; status: number; /** How much of it the filters on these columns keep. Only there when one is on, and never with small counts hidden. */ part?: number };
+export type Link = { stage: number; from: number; to: number; value: number; status: number; /** How much of it the filters on these columns keep. Only there when one is on, and never with small counts hidden. */ part?: Cell };
 export type Spread = {
   axis: Axis;
   /** How many are in each step of the scale, a name at a time. Below and above are for what's off it. */
   steps: Float64Array; below: number[]; above: number[];
+  /** Each name's lowest number below the scale, and its highest above it. NaN without any. */
+  lowest: number[]; highest: number[];
   /** Where each range starts, and the end of the last one. Without small counts to hide, there's one for each on the axis. */
   starts: number[];
   /** Whether the first and last ranges include what's off the scale. They do when small counts are hidden. */
@@ -175,7 +177,7 @@ export class Answers {
     if (this.floor === ROWS || questions.some(q => q.shape && !q.shape.count)) counts[ROWS] = new Float32Array(table.rows).fill(1);
     for (const { shape } of questions) if (shape?.count) for (const n of table.numbers[shape.count]!) if (n < 0) fail(`"${shape.count}" says how many each row stands for, and one is below zero.`);
     // Rows merge only when they're in the same place on every scale, so a place is one more thing they have to share.
-    const made = new Map<string, Omit<Placed, "codes" | "width">>(), coded = { ...table.coded }, exact: Record<string, ArrayLike<number>> = {};
+    const made = new Map<string, Omit<Placed, "codes" | "width">>(), coded = { ...table.coded }, exact: Record<string, ArrayLike<number>> = {}, off: Record<string, Uint32Array> = {};
     for (const q of questions) if (q.shape && !made.has(scaleKey(q))) {
       const { along } = q.shape, key = scaleKey(q), read = (value: string, scale?: Scale, fine?: number) => {
         const values = eachRow(table, value), axis = axisFor(values, format(specOf(this.spec, value).format), scale, fine, along && !this.floor ? 1 : undefined);
@@ -191,10 +193,17 @@ export class Answers {
         for (let r = 0; r < both.length; r++) { const a = hold(xs.places[r]!, xs.steps), b = hold(ys.places[r]!, ys.steps); both[r] = a !== a || b !== b ? many - 1 : a < 0 || b < 0 ? many - 2 : a * ys.steps + b; }
         places = both;
         if (!this.floor) { exact[q.value] = y.values; exact[along!.value] = x.values; }
+      } else if (!this.floor && y.axis.isCut.some(Boolean)) {
+        const steps = stepsIn(y.axis), isOff = (r: number) => places[r]! >= steps && places[r] !== steps + MISSING;
+        let n = 0;
+        for (let r = 0; r < places.length; r++) if (isOff(r)) n++;
+        const rows = off[key] = new Uint32Array(n), values = new Float64Array(n);
+        for (let r = 0, i = 0; r < places.length; r++) if (isOff(r)) { rows[i] = r; values[i++] = y.values[r]!; }
+        this.off.set(key, values);
       }
       made.set(key, { axis: y.axis, across: x?.axis, many }); coded[key] = { codes: places, names: Array.from({ length: many }, () => "") };
     }
-    this.small = shrink({ ...table, coded, numbers: { ...table.numbers, ...counts } }, [...categories, ...made.keys()], [...added, ...Object.keys(counts)], exact);
+    this.small = shrink({ ...table, coded, numbers: { ...table.numbers, ...counts } }, [...categories, ...made.keys()], [...added, ...Object.keys(counts)], exact, off);
     this.placed = questions.map(q => {
       if (!q.shape) return;
       const own = made.get(scaleKey(q))!, { many } = own, places = this.small.coded[scaleKey(q)]!.codes, split = q.by ? this.small.coded[q.by] : undefined, width = many * (split?.names.length ?? 1);
@@ -307,11 +316,13 @@ export class Answers {
         for (let at = 0; at < sum.length; at++) if (marks[at]) { const cell = from.itemOf[Math.floor(at / next)]! * across + to.itemOf[at % next]!; all.sum[cell]! += sum[at]!; all.marks[cell]! |= marks[at]!; }
         return all;
       };
-      const all = group(totals.get(value)!), kept = parts && group(parts[stage]!.get(value)!).sum, isGone = ({ status }: Numbers, k: number) => status[k] === STATUS.hidden;
-      const hidden = this.floor && this.thinLinks(group(totals.get(this.floor)!).sum, all.marks, across, cell => isGone(from, Math.floor(cell / across)) || isGone(to, cell % across));
+      const all = group(totals.get(value)!), kept = parts && group(parts[stage]!.get(value)!), goneIn = ({ status }: Numbers) => [...status.keys()].filter(k => status[k] === STATUS.hidden);
+      const hidden = this.floor && this.thinLinks(group(totals.get(this.floor)!).sum, all.marks, across, goneIn(from), goneIn(to));
+      /** Filters that keep none of its rows keep 0 of it. */
+      const partOf = (cell: number) => { const part = read([kept!], [cell], 0); return part.status === STATUS.noRows ? { value: 0, status: STATUS.known } : part; };
       return Array.from(all.marks, (mark, cell): Link[] => {
         const place = { stage, from: Math.floor(cell / across), to: cell % across };
-        return !mark ? [] : hidden && hidden[cell] ? [{ ...place, value: NaN, status: STATUS.hidden }] : [{ ...place, ...read([all], [cell], 0), ...(kept && { part: kept[cell]! }) }];
+        return !mark ? [] : hidden && hidden[cell] ? [{ ...place, value: NaN, status: STATUS.hidden }] : [{ ...place, ...read([all], [cell], 0), ...(kept && { part: partOf(cell) }) }];
       }).flat();
     });
     const first = [collapse(0, value)], all = coded[0]!.names.map((_, code) => code), { value: total, status } = read(first, all, 0), counts = this.floor && collapse(0, this.floor), isSmall = counts && status !== STATUS.noRows && !(sumAt(counts, all, 1, 0) >= this.spec.hide!.below);
@@ -320,17 +331,25 @@ export class Answers {
       covers: [{ column: value, from: this.small.dates[this.firstDate(value, q)]!, to: this.small.dates[this.to]! }], flow: { stages: shown.map(({ itemOf: _, ...stage }) => stage), links },
     };
   }
-  /** Which pairs come from too few. Each name's hidden ones have to reach the floor together, and there are at least two, or the name's total would give them away. If not, the next smallest goes too. */
-  private thinLinks(counts: Float64Array, marks: Uint8Array, across: number, isGone: (cell: number) => boolean) {
-    const { below } = this.spec.hide!, hidden = Array.from(counts, (n, cell) => marks[cell]! > 0 && (n < below || isGone(cell))), cells = [...hidden.keys()].filter(cell => marks[cell]! & HAS_NUMBER);
-    const lines = [...Array.from({ length: counts.length / across }, (_, from) => cells.filter(cell => Math.floor(cell / across) === from)), ...Array.from({ length: across }, (_, to) => cells.filter(cell => cell % across === to))];
+  /**
+   * Which pairs come from too few. What some names send, minus what some others get, is a sum of the pairs that only one side has. So for every set of each, the hidden pairs in it can't be the only unknown.
+   * When they are, there have to be at least two that reach the floor together. If not, the next smallest goes too. A column has 6 names at most, so there aren't many sets.
+   */
+  private thinLinks(counts: Float64Array, marks: Uint8Array, across: number, goneFrom: number[], goneTo: number[]) {
+    const { below } = this.spec.hide!, bits = (places: number[]) => places.reduce((all, k) => all | 1 << k, 0), lostFrom = bits(goneFrom), lostTo = bits(goneTo);
+    const hidden = Array.from(counts, (n, cell) => marks[cell]! > 0 && (n < below || goneFrom.includes(Math.floor(cell / across)) || goneTo.includes(cell % across))), cells = [...hidden.keys()].filter(cell => marks[cell]! & HAS_NUMBER);
+    // Hidden totals are only known together, as what the others leave.
+    const isKnown = (set: number, lost: number) => !(set & lost) || (set & lost) === lost;
     for (let isDone = false; !isDone;) {
       isDone = true;
-      for (const line of lines) {
-        const gone = line.filter(cell => hidden[cell]);
-        if (!gone.length || gone.length > 1 && gone.reduce((sum, cell) => sum + counts[cell]!, 0) >= below) continue;
-        const next = line.filter(cell => !hidden[cell]).sort((a, b) => counts[a]! - counts[b]!)[0];
-        if (next !== undefined) { hidden[next] = true; isDone = false; }
+      for (let from = 0; from < 1 << counts.length / across; from++) if (isKnown(from, lostFrom)) for (let to = 0; to < 1 << across; to++) if (isKnown(to, lostTo)) {
+        let some = 0, behind = 0, isMixed = false, next = -1;
+        for (const cell of cells) {
+          const sends = from >> Math.floor(cell / across) & 1;
+          if (sends === (to >> cell % across & 1)) continue;
+          if (!hidden[cell]) { if (next < 0 || counts[cell]! < counts[next]!) next = cell; } else if (sends) { some++; behind += counts[cell]!; } else isMixed = true;
+        }
+        if (some && !isMixed && (some < 2 || behind < below) && next >= 0) { hidden[next] = true; isDone = false; }
       }
     }
     return hidden;
@@ -397,7 +416,7 @@ export class Answers {
     const steps = stepsIn(axis), all = new Float64Array(items.length * steps), ends = endsIn(axis);
     codes.forEach((group, k) => { if (isShown(k)) this.placesIn(counts, group, many, at => at < steps ? at : -1, all.subarray(k * steps, (k + 1) * steps)); });
     const off = (place: number) => codes.map((group, k) => isShown(k) ? sumAt(counts, group, many, steps + place) : 0);
-    const spread: Spread = { axis, steps: all, below: off(BELOW), above: off(ABOVE), starts: ends, isOpen: [false, false], isEven: !!this.floor, hasMissing };
+    const spread: Spread = { axis, steps: all, below: off(BELOW), above: off(ABOVE), starts: ends, isOpen: [false, false], isEven: !!this.floor, hasMissing, ...this.farthest(q, index) };
     if (this.floor) {
       const { below, above } = spread, starts = spread.starts = this.joined.get(scaleOf(q.value, q.shape!.scale))!.map(i => ends[i]!), last = starts.length - 2;
       // The page gets each range spread out evenly, and never where in it they really are.
@@ -408,6 +427,24 @@ export class Answers {
       spread.isOpen = axis.isCut; below.fill(0); above.fill(0);
     }
     return { ...answer, spread };
+  }
+
+  /** The numbers off each question's scale. `small.watched` has the row each one went into. */
+  private off = new Map<string, Float64Array>();
+  /** The ends of what's off a scale, for each name, among the rows the filters keep. */
+  private farthest(q: Question, index: number): Pick<Spread, "lowest" | "highest"> {
+    const { codes: groups } = this.sorted[index]!, lowest = groups.map(() => NaN), highest = groups.map(() => NaN), key = scaleKey(q), values = this.off.get(key);
+    if (!values) return { lowest, highest };
+    const { codes, many, axis } = this.placed[index]!, { fails, small: { starts, numbers, watched } } = this, rows = watched[key]!, heeds = this.heeds(q), weights = numbers[weightOf(q)]!.values, from = starts[this.firstOf(q)]!, end = starts[this.to + 1]!, first = axis.edges[0]!;
+    const itemOf = new Map(groups.flatMap((group, k) => group.map(code => [code, k] as const)));
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i]!, v = values[i]!;
+      if (r < from || r >= end || fails[r]! & heeds || !(weights[r]! > 0)) continue;
+      const k = itemOf.get(Math.floor(codes[r]! / many));
+      if (k === undefined) continue;
+      if (v < first) { if (!(v >= lowest[k]!)) lowest[k] = v; } else if (!(v <= highest[k]!)) highest[k] = v;
+    }
+    return { lowest, highest };
   }
 
   private fieldFor(q: Question, index: number): Omit<Field, "hasMissing"> {
@@ -493,7 +530,7 @@ export class Answers {
   private tooFew(q: Question, parts: Totals[], counts: Totals, bases: number[], width: number): Uint8Array {
     const { below } = this.spec.hide!, hidden = new Uint8Array(bases.length * width), side = this.sidesOf(q, width);
     // When another view adds up the dates, each name's hidden dates need company too, and one alone is never enough.
-    const acrossDates = this.addsDates(q);
+    const acrossDates = this.addsDates(q), sides = this.sidesFor(q);
     const count = (cell: number) => counts.sum[bases[Math.floor(cell / width)]! + cell % width]!, hasRows = (cell: number) => { const base = bases[Math.floor(cell / width)]!; return base >= 0 && parts.some(({ marks }) => marks[base + cell % width]); };
     for (let cell = 0; cell < hidden.length; cell++) if (bases[Math.floor(cell / width)]! >= 0 && !(count(cell) >= below) && hasRows(cell)) hidden[cell] = 1;
     /** A missing number can't cover for another one, because the total leaves it out too. */
@@ -513,7 +550,7 @@ export class Answers {
     };
     for (let isDone = false; !isDone;) {
       isDone = true;
-      for (let at = 0; at < hidden.length; at += width) for (const only of [0, 1]) if (cover(at, 1, at + width, only) && acrossDates) isDone = false;
+      for (let at = 0; at < hidden.length; at += width) for (const only of sides) if (cover(at, 1, at + width, only) && (acrossDates || sides.length > 2)) isDone = false;
       if (acrossDates) for (let code = 0; code < width; code++) if (cover(code, width, hidden.length)) isDone = false;
     }
     // A 2 is hidden, but has no number to give away or to cover for another.
@@ -521,6 +558,8 @@ export class Answers {
     return hidden;
   }
   /** For each name, 1 if someone chose it. */
+  /** The chosen names, the rest, and both together when a Sankey chart shows everyone's total. */
+  private sidesFor(q: Question) { return this.questions.some(o => o.stages?.includes(q.by!)) ? [0, 1, undefined] : [0, 1]; }
   private sidesOf(q: Question, width: number) { const chosen = q.by && this.chosen.get(q.by); return Uint8Array.from(chosen ? keeps(this.small.coded[q.by!]!, chosen) : new Uint8Array(width), Number); }
   /** Whether another view adds up the dates this one shows, as its own number or as a target or comparison. */
   private addsDates(q: Question) {
@@ -532,8 +571,8 @@ export class Answers {
   private hideSmall(q: Question, all: Numbers[], hidden: Uint8Array, counts: Totals, bases: number[], codes: number[][], width: number) {
     const { below } = this.spec.hide!, side = this.sidesOf(q, width), others = codes.findIndex(group => group.length > 1), othersOn = (d: number) => codes[others]!.reduce((sum, code) => sum + counts.sum[bases[d]! + code]!, 0);
     const hide = (d: number, k: number) => { for (const { values, status } of all) { const at = d * codes.length + k; values[at] = NaN; status[at] = STATUS.hidden; } };
-    const givesAway = (d: number) => [0, 1].some(s => {
-      const isOne = (code: number) => side[code] === s && hidden[d * width + code] === 1, inside = codes[others]!.filter(isOne);
+    const givesAway = (d: number) => this.sidesFor(q).some(s => {
+      const isOne = (code: number) => (s === undefined || side[code] === s) && hidden[d * width + code] === 1, inside = codes[others]!.filter(isOne);
       return inside.length > 0 && (inside.reduce((sum, code) => sum + counts.sum[bases[d]! + code]!, 0) < below || codes.some((group, k) => k !== others && isOne(group[0]!)));
     });
     bases.forEach((_, d) => codes.forEach((group, k) => { if (k !== others && hidden[d * width + group[0]!]) hide(d, k); }));
@@ -622,8 +661,9 @@ export class Answers {
   private countFlow(q: Question, index: number, isAll: boolean, lists: Map<number, List>, claim: (cells: number) => void): Job[] {
     const { value } = q, kept = this.totals[index] ??= { now: new Map(), before: new Map() }, pairs = this.pairs[index]!, heeds = this.heeds(q), columns = [...new Set([value, ...(this.floor ? [this.floor] : [])])];
     const add = (heeds: number, columns: string[], into: Map<string, Totals>[]) => pairs.flatMap(({ codes, width }, pair) => columns.map((part): Job => {
+      claim(width); // Before making room for it.
       const { values, marks } = this.small.numbers[part]!, totals = { sum: new Float64Array(width), marks: new Uint8Array(width) }, list = lists.get(heeds) ?? { rows: new Uint32Array(this.longest), length: 0 };
-      claim(width); lists.set(heeds, list); into[pair]!.set(part, totals);
+      lists.set(heeds, list); into[pair]!.set(part, totals);
       // The count behind a number covers the same dates.
       const first = Math.max(this.firstDate(value, q), part === ROWS ? 0 : this.firstDate(part, q));
       return { list, codes, values, marks, totals, step: 0, start: 0, first, last: this.to, add: marks ? addMarkedSplit : addSplit };

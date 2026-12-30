@@ -16,10 +16,10 @@ const SAMPLE = 20_000;
 
 /**
  * Chooses a scale from all of a column's numbers, so it stays the same whatever the filters are. `fine` is about how many steps it has.
- * A few numbers far from the rest would squeeze everything else into a corner, so it can stop before them. `spare` says how far past the rest it goes, as a share of their spread.
+ * A few numbers far from the rest would squeeze everything else into a corner, so it stops before them, about 3 standard deviations from the average. With `spare`, it reaches farther, for charts that show each of those on its own. It says how far past nearly all of them it goes, as a share of their spread.
  * With `log`, it has room only for numbers above zero. Without any, it isn't logarithmic after all.
  */
-export function axisFor(values: ArrayLike<number>, { step }: Pick<Format, "step">, { from, to, log }: Scale = {}, fine = 480, spare = 0.25): Axis {
+export function axisFor(values: ArrayLike<number>, { step }: Pick<Format, "step">, { from, to, log }: Scale = {}, fine = 480, spare?: number): Axis {
   // Only the numbers the scale can hold say how long it should be.
   const bottom = Math.max(from ?? -Infinity, log ? Number.MIN_VALUE : -Infinity), top = to ?? Infinity;
   let lowest = Infinity, highest = -Infinity, least = Infinity, most = -Infinity;
@@ -35,15 +35,32 @@ export function axisFor(values: ArrayLike<number>, { step }: Pick<Format, "step"
   if (!sample.length) sample.push(least);
   sample.sort((a, b) => a - b);
   const at = (share: number) => sample[Math.round(share * (sample.length - 1))]!;
-  const isLog = (from ?? least) > 0 && (log ?? (at(0.998) > 30 * at(0.002) && Math.abs(lean(sample.map(Math.log))) < Math.abs(lean(sample)) / 2));
+  // A few numbers far from the rest don't make a scale logarithmic. They're cut off instead.
+  const usual = trimmed(sample), isLog = (from ?? least) > 0 && (log ?? (usual.at(-1)! > 20 * usual[0]! && Math.abs(lean(usual.map(Math.log))) < Math.abs(lean(usual)) / 2));
   const read = isLog ? Math.log : Number, write = isLog ? Math.exp : Number;
-  const more = (read(at(0.998)) - read(at(0.002))) * spare;
-  const low = from ?? Math.max(least, write(read(at(0.002)) - more)), high = to ?? Math.max(low, Math.min(most, write(read(at(0.998)) + more)));
+  const more = (read(at(0.998)) - read(at(0.002))) * (spare ?? 0);
+  const [start, stop] = spare === undefined ? fence(sample.map(read), read(least), read(most)) : [read(at(0.002)) - more, read(at(0.998)) + more];
+  const low = from ?? Math.max(least, write(start)), high = to ?? Math.max(low, Math.min(most, write(stop)));
   const round = isLog ? roundLog(Math.max(low, step), Math.max(high, step)) : roundLinear(low, high, step);
   // Its own ends stay as they are, and the round numbers go between them.
   const apart = (at: number) => Math.max(step, Math.abs(at) * 1e-12), first = from ?? (to !== undefined && round[0]! >= to ? isLog ? to / 10 : tidy(to - apart(to)) : round[0]!), end = to ?? (round.at(-1)! > first ? round.at(-1)! : first + apart(first)), edges = [first, ...round.slice(1, -1).filter(e => e > first && e < end), end];
   const wide = edges.slice(1).map((edge, i) => read(edge) - read(edges[i]!)), all = wide.reduce((a, b) => a + b, 0);
   return { edges, parts: wide.map(w => Math.max(1, Math.round(w / all * fine))), isLog, isCut: [lowest < first, highest > end] };
+}
+/** How many standard deviations from the average a scale goes, how much room it leaves after that, and how much of its length numbers have to add before they're cut off. */
+const FAR = 3, PAD = 0.05, WORTH = 0.2;
+/** Sorted numbers without the farthest 1% at each end. */
+const trimmed = (sorted: number[]) => { const trim = Math.round(sorted.length * 0.01); return sorted.slice(trim, sorted.length - trim); };
+/** Where a scale can stop, for sorted numbers. */
+function fence(sorted: number[], least: number, most: number): [number, number] {
+  // A few huge numbers would stretch the deviation so much that they'd never look far.
+  const usual = spreadOf(trimmed(sorted)), { mean, deviation } = usual.deviation > 0 ? usual : spreadOf(sorted);
+  const reach = deviation * FAR * (1 + 2 * PAD), low = mean - reach, high = mean + reach, start = Math.max(low, least), stop = Math.min(high, most), worth = (stop - start) * WORTH;
+  return [start - least > worth ? start : least, most - stop > worth ? stop : most];
+}
+function spreadOf(values: number[]) {
+  const mean = values.reduce((a, b) => a + b, 0) / values.length;
+  return { mean, deviation: Math.sqrt(values.reduce((sum, v) => sum + (v - mean) ** 2, 0) / values.length) };
 }
 /** Which way numbers lean. It's 0 when both sides look alike. */
 function lean(values: number[]) {

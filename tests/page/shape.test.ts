@@ -97,6 +97,52 @@ test("a filter counts again, clicking a name keeps its rows, and motion ends whe
   await page.close();
 });
 
+test("what's past an end is one bar, with how many and how far, and the table says the same", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 1100, height: 900 } });
+  const size = Array.from({ length: 1000 }, (_, i) => i < 12 ? 400 + i * 10 : i < 15 ? -300 + i : 40 + i % 20 + i % 7);
+  await draw(page, [curve, { ...curve, title: "Split", by: "team" }], { size, team: size.map((_, i) => i % 2 ? "One" : "Two") }, { format: ",.0f" });
+  const one = view(page, "Curve"), slider = one.locator(".slide"), words = () => one.locator(".trend > svg text").allTextContents();
+  for (const text of ["12", "to 510", "3", "from −288"]) assert.ok((await words()).includes(text), `${text} in ${await words()}`);
+  await slider.focus(); await page.keyboard.press("End");
+  assert.match((await slider.getAttribute("aria-valuetext"))!, /^Over [\d,]+, up to 510\. .*: 12 \(1\.2%\)$/);
+  await page.keyboard.press("Home");
+  assert.match((await slider.getAttribute("aria-valuetext"))!, /^−288 to under −?[\d,]+\. .*: 3 \(0\.3%\)$/);
+  await one.locator(".tools button[aria-pressed=false]").click();
+  const more = one.locator(".more");
+  while (await more.isVisible() && /more/.test((await more.textContent())!)) await more.click();
+  const rows = await one.locator("tbody tr").allTextContents();
+  assert.match(rows[0]!, /^−288 to under/); assert.match(rows.at(-1)!, /^Over [\d,]+, up to 510/);
+  assert.match((await view(page, "Split").locator(".trend > svg").textContent())!, /12.*510/);
+  assert.deepEqual([await failed(page), await axe(page)], [[], []]);
+  // A filter that leaves none past the end leaves the scale where it is.
+  await draw(page, [curve, { ...curve, title: "Split", by: "team" }], { size, team: size.map((_, i) => i < 15 ? "Far" : "Near") }, { format: ",.0f" });
+  const ticks = () => one.locator(".trend > svg .grid").evaluateAll(all => all.map(g => Number(g.getAttribute("x1")))), was = await ticks();
+  await page.evaluate(() => window.board.filter("team", ["Near"]));
+  const then = await ticks();
+  assert.ok(then.length === was.length && then.every((x, i) => Math.abs(x - was[i]!) < 25), `${was} became ${then}`);
+  assert.doesNotMatch((await words()).join(), /to 510|from/);
+  await page.close();
+});
+
+test("a box plot has the middle, the middle half and the middle 90%, and words for each", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 1100, height: 900 } }), size = Array.from({ length: 1001 }, (_, i) => i / 10);
+  await draw(page, [{ ...curve, boxplot: true, scale: { from: 0, to: 100 } }], { size, team: size.map(() => "One") }, { format: ",.1f" });
+  const one = view(page, "Curve"), key = (await one.locator(".marks li").allTextContents()).map(t => t.trim());
+  const numbers = key.map(t => (t.match(/[\d.]+(?!%)\b/g) ?? []).map(Number).filter(v => v !== 90));
+  [[50], [25, 75], [5, 95]].forEach((wanted, i) => wanted.forEach((w, j) => assert.ok(Math.abs(numbers[i]![j]! - w) < 1, `${key}`)));
+  const base = (await one.locator(".trend > svg .base").first().boundingBox())!, lines = await one.locator(".trend > svg .outline:not(.inlay)").evaluateAll(all => all.map(l => { const { left, right } = l.getBoundingClientRect(); return [left, right]; }));
+  const wide = lines.map(([left, right]) => [left!, right!].map(x => Math.round((x - base.x) / base.width * 100)));
+  assert.ok(wide.some(([a, b]) => Math.abs(a! - 25) < 2 && Math.abs(b! - 75) < 2), `the box: ${JSON.stringify(wide)}`);
+  await one.locator(".slide").focus(); await page.keyboard.press("Home");
+  assert.match((await one.locator(".slide").getAttribute("aria-valuetext"))!, /Middle: .*Middle half: .*Middle 90%: /);
+  // With small counts hidden, percentiles would say where single people are.
+  await show(page, [{ ...VIEWS[0]!, boxplot: true }], { hide: { below: 5 } });
+  assert.doesNotMatch((await page.locator("#charts .view").textContent())!, /Middle 90%|Middle half/);
+  assert.match(await show(page, [{ ...VIEWS[0]!, boxplot: "yes" }]), /boxplot/);
+  assert.match(await show(page, [{ kind: "bars", title: "Bars", value: "staff", by: "branch", boxplot: true }]), /can't have/);
+  await page.close();
+});
+
 test("very few rows are still drawn, and settings that can't work are refused in plain words", async () => {
   const { page } = await browser.open("/try");
   assert.equal(await show(page, VIEWS, { tiny: true }), "");

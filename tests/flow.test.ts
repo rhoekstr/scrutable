@@ -33,7 +33,7 @@ function check(answer: Answer, value: "people" | "hires", list: Row[], keep: (r:
     seen++;
     assert.ok(about(link.value, sum(mine)));
     assert.equal(link.part === undefined, !isOn);
-    if (isOn) assert.ok(about(link.part!, sum(mine.filter(keep))));
+    if (isOn) assert.ok(about(link.part!.value, sum(mine.filter(keep))));
   }
   assert.equal(seen, links.length);
 }
@@ -85,6 +85,34 @@ test("missing numbers in a flow are never zero", () => {
   const [{ values, status, flow }] = new Answers(make([row("F1", "S1", 3), row("F1", "S1", null), row("F2", "S1", null), row("F2", "S2", 0)]), [{ value: "hires", stages: ["from", "step"] }]).all() as [Answer];
   assert.deepEqual([values[0], status[0]], [3, STATUS.partial]);
   assert.deepEqual(flow!.links.map(l => [l.from, l.to, l.value, l.status]), [[0, 0, 3, STATUS.partial], [1, 0, NaN, STATUS.missing], [1, 1, 0, STATUS.known]]);
+});
+
+test("when filters keep only missing numbers of a flow, it says so, and not 0", () => {
+  const row = (from: string, step: string, hires: number | null): Row => ({ month: "2026-12", from, step, tags: [], people: 1, hires });
+  const answers = new Answers(make([row("F1", "S1", 5), row("F1", "S1", null), row("F2", "S1", null), row("F2", "S2", 7), row("F1", "S2", null)]), [{ value: "hires", stages: ["from", "step"] }]);
+  const [{ flow }] = answers.filter({ kind: "keep", column: "from", names: ["F2"] }) as [Answer], part = (from: string, to: string) => flow!.links.find(l => [[l.stage, l.from, from], [l.stage + 1, l.to, to]].every(([s, k, name]) => (flow!.stages[s as number]!.items[k as number] as { name: string }).name === name))!.part!;
+  assert.deepEqual([part("F2", "S1"), part("F2", "S2"), part("F1", "S1")], [{ value: NaN, status: STATUS.missing }, { value: 7, status: STATUS.known }, { value: 0, status: STATUS.known }]);
+});
+
+test("with small counts hidden, one choice doesn't give away the name that was chosen", () => {
+  const list = Object.entries({ "A X": 1, "A Y": 1, "B X": 5, "B Y": 5, "C X": 10, "C Y": 10, "D X": 15, "D Y": 15 }).flatMap(([names, many]) => Array.from({ length: many }, (): Row => ({ month: "2026-12", from: names[0]!, step: names[2]!, tags: [], people: 1, hires: 1 })));
+  const answers = new Answers(make(list, { below: 5 }), [{ value: "hires", stages: ["from", "step"], most: 6 }]), [{ values, flow }] = answers.filter({ kind: "keep", column: "from", names: ["A"] }) as [Answer], { values: names } = flow!.stages[0]!;
+  assert.equal(values[0], 62);
+  assert.ok(names.filter(Number.isNaN).length > 1, "someone else is hidden too, or the rest would leave only A");
+});
+
+test("hidden flows aren't given away by several names together", () => {
+  const list = Object.entries({ "A W": 3, "A X": 3, "A Z": 20, "B W": 3, "B X": 3, "B Y": 2, "B Z": 20, "C W": 20, "C Y": 3, "C Z": 3, "D X": 20, "D Y": 3, "D Z": 3 }).flatMap(([names, many]) => Array.from({ length: many }, (): Row => ({ month: "2026-12", from: names[0]!, step: names[2]!, tags: [], people: 1, hires: 1 })));
+  const { stages, links } = new Answers(make(list, { below: 5 }), [{ value: "hires", stages: ["from", "step"], most: 6 }]).all()[0]!.flow!;
+  const at = (stage: number, name: string) => stages[stage]!.items.findIndex(i => (i as { name: string }).name === name), isHidden = (from: string, to: string) => links.find(l => l.from === at(0, from) && l.to === at(1, to))!.status === STATUS.hidden;
+  // What A and B send, minus what W and X get, is B to Y, unless another one that only one side has is hidden too.
+  assert.ok(isHidden("B", "Y") && [["A", "Z"], ["B", "Z"], ["C", "W"], ["D", "X"]].some(([from, to]) => isHidden(from!, to!)));
+});
+
+test("names that would need too much room are refused before it's taken", () => {
+  const many = 6000, list = Array.from({ length: many }, (_, i): Row => ({ month: "2026-12", from: `F${i}`, step: `S${i}`, tags: [], people: 1, hires: 1 })), before = process.memoryUsage().arrayBuffers;
+  assert.throws(() => new Answers(make(list), [{ value: "hires", stages: ["from", "step"], most: 6 }]).all(), /too many names to follow/);
+  assert.ok(process.memoryUsage().arrayBuffers - before < 100e6);
 });
 
 test("columns that can't be stages are refused", () => {
