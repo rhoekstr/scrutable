@@ -24,7 +24,7 @@ Every change that people can notice gets a new version and an entry in [CHANGELO
 - **Something new** raises the middle one, such as 1.0.0 to 1.1.0.
 - **A change that breaks code already using Scrutable** raises the first one, such as 1.4.2 to 2.0.0.
 
-The number is in `package.json`, `package-lock.json`, the README and the playground.
+The number is in `package.json`, `package-lock.json`, the README and the playground. Keep the words "This is version 1.0.0." on the playground, with the new number, because awrylabs.com reads them.
 
 ## Build and test
 

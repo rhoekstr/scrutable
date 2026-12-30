@@ -4,7 +4,11 @@ import { isDate, type CodedColumn } from "./table.ts";
 
 export type Filter =
   | { kind: "keep"; column: string; names: string[] }
-  | { kind: "dates"; from: string; to: string };
+  | { kind: "dates"; from: string; to: string }
+  /** Shows one date in every chart that isn't over time. Without a date, they go back to all of them. */
+  | { kind: "moment"; at?: string };
+/** Only the newest filter in each place counts. */
+export const placeOf = (filter: Filter) => filter.kind === "keep" ? filter.column : `\0${filter.kind}`;
 
 /** Returns the filter with its dates moved to ones in the table, or says what's wrong with it. */
 export function checkFilter(filter: Filter, { dates, coded }: { dates: string[]; coded: Record<string, CodedColumn> }): Filter {
@@ -14,6 +18,7 @@ export function checkFilter(filter: Filter, { dates, coded }: { dates: string[];
     const first = dates.find(d => d >= from), last = dates.findLast(d => d <= to);
     return first && last && first <= last ? { kind: "dates", from: first, to: last } : fail(`There is no data from ${from} to ${to}.`);
   }
+  if (filter.kind === "moment") return filter.at === undefined || dates.includes(filter.at) ? filter : fail(`"${filter.at}" isn't one of the table's dates.`);
   const { column, names } = filter;
   if (!Object.hasOwn(coded, column)) fail(`"${column}" can't be filtered on this dashboard. These can: ${list(Object.keys(coded))}.`);
   const known = new Set([...coded[column]!.names, ...groupsIn(coded[column]!)]);

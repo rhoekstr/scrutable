@@ -293,7 +293,7 @@ const describe = (e: Element) => {
 /** Lines in one chart that differ only by color. */
 function sameLines(chart: Element) {
   const seen = new Map<string, string>(), bad: string[] = [];
-  for (const line of chart.querySelectorAll("path:not(.tools *, .texture, [data-decoration])")) {
+  for (const line of chart.querySelectorAll("path:not(.icon *, .texture, [data-decoration])")) {
     const { stroke, strokeDasharray, fill } = getComputedStyle(line);
     if (stroke === "none" || /z\s*$/i.test(line.getAttribute("d") ?? "") || fill !== "none" && readColor(fill)?.alpha !== 0) continue; // A filled shape isn't a line, and neither is one that closes.
     // Marks inside a line are drawn over it, right after it.

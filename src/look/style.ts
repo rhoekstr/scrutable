@@ -32,9 +32,12 @@ button { cursor: pointer; text-align: start; } button:hover { background: var(--
 .view { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 1rem min(1.125rem, 4%); background: var(--background); border: 1px solid var(--line); border-radius: .875rem; } .view > * + *:not(.panels, .tip, .notes, .chart) { margin-top: .375rem; }
 /* The title is at the upper left, the choices at the upper right, and the notes at the lower left. The chart is centered in what's left. */
 .chart { margin-block: auto; } .view > .soft { padding-bottom: .375rem; } .view:has(> .chart[hidden]) .notes { margin-top: auto; } .view:has(.scroll:not([hidden])) .marks { display: none; } .notes > * { padding-top: .375rem; }
+/* The buttons have the same room with a date as without one. So pressing one never moves it. */
+.notes:has(> .player:not([hidden])) { display: flex; flex-wrap: wrap; column-gap: .75rem; } .caveats:has(~ .player) { flex: 1 1 12rem; }
+.player { min-width: min(14rem, 100%); align-self: end; } .now { stroke: var(--ink); stroke-width: 2; }
 .full { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: min(1rem, 4%); border: 0; color: inherit; background: var(--ground); overflow: auto; overscroll-behavior: contain; container-type: inline-size; } .full > [role=status] { min-height: 1.5em; } .full[open] { display: grid; grid-template: minmax(min-content, 1fr) auto / minmax(0, 1fr); gap: .5rem; }
 .head { display: flex; flex-wrap: wrap; gap: .25rem .75rem; align-items: center; } .head .name { flex: 1 1 8rem; }
-.tools { position: relative; display: flex; flex-wrap: wrap; justify-content: end; gap: .375rem; align-items: center; margin-inline-start: auto; }
+.tools { position: relative; } .tools, .player { display: flex; flex-wrap: wrap; justify-content: end; gap: .375rem; align-items: center; margin-inline-start: auto; }
 .icon { display: grid; place-items: center; width: 2.25rem; padding: 0; color: var(--soft); background: none; border-color: transparent; } .icon svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; }
 .icon line { stroke-width: 3; } .icon:is([aria-expanded=true], [aria-pressed=true]) { color: var(--accent); background: var(--wash); }
 .small { font-size: .875rem; min-height: max(24px, 1.75rem); padding: .0625rem .5rem; }
@@ -49,7 +52,7 @@ button { cursor: pointer; text-align: start; } button:hover { background: var(--
 .dial { display: grid; justify-items: center; } .dial > svg { max-width: 100%; overflow: visible; } .gauge > .figure { flex-direction: column; align-items: center; gap: 0; } .gauge > svg, .gauge > .figure.inside { grid-area: 1 / 1; } .gauge > .figure.inside { align-self: end; margin-bottom: 1.25rem; }
 .dial text { fill: var(--soft); font: .8125rem var(--font); } .rail { fill: var(--track); } .dial .good { fill: var(--tint); } .level .inside { fill: var(--wash); } .tube { fill: none; stroke: var(--edge); stroke-width: 1.5; } .value { fill: var(--series-1); }
 .limit { stroke: var(--ink); stroke-width: 3; } .gap { stroke: var(--background); stroke-width: 6; } .before { fill: none; stroke: var(--ink); stroke-width: 1.75; stroke-linejoin: round; }
-.marks { display: flex; flex-wrap: wrap; gap: .125rem 1rem; font-size: .875rem; } .marks li { display: flex; gap: .375rem; align-items: center; } .marks svg { flex: none; width: .875rem; height: .875rem; }
+.marks { display: flex; flex-wrap: wrap; gap: .125rem 1rem; font-size: .875rem; } .marks li { display: flex; gap: .375rem; align-items: center; } .marks svg { flex: none; width: .875rem; height: .875rem; } .mark { display: flex; gap: .375rem; align-items: center; font-size: inherit; } button.mark { min-height: max(24px, 1.75rem); padding: .125rem .5rem; } button.mark:not(:hover, [aria-pressed=true]) { background: var(--ground); } button.mark:not([aria-pressed=true]) { border-color: transparent; }
 .bars { display: grid; gap: .25rem; }
 .bar { display: grid; grid-template-columns: 8.5rem 1fr var(--room); gap: .125rem .75rem; align-items: center; width: calc(100% + .75rem); min-height: max(24px, 2rem * var(--tall)); margin-inline: -.375rem; padding: .125rem .375rem; border-color: transparent; }
 .bar .label { overflow-wrap: anywhere; } .bar .track { position: relative; display: block; background: var(--track); border-radius: .25rem; }

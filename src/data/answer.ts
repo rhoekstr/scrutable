@@ -74,7 +74,11 @@ export type Answer = {
   field?: Field;
   /** What goes from each name to the next, for a question with stages. */
   flow?: Flow;
+  /** Only while one date shows at a time, so a scale can stay the same from date to date. */
+  extent?: Extent;
 };
+/** The lowest and highest that a number, or anything it's compared with, gets on any one date. `apart` is the most there is between them on the same date. */
+export type Extent = { low: number; high: number; apart: number; /** Every status that a date without a number has. A chart says those in words, and they need room too. */ gaps: Set<number> };
 export type Flow = {
   /** The names in each column, with one number for each. */
   stages: (Numbers & { column: string; items: Item[] })[];
@@ -137,6 +141,8 @@ export const MOST_FAR = 40;
 const NOBODY = 1e-6;
 /** Past this, a dashboard would need gigabytes. No charts anyone can read come close. */
 const MOST_CELLS = 20_000_000;
+/** Dates by names. Past this, finding a scale that fits every date could freeze the page for seconds, so each date has its own. */
+const MOST_STEPS = 2_000_000;
 
 export class Answers {
   readonly small: SmallTable;
@@ -150,7 +156,7 @@ export class Answers {
   /** One bit for every filter that's on. */
   private active = 0;
   private chosen = new Map<string, Set<string>>();
-  /** Each question's totals, by column. They're kept because a chart's own filter can't change them. */
+  /** Each question's totals, by column. They're kept because a chart's own filter can't change them. During a moment, they're for that date only. */
   private totals: Kept[] = [];
   private from = 0;
   private to: number;
@@ -163,6 +169,12 @@ export class Answers {
   private pairs: (Pair[] | undefined)[];
   /** Where the ranges of each scale start, when small counts are hidden. Every chart of the same number has the same ones, or comparing two would show what's between them. */
   private joined = new Map<string, number[]>();
+  /** The one date that charts show when they aren't over time, as a place in `dates`. */
+  private moment: number | undefined;
+  /** The names each question showed for all of its dates. They stay the same from date to date, so people can follow them. */
+  private picked = new Map<string, Picked>();
+  private isStepping = false;
+  private extents: (Extent | undefined)[] | undefined;
 
   /** `filters` names the columns people can filter by, besides those the views split by. */
   constructor(table: Table, questions: Question[], filters: string[] = []) {
@@ -243,18 +255,78 @@ export class Answers {
   /** Changes any number of filters, then counts once. A view whose answer can't have changed gets null. */
   filter(...filters: Filter[]): (Answer | null)[] {
     const checked = filters.map(f => checkFilter(f, { dates: this.dates, coded: this.small.coded })); // All of them, before changing anything.
-    const changed = new Set<string>();
+    const changed = new Set<string>(), wasMoment = this.moment !== undefined;
     for (const f of checked) {
+      if (f.kind === "moment") { this.moment = f.at === undefined ? undefined : this.small.dates.indexOf(f.at); continue; }
       if (f.kind === "keep") { this.mark(f.column, f.names); changed.add(f.column); continue; }
       this.from = this.small.dates.indexOf(f.from); this.to = this.small.dates.indexOf(f.to);
       changed.add("");
     }
+    if (this.moment! < this.from || this.moment! > this.to) this.moment = undefined;
+    const answers = changed.size || wasMoment && this.moment === undefined ? this.answerAll(changed, wasMoment) : this.questions.map(() => null);
+    if (this.moment === undefined) return answers;
+    const now = this.answerMoment(this.moment);
+    return answers.map((answer, i) => now[i] ?? answer);
+  }
+
+  /** `wasMoment` says that charts were showing one date, so what they kept is only for that one. */
+  private answerAll(changed: Set<string>, wasMoment: boolean): (Answer | null)[] {
+    this.extents = undefined;
     // A chart ignores a filter on what it's split by, so people can still see the other choices.
-    const onlyOwn = this.questions.map(q => { const own = columnsOf(q); return own.length > 0 && [...changed].every(column => own.includes(column)); });
-    this.count(this.questions.map((_, i) => !onlyOwn[i] || !this.totals[i]));
+    const isStale = this.questions.map(q => wasMoment && !q.eachDate || [...changed].some(column => !columnsOf(q).includes(column)));
+    this.count(isStale.map((stale, i) => stale || !this.totals[i]));
     this.joinRanges();
     // With small counts hidden, it can change which numbers have to be.
-    return this.questions.map((q, i) => onlyOwn[i] && !q.most && !q.stages && !(this.floor && changed.size) ? null : this.answer(q, i));
+    return this.questions.map((q, i) => isStale[i] || changed.size && (q.most || q.stages || this.floor) ? this.answer(q, i) : null);
+  }
+
+  /** What each chart that isn't over time shows for one date. Only that date's rows are counted, so it's quick. */
+  private answerMoment(moment: number) {
+    const { from, to } = this, only = (date: number, isAsked: (q: Question) => boolean) => {
+      this.from = this.to = date;
+      this.count(this.questions.map(q => isAsked(q) || undefined));
+    };
+    this.isStepping = true;
+    try {
+      const isPlain = (q: Question) => !q.eachDate && !q.shape && !q.stages;
+      if (!this.extents) {
+        this.addEarly();
+        const isAsked = this.questions.reduce((sum, q) => sum + (isPlain(q) ? q.by ? this.small.coded[q.by]!.names.length : 1 : 0), 0) * (to - from + 1) <= MOST_STEPS;
+        const found = this.questions.map((q): Extent | undefined => isAsked && isPlain(q) ? { low: Infinity, high: -Infinity, apart: 0, gaps: new Set() } : undefined);
+        if (isAsked) for (let date = from; date <= to; date++) {
+          only(date, isPlain);
+          this.questions.forEach((q, i) => { if (found[i]) widen(found[i], this.answer(q, i)); });
+        }
+        this.extents = found.map(e => e && e.low <= e.high ? e : undefined);
+      }
+      only(moment, q => !q.eachDate);
+      this.joinRanges();
+      return this.questions.map((q, i) => q.eachDate ? null : { ...this.answer(q, i), ...(this.extents![i] && { extent: this.extents![i] }) });
+    } finally { this.from = from; this.to = to; this.isStepping = false; }
+  }
+
+  /** A number at one moment shows only names that are there on the last date. Going through the dates, others can turn up, such as a team that closed. */
+  private addEarly() {
+    const { starts } = this.small, first = starts[this.from]!, end = starts[this.to + 1]!;
+    this.questions.forEach((q, index) => {
+      if (q.eachDate) return;
+      const heeds = this.heeds(q), { fails } = this;
+      columnsOf(q).forEach((column, stage) => {
+        const key = q.stages ? `${index} ${stage}` : `${index}`, { items, codes } = this.picked.get(key)!, { codes: rows, names } = this.small.coded[column]!, there = new Uint8Array(names.length);
+        for (let r = first; r < end; r++) if (!(fails[r]! & heeds)) there[rows[r]!] = 1;
+        for (const code of codes.flat()) there[code] = 0;
+        const early = names.flatMap((_, code) => there[code] ? [code] : []);
+        if (!early.length) return;
+        const hasOthers = items.length > 0 && isOthers(items.at(-1)!), most = q.most ?? Infinity, shown = hasOthers ? codes.slice(0, -1) : codes, together = [...shown, ...early.map(code => [code])];
+        const places = hasOthers ? shown.length : together.length > most ? most - 1 : together.length;
+        this.picked.set(key, this.named(column, together.slice(0, places).flat(), [...together.slice(places).flat(), ...(hasOthers ? codes.at(-1)! : [])]));
+      });
+    });
+  }
+  /** Names to show, each on its own, and the rest together. */
+  private named(column: string, shown: number[], rest: number[]): Picked {
+    const { names, members } = this.small.coded[column]!;
+    return { items: [...shown.map((code): Item => ({ name: names[code]!, ...(members && { groups: members[code]! }) })), ...(rest.length ? [{ others: rest.length }] : [])], codes: [...shown.map(code => [code]), ...(rest.length ? [rest] : [])] };
   }
 
   private mark(column: string, names: string[]) {
@@ -277,7 +349,7 @@ export class Answers {
     const hidden = this.floor ? this.tooFew(q, [parts, ...(q.also ?? []).filter(a => !a.alone).map(a => partsFor(a.value))], totals.get(this.floor)!, dates.map((_, d) => d < projected ? d * names.length : -1), names.length) : undefined;
     // What's expected of a hidden number would say about how large it is.
     if (hidden) for (let d = projected; d < dates.length; d++) hidden.copyWithin(d * names.length, (projected - 1) * names.length, projected * names.length);
-    const { items, codes, largerInOthers } = this.choose(q, parts, names, projected, q.ahead ? partsFor(q.ahead) : [], dates.length, hidden);
+    const { items, codes, largerInOthers } = this.choose(q, parts, names, projected, q.ahead ? partsFor(q.ahead) : [], dates.length, hidden, `${index}`);
 
     const readAll = (parts: Totals[], start = 0, into: Numbers = { values: new Float64Array(dates.length * items.length), status: new Uint8Array(dates.length * items.length) }) => {
       for (let d = start, at = start * items.length; d < dates.length; d++) for (const group of codes) {
@@ -310,7 +382,7 @@ export class Answers {
     let largerInOthers = false;
     const shown = stages.map((by, stage) => {
       const own = { value, by, most: q.most }, totals = [collapse(stage, value)], counts = this.floor ? collapse(stage, this.floor) : undefined, { names } = coded[stage]!;
-      const hidden = counts && this.tooFew(own, [totals], counts, [0], names.length), { items, codes, largerInOthers: isLarger } = this.choose(own, totals, names, 1, [], 1, hidden), cells = codes.map(group => read(totals, group, 0));
+      const hidden = counts && this.tooFew(own, [totals], counts, [0], names.length), { items, codes, largerInOthers: isLarger } = this.choose(own, totals, names, 1, [], 1, hidden, `${index} ${stage}`), cells = codes.map(group => read(totals, group, 0));
       const numbers = { values: Float64Array.from(cells, c => c.value), status: Uint8Array.from(cells, c => c.status) }, itemOf = new Uint8Array(names.length);
       if (hidden) this.hideSmall(own, [numbers], hidden, counts, [0], codes, names.length);
       codes.forEach((group, k) => { for (const code of group) itemOf[code] = k; });
@@ -394,7 +466,7 @@ export class Answers {
         return all;
       };
       const parts = [collapse(counts)], few = floors && collapse(floors), hidden = few && this.tooFew(q, [parts], few, [0], names.length);
-      const { items, codes, largerInOthers } = this.choose(q, parts, names, 1, [], 1, hidden), found = codes.map(group => read(parts, group, 0));
+      const { items, codes, largerInOthers } = this.choose(q, parts, names, 1, [], 1, hidden, `${index}`), found = codes.map(group => read(parts, group, 0));
       const values = Float64Array.from(found, c => c.value), status = Uint8Array.from(found, c => c.status);
       if (hidden) this.hideSmall(q, [{ values, status }], hidden, few, [0], codes, names.length);
       const side = this.sidesOf(q, names.length), shown = new Set(codes.flatMap((group, k) => values[k]! > 0 ? group : [])), rest = [0, 1].map(s => names.map((_, code) => code).filter(code => !shown.has(code) && side[code] === s));
@@ -633,10 +705,11 @@ export class Answers {
   private end(q: Question) { return q.ahead && this.to === this.dates.length - 1 ? this.small.dates.length - 1 : this.to; }
 
   /** Adds up everything the needed views ask for, a date at a time. Views that heed the same filters share one list of the rows that pass. */
-  private count(needed: boolean[]) {
+  private count(needed: (boolean | undefined)[]) {
     const { starts, numbers, coded } = this.small, lists = new Map<number, { rows: Uint32Array; length: number }>(), made = new Map<string, Totals>();
     let cells = 0;
     const jobs = this.questions.flatMap((q, index) => {
+      if (needed[index] === undefined) return []; // Not even the part its own filters keep.
       if (q.stages) return this.countFlow(q, index, needed[index]!, lists, made, size => { if ((cells += size) > MOST_CELLS) fail(`"${q.stages!.join('", "')}" have too many names to follow from one to the next. Group some of them first.`); });
       if (!needed[index]) return [];
       const placed = this.placed[index], split = placed ?? (q.by ? coded[q.by] : undefined), width = placed?.width ?? (q.by ? coded[q.by]!.names.length : 1), last = this.end(q), height = q.eachDate ? last - this.from + 1 : 1, size = height * width;
@@ -692,12 +765,16 @@ export class Answers {
   }
 
   /** Picks which names to show, and puts them in order. Anything someone chose is shown first. */
-  private choose(q: Question, parts: Totals[], names: string[], dates: number, ahead: Totals[], end: number, hidden?: Uint8Array) {
+  private choose(q: Question, parts: Totals[], names: string[], dates: number, ahead: Totals[], end: number, hidden: Uint8Array | undefined, key: string) {
     const all = names.map((_, code) => code);
     if (!q.by) return { items: [{ name: "" }], codes: [all], largerInOthers: false };
     const width = names.length, latest = (dates - 1) * width;
     // Hidden numbers go last, by name, or their order would say which is larger.
     const rank = all.map(code => { const { value } = read(parts, [code], latest); return Number.isNaN(value) || hidden?.[latest + code] ? -Infinity : value; });
+    if (this.isStepping) {
+      const { items, codes } = this.picked.get(key)!, most = Math.max(...codes.flatMap((group, k) => isOthers(items[k]!) ? [] : group.map(code => rank[code]!)));
+      return { items, codes, largerInOthers: codes.some((group, k) => isOthers(items[k]!) && group.some(code => rank[code]! > most)) };
+    }
     const bySize = (a: number, b: number) => rank[a] === rank[b] ? a - b : rank[b]! - rank[a]!;
     const hasRows = (code: number) => {
       for (let at = code; at < dates * width; at += width) if (parts.some(p => p.marks[at])) return true;
@@ -710,11 +787,19 @@ export class Answers {
     const present = all.filter(hasRows).sort((a, b) => Number(isChosen[b] ?? 0) - Number(isChosen[a] ?? 0) || bySize(a, b));
     // "Others" takes one of the places, so it never stands for a single name.
     const places = q.most && present.length > q.most ? q.most - 1 : present.length, shown = present.slice(0, places).sort(bySize), rest = present.slice(places);
-    const { members } = this.small.coded[q.by]!;
-    const items: Item[] = shown.map(code => ({ name: names[code]!, ...(members && { groups: members[code]! }) })), codes = shown.map(code => [code]);
-    if (rest.length) { items.push({ others: rest.length }); codes.push(rest); }
-    return { items, codes, largerInOthers: rest.some(code => rank[code]! > rank[shown[0]!]!) };
+    const picked = this.named(q.by, shown, rest);
+    this.picked.set(key, picked);
+    return { ...picked, largerInOthers: rest.some(code => rank[code]! > rank[shown[0]!]!) };
   }
+}
+
+type Picked = { items: Item[]; codes: number[][] };
+
+function widen(extent: Extent, { values, status, also, earlier }: Answer) {
+  values.forEach((v, at) => { if (Number.isNaN(v)) extent.gaps.add(status[at]!); });
+  const others = [...also, ...(earlier ? [earlier] : [])].map(o => o.values);
+  for (const list of [values, ...others]) for (const v of list) { if (v < extent.low) extent.low = v; if (v > extent.high) extent.high = v; }
+  values.forEach((_, at) => { const there = [values, ...others].map(list => list[at]!).filter(v => !Number.isNaN(v)); extent.apart = Math.max(extent.apart, Math.max(...there) - Math.min(...there)); });
 }
 
 /** The pairs of names that some row has. `codes` is each row's pair, and `from` and `to` are the names in each. */

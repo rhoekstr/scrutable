@@ -1,5 +1,5 @@
 import { isOthers, STATUS } from "../data/answer.ts";
-import { fitted } from "../data/format.ts";
+import { fitted, type Format } from "../data/format.ts";
 import { keyList, markIcon } from "./dial.ts";
 import { arrange, choice, html, measure, remOf, tick } from "./dom.ts";
 import { GROW, moveFrom, SHIFT } from "./motion.ts";
@@ -58,17 +58,19 @@ export function bars({ upright: wantsUpright, width }: { upright?: boolean; widt
     draw(shown, moves) {
       const { answer, kept, pick, extras, ink } = shown;
       let { format } = shown;
-      const { items, values } = answer, marks = [extras.min, extras.max, extras.compare?.at];
-      const known = [...values, ...marks.flatMap(m => m ? items.flatMap((item, k) => isOthers(item) ? [] : [m(k)]) : [])].filter(v => !Number.isNaN(v));
+      const { items, values, extent } = answer, marks = [extras.min, extras.max, extras.compare?.at];
+      const known = [...values, ...(extent ? [extent.low, extent.high] : []), ...marks.flatMap(m => m ? items.flatMap((item, k) => isOthers(item) ? [] : [m(k)]) : [])].filter(v => !Number.isNaN(v));
       const low = Math.min(0, ...known), size = Math.max(0, ...known) - low || 1;
       let amounts = items.map((_, k) => readValue(answer, k, format));
+      // Room for the longest number on any date, so nothing shifts from one to the next.
+      const longest = (format: Format) => extent ? [...[extent.low, extent.high].map(format.short), ...[...extent.gaps].map(status => readValue({ values: Float64Array.of(NaN), status: Uint8Array.of(status) }, 0, format))] : [];
       // Every amount gets the same room, so the bars line up. Digits are all as wide as a zero here, and a chosen row is bold.
       const width = measure(element), part = (share: number) => `${(share * 100).toFixed(2)}%`, rem = remOf();
-      let upright = !!wantsUpright && hasRoom(items.map(nameItem), amounts, width, rem);
+      let upright = !!wantsUpright && hasRoom(items.map(nameItem), [...amounts, ...longest(format)], width, rem);
       // Shorter numbers are better than bars that lie down.
       if (wantsUpright && !upright) {
         const shorter = fitted(format, known, SHORT), tries = items.map((_, k) => readValue(answer, k, shorter));
-        if (shorter !== format && hasRoom(items.map(nameItem), tries, width, rem)) { upright = true; format = shorter; amounts = tries; }
+        if (shorter !== format && hasRoom(items.map(nameItem), [...tries, ...longest(shorter)], width, rem)) { upright = true; format = shorter; amounts = tries; }
       }
       const sides = upright ? ["height", "bottom"] as const : ["width", "marginInlineStart"] as const;
       if (element.classList.toggle("upright", upright) !== wasUpright) {
@@ -77,7 +79,7 @@ export function bars({ upright: wantsUpright, width }: { upright?: boolean; widt
         for (const row of rows.values()) { row.end = row.place = undefined; row.bar.removeAttribute("style"); for (const goal of row.goals) goal.removeAttribute("style"); }
       }
       wasUpright = upright;
-      element.style.setProperty("--room", `${Math.max(...amounts.map(a => width(a.replace(/\d/g, "0"), 16, 600) / 16)).toFixed(2)}rem`);
+      element.style.setProperty("--room", `${Math.max(...[...amounts, ...longest(format)].map(a => width(a.replace(/\d/g, "0"), 16, 600) / 16)).toFixed(2)}rem`);
       for (const key of rows.keys()) if (!items.some(item => keyOf(item) === key)) rows.delete(key);
       arrange(element, items.map((item, k) => {
         const others = isOthers(item), key = keyOf(item), value = values[k]! || 0; // A missing number has no bar, like zero.
@@ -115,7 +117,7 @@ export function bars({ upright: wantsUpright, width }: { upright?: boolean; widt
       return format;
     },
     summary({ answer: { items, values, status, largerInOthers }, format }) {
-      const known = items.map((_, k) => k).filter(k => !isOthers(items[k]!) && !Number.isNaN(values[k]!));
+      const known = items.map((_, k) => k).filter(k => !isOthers(items[k]!) && !Number.isNaN(values[k]!)).sort((a, b) => values[b]! - values[a]!); // They can be in another order while one date shows at a time.
       const say = (k: number) => `${nameItem(items[k]!)}, with ${format.spoken(values[k]!)}`;
       if (!known.length) return "";
       const some = items.some(isOthers) || status.includes(STATUS.hidden);

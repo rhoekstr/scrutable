@@ -30,7 +30,7 @@ const summary = (page: Page) => page.locator("#charts [data-summary]").first().t
 
 for (const [name, options] of SCREENS) test(`donuts pass both checkers in ${name}`, async () => {
   const { page, complaints } = await browser.open("/try", options);
-  for (const small of [{ groups: THREE, n: [42, 30, 18, 16, 9, 12, 7] }, { groups: THREE, n: [0, 0, 1500000, 0, 0, 0, 8500000] }, { groups: TWO, n: [45, 30, 25] }]) {
+  for (const small of [{ groups: THREE, n: [42, 30, 18, 16, 9, 12, 7] }, { groups: THREE, n: [0, 0, 1500000, 0, 0, 0, 8500000] }, { groups: TWO, n: [45, 30, 25] }, { groups: [...TWO, []], n: [45, 30, 25, 12538] }]) {
   for (const list of [false, true]) {
     assert.equal(await show(page, { ...small, list }), "");
     if (list) await page.locator("#charts .line-name").first().click(); else await page.locator("#charts .slice").first().press("Enter");
@@ -93,7 +93,30 @@ test("every number is outside its piece except the middle's, and a key says what
   await show(page, { groups: TWO, n: [45, 30, 25] });
   assert.deepEqual(await key(), ["Both"]);
   await show(page, { groups: [...TWO, []], n: [45, 30, 25, 12538] });
-  assert.deepEqual(await key(), ["Both", "None: 12,538"]);
+  assert.deepEqual(await key(), ["Both", "✓ None: 12,538"], "its check mark only shows once it's chosen");
+  await page.close();
+});
+
+test("the count in none of the groups filters to those rows, by mouse and keyboard", async () => {
+  const { page, complaints } = await browser.open("/try");
+  await show(page, { groups: [...TWO, []], n: [45, 30, 25, 12538] });
+  const none = page.locator("#charts .view").first().getByRole("button", { name: "None: 12,538" }), total = page.locator("#charts .view").nth(1);
+  await none.click();
+  await total.getByText("12,538", { exact: true }).first().waitFor();
+  assert.equal(await none.getAttribute("aria-pressed"), "true");
+  assert.match(await page.evaluate(() => document.querySelector("#charts")!.shadowRoot!.querySelector("[role=status]")!.textContent!), /None of these/, "the filters in use say so");
+  assert.equal(await page.locator("#charts .piece").count(), 3, "the donut still shows every piece");
+  assert.deepEqual(await page.evaluate(() => window.board.check().filter(r => r.result === "failed")), []);
+  await none.focus();
+  await page.keyboard.press("Enter");
+  await total.getByText("12,638", { exact: true }).first().waitFor();
+  assert.equal(await none.getAttribute("aria-pressed"), "false");
+  assert.ok(await none.evaluate(b => (b.getRootNode() as ShadowRoot).activeElement === b), "focus stays on it");
+  await none.click();
+  await page.evaluate(() => window.board.filter("g", ["None of these", "Safety only"]));
+  await total.getByText("12,583", { exact: true }).first().waitFor();
+  assert.equal(await none.getAttribute("aria-pressed"), "true");
+  assert.deepEqual(complaints, []);
   await page.close();
 });
 

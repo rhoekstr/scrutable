@@ -2,6 +2,14 @@
 
 Something new raises the middle number, and a fix raises the last one.
 
+## 1.1.0, December 30, 2026
+
+- **A play button** at the lower right of every chart over time. A bar goes through the dates on all of them together, and every other chart shows that date's numbers. It can pause on any date.
+- **With less movement,** each press goes forward one date, and nothing plays by itself.
+- **Names, their order, and the scales of bars, gauges and levels stay the same** from date to date.
+- **Distributions stand up from the floor** when they load, and a filter turns each curve into the next. They used to be drawn again from left to right.
+- **"None" under an overlap donut is a filter,** for the rows in none of its groups.
+
 ## 1.0.0, December 30, 2026
 
 The first numbered version. It isn't on npm yet.

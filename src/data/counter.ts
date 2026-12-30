@@ -1,7 +1,7 @@
 // One way to ask for answers, whether the counting runs in a worker or in the page.
 import { Answers, type Answer, type Question } from "./answer.ts";
 import { fail, SpecError } from "./error.ts";
-import type { Filter } from "./filter.ts";
+import { placeOf, type Filter } from "./filter.ts";
 import type { Table } from "./table.ts";
 
 /** Set when Scrutable is built. The page and the worker are separate files, and a browser can keep an old copy of one. */
@@ -56,7 +56,7 @@ function withBackup(counter: Counter, makeBackup: () => Counter): Counter {
     ...counter,
     get background() { return current.background; },
     async filter(changes) {
-      for (const f of changes) latest.set(f.kind === "keep" ? f.column : "", f);
+      for (const f of changes) latest.set(placeOf(f), f);
       try { return await current.filter(changes); } catch (error) {
         if (stopped || !current.background || error instanceof SpecError) throw error;
         current.stop();

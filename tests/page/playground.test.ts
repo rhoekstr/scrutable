@@ -147,6 +147,9 @@ test("the page makes sense to readers that don't run scripts, and its shared pic
   const shown = await page.locator("#ideas li").allTextContents(), quiet = [...html.match(/<ul id="ideas">[^]*?<\/ul>/)![0].matchAll(/<li>(.*?)<\/li>/g)].map(m => m[1]);
   assert.deepEqual(quiet, shown, "the HTML has the first sample's ideas");
   for (const { name } of SAMPLES) assert.ok(html.toLowerCase().includes(name.toLowerCase()), `the HTML names ${name}`);
+  const { version } = JSON.parse(await readFile("package.json", "utf8")) as { version: string };
+  assert.ok(html.includes(`This is version ${version}.`), "awrylabs.com reads the version from these words");
+  assert.ok((await readFile("README.md", "utf8")).includes(`Version ${version}.`) && (await readFile("CHANGELOG.md", "utf8")).includes(`## ${version},`));
   assert.equal(JSON.parse(html.match(/<script type="application\/ld\+json">([^]*?)<\/script>/)![1]!)["@type"], "WebApplication");
   const size = (file: string) => page.evaluate(file => new Promise<string>(done => { const i = new Image(); i.onload = () => done(`${i.naturalWidth} by ${i.naturalHeight}`); i.onerror = () => done("blocked"); i.src = file; }), file);
   assert.equal(await size("share.png"), "1200 by 630");

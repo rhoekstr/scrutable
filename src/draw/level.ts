@@ -43,7 +43,10 @@ export function level({ reach }: { reach?: number }): Chart {
       if (!isDrawn) return;
 
       const rem = remOf(), wide = Math.min(Math.max(element.clientWidth, 160), WIDEST * Math.max(1, shown.tall) * rem), big = Math.max(Math.min(1, shown.tall), Math.min(shown.tall, wide / WIDEST / rem * 2)), tall = TALL * big * rem, r = BUBBLE * big * rem, round = tall / 2, left = round + 1, right = wide - left;
-      const past = pastOf([value, ...marks.map(m => m.at)], [least, most], reach, format), first = least - past, last = most + past, place = (v: number) => left + (v - first) / (last - first) * (right - left);
+      // One date at a time, the two ends are as far apart on every one. A target from the data moves, and a set one doesn't.
+      const { extent } = answer, isMoving = answer.also.length > 0 || !!compare && compare === shown.extras.before, others = !extent ? [] : isMoving ? [least - extent.apart, most + extent.apart] : [extent.low, extent.high];
+      const steady = extent && isMoving ? roundUp(Math.max(Math.abs(extent.low), Math.abs(extent.high)) / 10, format) : undefined;
+      const past = pastOf([value, ...marks.map(m => m.at), ...others], [least, most], reach ?? steady, format), first = least - past, last = most + past, place = (v: number) => left + (v - first) / (last - first) * (right - left);
       const before = marks.find(m => m.isBefore), start = before ? place(before.at) : wide / 2, gap = r + 3;
       // Any miss crosses the line, even one that's too small to see at this size.
       const verdict = judge(value, shown.extras, 0), x = verdict === "below" ? Math.min(place(value), place(least) - gap + r / 2) : verdict === "above" ? Math.max(place(value), place(most) + gap - r / 2) : place(value);

@@ -20,7 +20,7 @@ const act = (page: Page, code: string) => page.evaluate(`(async () => { await ${
 const widths = (page: Page) => page.locator("#charts .bars:not(.upright) .fill").evaluateAll(bars => bars.map(b => Math.round(b.getBoundingClientRect().width)));
 const line = (page: Page) => page.locator("#charts .trend > svg .path").last().evaluate(p => getComputedStyle(p).getPropertyValue("d").match(/[\d.]+/g)!.map(Number));
 /** How much of the trend's lines is uncovered, from 0 to 100. */
-const uncovered = (page: Page) => page.locator("#charts .trend > svg > g").last().evaluate(g => 100 - Number(getComputedStyle(g).clipPath.match(/([\d.]+)%/)?.[1] ?? 0));
+const uncovered = (page: Page) => page.locator("#charts .trend > svg > g[data-grow]").last().evaluate(g => 100 - Number(getComputedStyle(g).clipPath.match(/([\d.]+)%/)?.[1] ?? 0));
 
 test("bars grow, lines run across, and a donut opens", async () => {
   const { page, complaints } = await open("Library visits");
@@ -64,6 +64,42 @@ test("when a filter changes, bars and lines shift from where they were", async (
   await act(page, LIBRARIES.act);
   await stopAt(page, 0);
   assert.deepEqual((await line(page)).map(Math.round), halfway.map(Math.round));
+  await page.close();
+});
+
+test("a distribution stands up from its floor, and a filter turns one curve into the next", async () => {
+  const { page, complaints } = await browser.open("/try", MOVING);
+  await page.evaluate(async () => {
+    const { dashboard, table } = window.scrutable, rows = Array.from({ length: 900 }, (_, i) => ({ day: `2026-0${i % 2 + 1}-01`, size: i % 3 ? 20 + i % 17 : 60 + i % 23, team: i % 3 ? "Low" : "High", area: i % 5 ? "East" : "West" }));
+    const columns = { day: { type: "date", label: "Day" }, size: { type: "number", label: "Size", format: ",.0f", across: "none", overTime: "last" }, team: { type: "category", label: "Team" }, area: { type: "category", label: "Area" } } as const;
+    window.board = await dashboard(document.querySelector("#charts")!, { title: "Sizes", filters: ["team", "area"], views: [{ kind: "distribution", title: "One", value: "size", boxplot: true }, { kind: "distribution", title: "Split", value: "size", by: "team" }],
+      table: table({ source: "Made up", asOf: "2026-12-31", date: "day", columns }, Object.fromEntries(Object.keys(columns).map(c => [c, rows.map(r => r[c as "team"])])) as never) });
+    await new Promise(done => requestAnimationFrame(() => setTimeout(done)));
+  });
+  const curves = page.locator("#charts .distribution > svg > g:first-of-type, #charts [data-view=distribution] svg > g[data-grow=rise]:not(:empty)"), box = () => page.locator("#charts .path").first().evaluate(p => { const { top, bottom, left, right } = p.getBoundingClientRect(); return { high: bottom - top, bottom, wide: right - left }; });
+  assert.ok(await curves.count() > 0);
+  const path = (k: number) => page.locator("#charts .path").nth(k).evaluate(p => getComputedStyle(p).getPropertyValue("d").match(/-?[\d.]+/g)!.map(Number));
+  await stopAt(page, 0.4);
+  const half = await box();
+  await finish(page);
+  const whole = await box();
+  assert.ok(half.high > 5 && half.high < whole.high * 0.9, `${half.high} of ${whole.high} high`);
+  assert.ok(Math.abs(half.bottom - whole.bottom) < 3 && Math.abs(half.wide - whole.wide) < 3, "from the floor, at its full width");
+
+  const before = await path(0), many = await page.locator("#charts .path").count();
+  await act(page, `window.board.filter("team", ["High"])`);
+  await stopAt(page, 0);
+  assert.deepEqual((await path(0)).map(Math.round), before.map(Math.round), "it starts as it was");
+  assert.equal(await page.evaluate(() => document.querySelector("#charts")!.shadowRoot!.getAnimations().filter(a => (a.effect as KeyframeEffect).getKeyframes().some(k => k.clipPath)).length), 0, "nothing is uncovered from left to right");
+  await stopAt(page, 0.3);
+  const between = await path(0);
+  await finish(page);
+  const after = await path(0);
+  assert.equal(after.length, before.length);
+  assert.ok(between.every((n, i) => n >= Math.min(before[i]!, after[i]!) - 0.2 && n <= Math.max(before[i]!, after[i]!) + 0.2), "every point is on its way from one to the other");
+  assert.ok(between.some((n, i) => Math.abs(n - before[i]!) > 2 && Math.abs(n - after[i]!) > 2));
+  assert.ok(many >= 3);
+  assert.deepEqual(complaints, []);
   await page.close();
 });
 

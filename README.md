@@ -6,7 +6,7 @@ An app hands over one plain table. Scrutable draws the charts and links their fi
 
 Every chart can say where its numbers came from, and can be saved as a picture or a spreadsheet file.
 
-**Version 1.0.0.** [What changed in each version](CHANGELOG.md). The code is private for now, and the playground is public. The goal is a chart you can read in five seconds, and that hasn't been tested with people. Nobody who uses a screen reader every day has tested it either. [The plan](docs/PLAN.md) says what comes next.
+**Version 1.1.0.** [What changed in each version](CHANGELOG.md). The code is private for now, and the playground is public. The goal is a chart you can read in five seconds, and that hasn't been tested with people. Nobody who uses a screen reader every day has tested it either. [The plan](docs/PLAN.md) says what comes next.
 
 ![Two linked charts about made-up city jobs: a gauge that shows 94.2% of jobs filled, past a target of 90%, and a line chart of employees over time by department.](playground/share.png)
 
@@ -17,6 +17,7 @@ Every chart can say where its numbers came from, and can be saved as a picture o
 - **How things flow:** a Sankey chart (also called a Sankey diagram or flow diagram, and close to an alluvial diagram) follows a total from the names in one column to the names in the next. Choosing a name shows its share of every band, all the way across.
 - **Your layout:** each chart can be a third, half or all of a row wide, and short, medium or tall. People can make any chart as large as the window.
 - **Linked filters:** choosing a name in one chart filters the others.
+- **A play button** on charts over time (an animated line chart). A bar moves through the dates, and every other chart shows that date's numbers.
 - **Comparisons:** targets, plans, the same dates a year earlier (year-over-year), and projections with confidence ranges.
 - **Tooltips** that work with a mouse, touch or the keyboard.
 - **A table for every chart,** and a summary in words, in Info and for screen readers.
@@ -84,7 +85,7 @@ const results = board.check(); // What passed, what was fixed, what failed, and 
 ```js
 [
   { result: "passed", rule: "Text contrast", standard: "1.4.3 Contrast (minimum)", in508: true, detail: "29 pieces of text pass." },
-  { result: "passed", rule: "Keyboard reach", standard: "2.1.1 Keyboard", in508: true, detail: "15 controls took focus." },
+  { result: "passed", rule: "Keyboard reach", standard: "2.1.1 Keyboard", in508: true, detail: "16 controls took focus." },
   { result: "person", rule: "Screen reader use", standard: "Section 508, 302.1", in508: true, detail: "Someone who uses a screen reader every day should try it." },
   // and 21 more
 ]

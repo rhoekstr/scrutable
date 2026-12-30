@@ -2,7 +2,7 @@
 import { columnsOf, isOthers, slim, specOf, type Answer, type Item } from "../data/answer.ts";
 import { startCounter, type Counter } from "../data/counter.ts";
 import { fail, onlyThese } from "../data/error.ts";
-import { checkFilter, groupsIn, keeps, type Filter } from "../data/filter.ts";
+import { checkFilter, groupsIn, keeps, placeOf, type Filter } from "../data/filter.ts";
 import { readDate } from "../data/format.ts";
 import { readNotes, type Notes } from "../data/notes.ts";
 import { nameGroups, type CodedColumn, type Table } from "../data/table.ts";
@@ -16,6 +16,7 @@ import { Full } from "./full.ts";
 import { Inks } from "./inks.ts";
 import { KINDS } from "./kinds.ts";
 import { Moves, settle } from "./motion.ts";
+import { Player } from "./player.ts";
 import { questionFor, readView, View, type AnyView, type ViewSpec } from "./view.ts";
 import { readRange, readSource } from "./words.ts";
 
@@ -109,6 +110,13 @@ class Board {
   /** The filters that are on. The menus, buttons and charts all follow this. */
   private chosen = new Map<string, Set<string>>();
   private range: { from: string; to: string };
+  /** The one date that charts show when they aren't over time. Without one, they show the whole range. */
+  private moment: string | undefined;
+  private player = new Player({
+    dates: () => this.counter.dates.filter(d => d >= this.range.from && d <= this.range.to), now: () => this.moment, isStill: () => this.board.hasAttribute("data-still"),
+    go: date => this.change({ kind: "moment", at: date }),
+    changed: isPlaying => { if (isPlaying) this.announce("Playing. Press Pause to stop on a date."); else if (!this.removed) { this.say(); this.repairSoon(); } },
+  });
   private waiting = new Map<string, Filter>();
   private working: Promise<void> | undefined;
   private checker: Checker;
@@ -152,7 +160,8 @@ class Board {
     this.views = spec.views.map((v, i) => new View(v, spec.table.spec, {
       level: level + 1, notes: notes[i], lastReal: counter.dates.at(-1)!, splits: columnsOf(v).map(column => ({ groups: groupsIn(this.coded[column]!), isColored: () => this.colored.has(column), ink: item => this.inks.get(column)!.of(item, i), pick: name => this.toggle(column, name) })),
       ink: item => this.numberInks.of(item, i),
-      check: view => { this.checker.repair(); return this.checker.inspect(view.element); }, say: text => this.announce(`${v.title}: ${text}.`), changed: () => { this.full.fit(); this.repairSoon(); }, toggleFull: view => { this.full.toggle(view); this.repairSoon(); },
+      player: KINDS[v.kind].eachDate ? words => this.player.buttonsFor(v.title, words) : undefined,
+      check: view => { this.player.pause();  this.checker.repair(); return this.checker.inspect(view.element); }, say: text => this.announce(`${v.title}: ${text}.`), changed: () => { this.full.fit(); this.repairSoon(); }, toggleFull: view => { this.full.toggle(view); this.repairSoon(); },
     }));
     this.board = html("div", { class: "board", lang: "en", dir: "ltr", tabindex: -1 },
       html(`h${level}` as "h2", { class: "title" }, spec.title),
@@ -191,11 +200,11 @@ class Board {
       dates: async (from, to) => this.pickDates(from, to),
       clear: async () => this.clear(),
       look: look => { const all = { ...this.spec.look, ...look }; checkLook(all, this.spec.table); this.spec = { ...this.spec, look: all }; recolor(); },
-      check: () => { this.full.close(); this.views.forEach(v => v.fillTable()); this.checker.repair(); return this.checker.inspect(); },
+      check: () => { this.player.pause(); this.full.close(); this.views.forEach(v => v.fillTable()); this.checker.repair(); return this.checker.inspect(); },
       rows: { sent: spec.table.rows, kept: counter.rows },
       get background() { return counter.background; },
       remove: () => {
-        this.removed = true; this.full.close(); this.views.forEach(v => v.leave());
+        this.removed = true; this.player.pause(); this.full.close(); this.views.forEach(v => v.leave());
         clearTimeout(this.repairing); resize.disconnect(); page.disconnect(); asked.forEach(a => a.removeEventListener("change", recolor)); counter.stop(); this.board.remove();
         if (boards.get(element) === this.api) boards.delete(element);
       },
@@ -213,7 +222,7 @@ class Board {
     this.board.toggleAttribute("data-still", look.motion === "reduced" || page.motion === "reduced" || device.still.matches);
     this.board.toggleAttribute("data-textures", !!look.textures || page.textures === "on");
     if (this.board.hasAttribute("data-still")) settle(this.root);
-    this.offer();
+    this.offer(); this.player.update();
     for (const [name, value] of Object.entries(colors)) this.board.style.setProperty(`--${name}`, value);
     this.board.style.setProperty("--font", font);
     this.board.style.colorScheme = mode;
@@ -252,18 +261,21 @@ class Board {
     if (this.removed) throw new Error("The dashboard was removed.");
     const checked = filters.map(f => checkFilter(f, { dates: this.counter.dates, coded: this.coded }));
     for (const f of checked) {
-      if (f.kind === "dates") this.range = f;
+      if (f.kind === "moment") this.moment = f.at;
+      else if (f.kind === "dates") { this.range = f; if (this.moment && (this.moment < f.from || this.moment > f.to)) { this.moment = undefined; this.wait({ kind: "moment" }); } }
       else if (f.names.length) this.chosen.set(f.column, new Set(f.names));
       else this.chosen.delete(f.column);
-      this.waiting.set(f.kind === "dates" ? "" : f.column, f);
+      this.wait(f);
     }
     this.showFilters();
     return this.working ??= this.work();
   }
+  private wait(f: Filter) { this.waiting.set(placeOf(f), f); }
   private keep(column: string, names: string[]) { return this.change({ kind: "keep", column, names }); }
   private pickDates(from: string, to: string) { return this.change({ kind: "dates", from, to }); }
   private clear() {
-    return this.change({ kind: "dates", ...this.allDates }, ...[...this.chosen.keys()].map((column): Filter => ({ kind: "keep", column, names: [] })));
+    this.player.pause();
+    return this.change({ kind: "moment" }, { kind: "dates", ...this.allDates }, ...[...this.chosen.keys()].map((column): Filter => ({ kind: "keep", column, names: [] })));
   }
   /** Dates that cross move together, so there's always at least one date showing. */
   private moveDates(moved: "from" | "to") {
@@ -291,20 +303,23 @@ class Board {
   private async work() {
     await null;
     try {
+      let isStep = true;
       while (this.waiting.size) {
         const changes = [...this.waiting.values()];
+        isStep &&= changes.every(f => f.kind === "moment");
         this.waiting.clear();
         (await this.counter.filter(changes)).forEach((answer, i) => { if (answer) this.answers[i] = answer; });
       }
       if (this.removed) throw new Error("The dashboard was removed.");
-      this.show();
+      this.show(isStep);
     } catch (error) {
       this.announce("The charts couldn't be updated. Reload the page to try again.");
       throw error;
     } finally { this.working = undefined; }
-    this.say();
+    if (!this.player.isPlaying) this.say();
   }
-  private show() {
+  /** After a step to another date, charts over time only move their bar. */
+  private show(isStep = false) {
     const moves = this.board.hasAttribute("data-still") ? undefined : new Moves(this.root);
     const hadFocus = this.root.activeElement, filters = this.filtersOn.map(f => f.words);
     const { views } = this.spec, namesIn = (items: Item[]) => items.flatMap(item => isOthers(item) ? [] : [item.name]);
@@ -317,8 +332,9 @@ class Board {
     }));
     this.numberInks.update(views.map(({ values = [] }) => values.map(v => specOf(this.spec.table.spec, v).label)));
     this.answers.forEach((answer, i) => {
-      const own = columnsOf(views[i]!);
-      this.views[i]!.show(answer, own.map(column => this.keptIn(column)), filters, { names: [...this.chosen.keys()].some(c => !own.includes(c)), dates: !!this.rangeText }, moves);
+      const own = columnsOf(views[i]!), { eachDate } = KINDS[views[i]!.kind];
+      if (!isStep || !eachDate) this.views[i]!.show(answer, own.map(column => this.keptIn(column)), filters, { names: [...this.chosen.keys()].some(c => !own.includes(c)), dates: !!this.rangeText || !!this.moment }, moves);
+      if (eachDate) this.views[i]!.follow(this.moment, moves);
     });
     this.full.update();
     if (moves) requestAnimationFrame(() => { if (!this.board.hasAttribute("data-still")) moves.start(); });
@@ -340,11 +356,13 @@ class Board {
   /** New parts get checked too, once people have stopped changing things. */
   private repairSoon() {
     clearTimeout(this.repairing);
+    if (this.player.isPlaying) return;
     this.repairing = window.setTimeout(() => this.checker.repair(), 250);
   }
 
   /** Puts the menus in step, and lists every filter that's on with a way to turn it off. */
   private showFilters() {
+    this.player.update();
     this.from.value = this.range.from; this.to.value = this.range.to;
     for (const [column, { select, extra }] of this.menus) {
       const names = [...this.chosen.get(column) ?? []];
@@ -366,7 +384,7 @@ class Board {
   private announce(text: string) { this.status.textContent = text; this.full.update(); }
   /** Says once what the filters did. */
   private say() {
-    const on = [...[...this.chosen.values()].map(s => [...s].join(", ")), this.rangeText].filter(Boolean);
+    const on = [...[...this.chosen.values()].map(s => [...s].join(", ")), this.moment ? readDate(this.moment) : this.rangeText].filter(Boolean);
     const numbers = [...new Set(this.views.map(v => v.spoken).filter(Boolean))].slice(0, 2);
     this.announce(`${on.length ? `Filtered to ${on.join("; ")}` : "Showing all"}. ${numbers.length ? numbers.join(". ") : `${this.views.length} chart${this.views.length === 1 ? "" : "s"} updated`}.`);
   }

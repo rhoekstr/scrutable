@@ -6,8 +6,8 @@ import { svg } from "./dom.ts";
 import { toGif } from "./gif.ts";
 
 type Matrix = [number, number, number, number, number, number];
-/** How a part appears in a moving picture: uncovered from one side to the other, growing out from the middle of this box, or sliding `by` this much to its place. */
-type Grow = { way: "across" | "back" | "up" | "down" | "out" | "slide"; by: number; x: number; y: number; width: number; height: number };
+/** How a part appears in a moving picture: uncovered from one side to the other, growing out from the middle of this box, standing up from the bottom of it, or sliding `by` this much to its place. */
+type Grow = { way: "across" | "back" | "up" | "down" | "out" | "rise" | "slide"; by: number; x: number; y: number; width: number; height: number };
 type Mark = { matrix: Matrix; grow?: Grow } & (
   | { text: string; color: string; size: string; weight: string; family: string; anchor: "start" | "middle" | "end"; /** How wide its outline is, when that's all there is to draw. */ halo?: number }
   | { path: string; fill: string; /** How solid the fill is, from 0 to 1. */ solid: number; stroke: string; width: number; dash: string; texture?: { name: Texture; color: string } });
@@ -122,17 +122,17 @@ const keyOf = ({ name, color }: { name: Texture; color: string }) => `${name} ${
 const ROOM = 9;
 /** Plays once, and not at all for someone who asked their device for less movement. */
 const STYLE = `@keyframes wipe { from { transform: scaleX(0); } } @keyframes rise { from { transform: scaleY(0); } } @keyframes out { from { transform: scale(0); } } @keyframes slide { from { transform: translateX(var(--by)); } }
-.across, .back { transform-box: fill-box; animation: wipe ${LONG * 10}ms ease-in-out both; } .up, .down { transform-box: fill-box; animation: rise ${LONG * 10}ms ease-in-out both; } .across, .down { transform-origin: 0 0; } .back { transform-origin: 100% 0; } .up { transform-origin: 0 100%; } .out { animation: out ${LONG * 10}ms ease-in-out both; } .slide { animation: slide ${LONG * 10}ms ease-in-out both; }
-@media (prefers-reduced-motion: reduce) { .across, .back, .up, .down, .out, .slide { animation: none; } }`;
+.across, .back { transform-box: fill-box; animation: wipe ${LONG * 10}ms ease-in-out both; } .up, .down { transform-box: fill-box; animation: rise ${LONG * 10}ms ease-in-out both; } .across, .down { transform-origin: 0 0; } .back { transform-origin: 100% 0; } .up { transform-origin: 0 100%; } .out { animation: out ${LONG * 10}ms ease-in-out both; } .rise { animation: rise ${LONG * 10}ms ease-in-out both; } .slide { animation: slide ${LONG * 10}ms ease-in-out both; }
+@media (prefers-reduced-motion: reduce) { .across, .back, .up, .down, .out, .rise, .slide { animation: none; } }`;
 
-const isCover = ({ way }: Grow) => way !== "out" && way !== "slide";
+const isCover = ({ way }: Grow) => !["out", "rise", "slide"].includes(way);
 /** `moves` makes a picture that grows when it's opened. */
 export function toSvg({ width, height, background, title, words, marks }: Picture, moves = false): Blob {
   const grows = [...new Set(marks.flatMap(m => moves && m.grow ? [m.grow] : []))], held = new Map(grows.map((grow, i) => {
     if (isCover(grow)) return [grow, svg("g", { "clip-path": `url(#grow-${i})` })];
     const group = svg("g", { class: grow.way });
     group.style.setProperty("--by", `${grow.by}px`);
-    group.style.transformOrigin = `${grow.x + grow.width / 2}px ${grow.y + grow.height / 2}px`; // As an attribute, a strict page would block it.
+    group.style.transformOrigin = `${grow.x + grow.width / 2}px ${grow.y + grow.height / (grow.way === "rise" ? 1 : 2)}px`; // As an attribute, a strict page would block it.
     return [grow, group];
   }));
   const covers = grows.flatMap((g, i) => !isCover(g) ? [] : [svg("clipPath", { id: `grow-${i}` }, svg("rect", { class: g.way, x: g.x - ROOM, y: g.y - ROOM, width: g.width + 2 * ROOM, height: g.height + 2 * ROOM }))]);
@@ -182,6 +182,7 @@ function easel({ width, height, background, marks }: Picture) {
       if (m.grow && share < 1) {
         const { way, by, x, y, width, height } = m.grow, isTall = way === "up" || way === "down", wide = (width + 2 * ROOM) * (isTall ? 1 : share), tall = (height + 2 * ROOM) * (isTall ? share : 1), middle = [x + width / 2, y + height / 2] as const;
         if (way === "out") { pen.translate(...middle); pen.scale(share, share); pen.translate(-middle[0], -middle[1]); }
+        else if (way === "rise") { pen.translate(0, y + height); pen.scale(1, share); pen.translate(0, -y - height); }
         else if (way === "slide") pen.translate(by * (1 - share), 0);
         else { const cover = new Path2D(); cover.rect(way === "back" ? x + width + ROOM - wide : x - ROOM, way === "up" ? y + height + ROOM - tall : y - ROOM, wide, tall); pen.clip(cover); }
       }

@@ -103,6 +103,7 @@ export const SAMPLES: Sample[] = [
     ideas: ["Choose a department in any chart that lists them. Every other chart changes to match.", "Choose a second department to compare them, then choose it again to let it go.",
       "Choose The military in Where people came from. The darker part of each band follows those people through their departments to their hours.",
       "Point at a dot in Pay and years worked. Each one is a team far from the rest. With the keyboard, Tab to the chart and hold the right arrow key.",
+      "Press Play under a chart over time, and watch the other charts follow. Press it again to stop on a date.",
       "Open Info, the i beside Average pay now, to see how it was worked out, and what it's compared with."],
   },
   {

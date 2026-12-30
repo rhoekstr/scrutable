@@ -5,7 +5,7 @@ import { endsIn, rangesFrom, stepOf, stepsIn, valueAt, type Axis } from "../data
 import { keyList } from "./dial.ts";
 import { measure, remOf, svg } from "./dom.ts";
 import type { Cell } from "./export.ts";
-import { partsThatMove } from "./motion.ts";
+import { openFrom, partsThatMove, riseFrom } from "./motion.ts";
 import { endsWith, smooth, widthFor } from "../data/smooth.ts";
 import { spotFor } from "./tip.ts";
 import { dotsAt, kindOf, looksOf, lineOf, nearest, plotFor, sampleOf, shade, within, type LineLook } from "./trend.ts";
@@ -18,8 +18,8 @@ const SPACE = { top: 0.75, bottom: 1.625, side: 0.5, height: 15, box: 1.25, over
 const CURVES = 0.5;
 /** The most of the height that a bar past an end gets. The rest is for the number over it. */
 const TALLEST = 0.87;
-/** A curve this smooth needs no more points than this. */
-const POINTS = 160;
+/** Every curve has this many points, so one can turn into another. A curve this smooth needs no more. */
+const POINTS = 200;
 
 export function distribution({ title, boxplot }: { title: string; boxplot?: boolean }): Chart {
   const { element, picture, lines, slider, cover, beside } = plotFor(`Ranges: ${title}`), key = keyList(), startMoving = partsThatMove();
@@ -95,7 +95,6 @@ export function distribution({ title, boxplot }: { title: string; boxplot?: bool
       const stem = Math.min(SPACE.stem * rem, ...ends.flatMap(end => end ? [end.room / items.length] : [])), [before, after] = ends, left = side + (before ? before.room + before.gap : 0), right = wide - side - (after ? after.room + after.gap : 0), x = (step: number) => left + step / many * (right - left), ticks = ticksFor(axis, format, text => width(text, size) + rem, right - left);
       // Numbers that only come in certain sizes, such as whole years of age, would turn into a row of spikes. So would ranges that stand for many.
       const oneStep = Math.abs(valueAt(axis, many / 2 + 1) - valueAt(axis, many / 2)), least = Math.max(2, 0.7 * step / oneStep, starts.length - 1 < axis.parts.length ? Math.max(...starts.slice(1).map((s, i) => s - starts[i]!)) / 3 : 0);
-      const every = Math.max(1, Math.floor(many / POINTS));
       const heights = items.map((_, k) => {
         if (!(values[k]! > 0)) return;
         const mine = steps.subarray(k * many, (k + 1) * many), all = values[k]!, wide = widthFor(mine, least), ends = endsWith(mine);
@@ -133,9 +132,12 @@ export function distribution({ title, boxplot }: { title: string; boxplot?: bool
       const shapes = items.map((_, k) => k).reverse().flatMap(k => {
         const h = heights[k];
         if (!h) return [];
-        const { first, last, shares } = h, at = [first, ...Array.from({ length: Math.ceil((last - first) / every) }, (_, i) => first + i * every), last], { step, isOff } = middles[k]!;
+        const { first, last, shares } = h, { step, isOff } = middles[k]!;
         // Its ends are at the edges of their steps, so it reaches as far as they do.
-        const line = at.map((s, i) => `${x(!i ? s : i === at.length - 1 ? s + 1 : s + 0.5).toFixed(1)} ${y(shares[s - first]!).toFixed(1)}`).join("L");
+        const line = Array.from({ length: POINTS + 1 }, (_, i) => {
+          const from = i / POINTS * shares.length, at = Math.max(0, Math.min(shares.length - 1, from - 0.5)), low = Math.floor(at), one = shares[low]!;
+          return `${x(first + from).toFixed(1)} ${y(one + ((shares[low + 1] ?? one) - one) * (at - low)).toFixed(1)}`;
+        }).join("L");
         return [...(isAlone ? [named("area", shade("area", `M${x(first).toFixed(1)} ${floor}L${line}L${x(last + 1).toFixed(1)} ${floor}Z`))] : []), ...lineFor(k, "line", `M${line}`, kindOf(isAlone, isQuiet(k))),
           // Off the scale, there's no place to mark it. A box plot marks it already.
           ...(!isEven && !parts.length && step >= 0 && !isOff ? lineFor(k, "middle", `M${x(step).toFixed(1)} ${floor}L${x(step).toFixed(1)} ${curves[k]!(step).toFixed(1)}`, isQuiet(k) ? "middle quiet" : "middle") : [])];
@@ -150,16 +152,17 @@ export function distribution({ title, boxplot }: { title: string; boxplot?: bool
         const at = boxes[k]!, half = 0.36 * rem, name = nameItem(items[k]!), n = (step: number) => x(step).toFixed(1), row = (by: number) => (at + by).toFixed(1), cap = ({ step, isOff }: Point) => !isOff ? `M${n(step)} ${row(-half / 2)}V${row(half / 2)}` : "";
         // A side that's off the scale stays open.
         const [near, far] = low.isOff ? [high, low] : [low, high], edge = `M${n(far.step)} ${row(-half)}H${n(near.step)}${near.isOff ? "M" + n(near.step) + " " : "V"}${row(half)}H${n(far.step)}${far.isOff ? "" : "Z"}`;
-        return [...lineFor(k, "reach", `M${n(first.step)} ${row(0)}H${n(low.step)}M${n(high.step)} ${row(0)}H${n(last.step)}${cap(first)}${cap(last)}`, "outline"),
+        return [svg("g", { "data-grow": "out" }, ...lineFor(k, "reach", `M${n(first.step)} ${row(0)}H${n(low.step)}M${n(high.step)} ${row(0)}H${n(last.step)}${cap(first)}${cap(last)}`, "outline"),
           named(`box ${name}`, shade("area", `M${n(low.step)} ${row(-half)}H${n(high.step)}V${row(half)}H${n(low.step)}Z`)), ...lineFor(k, "edge", edge, "outline"),
-          ...(!middle.isOff ? lineFor(k, "half", `M${n(middle.step)} ${row(-half)}V${row(half)}`, "path only") : [])];
+          ...(!middle.isOff ? lineFor(k, "half", `M${n(middle.step)} ${row(-half)}V${row(half)}`, "path only") : []))];
       });
-      const curvesDrawn = svg("g", { "data-grow": "across" }, ...shapes, ...plots), beyond = svg("g", { "data-grow": "up" }, ...tails);
-      picture.replaceChildren(...ticks.map(({ step }) => svg("line", { class: "grid", "data-decoration": true, x1: x(step), x2: x(step), y1: TOP, y2: floor })), curvesDrawn, beyond,
-        base(left, right),
+      // The line under the curves is in their group, so they grow from there in a moving picture too.
+      const curvesDrawn = svg("g", { "data-grow": "rise" }, ...shapes, base(left, right)), beyond = svg("g", { "data-grow": "rise" }, ...tails);
+      picture.replaceChildren(...ticks.map(({ step }) => svg("line", { class: "grid", "data-decoration": true, x1: x(step), x2: x(step), y1: TOP, y2: floor })), curvesDrawn, ...plots, beyond,
         ...bars.flatMap(bar => bar ? [base(bar.from, bar.to), write(bar.most, (bar.from + bar.to) / 2, Math.min(...bar.all.map(b => barTop(b.share)), floor - 2) - 0.375 * rem), write(bar.text, (bar.from + bar.to) / 2)] : []),
         ...ticks.map(({ step, text }) => { const half = width(text, size) / 2; return write(text, Math.max(half, Math.min(wide - half, x(step)))); }));
-      go(curvesDrawn, beyond);
+      // Box plots open out of their middles.
+      go([curvesDrawn, beyond, ...plots], [riseFrom(floor), riseFrom(floor), ...parts.flatMap(({ middle }, k) => middle.step >= 0 ? [openFrom(x(middle.step), boxes[k]!)] : [])]);
     },
     summary({ answer, format }) {
       const { items } = answer, { isEven } = answer.spread!, read = items.map((_, k) => sharesOf(answer, k, format, true)), known = items.map((_, k) => k).filter(k => read[k]!.middle.step >= 0 && !isOthers(items[k]!));

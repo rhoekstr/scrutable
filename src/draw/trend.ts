@@ -2,7 +2,7 @@ import { isOthers, STATUS, type Answer } from "../data/answer.ts";
 import { exactly, readDate, type Format } from "../data/format.ts";
 import { arrange, choice, html, remOf, svg, tick, writePair } from "./dom.ts";
 import type { Extras } from "./extras.ts";
-import { partsThatMove } from "./motion.ts";
+import { moveFrom, partsThatMove, SHIFT, type Moves } from "./motion.ts";
 import { textured } from "./texture.ts";
 import { spotFor, type Spot } from "./tip.ts";
 import type { Chart, Shown } from "./view.ts";
@@ -37,19 +37,23 @@ export function trend({ title, kind }: { title: string; kind: string }): Chart {
   let plot: { answer: Answer; x(d: number): number; y(v: number, k: number): number; look: LineLook[]; wide: number; top: number; bottom: number } | undefined, guide: SVGElement | undefined;
   /** Everything moves but the scale and its words. It's in two groups, because the scale goes between them. */
   const startMoving = partsThatMove();
-  /** The place of the newest real date. Focus can land on a name while the chart is still being drawn, before `plot` is up to date. */
-  let newest = 0;
+  /** The place of the date that the names' numbers are for. Focus can land on a name while the chart is still being drawn, before `plot` is up to date. */
+  let read = 0;
+  /** Marks the date the other charts show. */
+  const now = nowBar();
+  let follow: Chart["follow"];
 
   return {
     element,
     fitsWidth: true,
+    follow: (at, moves) => follow?.(at, moves),
     pointed: {
       slider,
       sample: k => sampleOf(plot!.look[k]!),
       find(target, place, isAll) {
         if (!plot) return;
         const { answer: { dates, items, values }, x, y, wide, top, bottom } = plot, name = target.closest("button.line-name, .line-name:not(.key)");
-        if (name) return spotFor(name, place, newest);
+        if (name) return spotFor(name, place, read);
         if (place && !picture.contains(target)) return;
         const { at, spotAt } = within(picture, wide, place), d = at ? nearest(dates.length, d => Math.abs(x(d) - at.x)) : Number(slider.value);
         // It goes under the lines, so it never hides one, and moving down reaches it.
@@ -67,13 +71,18 @@ export function trend({ title, kind }: { title: string; kind: string }): Chart {
     },
     draw(shown, moves) {
       const { answer, format, formats, kept, extras, label: meaning } = shown;
-      const { dates, items, values, projected } = answer, width = items.length, last = projected - 1, latest = last * width, isAlone = width === 1 && !nameItem(items[0]!), key = explain(answer, extras, format, meaning, isAlone), look = looksOf(shown);
+      const { dates, items, values, projected } = answer, width = items.length, last = projected - 1, isAlone = width === 1 && !nameItem(items[0]!), look = looksOf(shown);
 
-      newest = last;
-      lines.hidden = isAlone && !key.length;
-      lines.querySelectorAll(".key").forEach(old => old.remove());
-      if (!isAlone) beside(shown, look, k => readValue(answer, latest + k, formats?.[k] ?? format));
-      lines.append(...key);
+      /** The names and their numbers on one date. */
+      const readAt = (d: number) => {
+        read = d;
+        const key = explain(answer, extras, format, meaning, isAlone, d);
+        lines.hidden = isAlone && !key.length;
+        lines.querySelectorAll(".key").forEach(old => old.remove());
+        if (!isAlone) beside(shown, look, k => readValue(answer, d * width + k, formats?.[k] ?? format));
+        lines.append(...key);
+      };
+      readAt(shown.at ?? last);
 
       const rem = remOf(), TOP = SPACE.top * rem, BOTTOM = SPACE.bottom * rem, HEIGHT = SPACE.height * shown.tall * rem, given = Math.max(picture.clientWidth, 160), scales = isDual ? inStep(formats!.map((f, k) => scale(values.filter((_, at) => at % width === k), f))) : [scale(withExtras(values, extras), format)], ticks = scales[0]!, high = ticks.at(-1)!, low = ticks[0]!;
       const room = (text: string) => text.length * LETTER * rem, write = (longest?: number) => scales.map((all, i) => { const usual = formats?.[i] ?? format; return all.map((longest ? exactly(usual, all, longest) : usual).short); });
@@ -141,7 +150,11 @@ export function trend({ title, kind }: { title: string; kind: string }): Chart {
         over,
         // One line has a key that says this.
         ...(projected < dates.length && !isAlone ? [svg("text", { class: "note", x: right - 4, y: HEIGHT - BOTTOM - 0.375 * rem, "text-anchor": "end" }, "Projected")] : []));
-      go(under, over);
+      go([under, over]);
+      const show = (at: number | undefined, moves?: Moves) => now.show(at === undefined ? undefined : { x: x(at), top: TOP, bottom: HEIGHT - BOTTOM, dots: look.map(({ color }, k) => ({ color, y: y(values[at * width + k]!, k) })) }, moves);
+      picture.append(now.element);
+      show(shown.at);
+      follow = (at, moves) => { readAt(at ?? last); show(at, moves); };
     },
     summary({ answer, format, formats, label }) {
       // Of several names, the largest comes first. Several numbers each have their own sentence.
@@ -195,6 +208,37 @@ export function plotFor(label: string) {
   return {
     element: html("div", { class: "trend" }, picture, slider, lines), picture, lines, slider, beside: namesBeside(lines),
     cover(left: number, right: number, floor: number) { slider.style.marginInlineStart = `${left}px`; slider.style.width = `${right - left}px`; slider.style.height = `${floor}px`; },
+  };
+}
+/** A bar across the lines at one date, with a dot on each of them. It slides from one date to the next. */
+function nowBar() {
+  const bar = svg("line", { class: "now" }), element = svg("g", { hidden: true }, bar);
+  let dots: SVGElement[] = [];
+  type At = { x: number; top: number; bottom: number; dots: { color: string; y: number }[] };
+  return {
+    element,
+    show(at: At | undefined, moves?: Moves) {
+      const was = !element.hasAttribute("hidden");
+      element.toggleAttribute("hidden", !at);
+      if (!at) return;
+      dots = at.dots.map((_, k) => dots[k] ?? svg("circle", { class: "spot", r: DOT }));
+      arrange(element, [bar, ...dots]);
+      const place = (part: SVGElement, to: Record<string, string>) => {
+        const from = Object.fromEntries(Object.keys(to).map(name => [name, moves?.midway(part, name) ?? part.style.getPropertyValue(name)]));
+        for (const [name, value] of Object.entries(to)) part.style.setProperty(name, value);
+        if (was && moves) moves.add(() => () => moveFrom(part, from, SHIFT));
+      };
+      bar.setAttribute("y1", String(at.top)); bar.setAttribute("y2", String(at.bottom));
+      place(bar, { transform: `translateX(${at.x.toFixed(1)}px)` });
+      dots.forEach((dot, k) => {
+        const { color, y } = at.dots[k]!, isEmpty = Number.isNaN(y);
+        dot.toggleAttribute("hidden", isEmpty);
+        if (isEmpty) { dot.removeAttribute("style"); return; } // It comes back in place, without sliding from an old one.
+        dot.style.fill = color;
+        dot.setAttribute("cx", at.x.toFixed(1)); dot.setAttribute("cy", y.toFixed(1)); // Pictures read these.
+        place(dot, { cx: `${at.x.toFixed(1)}px`, cy: `${y.toFixed(1)}px` });
+      });
+    },
   };
 }
 /** Where a pointer is in a picture, and where something in the picture is on the screen. */
@@ -309,10 +353,10 @@ const isKnown = ({ low, high }: Extras["ranges"][number], { values }: Answer) =>
 const rangeClass = (isInner: boolean) => isInner ? "range inner" : "range";
 
 /** What the lines and shading mean. Many lines already have their names beside them, so only the target is added. */
-function explain(answer: Answer, { min, max, compare, ranges }: Extras, format: Format, label: string, isAlone: boolean) {
+function explain(answer: Answer, { min, max, compare, ranges }: Extras, format: Format, label: string, isAlone: boolean, d: number) {
   const { values, projected, dates } = answer;
   if (!min && !max && !compare && projected === dates.length) return [];
-  const latest = (projected - 1) * (values.length / dates.length), box = "M0 0H28V12H0Z";
+  const latest = d * (values.length / dates.length), box = "M0 0H28V12H0Z";
   const entry = (name: string, value: string, ...shapes: SVGElement[]) => { const text = html("span"), amount = html("strong"); writePair(text, amount, name, value); return html("li", { class: "line-name key" }, svg("svg", { "aria-hidden": "true" }, ...shapes), text, value && amount); };
   const fill = (kind: string) => shade(kind, box), named = !compare ? "" : compare.said ? compare.label : lower(compare.label);
   const say = (limit: (at: number) => number) => Number.isNaN(limit(latest)) && isHidden(answer, latest) ? "Hidden" : format.short(limit(latest));

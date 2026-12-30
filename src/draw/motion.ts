@@ -51,7 +51,14 @@ const steps = (d: string) => d.replace(/[^A-Za-z]+/g, "");
 /** Uncovers something from left to right. The edges leave room for thick lines. Browsers can't blend this with having no edges, so it needs both ends. */
 export const REVEAL = [{ clipPath: "inset(-9px 100% -9px -9px)" }, { clipPath: "inset(-9px)" }];
 
-/** Moves a chart whose parts have names. The same names shift to their new places. Anything else is a new picture, so it's drawn from left to right. */
+/** Grows something out of its floor, this far down the picture. */
+export const riseFrom = (floor: number) => growFrom("scaleY(0)", `0 ${floor}px`);
+/** Grows something out of this point. */
+export const openFrom = (x: number, y: number) => growFrom("scale(0)", `${x}px ${y}px`);
+const growFrom = (transform: string, transformOrigin: string): Keyframe[] => [{ transform, transformOrigin }, { transform: "none", transformOrigin }];
+
+/** Moves a chart whose parts have names. The same names shift to their new places. Anything else is a new picture, so it's drawn from left to right.
+ * When a chart says how its groups grow, each part is on its own instead: those that were there shift, and new ones grow. */
 export function partsThatMove() {
   let groups: SVGElement[] = [], parts = new Map<string, SVGElement>();
   /** Call it before the old parts go, because what was halfway somewhere starts from there. */
@@ -62,12 +69,15 @@ export function partsThatMove() {
     return {
       named<E extends SVGElement>(name: string, part: E) { parts.set(name, part); return part; },
       /** Call it when the new ones are in the page. */
-      go(...now: SVGElement[]) {
+      go(now: SVGElement[], grows?: Keyframe[][]) {
         groups = now;
         if (!moves) { before.forEach((old, i) => carryOn(old, now[i]!)); return; }
-        const isSame = was.size > 0 && was.size === parts.size && [...parts].every(([name, part]) => { const old = was.get(name); return old && (!old.d || steps(old.d) === steps(place(part).d!)); });
-        if (!isSame) moves.add(() => () => { for (const group of now) moveFrom(group, REVEAL, GROW); });
-        else for (const [name, part] of parts) { const from = was.get(name)!, to = place(part); if (Object.keys(from).some(p => from[p] !== to[p])) moves.add(() => () => moveFrom(part, from, SHIFT)); }
+        const isLike = (name: string, part: SVGElement) => { const old = was.get(name); return !!old && (!old.d || steps(old.d) === steps(place(part).d!)); };
+        const isSame = was.size > 0 && was.size === parts.size && [...parts].every(([name, part]) => isLike(name, part));
+        if (grows && was.size) before.forEach((old, i) => { if (now[i]) carryOn(old, now[i]); });
+        else if (!isSame) { moves.add(() => () => { now.forEach((group, i) => moveFrom(group, grows?.[i] ?? REVEAL, GROW)); }); return; }
+        for (const [name, part] of parts) if (!isLike(name, part)) moves.add(() => () => moveFrom(part, grows![now.findIndex(g => g.contains(part))]!, SHIFT));
+        else { const from = was.get(name)!, to = place(part); if (Object.keys(from).some(p => from[p] !== to[p])) moves.add(() => () => moveFrom(part, from, SHIFT)); }
       },
     };
   };

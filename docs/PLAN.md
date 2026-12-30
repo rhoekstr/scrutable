@@ -14,6 +14,7 @@ Updated December 30, 2026, with Robert's answers. [PRD.md](PRD.md) is where the 
 - **Every chart has an info button for provenance:** where the numbers come from and how they were made.
 - **Every chart has a menu,** with exports and a 508 check that anyone can run on that chart.
 - **Testing with a daily screen reader user comes in a later version.** Until then, nothing may claim it was done.
+- **Version 1.0.0** is what was online on December 30, and each enhancement after that raises the number. See `CHANGELOG.md`.
 - **Private for now.** He plans to make it public once there's a solid draft, and he decides when. The history goes with it, so nothing private goes into a commit.
 
 ## Still to discuss
@@ -220,10 +221,24 @@ Robert's list from December 30, in the order to build it. Each stage ends with s
 - **Names and numbers are always in the same place,** beside their bars. On a phone, each pair of columns gets its own picture.
 - **Not built:** a list of links with a "from" and a "to", which could go in circles or skip a column. The table is one row for each thing, and this chart reads it across.
 
-### Next: a play button
-Robert asked for this:
+### Built: a play button
+Robert asked for this, and it's in version 1.1.0:
 - **An icon at the lower right of charts over time.** A bar slides forward through the dates, and every other view changes to that date's numbers. All charts over time move together. Without one, there's no button.
 - **With reduced motion, nothing plays by itself.** Each press goes forward one date, so people can step through the same information.
+- **Only that date's rows are counted at each step.** With 5 million rows, a step took 4 to 7 ms of counting on one fast Mac, and the first one took up to 0.2 seconds, because it also finds the scale for every date.
+- **Names keep their order while it plays.** Bars that trade places are harder to follow than bars that only grow and shrink.
+
+### Then: small charts, tables of charts, and more ways to compare
+Robert picked these on December 30, after seeing drawings of them:
+- **A small size for charts that still read well small:** trends, bars with a target, distributions, gauges, levels and survey answers. It leaves out the scale, title, key and buttons. A tooltip and the table have the full numbers. Sankey charts, donuts and density fields are refused, with the reason.
+- **A small chart opens at full size.** Clicking it, or pressing Enter on it, shows the whole chart in the full-size window, with its scale, key, Info, table, Menu, downloads and 508 check. People start with a glance, and everything else is one click away.
+- **Small multiples:** the same small chart once for each name.
+- **A table of charts:** each column names a number or a kind of chart, and each row is a name.
+- **One scale or many, picked from the data.** Small charts share a scale when all of them can still be read on it. When they're too far apart, each has its own, and the chart says so. An app can choose either one.
+- **A heat table:** a real table with shaded cells.
+- **Before and after:** two dots for each name, with a line between them.
+- **Survey answers, two ways:** small bars that all start from the same line, and bars on either side of a middle line. Neutral goes across the middle. "N/A or no response" is apart from the rest, with its own number.
+- **On hold: a waterfall.** Robert finds the usual drawing hard to read, and wants to think about it more.
 
 ### E. Maps
 - **Boundaries for countries, and for states or regions,** and nothing smaller. An app can bring its own.

@@ -189,10 +189,18 @@ export function overlap({ title, groups, list: hasList }: { title: string; group
     }));
   }
 
-  /** What the pieces without a name are, and how many are in none of the groups. With a list, every piece has a name. */
-  function drawKey(sets: number[], color: (set: number) => string, none = "") {
+  /** How many are in none of the groups. They have no piece, so this is where people choose them. */
+  let none: { item: HTMLLIElement; words: HTMLElement } | undefined;
+  function noneRow(amount: string, isChosen: boolean, act?: () => void) {
+    if (!none) { const words = html("span"); none = { item: html("li", {}, choice("mark", act, tick(), icon(), words)), words }; }
+    none.words.textContent = `None: ${amount}`;
+    if (act) none.item.firstElementChild!.setAttribute("aria-pressed", String(isChosen));
+    return none.item;
+  }
+  /** What the pieces without a name are. With a list, every piece has a name. */
+  function drawKey(sets: number[], color: (set: number) => string, rest: HTMLLIElement[]) {
     const pairs = sets.filter(set => set !== all && !isOne(set)), painted = (icon: SVGElement, name: string) => { for (const on of icon.querySelectorAll<SVGElement>(".on")) on.style.fill = `var(--${name})`; return icon; };
-    key.draw([...!hasList && sets.includes(all) ? [{ words: count === 2 ? "Both" : "All three", icon: painted(icon(all), color(all)) }] : [], ...!hasList && pairs.length ? [{ words: "Two groups", icon: painted(icon(...[3, 5, 6]), "others") }] : [], ...none ? [{ words: `None: ${none}`, icon: icon() }] : []]);
+    key.draw([...!hasList && sets.includes(all) ? [{ words: count === 2 ? "Both" : "All three", icon: painted(icon(all), color(all)) }] : [], ...!hasList && pairs.length ? [{ words: "Two groups", icon: painted(icon(...[3, 5, 6]), "others") }] : [], ...rest]);
   }
 
   return {
@@ -207,7 +215,9 @@ export function overlap({ title, groups, list: hasList }: { title: string; group
       },
     },
     draw({ answer, format, kept, pick, ink, tall }, moves) {
-      const { sets, amounts, missing, hidden, none, canDraw } = read(answer, groups), keys = answer.items.map(nameItem);
+      const { sets, amounts, missing, hidden, canDraw } = read(answer, groups), keys = answer.items.map(nameItem);
+      // It stays while it's chosen, even at zero, so it can be turned off again.
+      const noneAt = sets.indexOf(0), noneKey = keys[noneAt], rest = noneKey !== undefined && (amounts[0] || hidden.has(0) || kept.has(noneKey)) ? [noneRow(readValue(answer, noneAt, format), kept.has(noneKey), pick && (() => pick(noneKey)))] : [];
       /** The middle is black unless another chart gave it a color. */
       const look = (set: number) => { const found = ink(answer.items[sets.indexOf(set)]!); return set === all && found.color === "others" ? undefined : found; }, color = (set: number) => look(set)?.color ?? "ink";
       shown = { sets, keys };
@@ -227,7 +237,7 @@ export function overlap({ title, groups, list: hasList }: { title: string; group
       picture.toggleAttribute("hidden", !canDraw);
       const from = drawnNow;
       drawnNow = canDraw ? amounts : undefined;
-      if (!canDraw) { drawKey([], color); return; }
+      if (!canDraw) { drawKey([], color, rest); return; }
 
       picture.style.height = `${HEIGHT * tall}rem`;
       // Everything follows the reader's text size, so labels never outgrow the space they're given.
@@ -245,7 +255,7 @@ export function overlap({ title, groups, list: hasList }: { title: string; group
         label.style.fill = `var(--${color})`; label.style.fontSize = `${SMALL}rem`; label.style.fontWeight = bold ? "700" : "400";
         return hasPlate ? [svg("rect", { class: "plate", "data-decoration": true, x: n(-half), y: n(-0.7 * rem), width: n(2 * half), height: n(1.4 * rem), rx: n(0.3 * rem) }), label] : [label];
       });
-      drawKey(layout.pieces.map(p => p.set).concat(layout.hole ? all : []), color, none ? format.short(none) : "");
+      drawKey(layout.pieces.map(p => p.set).concat(layout.hole ? all : []), color, rest);
       const rims = new Map(outlines(layout, all, INSET).map(({ set, path }) => [set, path]));
       const edge = radius + 0.2 * rem, paths = outlines(layout, all).map(({ set, path }) => {
         const key = keys[sets.indexOf(set)]!, chosen = kept.has(key), piece = svg("path", { d: path, class: chosen ? "piece chosen" : "piece" }), joins = leaders.filter(l => l.set === set);

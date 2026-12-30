@@ -84,6 +84,8 @@ export type AnyView = SizeSpec & { kind: ViewSpec["kind"]; title: string; value:
 export type Split = { label: string; kept: ReadonlySet<string>; isColored(): boolean; ink(item: Item): Ink; pick?(name: string): void };
 export type Shown = {
   answer: Answer;
+  /** For a chart over time, the place of the date the other charts show, when they show only one. */
+  at?: number | undefined;
   label: string;
   format: Format;
   /** One for each line, when the lines are different numbers. Their names are the numbers' labels. */
@@ -110,7 +112,7 @@ export type Shown = {
   pick?: (name: string) => void;
 };
 /** What words and tables need, whatever size the chart is. */
-export type Settled = Omit<Shown, "tall">;
+export type Settled = Omit<Shown, "tall" | "at">;
 /** A kind of chart: builds its page parts once, then updates them. */
 export type Chart = {
   element: Element;
@@ -118,6 +120,8 @@ export type Chart = {
   key?: HTMLElement;
   /** `moves` collects what should move. Without it, everything is simply where it belongs. It gives back the format it used, if it had to shorten numbers more. */
   draw(shown: Shown, moves?: Moves): Format | void;
+  /** For a chart over time: marks the date the other charts show, or takes the mark away. */
+  follow?(at: number | undefined, moves?: Moves): void;
   /** Missing when the chart speaks for itself, as a single number does. */
   summary?(shown: Settled): string;
   /** What would mislead people if the chart didn't say it, such as numbers it can't draw. */
@@ -239,6 +243,8 @@ export type Around = {
   ink(item: Item): Ink;
   /** The last date with real numbers. Projections come after it. */
   lastReal: string;
+  /** The play button, for a chart over time. `words` goes beside it. */
+  player?: ((words: HTMLElement) => HTMLElement) | undefined;
   check(view: View): Result[];
   say(text: string): void;
   /** Called when the chart and its table trade places, or the table gets longer or shorter. */
@@ -267,6 +273,9 @@ export class View {
   private shown!: Settled;
   private source: TableSpec;
   private around: Around;
+  /** The date that the other charts show, when there's only one. */
+  private moment: string | undefined;
+  private momentWords = html("span", { class: "soft" });
   /** The labels of several numbers. */
   private labels?: string[];
   /** With several numbers, the format each one has on the chart. */
@@ -329,7 +338,7 @@ export class View {
     });
     this.table.classList.toggle("dated", KINDS[spec.kind].eachDate);
     this.element = html("section", { class: "view", "data-view": spec.kind, "data-width": spec.width, "aria-labelledby": id },
-      html("div", { class: "head" }, this.heading, this.tools.bar), this.tools.panels, this.about, drawn, this.tableBox, this.more, html("div", { class: "notes" }, this.chart.key, this.summary), this.tip?.element);
+      html("div", { class: "head" }, this.heading, this.tools.bar), this.tools.panels, this.about, drawn, this.tableBox, this.more, html("div", { class: "notes" }, this.chart.key, this.summary, around.player?.(this.momentWords)), this.tip?.element);
     this.more.hidden = true;
     this.setTall(this.tall);
   }
@@ -361,6 +370,18 @@ export class View {
     this.tip?.update();
   }
 
+  /** For a chart over time. The other charts show this date, so it's marked here. */
+  follow(moment: string | undefined, moves?: Moves) {
+    const isNew = moment !== this.moment;
+    this.moment = moment;
+    const { momentPlace: at, shown: { answer: { items } } } = this;
+    this.momentWords.textContent = at === undefined ? "" : readDate(moment!) + (items.length === 1 ? `: ${this.readCell(at)}` : "");
+    if (!isNew) return;
+    this.chart.follow?.(at, this.tableBox.hidden ? moves : undefined);
+    this.tip?.update();
+  }
+  private get momentPlace() { const at = this.shown.answer.dates.indexOf(this.moment!); return at < 0 ? undefined : at; }
+
   /** The usual format, or a shorter one when the chart's numbers are long. A chart about shape shortens its own, because its values are counts. */
   private shorten() {
     const { format, formats } = this.meaning, { answer: { values, spread, field } } = this.shown;
@@ -373,14 +394,15 @@ export class View {
   }
   /** Every number the chart has room for, so they can all be written the same way. */
   private *drawnNumbers() {
-    const { answer: { values, flow }, extras: { min, max, compare, before, ranges } } = this.shown, besides = [min, max, compare?.at, before?.at, ...ranges.flatMap(r => [r.low, r.high])].filter(at => at !== undefined);
+    const { answer: { values, flow, extent }, extras: { min, max, compare, before, ranges } } = this.shown, besides = [min, max, compare?.at, before?.at, ...ranges.flatMap(r => [r.low, r.high])].filter(at => at !== undefined);
     yield* values;
+    if (extent) yield* [extent.low, extent.high];
     for (const stage of flow?.stages ?? []) yield* stage.values;
     for (const at of besides) for (let i = 0; i < values.length; i++) { yield at(i); if (this.kind.isOne) yield values[i]! - at(i); }
   }
   /** Only the chart shortens long numbers. The table, the tooltip, the files and the sentences have them as they were asked for. */
   private draw(moves?: Moves) {
-    this.short = this.chart.draw({ ...this.shown, tall: this.tall, format: this.short, ...(this.shorts && { formats: this.shorts }) }, moves) ?? this.short;
+    this.short = this.chart.draw({ ...this.shown, tall: this.tall, at: this.momentPlace, format: this.short, ...(this.shorts && { formats: this.shorts }) }, moves) ?? this.short;
     this.about.textContent = this.shows();
   }
   /** What the chart or its table shows, and in what unit. */
@@ -504,6 +526,7 @@ export class View {
   private notes(isExact = true): [string, string][] {
     return [["Title", this.spec.title], ["Shows", this.shows(isExact)], ["Filters", this.filters.join("; ") || "None"],
       ...(this.summary.textContent ? [["Summary", this.summary.textContent] as [string, string]] : []),
+      ...(this.momentPlace === undefined ? [] : [["Date marked", readDate(this.moment!)] as [string, string]]),
       ["Source", readSource(this.source)]];
   }
 
@@ -511,7 +534,7 @@ export class View {
     this.tip?.close(); // Its mark is drawn on the chart.
     settle(this.element.getRootNode() as ShadowRoot);
     const notes = this.notes(!this.tableBox.hidden), text = (name: string) => `${name}: ${notes.find(([n]) => n === name)![1]}`;
-    const foot = html("p", { class: "soft" }, `${text("Filters")}. ${text("Source")}`);
+    const foot = html("p", { class: "soft" }, `${this.momentPlace === undefined ? "" : `${text("Date marked")}. `}${text("Filters")}. ${text("Source")}`);
     const showing = this.tableBox.hidden ? [this.chart.element, ...this.chart.key ? [this.chart.key] : []] : [...(this.firstTable.isConnected ? [this.firstTable] : []), this.table], rows = this.rowCount;
     if (!this.tableBox.hidden && this.showing < rows) foot.prepend(`First ${this.showing} of ${rows} rows. `);
     this.element.append(foot); // Laid out with the chart for an instant, and never seen.

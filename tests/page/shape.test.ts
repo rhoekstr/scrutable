@@ -214,7 +214,7 @@ test("a bar past an end is as large for each number as the curve is, and a box p
 
 test("many past the ends never squeeze the curves out, however narrow it is", async () => {
   const { page } = await browser.open("/try", { viewport: { width: 1100, height: 900 } }), many = 1000, team = Array.from({ length: many }, (_, i) => ["One", "Two", "Three", "Four", "Five"][i % 5]!);
-  const highest = () => view(page, "Curve").locator("[data-grow=across]").evaluate(g => (g as SVGGElement).getBBox().height);
+  const highest = () => view(page, "Curve").locator("[data-grow=rise]").first().evaluate(g => (g as SVGGElement).getBBox().height);
   await draw(page, [{ ...curve, scale: { from: 0, to: 100 } }], { size: team.map((_, i) => i % 10 < 3 ? i % 97 : 500) }, { format: ",.0f" });
   assert.ok(await highest() > 180, `${await highest()}`);
   assert.equal(await view(page, "Curve").locator(".cut").count(), 1, "the bar is cut short");

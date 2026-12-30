@@ -50,9 +50,9 @@ This is often called small-number suppression, and it has limits, which are belo
 - `hide: { below: 5, count: "employees" }` hides every number that comes from fewer than 5 employees, including 0. That covers averages, targets and plans too, and it follows the filters. `below` is 2 or more. `count` is a number column. Without it, each row you send counts as one, so set it if your rows are already totals.
 - **Counts add up over dates too.** On a number that adds up every date, one person with a row for each month counts as 12 in a year. To count people, use a column with `overTime: "last"`.
 - **The hidden numbers on a date have to reach the floor together.** If they don't, the next smallest is hidden too, and so on. Otherwise, anyone could subtract the others from the total and see them at a glance. The names someone has chosen in a chart are treated the same way, because the other charts add up only those.
-- Charts split by the same column hide the same names on the same date. When another view adds up the dates a trend shows, even as a target or a comparison, a name with a hidden date usually has a second one hidden. "Others" is hidden when it would give away the names in it.
+- Charts split by the same column hide the same names on the same date, except while the play button shows one date. When another view adds up the dates a trend shows, even as a target or a comparison, a name with a hidden date usually has a second one hidden. "Others" is hidden when it would give away the names in it.
 - A projection is hidden when the latest real number is.
-- Hidden names come after the rest, in alphabetical order, so their order doesn't say which is larger. "Others" is still last.
+- Hidden names come after the rest, in alphabetical order, so their order doesn't say which is larger. "Others" is still last. While the play button shows one date, names keep the order they had for all of the dates.
 - A name with no rows says "No data", because nothing was counted.
 - Hidden numbers read "Hidden" in the chart, the table and the files. A line on the chart and Info say what the rule is.
 
@@ -60,6 +60,7 @@ This is often called small-number suppression, and it has limits, which are belo
 
 - two sets of filters, or a chart before and after choosing a name that was in "Others"
 - charts split by different columns, such as departments and the divisions they're in
+- one date at a time, with the play button or a filter on dates, and the total for all of them. One date hides only what's small on that date, even where a trend hides more
 - a Sankey chart with any other chart that's filtered by its names
 - two Sankey charts that share columns
 - the totals in a Sankey chart, when its names have only a few bands each or some numbers are missing
@@ -121,7 +122,7 @@ A chart refuses settings it can't show, and says which kinds can.
 
 **Every card is laid out the same way.** The title is at the upper left, and the buttons are at the upper right. The chart fills the middle, or is centered in it, with any list of its colors on its right, or under it on a phone. Notes are at the lower left. In a `dual` chart, the two names go over their own scales instead.
 
-**Upright bars** suit a few short names. When a number wouldn't fit over its bar, it's shortened. If that isn't enough, or a name doesn't fit, the bars lie down, and they stand up again when there's room. They're in order of size either way. There are no bars for each date yet, so use a trend.
+**Upright bars** suit a few short names. When a number wouldn't fit over its bar, it's shortened. If that isn't enough, or a name doesn't fit, the bars lie down, and they stand up again when there's room. They're in order of size either way, except while the play button shows one date. There are no bars for each date yet, so use a trend.
 
 ### Show different numbers together
 
@@ -232,6 +233,20 @@ What it says about a trend is true of `lines` and `dual` too, but they can't hav
 - **Escape closes it** without moving the pointer, and the pointer can move onto it.
 - It says the same as the table, in the same words. A distribution's middle and percentiles aren't in the table, but Info has them.
 
+### Play through the dates
+
+Charts over time (`trend`, `lines` and `dual`) have a play button at the lower right when there's more than one date showing. There's nothing to set up. Without one of these charts, there's no button.
+
+- **A bar goes through the dates** on every chart over time together, with a dot on each line. The numbers beside the lines are for that date.
+- **Every other chart shows that date alone,** and says so under its title. Something counted at a moment, such as employees, is as of that date. Something added up over time, such as hires, is for that date only, and not a running total.
+- **Names, their order, and the scales of bars, gauges and levels stay the same** from date to date, so a longer bar always means a larger number. A distribution, a density field, a donut and a Sankey chart always fill their space, so read the numbers to compare their totals. With more than 2 million dates times names, such as 3,650 days of 600 names, finding one scale would take too long, so each date gets its own.
+- **Pause holds a date,** and filters still work there. The date is beside the play button, and not in the list of filters. The ✕ shows all of the dates again, and so does reaching the end or choosing dates that leave that one out.
+- **An earlier period is that one date a year before.** Dates in the first year of the data have nothing to compare with, and the charts say so.
+- **A target for the whole range is hidden** while one date shows, just as it is with a filter on dates.
+- **The pace** depends on how many dates there are, from a third of a second to almost a second for each.
+- **With less movement,** nothing plays by itself. Each press goes forward one date, and after the last one, the next press shows all of the dates again. The status line says the date, and up to two numbers from any `number`, `gauge` or `level` charts.
+- **By keyboard,** Tab to the button, then Space or Enter. While it plays, the status line says only that it started, so screen readers shouldn't be interrupted at every date. It says the date when it's paused. That hasn't been tested with a screen reader.
+
 ### Compare with a target, a plan or last year
 
 These go on a view. A view can have one of `target`, `compare` or `earlier`. The exceptions show one number: `number`, `gauge` and `level` can have `earlier` along with either of the others. `earlier` can't go with a `projection`. None of these go on a donut.
@@ -264,17 +279,17 @@ The table and the CSV have all the numbers, and the summary has the main ones in
 
 **Long numbers are shortened to fit.** When one would be longer than 10 characters, the chart leaves out decimals first. Upright bars go down to 6 characters, but only when they would have to lie down otherwise. If that isn't enough, it uses thousands, millions, billions or trillions, with up to 2 decimals. Every number in a chart uses the same unit, and the line under the title names it. In a `dual` chart, each number has its own. The table and the tooltip have the numbers in the format you chose, and the CSV has them in full. A picture of the chart has the short ones. Percents are never shortened, and neither is a chart's only number when a far larger target would leave little of it. On a distribution or a density field, only the scales and the middles are shortened, and only when that loses nothing.
 
-**Marks say what they are.** What a chart's marks mean is always in the same place, at the bottom left of its card. A target, a plan or an earlier period is named there, or beside a trend. So is how many are in none of a donut's groups, as "None: 12,538". On bars, a gauge or a level, pointing at a mark gives its name and number, and the dates of an earlier period.
+**Marks say what they are.** What a chart's marks mean is always in the same place, at the bottom left of its card. A target, a plan or an earlier period is named there, or beside a trend. So is how many are in none of a donut's groups, as "None: 12,538". They have no piece, so choosing those words filters to them. On bars, a gauge or a level, pointing at a mark gives its name and number, and the dates of an earlier period.
 
-**Order:** largest first, by the latest number. The numbers in `lines` and `dual` stay in the order you list them. Rates are ordered by the rate itself, so a very small group can come first.
+**Order:** largest first, by the latest number. While the play button shows one date, names keep the order they had for all of the dates. The numbers in `lines` and `dual` stay in the order you list them. Rates are ordered by the rate itself, so a very small group can come first.
 
 | `dashboard()` gives back | What it does |
 | --- | --- |
 | `filter(column, names)` | Keeps only these names. An empty list turns the filter off. It refuses a column or name that isn't there |
 | `dates(from, to)` | Moves each end to the nearest date inside the range you ask for. It refuses a range with no data |
-| `clear()` | Turns every filter off |
+| `clear()` | Turns every filter off, and shows all of the dates again if the play button was showing one |
 | `look(look)` | Changes only the settings you send, and keeps the filters. Send `accent: undefined` or `palette: undefined` to go back to Scrutable's own colors |
-| `check()` | Runs the 508 checker. A chart at full size goes back to its place first |
+| `check()` | Runs the 508 checker. Playing pauses, and a chart at full size goes back to its place first |
 | `remove()` | Takes the dashboard away. **Call it before taking the element off the page,** or its worker keeps running |
 | `rows` | How many rows were sent, and how many were left after adding up |
 | `background` | Whether a worker is counting |
@@ -333,7 +348,7 @@ look: { colors: { department: { Fire: "#b3261e", Parks: "#2e7d32" } } }
 
 Any one of the three is enough, and none can turn off what another asked for. The charts change as soon as an attribute or the device does, and keep their filters.
 
-**Charts move when they load and when their numbers change.** At first, bars grow, lines, curves and density fields run across from left to right, a donut opens, a gauge fills, and a level's bubble slides into place. After that, each part shifts from where it was to where it's going. A density field fades to its new shape instead. A trend with more than 5,000 points changes shape at once, because moving that many would stutter. Nothing repeats, and it all stops in under a second. With less movement, the finished chart is simply there, and pictures that move are left out of the Menu.
+**Charts move when they load and when their numbers change.** At first, bars grow, distributions stand up from the floor, lines and density fields run across from left to right, a donut opens, a gauge fills, and a level's bubble slides into place. After that, each part shifts from where it was to where it's going. A density field fades to its new shape instead. A trend with more than 5,000 points changes shape at once, because moving that many would stutter. Nothing repeats, and it all stops in under a second. Only the play button goes on for longer, and people start and pause it themselves. With less movement, the finished chart is simply there, and pictures that move are left out of the Menu.
 
 The page has the finished numbers, words and table from the start, so motion never delays a screen reader, a copy or the 508 checker. Nothing moves in a `number` view. Safari can't change a shape this way, so there the lines, donuts and gauges should go straight to their new places. That hasn't been tested.
 
@@ -370,7 +385,7 @@ Either one is enough, and the Menus change as soon as an attribute does. Copying
 | Download numbers (CSV) | Full numbers, not shortened ones, and every row. A missing number is empty. A density field's short table comes after its long one, the other way around from the page |
 | Check 508 | The checker's results for that chart |
 
-Each file and copy carries the title, dates, filters and source. The tables and the CSV have the summary too, and an SVG has it in its description. A PNG or a GIF has only the warnings, such as hidden numbers. In a CSV, all of these come after the table, so the first row is always the column names. Text that a spreadsheet would run as a formula gets a quote mark in front. In Markdown, names can't turn into links or pictures.
+Each file and copy carries the title, dates, filters and source, and the date the play button is holding. The tables and the CSV have the summary too, and an SVG has it in its description. A PNG or a GIF has only the warnings, such as hidden numbers. In a CSV, all of these come after the table, so the first row is always the column names. Text that a spreadsheet would run as a formula gets a quote mark in front. In Markdown, names can't turn into links or pictures.
 
 **Which moving picture to use:** an SVG is sharp and small, and it holds still for anyone whose device asks for less movement. A GIF works in more places, such as slides and email, but it plays for everyone. Some mail programs show only a GIF's first frame, before anything has grown, so send a PNG there.
 
@@ -396,7 +411,7 @@ Each file and copy carries the title, dates, filters and source. The tables and 
 
 `in508` is true when Section 508 itself requires the rule. The others come from newer versions of WCAG, and are good practice.
 
-**What it fixes:** contrast, and controls that are too small. A color keeps its hue and gets darker or lighter until it passes. On a page that draws the charts smaller, controls grow until they're 24 pixels on the screen. See-through colors aren't fixed, so they're reported as failed. This happens when the charts load, a moment after each filter or change in width, when the look, the page's attributes or the device's settings change, when a chart switches to its table or back, and each time you run a check. If a filter removes the control that had focus, focus moves to the dashboard, and that counts as a fix too. Every fix is kept on record until the dashboard is removed.
+**What it fixes:** contrast, and controls that are too small. A color keeps its hue and gets darker or lighter until it passes. On a page that draws the charts smaller, controls grow until they're 24 pixels on the screen. See-through colors aren't fixed, so they're reported as failed. This happens when the charts load, a moment after each filter or change in width, when the look, the page's attributes or the device's settings change, when a chart switches to its table or back, and each time you run a check. While dates are playing, it waits until they stop. If a filter removes the control that had focus, focus moves to the dashboard, and that counts as a fix too. Every fix is kept on record until the dashboard is removed.
 
 **What it checks,** measuring again each time:
 
@@ -408,7 +423,7 @@ Each file and copy carries the title, dates, filters and source. The tables and 
 | **Controls** | Names, names that match the words shown, and size |
 | **Structure** | Heading order, labels, reading order, and one place for announcements |
 | **Zoom and small screens** | For an instant it draws the dashboard as it would be at 200% zoom, with only the text at twice the size, at 320 pixels wide (400% zoom in a 1,280-pixel window), and with wider letter spacing. Each time, it looks for anything cut off, and for words in a picture that leave their chart or cover each other. It skips the doubled text when the dashboard is narrower than 640 pixels at the usual text size, because the 320-pixel check is already harder |
-| **Motion** | Nothing runs for longer than a second. Charts stop within that after they load or change |
+| **Motion** | Nothing runs for longer than a second. Charts stop within that after they load or change. Playing through the dates can go on for longer, so the check pauses it first |
 
 The colors are in `src/look/theme.ts` and `src/look/palettes.ts`. The checker measures what the browser drew, so the two can't drift apart.
 

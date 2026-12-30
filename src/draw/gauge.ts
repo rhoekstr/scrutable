@@ -31,7 +31,7 @@ export function gauge({ scale = {} }: { scale?: Scale }): Chart {
     fitsWidth: true,
     pointed: { find: findMark },
     draw(shown, moves) {
-      const { answer, format } = shown, value = answer.values[0] ?? NaN, marks = marksOf(shown), numbers = [value, ...marks.map(m => m.at)].filter(v => !Number.isNaN(v));
+      const { answer, format } = shown, value = answer.values[0] ?? NaN, marks = marksOf(shown), { extent } = answer, numbers = [value, ...marks.map(m => m.at), ...(extent ? [extent.low, extent.high] : [])].filter(v => !Number.isNaN(v));
       write(shown); key.draw(marks.map(m => ({ words: sayMark(m, format), icon: markIcon(m.isBefore) })));
       picture.toggleAttribute("hidden", !numbers.length);
       const was = now;

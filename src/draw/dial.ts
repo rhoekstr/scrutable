@@ -1,6 +1,6 @@
 // What a gauge and a level share: round numbers for their ends, and marks for the target and the earlier period. Other charts use the key under it.
 import type { Format } from "../data/format.ts";
-import { html, svg, type measure } from "./dom.ts";
+import { arrange, html, svg, type measure } from "./dom.ts";
 import { othersIn } from "./extras.ts";
 import type { MarkName } from "./tip.ts";
 import type { Shown } from "./view.ts";
@@ -40,8 +40,8 @@ const SMALL = 0.8125, LINE = 1.125;
 /** Says what each mark is, under a chart. */
 export function keyList() {
   const list = html("ul", { class: "marks", hidden: true });
-  return { list, draw(marks: { words: string; icon?: SVGElement }[]) {
-    list.replaceChildren(...marks.map(({ words, icon }) => html("li", {}, icon, words)));
+  return { list, draw(marks: ({ words: string; icon?: SVGElement } | /** A row that stays, so focus does too. */ HTMLLIElement)[]) {
+    arrange(list, marks.map(mark => mark instanceof HTMLElement ? mark : html("li", {}, mark.icon, mark.words)));
     list.hidden = !marks.length;
   } };
 }
