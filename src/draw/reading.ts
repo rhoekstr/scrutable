@@ -1,6 +1,7 @@
 // What a chart's numbers say: in its tooltip, its table, its sentences, its Info panel and its files.
 import { isOthers, partsOf, specOf, STATUS, type Answer } from "../data/answer.ts";
 import { fitted, format, readDate, type Format } from "../data/format.ts";
+import { fill, fillAll } from "./sentence.ts";
 import type { Notes } from "../data/notes.ts";
 import type { NumberSpec, TableSpec } from "../data/table.ts";
 import type { Cell } from "./export.ts";
@@ -30,6 +31,8 @@ export class Reading {
   private source: TableSpec;
   private chart: Pick<Chart, "own" | "summary" | "caveat">;
   private noted: Notes | undefined;
+  /** The name a chart opened from a small one is about. Its answer doesn't have it. */
+  private about: string | undefined;
   /** The last date with real numbers. Projections come after it. */
   private lastReal: string;
   /** The labels of several numbers. */
@@ -39,8 +42,8 @@ export class Reading {
   private meaning: Pick<Shown, "label" | "format" | "formats" | "step" | "isRate" | "counted" | "along">;
   filters: string[] = [];
 
-  constructor(spec: AnyView, table: TableSpec, chart: Pick<Chart, "own" | "summary" | "caveat">, notes: Notes | undefined, lastReal: string) {
-    this.spec = spec; this.source = table; this.chart = chart; this.noted = notes; this.lastReal = lastReal;
+  constructor(spec: AnyView, table: TableSpec, chart: Pick<Chart, "own" | "summary" | "caveat">, notes: Notes | undefined, lastReal: string, about?: string) {
+    this.spec = spec; this.source = table; this.chart = chart; this.noted = notes; this.lastReal = lastReal; this.about = about;
     const { label, format: code } = specOf(table, spec.value);
     const usual = format(code);
     this.meaning = { label, format: usual, step: usual.step, isRate: Object.hasOwn(table.rates ?? {}, spec.value) };
@@ -58,13 +61,14 @@ export class Reading {
     const { spec, source } = this, column = source.columns[spec.value], { eachDate } = this.kind;
     // A target of 100,000 people is wrong for one department. A rate's target is right for everyone.
     const isPaused = column?.type === "number" && (names || dates && !eachDate && column.overTime === "sum");
-    const extras = readExtras(spec, answer, name => this.labelOf(name), isPaused, this.isMoment(answer)), [first] = look.splits;
+    const extras = readExtras(spec, answer, this.labelOf, isPaused, this.isMoment(answer)), [first] = look.splits;
     this.shown = { answer, moment, ...this.meaning, kept: first?.kept ?? new Set(), pick: first?.pick, extras, ...look };
     this.filters = words;
     this.shorten();
     const join = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(" ");
     this.empty = whyEmpty(answer, words.length > 0);
-    this.points = this.empty ? "" : join(this.chart.summary?.(this.shown), ...this.sayExtras());
+    const { sentence } = spec, own = sentence && !this.empty ? fillAll(sentence, eachDate, { shown: this.shown, labelOf: this.labelOf, about: this.about }) : "";
+    this.points = this.empty ? "" : own || join(this.chart.summary?.(this.shown), ...this.sayExtras());
     this.notes = (this.empty ? [this.empty, someHidden(answer) && sayHidden(source)] : [this.chart.caveat?.(this.shown), ...this.sayCaveats(), someMissing(answer) && "Some numbers are missing.", this.hasBreaks && "Some dates have no data.", someHidden(answer) && sayHidden(source)]).filter(note => !!note) as string[];
     this.caveats = this.notes.join(" ");
   }
@@ -164,8 +168,8 @@ export class Reading {
   /** The one number this view shows, in words. Empty when it shows more. */
   get spoken() { return this.kind.isOne ? `${this.meaning.label}: ${readValue(this.shown.answer, 0, this.meaning.format, true)}` : ""; }
 
-  private labelOf(name: string) { return specOf(this.source, name).label; }
-  private get period() { const said = readPeriod(this.shown.answer, c => this.labelOf(c)); return this.isMoment(this.shown.answer) ? `As of ${said}` : said; }
+  private labelOf = (name: string) => specOf(this.source, name).label;
+  private get period() { const said = readPeriod(this.shown.answer, this.labelOf); return this.isMoment(this.shown.answer) ? `As of ${said}` : said; }
   /** True for a number at one moment, such as how many people there are, however many dates are chosen. */
   private isMoment({ covers }: Answer) { return covers.every(({ from, to }) => from === to) && (this.spec.values ?? covers.map(c => c.column)).every(name => partsOf(this.source, name)!.every(p => (this.source.columns[p] as NumberSpec).overTime === "last")); }
 
@@ -177,10 +181,12 @@ export class Reading {
 
   private get hasBreaks() { return this.kind.eachDate && someEmpty(this.shown.answer); }
 
-  /** One name's numbers in a sentence, for a small chart. `d` is the place of the date it's on. */
-  say(k: number, d: number): string {
+  /** One name's numbers in a sentence, for a small chart. `d` is the place of the date it's on. An app can have its own sentence, which is about the latest date. */
+  say(k: number, d: number, sentence?: string): string {
     const { answer, extras, format, isRate } = this.shown, { values, projected, items } = answer, isLatest = !this.kind.eachDate || d === projected - 1, at = this.kind.eachDate ? d * items.length + k : k;
     if (this.chart.own) { const { lines, more } = this.describe({ d: WHOLE, k, shape: [] }); return [...lines.map(l => [l.name, l.value]), ...more].map(([name, value]) => `${name}: ${value}.`).join(" "); }
+    const own = sentence && isLatest ? fill(sentence, k, this.kind.eachDate, { shown: this.shown, labelOf: this.labelOf }) : "";
+    if (own) return own + (!this.kind.eachDate && answer.status[at] === STATUS.partial ? " Some numbers are missing." : "");
     return [!isLatest ? `${this.readCell(at)} in ${readDate(answer.dates[d]!)}.` : this.kind.eachDate ? upper(sayLine(answer, k, format)) : `${this.readCell(k)}.`, sayNow(values[at]!, at, extras, format, "", this.kind.saysDistance), sayChange(values[at]!, at, isLatest ? this.oneDate : extras, format, isRate)].filter(Boolean).join(" ");
   }
 
@@ -229,7 +235,7 @@ export class Reading {
       ...dates.slice(0, most).map((date, d) => [day(date) + (d >= projected && !isFile ? " (projected)" : ""), ...items.map((_, k) => cell(d * width + k)), ...more.map(c => extra(c, d * width))])];
     // A number can include many dates, so its row says all of them.
     return [[by ? this.labelOf(by) : "Dates", label, ...more.map(c => c.label)],
-      ...items.slice(0, most).map((item, k) => [nameItem(item) || readPeriod(answer, c => this.labelOf(c), day), cell(k), ...more.map(c => isOthers(item) ? "" : extra(c, k))])];
+      ...items.slice(0, most).map((item, k) => [nameItem(item) || readPeriod(answer, this.labelOf, day), cell(k), ...more.map(c => isOthers(item) ? "" : extra(c, k))])];
   }
 }
 

@@ -238,13 +238,18 @@ Robert picked these on December 30, after seeing drawings of them. They're in ve
 - **One scale or many, picked from the data.** Small charts share a scale when all of them can still be read on it. When they're too far apart, each has its own, and the chart says so. An app can choose either one.
 - **What counts as readable is a judgment.** A trend has to use at least a third of the shared scale, and other kinds an eighth. Below that, a line looks flat. Bars with nothing beside them always share, because a bar alone on its own scale is always full.
 
+### Built: sentence patterns
+In version 1.3.0:
+- **Without one, code writes every sentence** from the numbers on screen, so nobody writes or checks them for each choice of filters.
+- **An app can use its own wording.** Robert asked for patterns such as "Trend goes from {value.earliest} to {value.latest}, with a highest value of {value.highest}." The numbers still come from what's on screen. A name that doesn't exist is refused, and so is a sentence with nothing in braces, because it would stay the same after a filter.
+- **When one of the numbers can't be said, the built-in sentence comes back.** For example, nobody can say what the lowest number is when some are hidden.
+
 ### Then: more ways to compare
 Robert picked these on December 30 too:
 - **Survey answers also get a small size.**
 - **A heat table:** a real table with shaded cells.
 - **Before and after:** two dots for each name, with a line between them.
 - **Survey answers, two ways:** small bars that all start from the same line, and bars on either side of a middle line. Neutral goes across the middle. "N/A or no response" is apart from the rest, with its own number.
-- **Sentence patterns.** Every sentence on a chart is written by code from the numbers on screen, so nobody writes or checks them for each choice of filters. Robert wants apps to be able to use their own wording, such as "Trend goes from {value.earliest} to {value.latest}, with a highest value of {value.highest}." The numbers still come from what's on screen, the built-in sentence is the default, and a name that doesn't exist is refused with a clear message.
 - **On hold: a waterfall.** Robert finds the usual drawing hard to read, and wants to think about it more.
 
 ### E. Maps

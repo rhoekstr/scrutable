@@ -22,6 +22,7 @@ import { number } from "./number.ts";
 import { overlap } from "./overlap.ts";
 import { Reading, type Filtered } from "./reading.ts";
 import { sankey } from "./sankey.ts";
+import { checkSentence } from "./sentence.ts";
 import type { Pointed, Spot, Words } from "./tip.ts";
 import { trend } from "./trend.ts";
 
@@ -37,12 +38,12 @@ const WIDTHS = ["third", "half", "full"] as const;
 /** `value` is a number column or a rate, and `by` is the category or groups column to split it by. */
 export type ViewSpec = { title: string } & SizeSpec & (
   /** Two to five numbers over time, on one scale. They're all in the same unit, such as dollars. */
-  | { kind: "lines"; values: string[] } & Pick<WordSpec, "tooltip">
+  | { kind: "lines"; values: string[] } & Pick<WordSpec, "tooltip"> & SaidSpec
   /** Two numbers over time that need different scales. The first has the scale on the left, and the second has the one on the right. */
-  | { kind: "dual"; values: [left: string, right: string] } & Pick<WordSpec, "tooltip">
+  | { kind: "dual"; values: [left: string, right: string] } & Pick<WordSpec, "tooltip"> & SaidSpec
   | { value: string } & (
-  | { kind: "trend"; by?: string } & ExtraSpec & WordSpec
-  | { kind: "bars"; by: string; /** Bars that stand up. They lie down when there isn't room for their names. */ upright?: boolean } & Omit<ExtraSpec, "projection"> & WordSpec
+  | { kind: "trend"; by?: string } & ExtraSpec & WordSpec & SaidSpec
+  | { kind: "bars"; by: string; /** Bars that stand up. They lie down when there isn't room for their names. */ upright?: boolean } & Omit<ExtraSpec, "projection"> & WordSpec & SaidSpec
   /** `by` is a groups column with two or three groups. */
   | { kind: "overlap"; by: string; /** A list of every piece beside the donut, with those in none of the groups. */ list?: boolean } & WordSpec
   /** A curve that shows how a number is spread out, a row at a time. */
@@ -51,7 +52,7 @@ export type ViewSpec = { title: string } & SizeSpec & (
   | { kind: "density"; along: string; by?: string; count?: string; scale?: Scale; /** The same as `scale`, for `along`. */ alongScale?: Scale } & Pick<WordSpec, "tooltip">
   /** How a total goes from the names in one column to the names in the next. `stages` is two to four category or groups columns, in order. */
   | { kind: "sankey"; by?: undefined; stages: string[] } & Pick<WordSpec, "tooltip">
-  | ({ by?: undefined } & Omit<ExtraSpec, "projection"> & (
+  | ({ by?: undefined } & Omit<ExtraSpec, "projection"> & SaidSpec & (
     | { kind: "number" }
     /** Half a ring that fills up to the number. */
     | { kind: "gauge" } & Pick<OneSpec, "scale">
@@ -63,11 +64,11 @@ export type ViewSpec = { title: string } & SizeSpec & (
   | { kind: "multiples"; by: string; chart: Exclude<SmallSpec, { kind: "number" }> } & ScalesSpec);
 /** A chart that's small enough for a cell. Clicking it opens the whole chart, apart from a `number`, which is only words and works only in a table. Without a title, it has its number's label. */
 export type SmallSpec = { title?: string; value: string } & (
-  | { kind: "trend" } & ExtraSpec
+  | { kind: "trend" } & ExtraSpec & SaidSpec
   | { kind: "bars" } & Omit<ExtraSpec, "projection">
-  | { kind: "number" } & Omit<ExtraSpec, "projection">
-  | { kind: "gauge" } & Omit<ExtraSpec, "projection"> & Pick<OneSpec, "scale">
-  | { kind: "level" } & Omit<ExtraSpec, "projection"> & Pick<OneSpec, "reach">
+  | { kind: "number" } & Omit<ExtraSpec, "projection"> & SaidSpec
+  | { kind: "gauge" } & Omit<ExtraSpec, "projection"> & SaidSpec & Pick<OneSpec, "scale">
+  | { kind: "level" } & Omit<ExtraSpec, "projection"> & SaidSpec & Pick<OneSpec, "reach">
   | { kind: "distribution"; count?: string; scale?: Scale; boxplot?: boolean });
 type ScalesSpec = {
   /** `shared` puts every name on one scale, and `separate` gives each its own. Without this, they share one when all of them can still be read on it. */
@@ -79,6 +80,10 @@ type OneSpec = {
   /** How far each end of a level is from its target. A tenth of the target without this, or a quarter of a target range if that's more. It gets longer when a number wouldn't fit. */
   reach?: number;
 };
+type SaidSpec = {
+  /** Your own words for the main points, such as "Riders go from {value.earliest} to {value.latest}." What's in braces is filled in from what's showing. Each kind has its own names to use, and a wrong one is refused with the list. It replaces everything Scrutable would say there, including targets, changes and projections. Without this, or when a number can't be said, Scrutable writes its own. */
+  sentence?: string;
+};
 type WordSpec = {
   /** What opens when someone points at the chart. `one` is about one thing, and `all` has every name's number on that date, or in that range. Without this, it's `one`. */
   tooltip?: "one" | "all" | "none";
@@ -87,7 +92,7 @@ type WordSpec = {
 };
 
 /** A view with every setting any kind can have, to check or read one without knowing its kind. */
-export type AnyView = SizeSpec & { kind: ViewSpec["kind"]; title: string; value: string; values?: string[]; by?: string; stages?: string[]; upright?: boolean; list?: boolean; boxplot?: boolean; columns?: AnyView[]; chart?: AnyView; scales?: ScalesSpec["scales"] } & ExtraSpec & WordSpec & Omit<OneSpec, "scale"> & { scale?: Scale; count?: string; along?: string; alongScale?: Scale };
+export type AnyView = SizeSpec & { kind: ViewSpec["kind"]; title: string; value: string; values?: string[]; by?: string; stages?: string[]; upright?: boolean; list?: boolean; boxplot?: boolean; columns?: AnyView[]; chart?: AnyView; scales?: ScalesSpec["scales"] } & ExtraSpec & WordSpec & SaidSpec & Omit<OneSpec, "scale"> & { scale?: Scale; count?: string; along?: string; alongScale?: Scale };
 
 /** A column a chart is split by: which of its names the filters keep, how each looks, and what choosing one does. `isColored` is only about Sankey charts. */
 export type Split = { label: string; kept: ReadonlySet<string>; isColored(): boolean; ink(item: Item): Ink; pick?(name: string): void };
@@ -203,6 +208,7 @@ export function questionsFor(view: AnyView, table: Table): Question[] {
   return columns.map(column => {
     const name = column.title, small = { ...column, title: `${title}: ${name}`, by: KINDS[column.kind].by === "always" ? by : undefined };
     for (const setting of ["by", "width", "height", "tooltip", "description", "upright"] as const) if (column[setting] !== undefined) fail(`"${title}" has ${setting} for "${name}". ${setting === "by" ? `Every small chart is split by the ${kind}'s own by, so leave it out` : "Small charts can't have that, so leave it out"}.`);
+    if (["bars", "distribution"].includes(column.kind) && (column.sentence ?? false) !== false) fail(`"${title}" has a sentence for "${name}", and ${KINDS[column.kind].name} can't have one when it's small. Leave it out, or use trend, gauge${kind === "table" ? ", level or number" : " or level"}.`);
     return { ...questionFor(small, table), by, most: undefined };
   });
 }
@@ -219,6 +225,7 @@ export function questionFor(view: AnyView, table: Table): Question {
   onlyThese(view, ["kind", "title", "value", "by", "width", "height", ...SETTINGS.filter(setting => takes.includes(setting) || setting in view)], `"${view.title}"`);
   for (const [name, sizes] of [["width", WIDTHS], ["height", Object.keys(HEIGHTS)]] as const) if (view[name] !== undefined && !sizes.includes(view[name] as never)) fail(`"${view.title}" has the ${name} "${view[name]}". Use ${listOf([...sizes])}.`);
   checkSettings(view);
+  checkSentence(view);
   if (takes.includes("values")) checkValues(view, spec);
   if (takes.includes("scales")) checkSmall(view);
   if (by === "always" && !view.by) fail(`"${view.title}" needs by: "...", the category to compare.`);
@@ -268,6 +275,8 @@ function checkSettings({ kind, title, value, along, upright, list, boxplot, tool
 export type Around = Shell & {
   /** The words that go with its numbers. */
   notes?: Notes | undefined;
+  /** The name it's about, when it was opened from a small chart. */
+  about?: string | undefined;
   /** The columns it's split by, with every group in each. */
   splits: (Omit<Split, "kept" | "label"> & { groups: string[] })[];
   /** How anything that isn't a name looks, such as each of several numbers. */
@@ -286,7 +295,7 @@ export class View extends Card {
   private moment: string | undefined;
 
   constructor(spec: AnyView, table: TableSpec, around: Around) {
-    const chart = makeChart(spec, around.splits[0]?.groups ?? []), reading = new Reading(spec, table, chart, around.notes, around.lastReal);
+    const chart = makeChart(spec, around.splits[0]?.groups ?? []), reading = new Reading(spec, table, chart, around.notes, around.lastReal, around.about);
     super(spec, table, around, { ...chart, read: spot => reading.describe(spot), hasFirst: !!chart.own?.first });
     this.chart = chart; this.contents = reading; this.around = around;
   }

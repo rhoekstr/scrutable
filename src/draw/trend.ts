@@ -201,7 +201,7 @@ export function sayLine({ dates, items, values, status, largerInOthers, projecte
   if (status[last * width + k] === STATUS.hidden) return `The number for ${end} is hidden.`;
   if (Number.isNaN(now)) return `There is no data for ${end}.`;
   const change = !last || Number.isNaN(before) ? "" : now === before ? `, the same as in ${start}` : `, ${now > before ? "up" : "down"} from ${format.spoken(before)} in ${start}`;
-  return `${!name ? "" : nameItem(items[k]!) !== name ? `${name}: ` : `${name} is highest${largerInOthers ? " of those shown" : ""}, with `}${format.spoken(now)} in ${end}${change}.`;
+  return `${!name ? "" : nameItem(items[k]!) !== name ? `${name}: ` : `${name} is highest${largerInOthers || status.subarray(last * width, projected * width).includes(STATUS.hidden) ? " of those shown" : ""}, with `}${format.spoken(now)} in ${end}${change}.`;
 }
 
 /** What a chart with names beside it is made of. The slider lies over the picture, and shows only when it has focus. The arrow keys, Home and End move it. */

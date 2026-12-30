@@ -4,7 +4,8 @@ export const fail = (message: string): never => { throw new SpecError(message); 
 
 export const list = (names: Iterable<string>) => {
   const all = [...names];
-  return all.length > 12 ? `${all.slice(0, 12).join(", ")}, and ${all.length - 12} more` : all.join(", ") || "none";
+  // A few settings more than a dozen are still worth reading. A long list of names isn't.
+  return all.length > 15 ? `${all.slice(0, 12).join(", ")}, and ${all.length - 12} more` : all.join(", ") || "none";
 };
 
 /** Catches misspelled settings, which would otherwise be ignored. */

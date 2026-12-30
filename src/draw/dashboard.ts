@@ -247,7 +247,7 @@ class Board {
   private open(i: number, c: number, name: string) {
     const { spec: { table: { spec: table }, views } } = this, { by, columns } = views[i]!, column = columns![c]!, isWhole = KINDS[column.kind].by === "always", { label } = table.columns[by!]!, split = this.splitFor(by!, i);
     const spec: AnyView = { ...column, by: isWhole ? by : undefined, title: isWhole ? `${column.title} by ${lower(label)}` : `${name}: ${column.title}` };
-    const view = new View(spec, table, { ...this.shellFor(spec.title, isOverTime(spec)), splits: isWhole ? [split] : [], ink: () => split.ink({ name }) });
+    const view = new View(spec, table, { ...this.shellFor(spec.title, isOverTime(spec)), about: isWhole ? undefined : name, splits: isWhole ? [split] : [], ink: () => split.ink({ name }) });
     const show = (moves?: Moves) => {
       const answer = this.answers[i]![c]!, grid = this.views[i] as Grid, others = this.filtersOn.filter(f => f.column !== by).map(f => f.words);
       view.show([only(answer, isWhole ? grid.shownNames : [name], !isWhole)], isWhole ? [this.keptIn(by!)] : [], this.filtered([by!], isWhole ? this.filtersOn.map(f => f.words) : [`${label}: ${name}`, ...others]), moves);

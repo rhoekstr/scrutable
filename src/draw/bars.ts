@@ -120,9 +120,9 @@ export function bars({ upright: wantsUpright, width }: { upright?: boolean; widt
       const known = items.map((_, k) => k).filter(k => !isOthers(items[k]!) && !Number.isNaN(values[k]!)).sort((a, b) => values[b]! - values[a]!); // They can be in another order while one date shows at a time.
       const say = (k: number) => `${nameItem(items[k]!)}, with ${format.spoken(values[k]!)}`;
       if (!known.length) return "";
-      const some = items.some(isOthers) || !!leftOut || status.includes(STATUS.hidden);
+      const isHidden = status.includes(STATUS.hidden), some = items.some(isOthers) || !!leftOut || isHidden;
       if (known.length === 1) return `${some ? "Shown:" : "Only"} ${say(known[0]!)}.`;
-      return `${largerInOthers || leftOut ? "Highest shown" : "Highest"}: ${say(known[0]!)}. ${some ? "Lowest shown" : "Lowest"}: ${say(known.at(-1)!)}.`;
+      return `${largerInOthers || leftOut || isHidden ? "Highest shown" : "Highest"}: ${say(known[0]!)}. ${some ? "Lowest shown" : "Lowest"}: ${say(known.at(-1)!)}.`;
     },
   };
 }

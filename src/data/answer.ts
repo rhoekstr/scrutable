@@ -60,7 +60,7 @@ export type Answer = {
   status: Uint8Array;
   /** The dates each column behind the value covers. A rate has two. */
   covers: { column: string; from: string; to: string }[];
-  /** True when "Others" includes a name with a larger number than any shown. It only happens when people choose many. */
+  /** True when "Others" includes a name with a larger number than any shown, which happens when people choose many. When the table hides small counts, it's always true with "Others", because a hidden number could be the largest. Being true only then would say so. */
   largerInOthers: boolean;
   /** One for each of the question's `also`, laid out like `values`. */
   also: Numbers[];
@@ -772,12 +772,12 @@ export class Answers {
   private choose(q: Question, parts: Totals[], names: string[], dates: number, ahead: Totals[], end: number, hidden: Uint8Array | undefined, key: string) {
     const all = names.map((_, code) => code);
     if (!q.by) return { items: [{ name: "" }], codes: [all], largerInOthers: false };
-    const width = names.length, latest = (dates - 1) * width;
+    const width = names.length, latest = (dates - 1) * width, canHide = !!this.spec.hide;
     // Hidden numbers go last, by name, or their order would say which is larger.
     const rank = all.map(code => { const { value } = read(parts, [code], latest); return Number.isNaN(value) || hidden?.[latest + code] ? -Infinity : value; });
     if (this.isStepping) {
       const { items, codes } = this.picked.get(key)!, most = Math.max(...codes.flatMap((group, k) => isOthers(items[k]!) ? [] : group.map(code => rank[code]!)));
-      return { items, codes, largerInOthers: codes.some((group, k) => isOthers(items[k]!) && group.some(code => rank[code]! > most)) };
+      return { items, codes, largerInOthers: codes.some((group, k) => isOthers(items[k]!) && (canHide || group.some(code => rank[code]! > most))) };
     }
     const bySize = (a: number, b: number) => rank[a] === rank[b] ? a - b : rank[b]! - rank[a]!;
     const hasRows = (code: number) => {
@@ -793,7 +793,7 @@ export class Answers {
     const places = q.most && present.length > q.most ? q.most - 1 : present.length, shown = present.slice(0, places).sort(bySize), rest = present.slice(places);
     const picked = this.named(q.by, shown, rest);
     this.picked.set(key, picked);
-    return { ...picked, largerInOthers: rest.some(code => rank[code]! > rank[shown[0]!]!) };
+    return { ...picked, largerInOthers: rest.some(code => canHide || rank[code]! > rank[shown[0]!]!) };
   }
 }
 

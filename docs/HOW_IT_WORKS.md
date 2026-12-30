@@ -158,7 +158,7 @@ A small chart has only its marks and one number: the latest for a trend, the mid
 ```
 
 - **Choose `table`** to see several things about each name. **Choose `multiples`** to compare the shape of one chart across names. In both, every small chart also has its value as text.
-- **Kinds that work small:** `trend`, `bars`, `gauge`, `level` and `distribution`, and `number` in a table. Each one takes its usual settings, such as `target` or `compare`, but not `by`, a size, `upright`, a tooltip or a description. The others can't be read at that size, so they're refused.
+- **Kinds that work small:** `trend`, `bars`, `gauge`, `level` and `distribution`, and `number` in a table. Each one takes its usual settings, such as `target` or `compare`, but not `by`, a size, `upright`, a tooltip or a description. A `sentence` works on all but bars and distributions. The others can't be read at that size, so they're refused.
 - **A column's `title`** is its number's label unless you give it another. Two columns can't have the same title.
 - **The charts in a column share a scale when all of them can be read on it.** Otherwise each has its own, and a note at the lower left says so. Names that aren't showing yet count too. Bars with no target or comparison always share, because a bar alone on its own scale is always full. `scales: "shared"` or `scales: "separate"` on the view decides for every column, apart from distributions, which always share.
 - **Every name gets a row,** and none are added up as "Others". The first 10 show, and a button shows 50 more at a time. The first column puts them in order.
@@ -261,6 +261,34 @@ What it says about a trend is true of `lines` and `dual` too, but they can't hav
 - **Escape closes it** without moving the pointer, and the pointer can move onto it.
 - It says the same as the table, in the same words. A distribution's middle and percentiles aren't in the table, but Info has them.
 
+### Write your own sentences
+Scrutable writes a sentence or two about each chart's main points. Screen readers read them, Info shows them as "In short", and the tables, CSV and SVG have them too. They're made from the numbers on screen, so they stay right when people filter. `sentence` uses your words instead:
+
+```js
+{ kind: "trend", title: "Riders each month", value: "riders",
+  sentence: "Riders go from {value.earliest} to {value.latest}, with a high of {value.highest} in {date.highest}." }
+```
+
+| In braces | On | What it is |
+| --- | --- | --- |
+| `value.earliest`, `value.latest` | Charts over time | The first and last numbers showing. Projections don't count |
+| `value.highest`, `value.lowest` | Charts over time, and bars | The highest and lowest numbers: of all the dates on a line, or of all the bars |
+| `date.earliest`, `date.latest`, `date.highest`, `date.lowest` | Charts over time | When each of those was |
+| `name.highest`, `name.lowest` | Bars | Which bar is highest or lowest |
+| `value` | `number`, `gauge` and `level` | The number |
+| `name` | Charts over time, `number`, `gauge` and `level` | The name it's about, or the number's label when there's none |
+| `target.min`, `target.max`, `compare`, `earlier` | `trend`, `number`, `gauge` and `level`, when the chart has that setting | The target, what the number is compared with, and the same dates earlier. On a trend, they're for the latest date |
+| `dates` | All of them | The dates the numbers are for, as in the line under the title |
+
+- **It works on** `trend`, `lines`, `dual`, `bars`, `number`, `gauge` and `level`. With several lines, each one gets the sentence, so start it with `{name}`.
+- **Yours replaces all of it,** including whether a target is met, how a number compares, and what's projected. Put in what people need.
+- **Numbers come with their units in words,** such as "94.2 percent", so don't add % or $.
+- **Don't say which way the numbers go.** "Goes from" stays true after any filter, and "rises from" doesn't.
+- **When a number in it can't be said, Scrutable's own sentence comes back.** That's when it's missing or hidden, when the highest or lowest may be one that isn't showing, when two bars tie for a name, or when a filter puts a target away. With several lines, one like that brings it back for all of them. The highest and lowest leave out missing numbers, and a warning says some are missing.
+- **In a small chart,** it works on `trend`, `number`, `gauge` and `level`. Screen readers get yours, and so does the chart it opens. The Info and files for the whole table keep Scrutable's. So does a small trend while the play button holds an earlier date.
+- **Warnings stay,** such as hidden or missing numbers. Your sentence can't take those away.
+- **A name that isn't in the table above is refused,** and so is a sentence with nothing in braces, because it would stay the same after a filter.
+
 ### Play through the dates
 
 Charts over time (`trend`, `lines` and `dual`, and small charts with a `trend` in them) have a play button at the lower right when there's more than one date showing. There's nothing to set up. Without one of these charts, there's no button.
@@ -301,7 +329,7 @@ These go on a view. A view can have one of `target`, `compare` or `earlier`. The
 - **Being above a plan or the prior year isn't called good or bad,** because that depends on what's counted.
 - **The key gives the prior year's dates in full,** as in "Prior Year (Jan 2025 – Dec 2025)". A `"last"` column uses only the final date, so there it says "as of Dec 2025", because a range would look like a total for the year. Going back several years, it says "2 Years Prior".
 
-The table and the CSV have all the numbers, and the summary has the main ones in words. The summary is in Info, and screen readers find it on the chart too. A chart shows a sentence only when something would mislead without it, such as hidden or missing numbers. With two ranges, the summary gives the wider one. On a trend with a line for each name, the table has the target, and the summary says how many lines meet it.
+The table and the CSV have all the numbers, and the summary has the main ones in words. The summary is in Info, and screen readers find it on the chart too. A chart shows a sentence only when something would mislead without it, such as hidden or missing numbers. Unless you write your own, the summary gives the wider one. On a trend with a line for each name, the table has the target, and the summary says how many lines meet it.
 
 **Dates:** `trend`, `lines` and `dual` show every date. Everything else uses the latest date for `"last"` columns, and adds up every date showing for `"sum"` columns. A rate can have one of each. The line under the title says which dates.
 

@@ -92,7 +92,7 @@ export const SAMPLES: Sample[] = [
       { kind: "gauge", title: "Jobs filled now", value: "filled", target: { min: 0.9 }, earlier: true },
       { kind: "trend", title: "Employees over time", value: "employees", by: "department" },
       { kind: "dual", title: "Employees and pay over time", values: ["employees", "pay"] },
-      { kind: "lines", title: "Jobs funded and filled", values: ["funded", "employees"] },
+      { kind: "lines", title: "Jobs funded and filled", values: ["funded", "employees"], sentence: "{name} go from {value.earliest} to {value.latest}, with a high of {value.highest} in {date.highest}." },
       { kind: "bars", title: "Largest departments", value: "employees", by: "department", earlier: true },
       { kind: "bars", title: "Employees by area", value: "employees", by: "area", upright: true },
       { kind: "overlap", title: "Courses people took", value: "employees", by: "courses" },

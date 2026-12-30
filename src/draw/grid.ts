@@ -51,7 +51,8 @@ export class Grid extends Card {
   constructor(spec: AnyView, table: TableSpec, around: AroundGrid) {
     const isTable = spec.kind === "table", label = specOf(table, spec.by!).label, key = keyList();
     const columns = spec.columns!.map((column): Column => {
-      const whole = { ...column, by: spec.by } as AnyView;
+      // The table's own summary is about every column, so it's always the built-in one.
+      const whole = { ...column, by: spec.by, sentence: undefined } as AnyView;
       return { title: column.title!, reading: new Reading(whole, table, makeChart(whole, []), undefined, around.lastReal), places: new Map(), at: 0, wide: NARROW };
     });
     const heads = columns.map(({ title }) => html("th", { scope: "col", role: "columnheader" }, html("span", {}, title), html("span", { class: "soft" })));
@@ -101,7 +102,7 @@ export class Grid extends Card {
       rows.forEach((row, i) => {
         const { amount, words: said, element, picture } = row.cells[c]!, k = places.get(names[i]!);
         amount.textContent = words[i]!; element.style.setProperty("--room", `${room.toFixed(2)}rem`); picture.style.height = `${high}px`;
-        said.textContent = `${names[i]}, ${lower(title)}: ${k === undefined ? "No data." : reading.say(k, column.at)}`;
+        said.textContent = `${names[i]}, ${lower(title)}: ${k === undefined ? "No data." : reading.say(k, column.at, this.spec.columns![c]!.sentence)}`;
       });
     });
     // All of the measuring comes before any of the drawing.

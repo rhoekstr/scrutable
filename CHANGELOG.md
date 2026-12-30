@@ -2,6 +2,11 @@
 
 Something new raises the middle number, and a fix raises the last one.
 
+## 1.3.0, December 30, 2026
+
+- **Your own sentences:** `sentence` puts a chart's main points in your words, such as "Riders go from {value.earliest} to {value.latest}." The numbers are filled in from what's showing, so they stay right when people filter. Without it, or when a number can't be said, Scrutable writes its own.
+- **"Highest" is right when small counts are hidden.** A hidden bar could be the highest, so a chart that may be missing one says "Highest shown" now.
+
 ## 1.2.0, December 30, 2026
 
 - **Tables of small charts:** a row for each name, and a small trend, bar, gauge, level, distribution or plain number in each column.
