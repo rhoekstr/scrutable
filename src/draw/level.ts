@@ -5,7 +5,7 @@ import { html, measure, remOf, svg } from "./dom.ts";
 import { distance, judge, showChange } from "./extras.ts";
 import { GROW, moveFrom, SHIFT } from "./motion.ts";
 import { figure } from "./number.ts";
-import { textured } from "./texture.ts";
+import { rim, textured } from "./texture.ts";
 import { findMark } from "./tip.ts";
 import type { Chart } from "./view.ts";
 
@@ -42,7 +42,7 @@ export function level({ reach }: { reach?: number }): Chart {
       now = undefined;
       if (!isDrawn) return;
 
-      const rem = remOf(), wide = Math.min(Math.max(element.clientWidth, 160), WIDEST * rem), tall = TALL * rem, r = BUBBLE * rem, round = tall / 2, left = round + 1, right = wide - left;
+      const rem = remOf(), wide = Math.min(Math.max(element.clientWidth, 160), WIDEST * Math.max(1, shown.tall) * rem), big = Math.max(Math.min(1, shown.tall), Math.min(shown.tall, wide / WIDEST / rem * 2)), tall = TALL * big * rem, r = BUBBLE * big * rem, round = tall / 2, left = round + 1, right = wide - left;
       const past = pastOf([value, ...marks.map(m => m.at)], [least, most], reach, format), first = least - past, last = most + past, place = (v: number) => left + (v - first) / (last - first) * (right - left);
       const before = marks.find(m => m.isBefore), start = before ? place(before.at) : wide / 2, gap = r + 3;
       // Any miss crosses the line, even one that's too small to see at this size.
@@ -50,12 +50,12 @@ export function level({ reach }: { reach?: number }): Chart {
       /** The tube, or part of it. Without a side, it goes all the way to that round end. */
       const tube = (from?: number, to?: number) => `M${px(from ?? left)} 0H${px(to ?? right)}${to === undefined ? `A${px(round)} ${px(round)} 0 0 1 ${px(right)} ${px(tall)}` : `V${px(tall)}`}H${px(from ?? left)}${from === undefined ? `A${px(round)} ${px(round)} 0 0 1 ${px(left)} 0` : ""}Z`;
       const dot = `M${px(x - r)} ${px(round)}a${px(r)} ${px(r)} 0 1 1 ${px(2 * r)} 0a${px(r)} ${px(r)} 0 1 1 ${px(-2 * r)} 0Z`;
-      const bubble = svg("g", { "data-grow": "slide", "data-by": px(start - x) }, svg("path", { class: "value", d: dot }), textured("series-1", dot));
+      const bubble = svg("g", { "data-grow": "slide", "data-by": px(start - x) }, svg("path", { class: "value", d: dot }), textured("series-1", dot), rim("series-1", dot));
       // With only a minimum, everything to its right is fine, so there's no line on that side.
       const low = min || !max ? place(least) - gap : undefined, high = max || !min ? place(most) + gap : undefined, sides = ([[low, min ? "min" : "compare"], [high, max ? "max" : "compare"]] as const).filter(([side]) => side !== undefined);
       const { labels, more } = endLabels([format.gap(-past), format.gap(past)], 0, wide, tall + 1.1 * rem, rem, measure(element));
-      picture.setAttribute("viewBox", `0 ${px(-ABOVE * rem)} ${px(wide)} ${px((ABOVE + TALL + BELOW) * rem + more)}`);
-      picture.style.width = `${px(wide)}px`;
+      picture.setAttribute("viewBox", `0 ${px(-ABOVE * rem)} ${px(wide)} ${px((ABOVE + BELOW) * rem + tall + more)}`);
+      picture.style.width = `${px(wide)}px`; words.style.setProperty("--big", String(big));
       picture.replaceChildren(svg("path", { class: "inside", d: tube(), "data-decoration": true }), ...(min || max ? [svg("path", { class: "good", d: tube(low, high), "data-decoration": true })] : []), svg("path", { class: "tube", d: tube() }), ...sides.map(([side, from]) => marked(from, limit(side!, 0, side!, tall))), bubble,
         ...(before ? [marked(before.from, [pointer(`translate(${px(place(before.at))} 0)`)])] : []),
         ...labels);

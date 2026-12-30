@@ -5,7 +5,7 @@ import { html, measure, remOf, svg } from "./dom.ts";
 import { GROW, moveFrom, SHIFT } from "./motion.ts";
 import { figure } from "./number.ts";
 import { findMark } from "./tip.ts";
-import { textured } from "./texture.ts";
+import { rim, textured } from "./texture.ts";
 import type { Scale } from "../data/shape.ts";
 import type { Chart } from "./view.ts";
 
@@ -38,16 +38,17 @@ export function gauge({ scale = {} }: { scale?: Scale }): Chart {
       now = undefined;
       if (!numbers.length) return;
 
-      const rem = remOf(), wide = Math.min(Math.max(element.clientWidth, 160), WIDEST * rem), outer = wide / 2 - EDGE * rem, hole = outer - THICK * rem;
+      const rem = remOf(), wide = Math.min(Math.max(element.clientWidth, 160), WIDEST * shown.tall * rem), big = Math.max(Math.min(1, shown.tall), wide / WIDEST / rem), outer = wide / 2 - EDGE * rem, hole = outer - THICK * big * rem;
+      words.style.setProperty("--big", String(big));
       const { first, last } = endsOf(numbers, scale, format), turn = (v: number) => Math.PI * (Math.min(Math.max((v - first) / (last - first), 0), 1) - 1), zero = Math.min(Math.max(0, first), last);
       const at = (r: number, angle: number) => `${px(r * Math.cos(angle))} ${px(r * Math.sin(angle))}`;
       /** Part of the ring. An end is flat only where a target's line runs along it. */
       const band = (a: number, b: number, isFlat = (_end: number) => false) => {
-        const from = turn(Math.min(a, b)), to = turn(Math.max(a, b)), [r, s] = [from, to].map(end => isFlat(end) ? 0 : Math.min(CORNER * rem, (to - from) * hole / 2)) as [number, number];
+        const from = turn(Math.min(a, b)), to = turn(Math.max(a, b)), [r, s] = [from, to].map(end => isFlat(end) ? 0 : Math.min(CORNER * big * rem, (to - from) * hole / 2)) as [number, number];
         return `M${at(hole + r, from)}L${at(outer - r, from)}Q${at(outer, from)} ${at(outer, from + r / outer)}A${px(outer)} ${px(outer)} 0 0 1 ${at(outer, to - s / outer)}Q${at(outer, to)} ${at(outer - s, to)}L${at(hole + s, to)}Q${at(hole, to)} ${at(hole, to - s / hole)}A${px(hole)} ${px(hole)} 0 0 0 ${at(hole, from + r / hole)}Q${at(hole, from)} ${at(hole + r, from)}Z`;
       };
       const { min, max } = shown.extras, from = min?.(0) ?? first, to = max?.(0) ?? last, good = (min || max) && from <= to ? band(from, to, end => end !== turn(first) && end !== turn(last)) : "", ring = Number.isNaN(value) ? "" : band(zero, value);
-      const fill = ring ? [svg("path", { class: "value", d: ring }), textured("series-1", ring)] : [], pen = measure(element), { labels, more } = endLabels([format.short(first), format.short(last)], -outer, outer, 1.1 * rem, rem, pen);
+      const fill = ring ? [svg("path", { class: "value", d: ring }), textured("series-1", ring), rim("series-1", ring)] : [], pen = measure(element), { labels, more } = endLabels([format.short(first), format.short(last)], -outer, outer, 1.1 * rem, rem, pen);
       picture.setAttribute("viewBox", `${px(-wide / 2)} ${px(-wide / 2)} ${px(wide)} ${px(wide / 2 + ENDS * rem + more)}`);
       picture.style.width = `${px(wide)}px`;
       picture.replaceChildren(svg("path", { class: "rail", d: band(first, last), "data-decoration": true }), ...good ? [svg("path", { class: "good", d: good, "data-decoration": true })] : [],
@@ -56,7 +57,7 @@ export function gauge({ scale = {} }: { scale?: Scale }): Chart {
         ...labels);
 
       // The number sits inside the ring when it fits there, and under it when it doesn't.
-      const size = (e: Element, rems: number, weight: number) => (e as HTMLElement).hidden ? 0 : pen(e.textContent!, rems * rem, weight), high = 3 + ((change as HTMLElement).hidden ? 0 : 1.7);
+      const size = (e: Element, rems: number, weight: number) => (e as HTMLElement).hidden ? 0 : pen(e.textContent!, rems * big * rem, weight), high = (3 + ((change as HTMLElement).hidden ? 0 : 1.7)) * big;
       words.classList.toggle("inside", !more && Math.max(size(amount, 2.5, 500), size(change, 1.125, 600)) < 2 * Math.sqrt(Math.max(hole ** 2 - (high * rem) ** 2, 0)) - rem);
 
       now = { value, ring: fill[0], read(d) {

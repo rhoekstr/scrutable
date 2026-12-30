@@ -4,7 +4,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
 import type { DashboardSpec } from "../../src/index.ts";
-import { axe, SCREENS, start } from "./open.ts";
+import { axe, failed, SCREENS, start, view } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
@@ -26,8 +26,6 @@ const show = (page: Page, views: object[] = [TWO, THREE], more: More = {}) => pa
     return "";
   } catch (error) { return (error as Error).message; }
 }, { views, ...more });
-const view = (page: Page, title: string) => page.locator("#charts .view", { has: page.getByRole("heading", { name: title, exact: true }) });
-const failed = (page: Page) => page.evaluate(() => window.board.check().filter(r => r.result === "failed"));
 const settled = (page: Page) => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
 
 for (const [name, options] of SCREENS) test(`Sankey charts pass both checkers in ${name}`, async () => {
@@ -54,7 +52,7 @@ test("the keyboard hears every flow, in the order and words of the table", async
     const last = Number(await slider.getAttribute("max"));
     for (let i = 0; i <= last; i++) { heard.push((await slider.getAttribute("aria-valuetext"))!); if (i < last) await page.keyboard.press("ArrowRight"); }
     assert.equal(await one.locator(".tip").isVisible(), true);
-    await one.locator(".tools button[aria-pressed=false]").click();
+    await one.locator(".tools button[aria-label^=Table]").click();
     const more = one.locator(".more");
     while (await more.isVisible() && /more/.test((await more.textContent())!)) await more.click();
     const rows = await one.locator("tbody tr").evaluateAll(all => all.map(r => [...(r as HTMLTableRowElement).cells].map(c => c.textContent!)));
@@ -125,7 +123,7 @@ test("a name that's in two places keeps focus when the chart has room for one", 
   const { page } = await browser.open("/try", { viewport: { width: 320, height: 800 } });
   await show(page, [THREE]);
   const groups = view(page, "All the way").locator(".stages > div"), wait = (many: number) => page.waitForFunction(many => document.querySelector("#charts")!.shadowRoot!.querySelectorAll(".axis").length === many, many);
-  const focused = () => page.evaluate(() => { const at = document.querySelector("#charts")!.shadowRoot!.activeElement!; return [at.closest("div")!.querySelector(".axis")?.textContent, at.querySelector(".text")?.textContent]; });
+  const focused = () => page.evaluate(() => { const at = document.querySelector("#charts")!.shadowRoot!.activeElement!; return [at.closest("div")!.querySelector(".axis")?.textContent, at.querySelector(".text")?.lastChild!.textContent]; });
   for (const group of [1, 2, 3]) {
     await groups.nth(group).locator("button").nth(1).focus();
     const was = await focused();
@@ -160,6 +158,12 @@ test("a name between two columns is in a box of its own color, with both of its 
   }));
   assert.ok(boxes.length > 1);
   for (const box of boxes) assert.deepEqual(box, [2, true, true]);
+  // It's only as big as its longest word, which leaves the bands more room.
+  const [spare, narrow] = await chart.locator(".stage-name.between").evaluateAll(all => {
+    const sizes = all.map(b => { const range = document.createRange(); range.selectNodeContents(b); return { box: b.getBoundingClientRect(), words: range.getBoundingClientRect() }; });
+    return [Math.max(...sizes.map(s => s.box.height - s.words.height)), Math.min(...sizes.map(s => s.box.width - s.words.width))];
+  });
+  assert.ok(spare! <= 6 && narrow! <= 40, `${spare} taller and ${narrow} wider than its words`);
   // The buttons have their own borders in high contrast mode, and a second box inside the first looks like a mistake.
   await page.emulateMedia({ forcedColors: "active" });
   assert.deepEqual(new Set(await chart.locator(".stage-name.between").evaluateAll(all => all.map(b => getComputedStyle(b).borderTopStyle))), new Set(["none"]));
@@ -173,7 +177,7 @@ test("bands move from where they were, and are done within a second", async () =
   assert.deepEqual(first.map(a => a[1]), ["clipPath"], "it's drawn from left to right at first");
   await page.waitForFunction(() => !document.querySelector("#charts")!.shadowRoot!.getAnimations().length);
   await page.evaluate(() => window.board.filter("source", ["Email"]));
-  await page.evaluate(() => window.board.filter("source", ["Posters"])); // One that was in "All others", so the rest make room.
+  await page.evaluate(() => window.board.filter("source", ["Posters"])); // One that was in "Others", so the rest make room.
   await settled(page);
   const then = await running();
   assert.ok(then.some(([name, what]) => name.startsWith("flow") && what === "d"), JSON.stringify(then));
@@ -186,7 +190,7 @@ test("a Sankey chart downloads as a picture and as numbers", async () => {
   await show(page, [THREE]);
   const chart = view(page, "All the way"), save = async (name: string) => { await chart.getByRole("button", { name: /Menu/ }).click(); const [file] = await Promise.all([page.waitForEvent("download"), chart.getByRole("button", { name }).click()]); return readFile(await file.path(), "utf8"); };
   const picture = await save("Download picture (SVG)"), bands = await chart.locator(".flow").count();
-  for (const words of ["Heard from", "Outcome", "Asked a", "All others", "Still waiting"]) assert.ok(picture.includes(words), words);
+  for (const words of ["Heard from", "Outcome", "Asked a", "Others", "Still waiting"]) assert.ok(picture.includes(words), words);
   assert.equal(picture.match(/fill-opacity="0.3"/g)!.length, bands);
   const lines = (await save("Download numbers (CSV)")).replace(/^\ufeff/, "").split("\r\n"), head = lines.findIndex(l => l.startsWith("From,To,People"));
   assert.ok(head >= 0);

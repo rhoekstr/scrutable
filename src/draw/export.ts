@@ -2,22 +2,24 @@
 import { html, tableParts } from "./dom.ts";
 
 export type Cell = string | number;
+/** A shorter table that goes with the main one. */
+export type Named = { name: string; rows: Cell[][] };
 
 /** Spreadsheets run text that starts with one of these as a formula. A quote mark in front stops that. Pasting can also start a new cell at a tab, a line break or a semicolon. A plain difference such as "+$5.0M" is only a number, so it's left alone. */
 const safe = (cell: Cell) => typeof cell !== "string" || /^\+\$?\d[\d,.]*[KMB]?( points?)?$/.test(cell) ? String(cell) : cell.replace(/(^|[\t\r\n;])(?=[ "]*[=+\-@＝＋－＠])/g, "$1'");
 
-/** Numbers in full, with the notes after the table so its first row is always the column names. */
-export function toCsv(rows: Cell[][], notes: [string, string][]): Blob {
+/** Numbers in full, with a shorter table and the notes after the main one, so the first row is always its column names. */
+export function toCsv(rows: Cell[][], notes: [string, string][], more?: Named): Blob {
   const line = (cells: Cell[]) => cells.map(c => { const text = safe(c); return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text; }).join(",");
   // The mark at the start tells Excel that the text is UTF-8.
-  return new Blob(["\ufeff", [...rows, [], ...notes].map(line).join("\r\n"), "\r\n"], { type: "text/csv;charset=utf-8" });
+  return new Blob(["\ufeff", [...rows, [], ...(more ? [[more.name], ...more.rows, []] : []), ...notes].map(line).join("\r\n"), "\r\n"], { type: "text/csv;charset=utf-8" });
 }
 
 /** Copies a real table for documents and email, and plain text for everything else. */
-export async function copyTable(rows: string[][], notes: [string, string][]) {
-  const cells = rows.map(r => r.map(safe)), after = notes.map(([name, text]) => safe(`${name}: ${text}`));
-  const whole = html("div", {}, html("table", {}, ...tableParts(notes[0]![1], cells)), ...after.slice(1).map(t => html("p", {}, t)));
-  const plain = [...cells.map(r => r.map(c => c.replace(/[\t\r\n]+/g, " ")).join("\t")), "", ...after].join("\n");
+export async function copyTable(rows: string[][], notes: [string, string][], more?: Named) {
+  const cells = rows.map(r => r.map(safe)), next = more?.rows.map(r => r.map(safe)) ?? [], after = notes.map(([name, text]) => safe(`${name}: ${text}`));
+  const whole = html("div", {}, html("table", {}, ...tableParts(notes[0]![1], cells)), ...(next.length ? [html("table", {}, ...tableParts(more!.name, next))] : []), ...after.slice(1).map(t => html("p", {}, t)));
+  const lines = (all: string[][]) => all.map(r => r.map(c => c.replace(/[\t\r\n]+/g, " ")).join("\t")), plain = [...lines(cells), "", ...(next.length ? [more!.name, ...lines(next), ""] : []), ...after].join("\n");
   await navigator.clipboard.write([new ClipboardItem({
     "text/html": new Blob([whole.outerHTML], { type: "text/html" }), "text/plain": new Blob([plain], { type: "text/plain" }),
   })]);
@@ -26,10 +28,10 @@ export async function copyTable(rows: string[][], notes: [string, string][]) {
 /** Names come from the data, so none of them can turn into a link, a mention, a picture or a heading where this is pasted. A space with no width breaks up addresses. */
 const plainly = (text: string) => text.replace(/\s+/g, " ").replace(/[\\`*_[\]<>|!#~&]/g, "\\$&").replace(/@|:\/\/|www\./gi, "$&\u200b");
 /** The same table as text, for Markdown. */
-export async function copyMarkdown(rows: string[][], notes: [string, string][]) {
+export async function copyMarkdown(rows: string[][], notes: [string, string][], more?: Named) {
   const line = (cells: string[]) => `| ${cells.map(plainly).join(" | ")} |`;
-  const [head, ...body] = rows as [string[], ...string[][]], rule = `| ${head.map((_, i) => i ? "---:" : "---").join(" | ")} |`;
-  await navigator.clipboard.writeText([`**${plainly(notes[0]![1])}**`, "", line(head), rule, ...body.map(line), "", ...notes.slice(1).map(([name, text]) => `- ${name}: ${plainly(text)}`), ""].join("\n"));
+  const table = ([head, ...body]: string[][]) => head ? [line(head), `| ${head.map((_, i) => i ? "---:" : "---").join(" | ")} |`, ...body.map(line), ""] : [];
+  await navigator.clipboard.writeText([`**${plainly(notes[0]![1])}**`, "", ...table(rows), ...(more ? [`**${plainly(more.name)}**`, "", ...table(more.rows as string[][])] : []), ...notes.slice(1).map(([name, text]) => `- ${name}: ${plainly(text)}`), ""].join("\n"));
 }
 
 /** The browser gets the promise, because it may only allow copying right after a click. */

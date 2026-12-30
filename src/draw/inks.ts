@@ -18,15 +18,27 @@ export class Inks {
   private places = new Map<string, number>();
   /** Where names that have left used to be, so they get the same look when they come back. */
   private before = new Map<string, number>();
+  /** Other places for a few names in one chart, by the chart's number, where theirs would look like another name's. */
+  private moved = new Map<number, Map<string, number>>();
   own: Own = { colors: {}, near: [] };
 
-  /** Each list is the names that one chart tells apart by color, the most important first. */
-  update(charts: string[][]) {
+  /** Each list is the names that one chart tells apart by color, the most important first. It's empty for a chart that doesn't use these. */
+  update(all: string[][]) {
+    const charts = all.filter(chart => chart.length);
     const wanted = [...new Set(charts.flat())], shared = (name: string) => charts.filter(c => c.includes(name)).length;
     // Names that stay choose first, so they keep what they have. If that leaves two alike in one chart, the ones in the most charts choose first.
     const { places } = this, stay = wanted.toSorted((a, b) => Number(places.has(b)) - Number(places.has(a)) || shared(b) - shared(a));
     this.places = this.choose(stay, charts) ?? this.choose(wanted.toSorted((a, b) => shared(b) - shared(a)), charts, true)!;
     for (const [name, place] of this.places) this.before.set(name, place);
+    // Telling names apart in one chart matters more than having the same look in all of them.
+    this.moved = new Map(all.map((chart, i) => {
+      const patterns = new Set<number>(), moved = new Map<string, number>();
+      if (chart.length <= MANY) for (const name of chart.filter(name => { const at = patternAt(this.places.get(name)!), isTaken = patterns.has(at); patterns.add(at); return isTaken; })) {
+        const colors = new Set(chart.map(n => colorAt(moved.get(n) ?? this.places.get(n)!))), free = PLACES.filter(place => !patterns.has(patternAt(place))), place = free.find(place => !colors.has(colorAt(place))) ?? free[0]!;
+        moved.set(name, place); patterns.add(patternAt(place));
+      }
+      return [i, moved];
+    }));
   }
   /** Gives each name a place, in this order. Nothing when one has to look like another in its chart, unless `isFinal`. */
   private choose(names: string[], charts: string[][], isFinal = false) {
@@ -43,9 +55,10 @@ export class Inks {
     return now;
   }
 
-  of(item: Item): Ink {
+  /** How a name looks, in this chart if it has a number. */
+  of(item: Item, chart = -1): Ink {
     if (isOthers(item)) return OTHERS;
-    const { colors } = this.own, place = this.places.get(item.name), own = [item.name, ...(item.groups?.length === 1 ? item.groups : [])].find(name => Object.hasOwn(colors, name));
+    const { colors } = this.own, place = this.moved.get(chart)?.get(item.name) ?? this.places.get(item.name), own = [item.name, ...(item.groups?.length === 1 ? item.groups : [])].find(name => Object.hasOwn(colors, name));
     // When no chart needs colors to tell names apart, one color is enough.
     const ink = place !== undefined ? { color: `series-${colorAt(place) + 1}`, inside: INSIDES[patternAt(place)]!, texture: `series-${patternAt(place) + 1}` as Texture, isReused: place >= MANY } : this.places.size || Object.keys(colors).length ? OTHERS : MAIN;
     return own === undefined ? ink : { ...ink, color: colors[own]! };

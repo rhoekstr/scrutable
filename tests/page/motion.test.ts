@@ -25,7 +25,7 @@ const uncovered = (page: Page) => page.locator("#charts .trend > svg > g").last(
 test("bars grow, lines run across, and a donut opens", async () => {
   const { page, complaints } = await open("Library visits");
   await stopAt(page, 0);
-  assert.ok((await widths(page)).every(w => w === 0));
+  assert.ok((await widths(page)).every(w => w <= 3), "only a border");
   assert.equal(await uncovered(page), 0);
   await stopAt(page, 0.4);
   const half = await widths(page), some = await uncovered(page);
@@ -110,7 +110,7 @@ test("nothing moves for people who ask, or behind a table", async () => {
   await other.evaluate(() => window.board.look({ motion: "reduced" }));
   assert.equal(await other.evaluate(() => document.querySelector("#charts")!.shadowRoot!.getAnimations().length), 0, "asking stops what's already moving");
   await other.evaluate(() => window.board.look({ motion: "auto" }));
-  for (const table of await other.locator("#charts .tools button[aria-pressed]").all()) await table.click();
+  for (const table of await other.locator("#charts .tools button[aria-label^=Table]").all()) await table.click();
   await count(other);
   await act(other, `window.board.clear()`);
   await act(other, LIBRARIES.act);
@@ -126,7 +126,7 @@ test("moving pictures are offered only for charts that move, while motion is on"
   const offered = async (view: string) => (await choices(page, view)).filter(c => c.includes("moving"));
   assert.deepEqual(await offered("bars"), MOVING_PICTURES);
   assert.deepEqual(await offered("number"), []);
-  await page.locator("#charts [data-view=bars]").first().locator(".tools button[aria-pressed]").click();
+  await page.locator("#charts [data-view=bars]").first().locator(".tools button[aria-label^=Table]").click();
   assert.deepEqual(await offered("bars"), [], "a table doesn't move");
   await page.getByLabel("Less movement").check();
   assert.deepEqual(await offered("trend"), []);

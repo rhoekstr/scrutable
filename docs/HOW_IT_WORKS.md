@@ -50,19 +50,20 @@ This is often called small-number suppression, and it has limits, which are belo
 - `hide: { below: 5, count: "employees" }` hides every number that comes from fewer than 5 employees, including 0. That covers averages, targets and plans too, and it follows the filters. `below` is 2 or more. `count` is a number column. Without it, each row you send counts as one, so set it if your rows are already totals.
 - **Counts add up over dates too.** On a number that adds up every date, one person with a row for each month counts as 12 in a year. To count people, use a column with `overTime: "last"`.
 - **The hidden numbers on a date have to reach the floor together.** If they don't, the next smallest is hidden too, and so on. Otherwise, anyone could subtract the others from the total and see them at a glance. The names someone has chosen in a chart are treated the same way, because the other charts add up only those.
-- Charts split by the same column hide the same names on the same date. When another view adds up the dates a trend shows, even as a target or a comparison, a name with a hidden date usually has a second one hidden. "All others" is hidden when it would give away the names in it.
+- Charts split by the same column hide the same names on the same date. When another view adds up the dates a trend shows, even as a target or a comparison, a name with a hidden date usually has a second one hidden. "Others" is hidden when it would give away the names in it.
 - A projection is hidden when the latest real number is.
-- Hidden names come after the rest, in alphabetical order, so their order doesn't say which is larger. "All others" is still last.
+- Hidden names come after the rest, in alphabetical order, so their order doesn't say which is larger. "Others" is still last.
 - A name with no rows says "No data", because nothing was counted.
 - Hidden numbers read "Hidden" in the chart, the table and the files. A line on the chart and Info say what the rule is.
 
 **Hiding is for presentation, and it doesn't protect the data.** The numbers are still in the page for anyone who looks at its code. Someone can also subtract, by comparing:
 
-- two sets of filters, or a chart before and after choosing a name that was in "All others"
+- two sets of filters, or a chart before and after choosing a name that was in "Others"
 - charts split by different columns, such as departments and the divisions they're in
 - a Sankey chart with any other chart that's filtered by its names
 - two Sankey charts that share columns
 - the totals in a Sankey chart, when its names have only a few bands each or some numbers are missing
+- a `trend`, `lines` or `dual` chart with another chart of the same number, when the numbers in one of them have different gaps. Each chart hides dates for the numbers it shows
 - a trend with a total of all its dates, in a few cases that can't be covered, such as a name with only one date
 - a distribution or a density field with a chart that covers other dates, counts something else, or shows how many numbers are missing
 - two columns that hold the same number
@@ -93,19 +94,49 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 
 | View | Needs | Shows |
 | --- | --- | --- |
-| `trend` | `title`, `value`, and `by` for a line for each name | Up to 5 lines. With more names than that, the 4 largest and "All others" |
-| `bars` | `title`, `value`, `by`. `upright: true` stands them up. They take the whole row when their names need it, and lie down when even that isn't enough | Up to 12 bars. With more names than that, the 11 largest and "All others" |
+| `trend` | `title`, `value`, and `by` for a line for each name | Up to 5 lines. With more names than that, the 4 largest and "Others" |
+| `lines` | `title`, and `values`, two to five numbers in the same unit. See "Show different numbers together" | A line for each number, on one scale |
+| `dual` | `title`, and `values`, two numbers | Two lines. The first has its scale on the left, and the second on the right |
+| `bars` | `title`, `value`, `by`. `upright: true` stands them up. Without a `width`, they take the whole row when their names need it. With one, they stay that wide. They lie down when there isn't enough room | Up to 12 bars. With more names than that, the 11 largest and "Others" |
 | `overlap` | `title`, `value`, and `by`, a groups column with 2 or 3 groups. `value` can't be a rate, because the pieces of a rate don't add up. `list: true` adds a list beside it, with every combination in words | A donut with a piece for each group alone and each overlap. Every number is just outside its piece, apart from the middle's. The pieces are buttons. Rows in no group aren't drawn, and a line under the donut says how many there are. If any number is below zero, there's no donut, only a line that says so, the table, and the list if you asked for one |
-| `distribution` | `title`, `value`, and `by` for a curve for each name. See "Show how numbers are spread out" | A smooth curve, highest where most of the numbers are, with a line at the middle. Up to 5 curves. With more names than that, the 4 largest and "All others" |
-| `density` | `title`, `value`, `along`, a number to go across, and `by` for a color for each name | Shading where most rows are, a line through the middle of them, and dots for the ones farthest away. Up to 3 colors. With more names than that, the 2 largest and "All others" |
-| `sankey` | `title`, `value`, and `stages`, two to four category or groups columns in order. `value` can't be a rate. See "Follow a total from one column to the next" | A column of names for each stage, with bands between them. Up to 6 names in each. With more names than that, the 5 largest and "All others" |
+| `distribution` | `title`, `value`, and `by` for a curve for each name. See "Show how numbers are spread out" | A smooth curve, highest where most of the numbers are, with a line at the middle. Up to 5 curves. With more names than that, the 4 largest and "Others" |
+| `density` | `title`, `value`, `along`, a number to go across, and `by` for a color for each name | Shading that gets stronger where there are more rows, and dots for the ones farthest away. Up to 3 colors. With more names than that, the 2 largest and "Others" |
+| `sankey` | `title`, `value`, and `stages`, two to four category or groups columns in order. `value` can't be a rate. See "Follow a total from one column to the next" | A column of names for each stage, with bands between them. Up to 6 names in each. With more names than that, the 5 largest and "Others" |
 | `number` | `title`, `value` | One number |
 | `gauge` | `title`, `value`. `scale: { from, to }` sets its ends | One number, as half a ring that fills up to it |
 | `level` | `title`, `value`, and `target`, `compare` or `earlier`. `reach` sets how far past the target its ends are | A builder's level. Its bubble shows how far one number is from where it should be |
 
 A chart refuses settings it can't show, and says which kinds can.
 
+**Every view can also have a size:**
+
+| Setting | Choices |
+| --- | --- |
+| `width` | `"third"`, `"half"` or `"full"`, for how much of a row it takes. It's half without this, though upright bars can take the whole row. A dashboard with one view gives it the whole row. In a narrow space, thirds go two to a row and everything else gets a row of its own. On a phone, every chart does |
+| `height` | `"short"`, `"medium"` or `"tall"`, about 0.7, 1 and 1.5 times the usual height. A chart still takes the room its names and the reader's text size need, so `"short"` changes little on a Sankey chart or on bars that lie across |
+
+```js
+{ kind: "trend", title: "Employees over time", value: "employees", width: "full", height: "tall" }
+```
+
+**Every card is laid out the same way.** The title is at the upper left, and the buttons are at the upper right. The chart fills the middle, or is centered in it, with any list of its colors on its right, or under it on a phone. Notes are at the lower left. In a `dual` chart, the two names go over their own scales instead.
+
 **Upright bars** suit a few short names. When a number wouldn't fit over its bar, it's shortened. If that isn't enough, or a name doesn't fit, the bars lie down, and they stand up again when there's room. They're in order of size either way. There are no bars for each date yet, so use a trend.
+
+### Show different numbers together
+
+A `trend` splits one number by a category. To see different numbers over the same dates, such as people and money, use one of these:
+
+```js
+{ kind: "lines", title: "Jobs funded and filled", values: ["funded", "employees"] }
+{ kind: "dual", title: "Employees and pay over time", values: ["employees", "pay"] }
+```
+
+- **Choose `lines`** when the numbers are in the same unit, such as all dollars, and about the same size. Scrutable refuses to mix dollars, percents and plain numbers on one scale, but it can't tell people from hours, so check that yourself. A small number beside a very large one looks flat, so give it its own chart.
+- **Choose `dual`** for two numbers that need different scales. It's also called a dual-axis chart. The first number's name is at the left and the second's is at the right, on the side its scale is on. A long name gets a line of its own. Each scale has an edge drawn like its line.
+- **More than five numbers are refused.** The smallest names in a `trend` can be added up as "Others", because they're parts of one number. People and money can't be.
+- **Where the lines of a `dual` chart cross means nothing.** It depends only on the two scales, so compare how each line moves. Zero is at the same height on both, so neither line looks steeper because its scale starts higher.
+- Each number has the same color in every `lines` and `dual` chart on the dashboard, unless that would make two lines in one chart look alike. Two numbers with the same label get the same color. Filters change these charts like any other, but there are no names in them to choose, so they can't filter the rest. They don't take targets, comparisons or projections.
 
 ### Show one number against its target
 
@@ -136,7 +167,7 @@ A total or an average can hide a lot. These two charts look at each row's own nu
 
 - **Choose a distribution** for one number about each person or thing, and **a density field** for two numbers about each, when there are too many to draw.
 - **A distribution** (a density plot, or KDE, and an alternative to a histogram) shows where most of the numbers are, and the middle one, or median. Every curve holds the same area, so a small group's shape is as easy to see as a large one's. The table has the counts.
-- **A density field** (a 2D density plot or density contour plot, in place of a crowded scatter plot) shows how two numbers go together. The darker the shading, the more rows are there. The lightest part holds about 97% or more of the rows on the scale, and the outline holds about half, where they're closest together. The rows farthest outside the shading are dots, up to 40 for each name. When two of them are in the same place, one dot stands for both, and its tooltip says how many there are. Shading the crowd and keeping the outliers as dots is an idea close to [Splatterplots](https://doi.org/10.1109/TVCG.2013.65), by Adrian Mayorga and Michael Gleicher (2013).
+- **A density field** (a 2D density plot or density contour plot, in place of a crowded scatter plot) shows how two numbers go together. The stronger the shade, the more rows are there. The lightest part holds about 97% or more of the rows on the scale. Point at a name to see an outline around about half of its rows, where they're closest together, and a line through the middle of them. When many rows are in one place, such as at zero, the outline goes around all of it, so it can hold far more than half. The table, Info and the tooltip on a name say how many really are inside the outline. With high contrast on, the outlines always show. The rows farthest outside the shading are dots, up to 40 for each name. When two of them are in the same place, one dot stands for both, and its tooltip says how many there are. Shading the crowd and keeping the outliers as dots is an idea close to [Splatterplots](https://doi.org/10.1109/TVCG.2013.65), by Adrian Mayorga and Michael Gleicher (2013).
 
 | Setting | What it does |
 | --- | --- |
@@ -146,6 +177,9 @@ A total or an average can hide a lot. These two charts look at each row's own nu
 | `boxplot: true` | Adds a box plot over a distribution, one for each curve |
 | `tooltip: "none"` | Turns off the tooltip and the keyboard slider |
 
+- **A density field in words:** the first of its two tables has a row for each name, with the share of its rows that are inside the outline, how far the outline goes each way, a slope, and its outliers. The slope is such as "About +$530, fairly closely", and the heading says what it's for, such as every 1 or every 10 years worked. It's the middle one of the slopes between many pairs of points (the Theil-Sen estimator), so a few far ones don't pull it. The words after it come from Kendall's tau, which runs from 0, for no pattern, to 1, when the two numbers always go up together, or one always goes down as the other goes up. It's "closely" from 0.5, "fairly closely" from 0.3, and "loosely" from 0.1.
+- **Outliers in words:** how many dots each name has, and where most of them are, such as "10, most with higher years worked". It names a side when more than two thirds are past the outline's end there. When a name has 40, there may be more, so it says "the 40 farthest".
+- **There's no slope** when the left and right halves clearly go different ways, when the pattern is weaker than that, when the rows are in fewer than 10 spots on the chart, or for "Others", which mixes names that may each go their own way. On a logarithmic scale, it only says up or down. With small counts hidden, there are no slopes and no counts, the share is rounded to the nearest 10%, and the outline's ends are rounded out to the ends of the ranges.
 - **Each row you send is one number,** so send people if you want to see people. A row for each team shows teams.
 - **Rows that are averages** can use a rate, such as pay divided by employees. The curve is then of the rows' averages, and not of each person's pay.
 - **The scale is picked once,** from all the data, so it doesn't jump when people filter. It's logarithmic when the numbers are all above zero and spread out by multiplying, and Info says so. `log: false` turns that off. A logarithmic scale starts at the smallest number the format can show or higher, so give small numbers enough decimals.
@@ -175,19 +209,21 @@ A Sankey chart shows how a total splits up, and how the parts mix again. It's al
 - **One column's names have colors,** and the others are gray, so two names never look related because they share a color. It's the column that has colors in another kind of chart, or that the look's `colors` names. Without either, it's one that as many of the Sankey charts as possible share, or else the first. If two of the columns have colors for those reasons, both keep them.
 - **The numbers are always under the names,** and a name takes more lines when it's long. When three or four columns don't fit, such as on a phone, each pair is drawn on its own, one under the other.
 - **By keyboard,** Tab goes to each name, and Space or Enter chooses it. After the names comes a slider that goes through every band. `tooltip: "all"` lists all of a name's bands when people point at it, and `"none"` turns off the tooltip and the slider.
-- **With small counts hidden,** a band that comes from too few isn't drawn, and the table says "Hidden". Others are hidden with it when the names' totals would give it away. Choosing a name then marks only the bands that touch it, because how much of the others is theirs could be a small count.
+- **With small counts hidden,** a band that comes from too few isn't drawn, and the table says "Hidden". Others are hidden with it when the names' totals would give it away, except in the cases listed under "Hide small counts". Choosing a name then marks only the bands that touch it, because how much of the others is theirs could be a small count.
 - If any number is below zero, or part of a band turns out larger than all of it because some rows are, there are no bands, only the names, the table and a line that says why.
 - It can't have a target, a comparison or a description.
 
 ### Add tooltips and descriptions
 
-`tooltip` goes on a trend, bars, a donut, a distribution, a density field or a Sankey chart, and says what opens when someone points at it:
+`tooltip` goes on every kind except `number`, `gauge` and `level`, and says what opens when someone points at it:
 
 | `tooltip` | What it shows |
 | --- | --- |
 | `"one"` | One thing: its name, date and number, with its target or difference. On a trend, it's the nearest line. This is what you get without the setting |
 | `"all"` | Every line's number on that date, changing together as people slide along. On a distribution or a density field, it's every name's number for that range. On a Sankey chart, a name lists every band that touches it. Bars and donuts have one number at each point, so there it's the same as `"one"` |
 | `"none"` | Nothing. A trend loses its keyboard slider too, so people read its numbers in the table |
+
+What it says about a trend is true of `lines` and `dual` too, but they can't have a `description`.
 
 `description: "note"` adds words from a `text` or `category` column. **They show only when every row behind a mark has the same ones,** because there's no honest way to pick. For bars and donuts, that means every row with that name. For a trend, it's every row with that name on that date. Filters don't change it. A hidden number has no description. The table and the CSV have the words too.
 
@@ -224,13 +260,13 @@ These go on a view. A view can have one of `target`, `compare` or `earlier`. The
 
 The table and the CSV have all the numbers, and the summary has the main ones in words. The summary is in Info, and screen readers find it on the chart too. A chart shows a sentence only when something would mislead without it, such as hidden or missing numbers. With two ranges, the summary gives the wider one. On a trend with a line for each name, the table has the target, and the summary says how many lines meet it.
 
-**Dates:** everything but a trend uses the latest date for `"last"` columns, and adds up every date showing for `"sum"` columns. A rate can have one of each. The line under the title says which dates.
+**Dates:** `trend`, `lines` and `dual` show every date. Everything else uses the latest date for `"last"` columns, and adds up every date showing for `"sum"` columns. A rate can have one of each. The line under the title says which dates.
 
-**Long numbers are shortened to fit.** When one would be longer than 10 characters, the chart leaves out decimals first. Upright bars go down to 6 characters, but only when they would have to lie down otherwise. If that isn't enough, it uses thousands, millions, billions or trillions, with up to 2 decimals. Every number in a chart uses the same unit, and the line under the title names it. The table and the tooltip have the numbers in the format you chose, and the CSV has them in full. A picture of the chart has the short ones. Percents are never shortened, and neither is a chart's only number when a far larger target would leave little of it. On a distribution or a density field, only the scales and the middles are shortened, and only when that loses nothing.
+**Long numbers are shortened to fit.** When one would be longer than 10 characters, the chart leaves out decimals first. Upright bars go down to 6 characters, but only when they would have to lie down otherwise. If that isn't enough, it uses thousands, millions, billions or trillions, with up to 2 decimals. Every number in a chart uses the same unit, and the line under the title names it. In a `dual` chart, each number has its own. The table and the tooltip have the numbers in the format you chose, and the CSV has them in full. A picture of the chart has the short ones. Percents are never shortened, and neither is a chart's only number when a far larger target would leave little of it. On a distribution or a density field, only the scales and the middles are shortened, and only when that loses nothing.
 
 **Marks say what they are.** What a chart's marks mean is always in the same place, at the bottom left of its card. A target, a plan or an earlier period is named there, or beside a trend. So is how many are in none of a donut's groups, as "None: 12,538". On bars, a gauge or a level, pointing at a mark gives its name and number, and the dates of an earlier period.
 
-**Order:** largest first, by the latest number. Rates are ordered by the rate itself, so a very small group can come first.
+**Order:** largest first, by the latest number. The numbers in `lines` and `dual` stay in the order you list them. Rates are ordered by the rate itself, so a very small group can come first.
 
 | `dashboard()` gives back | What it does |
 | --- | --- |
@@ -238,7 +274,7 @@ The table and the CSV have all the numbers, and the summary has the main ones in
 | `dates(from, to)` | Moves each end to the nearest date inside the range you ask for. It refuses a range with no data |
 | `clear()` | Turns every filter off |
 | `look(look)` | Changes only the settings you send, and keeps the filters. Send `accent: undefined` or `palette: undefined` to go back to Scrutable's own colors |
-| `check()` | Runs the 508 checker |
+| `check()` | Runs the 508 checker. A chart at full size goes back to its place first |
 | `remove()` | Takes the dashboard away. **Call it before taking the element off the page,** or its worker keeps running |
 | `rows` | How many rows were sent, and how many were left after adding up |
 | `background` | Whether a worker is counting |
@@ -250,6 +286,10 @@ One dashboard can split and filter by up to 8 columns. Making a second dashboard
 **The font is Inter,** and it's built in, so nothing is fetched and it works offline. It covers Latin letters. Other alphabets use the reader's own font, and so does everything if Inter can't load. It adds 64 KB to the library, or 51 KB compressed. Inter's license lets anyone include it, as long as the license goes along, so publish `dist/inter-license.txt` beside `scrutable.js`.
 
 Each chart is a rounded card on a tinted background, two across where there's room. The dashboard paints that background itself, so it looks the same on any page. A line on its own is shaded down to zero, unless it has a target, a comparison or a projection. It has a dot at each date when there are 12 or fewer, and otherwise only at the latest. Every color has to have enough contrast with everything it can appear on: the background, a card, the track behind a bar, and the tint behind anything chosen.
+
+**A chart over time always has its last date under it, and the first when there's room.** Dates between them, such as every year, appear only when all of them fit with space around each, so a small chart may have none. One too close to the last date is left out.
+
+**Bars, gauges, levels, donuts and Sankey charts have a border** in a stronger shade of their color: darker in light mode, and lighter in dark mode.
 
 **Lines are always solid, so a break means a missing or hidden number.** What tells them apart, besides color, is marks along the inside: dashes, dots, or a hollow line. A projection of one line is hollow too.
 
@@ -271,7 +311,7 @@ Each chart is a rounded card on a tinted background, two across where there's ro
 - **Each color gets darker or lighter until it can be seen,** in light, dark and high contrast. For your own colors, the 508 checker's report says what changed.
 - In `navy` and `gray`, some colors look much alike, and in high contrast some are the same. Each line still has its own marks inside, and its name beside it.
 - **With more names than colors,** two names can share a color. The second one always shows a pattern, even with patterns off. Only a Sankey chart, which can have 6 names in a column, does this inside one chart.
-- **A name looks the same in every chart.** When a trend, a donut, a distribution, a density field or a Sankey chart colors its names, bars split by the same column use those colors and patterns too. A name that's only part of "All others" there is gray. When no chart needs colors to tell names apart, every bar is the accent color.
+- **A name looks the same in every chart.** When a trend, a donut, a distribution, a density field or a Sankey chart colors its names, bars split by the same column use those colors and patterns too. A name that's only part of "Others" there is gray. When no chart needs colors to tell names apart, every bar is the accent color.
 
 To choose the color for a name, add `colors` to the look, by column:
 
@@ -303,7 +343,7 @@ A device's forced colors, such as Windows contrast themes, replace all of these 
 
 ## Table, Info and Menu
 
-Every chart has three buttons beside its title: a grid for the table, an i for Info, and three dots for Menu. They're ordinary buttons. Escape closes Info and Menu.
+Every chart has four buttons at its upper right: a grid for the table, an i for Info, two arrows for full size, and three dots for Menu. They're ordinary buttons. Escape closes Info and Menu.
 
 An app can leave choices out of every chart's Menu:
 
@@ -316,6 +356,8 @@ Either one is enough, and the Menus change as soon as an attribute does. Copying
 
 **Table** puts the chart's numbers in its place, and the same button brings the chart back. Filters keep working either way. A long table starts with 10 rows, and a button under it shows 50 more at a time.
 
+**Full size** makes one chart as large as the window, and draws it again to fit. Filtering by its names, its tooltip, table, Info and Menu all still work. The same button or Escape puts it back, and focus stays on the button. If Info, the Menu or the 508 results are open, the first Escape closes those. When a chart has more than fits, such as a long table or large text, the window scrolls.
+
 **Info** starts with the summary. It also says how to read a distribution and its box plot, a density field or a Sankey chart, where the numbers come from, how they were made, whether the chart shortened them, which dates and filters are in use, and whether anything is missing.
 
 | Menu choice | What you get |
@@ -325,7 +367,7 @@ Either one is enough, and the Menus change as soon as an attribute does. Copying
 | Copy as Markdown | The same table as text |
 | Download picture (PNG or SVG) | The chart or table as it looks now, light or dark. A long table has only the rows that are showing, and says so |
 | Download moving picture (GIF or SVG) | The chart as it grows, once, then the finished chart. Not for a `number` view, while the table is showing, or with less movement |
-| Download numbers (CSV) | Full numbers, not shortened ones, and every row. A missing number is empty |
+| Download numbers (CSV) | Full numbers, not shortened ones, and every row. A missing number is empty. A density field's short table comes after its long one, the other way around from the page |
 | Check 508 | The checker's results for that chart |
 
 Each file and copy carries the title, dates, filters and source. The tables and the CSV have the summary too, and an SVG has it in its description. A PNG or a GIF has only the warnings, such as hidden numbers. In a CSV, all of these come after the table, so the first row is always the column names. Text that a spreadsheet would run as a formula gets a quote mark in front. In Markdown, names can't turn into links or pictures.

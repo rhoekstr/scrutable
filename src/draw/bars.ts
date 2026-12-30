@@ -3,6 +3,7 @@ import { fitted } from "../data/format.ts";
 import { keyList, markIcon } from "./dial.ts";
 import { arrange, choice, html, measure, remOf, tick } from "./dom.ts";
 import { GROW, moveFrom, SHIFT } from "./motion.ts";
+import { RIM } from "./texture.ts";
 import { spotFor, type MarkName } from "./tip.ts";
 import type { Chart, Shown } from "./view.ts";
 import { keyOf, nameBefore, nameItem, readValue } from "./words.ts";
@@ -30,15 +31,16 @@ function wordsOf({ answer: { items }, extras: { min, max, compare, before }, for
 }
 
 /** `wantsUpright` asks for bars that stand up. They take the whole row when their names or numbers need it, and lie down when even that isn't enough. */
-export function bars({ upright: wantsUpright }: { upright?: boolean } = {}): Chart {
+export function bars({ upright: wantsUpright, width }: { upright?: boolean; width?: string } = {}): Chart {
   const element = html("ul", { class: "bars" }), key = keyList(), rows = new Map<string, Row>();
   let wasUpright = false;
   /** Whether every name and number has room under its own upright bar. */
-  const hasRoom = (names: string[], amounts: string[], width: ReturnType<typeof measure>, rem: number) => {
+  const hasRoom = (names: string[], amounts: string[], pen: ReturnType<typeof measure>, rem: number) => {
     // With wider letters, a name can break anywhere and stay readable. A number can't.
     const plain = measure(element, false), wide = (text: string) => plain(text, SMALL * rem, 600);
-    const amount = Math.max(...amounts.map(a => width(a, rem, 600))), word = Math.max(...names.flatMap(n => n.split(" ")).map(wide)), name = Math.max(...names.map(wide));
+    const amount = Math.max(...amounts.map(a => pen(a, rem, 600))), word = Math.max(...names.flatMap(n => n.split(" ")).map(wide)), name = Math.max(...names.map(wide));
     const fits = () => { const room = (element.clientWidth + GAP * rem) / names.length - (GAP + PAD) * rem; return amount <= room && word <= room && name <= room * (LINES - 0.5); };
+    if (width) return fits(); // Someone chose how wide it is.
     const view = element.closest(".view")!;
     return [false, true].some(isWhole => { view.classList.toggle("whole", isWhole); return fits(); }) || (view.classList.remove("whole"), false);
   };
@@ -82,13 +84,13 @@ export function bars({ upright: wantsUpright }: { upright?: boolean } = {}): Cha
         const row = rows.get(key) ?? build(others || !pick ? undefined : () => pick(key)), { bar, item: whole, end } = row;
         rows.set(key, row);
         const { color, texture, isReused } = ink(item);
-        bar.style.backgroundColor = `var(--${color})`; bar.dataset.texture = texture; bar.classList.toggle("reused", !!isReused);
+        bar.style.backgroundColor = `var(--${color})`; bar.style.borderColor = `var(--rim-${color})`; bar.dataset.texture = texture; bar.classList.toggle("reused", !!isReused);
         row.name.textContent = nameItem(item);
         row.amount.textContent = amounts[k]!;
         // Bars start at zero, so ones below zero run the other way.
         bar.hidden = !value;
         bar.dataset.grow = value < 0 ? upright ? "down" : "back" : upright ? "up" : "across"; // For moving pictures.
-        const [length, start] = sides, goal = { [length]: `max(2px, ${part(Math.abs(value) / size)})`, [start]: part((Math.min(value, 0) - low) / size) }, none = { [length]: "0px", [start]: part(-low / size) };
+        const [length, start] = sides, goal = { [length]: `max(${2 * RIM}px, ${part(Math.abs(value) / size)})`, [start]: part((Math.min(value, 0) - low) / size) }, none = { [length]: "0px", [start]: part(-low / size) };
         // Where it is now, if it's still on its way.
         const from = moves && end ? Object.fromEntries(sides.map(side => [side, moves.midway(bar, side) || end[side]!])) : none;
         Object.assign(bar.style, goal);
@@ -100,7 +102,7 @@ export function bars({ upright: wantsUpright }: { upright?: boolean } = {}): Cha
           row.place = now;
           if (was?.wide === now.wide && (was.x !== now.x || was.y !== now.y)) return () => moveFrom(whole, { transform: `translate(${was.x - now.x}px, ${was.y - now.y}px)` }, SHIFT);
         });
-        // "All others" adds up many names, so one name's target isn't right for it.
+        // "Others" adds up many names, so one name's target isn't right for it.
         row.goals.forEach((goal, i) => {
           const at = others ? NaN : marks[i]?.(k) ?? NaN;
           goal.hidden = Number.isNaN(at);

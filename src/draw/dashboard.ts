@@ -1,5 +1,5 @@
 // Puts the charts on the page and keeps their filters in step.
-import { columnsOf, isOthers, slim, type Answer, type Item } from "../data/answer.ts";
+import { columnsOf, isOthers, slim, specOf, type Answer, type Item } from "../data/answer.ts";
 import { startCounter, type Counter } from "../data/counter.ts";
 import { fail, onlyThese } from "../data/error.ts";
 import { checkFilter, groupsIn, keeps, type Filter } from "../data/filter.ts";
@@ -12,10 +12,11 @@ import { loadFont } from "../look/font.ts";
 import { patterns } from "./texture.ts";
 import { STYLE } from "../look/style.ts";
 import { button, html, remOf } from "./dom.ts";
+import { Full } from "./full.ts";
 import { Inks } from "./inks.ts";
 import { KINDS } from "./kinds.ts";
 import { Moves, settle } from "./motion.ts";
-import { questionFor, View, type AnyView, type ViewSpec } from "./view.ts";
+import { questionFor, readView, View, type AnyView, type ViewSpec } from "./view.ts";
 import { readRange, readSource } from "./words.ts";
 
 export type DashboardSpec = {
@@ -57,12 +58,16 @@ let calls = 0;
 /** More than anyone can use in a menu, and enough for 27 years of days. */
 const MOST_CHOICES = 10_000;
 
-export async function dashboard(element: HTMLElement, spec: DashboardSpec): Promise<Dashboard> {
+/** The settings once every view has been read. */
+type Ready = Omit<DashboardSpec, "views"> & { views: AnyView[] };
+
+export async function dashboard(element: HTMLElement, asked: DashboardSpec): Promise<Dashboard> {
   if (typeof element?.attachShadow !== "function") fail("The dashboard needs an element that's on the page to go in.");
-  onlyThese(spec, ["title", "table", "views", "filters", "look", "menu", "worker", "level"], "The dashboard");
-  if (typeof spec.title !== "string" || !spec.title.trim()) fail("The dashboard needs a title.");
-  if (!spec.table?.coded) fail("The dashboard needs a table. Make one with table().");
-  if (!Array.isArray(spec.views) || !spec.views.length) fail("The dashboard needs at least one view.");
+  onlyThese(asked, ["title", "table", "views", "filters", "look", "menu", "worker", "level"], "The dashboard");
+  if (typeof asked.title !== "string" || !asked.title.trim()) fail("The dashboard needs a title.");
+  if (!asked.table?.coded) fail("The dashboard needs a table. Make one with table().");
+  if (!Array.isArray(asked.views) || !asked.views.length) fail("The dashboard needs at least one view.");
+  let spec: Ready = { ...asked, views: asked.views.map(readView) };
   if (spec.level !== undefined && ![1, 2, 3, 4, 5].includes(spec.level)) fail("The dashboard's level must be a whole number from 1 to 5.");
   onlyThese(spec.menu ?? {}, ["downloads", "check"], "The dashboard's menu");
   for (const [name, on] of Object.entries(spec.menu ?? {})) if (on !== undefined && typeof on !== "boolean") fail(`The menu's ${name} is "${on}". Use true or false.`);
@@ -76,7 +81,7 @@ export async function dashboard(element: HTMLElement, spec: DashboardSpec): Prom
     const { length } = spec.table.coded[spec.table.spec.date]!.names; // Projected dates count too, because a chart draws every one.
     if (length > MOST_CHOICES) fail(`The table has ${length} dates, and a dashboard can have up to ${MOST_CHOICES}. Group them by month or year first.`);
     for (const column of menus) if (spec.table.coded[column]!.names.length > MOST_CHOICES) fail(`"${column}" has too many names for a menu, which can list up to ${MOST_CHOICES}.`);
-    const notes = spec.views.map((v: AnyView, i) => v.description === undefined ? undefined : readNotes(whole, v.description, v.by, !!questions[i]!.eachDate));
+    const notes = spec.views.map((v, i) => v.description === undefined ? undefined : readNotes(whole, v.description, v.by, !!questions[i]!.eachDate));
     boards.get(element)?.remove();
     const { api } = new Board(element, spec, counter, menus, notes);
     boards.set(element, api); drawn.set(element, call);
@@ -107,19 +112,22 @@ class Board {
   private waiting = new Map<string, Filter>();
   private working: Promise<void> | undefined;
   private checker: Checker;
+  private full = new Full(this.status);
   private repairing = 0;
   private removed = false;
   /** The newest answer for each view. */
   private answers: Answer[];
-  private spec: DashboardSpec;
+  private spec: Ready;
   private counter: Counter;
 
   /** How the names in each column look, in every chart that's split by it. */
   private inks = new Map<string, Inks>();
+  /** How each number looks, in every chart of several numbers. */
+  private numberInks = new Inks();
   /** What the console has already said. */
   private told = new Set<string>();
   private device = { dark: matchMedia("(prefers-color-scheme: dark)"), contrast: matchMedia("(prefers-contrast: more)"), still: matchMedia("(prefers-reduced-motion: reduce)") };
-  constructor(element: HTMLElement, spec: DashboardSpec, counter: Counter, menus: string[], notes: (Notes | undefined)[]) {
+  constructor(element: HTMLElement, spec: Ready, counter: Counter, menus: string[], notes: (Notes | undefined)[]) {
     this.spec = spec; this.counter = counter; this.answers = [...counter.first]; this.range = this.allDates;
     const { columns } = spec.table.spec, level = spec.level ?? 2, { dates } = counter;
     for (const column of [...menus, ...spec.views.flatMap(columnsOf)]) this.coded[column] = spec.table.coded[column]!;
@@ -142,14 +150,15 @@ class Board {
     });
 
     this.views = spec.views.map((v, i) => new View(v, spec.table.spec, {
-      level: level + 1, notes: notes[i], lastReal: counter.dates.at(-1)!, splits: columnsOf(v).map(column => ({ groups: groupsIn(this.coded[column]!), isColored: () => this.colored.has(column), ink: item => this.inks.get(column)!.of(item), pick: name => this.toggle(column, name) })),
-      check: view => { this.checker.repair(); return this.checker.inspect(view.element); }, say: text => { this.status.textContent = `${v.title}: ${text}.`; }, changed: () => this.repairSoon(),
+      level: level + 1, notes: notes[i], lastReal: counter.dates.at(-1)!, splits: columnsOf(v).map(column => ({ groups: groupsIn(this.coded[column]!), isColored: () => this.colored.has(column), ink: item => this.inks.get(column)!.of(item, i), pick: name => this.toggle(column, name) })),
+      ink: item => this.numberInks.of(item, i),
+      check: view => { this.checker.repair(); return this.checker.inspect(view.element); }, say: text => this.announce(`${v.title}: ${text}.`), changed: () => { this.full.fit(); this.repairSoon(); }, toggleFull: view => { this.full.toggle(view); this.repairSoon(); },
     }));
     this.board = html("div", { class: "board", lang: "en", dir: "ltr", tabindex: -1 },
       html(`h${level}` as "h2", { class: "title" }, spec.title),
       html("div", { class: "filters", role: "group", "aria-label": "Filters" }, from.label, to.label, ...others, this.active),
       html("div", { class: "views" }, ...this.views.map(v => v.element)),
-      html("p", { class: "soft foot" }, `Source: ${readSource(spec.table.spec)}`), this.status, patterns());
+      html("p", { class: "soft foot" }, `Source: ${readSource(spec.table.spec)}`), this.status, this.full.dialog, patterns());
 
     this.root = element.shadowRoot ?? element.attachShadow({ mode: "open" });
     const style = new CSSStyleSheet();
@@ -182,11 +191,11 @@ class Board {
       dates: async (from, to) => this.pickDates(from, to),
       clear: async () => this.clear(),
       look: look => { const all = { ...this.spec.look, ...look }; checkLook(all, this.spec.table); this.spec = { ...this.spec, look: all }; recolor(); },
-      check: () => { this.views.forEach(v => v.fillTable()); this.checker.repair(); return this.checker.inspect(); },
+      check: () => { this.full.close(); this.views.forEach(v => v.fillTable()); this.checker.repair(); return this.checker.inspect(); },
       rows: { sent: spec.table.rows, kept: counter.rows },
       get background() { return counter.background; },
       remove: () => {
-        this.removed = true; this.views.forEach(v => v.leave());
+        this.removed = true; this.full.close(); this.views.forEach(v => v.leave());
         clearTimeout(this.repairing); resize.disconnect(); page.disconnect(); asked.forEach(a => a.removeEventListener("change", recolor)); counter.stop(); this.board.remove();
         if (boards.get(element) === this.api) boards.delete(element);
       },
@@ -290,7 +299,7 @@ class Board {
       if (this.removed) throw new Error("The dashboard was removed.");
       this.show();
     } catch (error) {
-      this.status.textContent = "The charts couldn't be updated. Reload the page to try again.";
+      this.announce("The charts couldn't be updated. Reload the page to try again.");
       throw error;
     } finally { this.working = undefined; }
     this.say();
@@ -299,17 +308,19 @@ class Board {
     const moves = this.board.hasAttribute("data-still") ? undefined : new Moves(this.root);
     const hadFocus = this.root.activeElement, filters = this.filtersOn.map(f => f.words);
     const { views } = this.spec, namesIn = (items: Item[]) => items.flatMap(item => isOthers(item) ? [] : [item.name]);
-    for (const [column, inks] of this.inks) inks.update(views.flatMap((view, i) => {
+    for (const [column, inks] of this.inks) inks.update(views.map((view, i) => {
       const { kind, by } = view, { items, flow } = this.answers[i]!;
       if (!columnsOf(view).includes(column) || !KINDS[kind].tellsApart) return [];
-      if (flow) return this.colored.has(column) ? [namesIn(flow.stages.find(s => s.column === column)!.items)] : [];
+      if (flow) return this.colored.has(column) ? namesIn(flow.stages.find(s => s.column === column)!.items) : [];
       // A donut has one color for each group, whether or not it has a piece of its own right now.
-      return [kind === "overlap" ? groupsIn(this.coded[by!]!).map(group => nameGroups([group])) : namesIn(items)];
+      return kind === "overlap" ? groupsIn(this.coded[by!]!).map(group => nameGroups([group])) : namesIn(items);
     }));
+    this.numberInks.update(views.map(({ values = [] }) => values.map(v => specOf(this.spec.table.spec, v).label)));
     this.answers.forEach((answer, i) => {
       const own = columnsOf(views[i]!);
       this.views[i]!.show(answer, own.map(column => this.keptIn(column)), filters, { names: [...this.chosen.keys()].some(c => !own.includes(c)), dates: !!this.rangeText }, moves);
     });
+    this.full.update();
     if (moves) requestAnimationFrame(() => { if (!this.board.hasAttribute("data-still")) moves.start(); });
     if (hadFocus && !this.root.activeElement) {
       this.board.focus({ preventScroll: true });
@@ -319,7 +330,7 @@ class Board {
   }
   /** The columns whose names need colors in a Sankey chart: the ones that have them in another kind of chart, or that the look gives colors. Without either, it's one stage, and the same one in as many Sankey charts as possible. Colors in every stage would look like the same names. */
   private get colored() {
-    const { views } = this.spec, flows = views.flatMap(({ stages }: AnyView) => stages ? [stages] : []), many = (stage: string) => flows.filter(s => s.includes(stage)).length;
+    const { views } = this.spec, flows = views.flatMap(({ stages }) => stages ? [stages] : []), many = (stage: string) => flows.filter(s => s.includes(stage)).length;
     const colored = new Set([...views.flatMap(({ kind, by }) => by && KINDS[kind].tellsApart ? [by] : []), ...[...this.inks].flatMap(([column, { own }]) => Object.keys(own.colors).length ? [column] : [])]);
     /** Whether every chart that has it still needs a color. */
     const isFree = (stage: string) => !flows.some(s => s.includes(stage) && s.some(other => colored.has(other)));
@@ -351,10 +362,12 @@ class Board {
     if (hadFocus) (buttons[0] ?? this.from).focus();
   }
 
+  /** Longer words can take room from a chart at full size. */
+  private announce(text: string) { this.status.textContent = text; this.full.update(); }
   /** Says once what the filters did. */
   private say() {
     const on = [...[...this.chosen.values()].map(s => [...s].join(", ")), this.rangeText].filter(Boolean);
     const numbers = [...new Set(this.views.map(v => v.spoken).filter(Boolean))].slice(0, 2);
-    this.status.textContent = `${on.length ? `Filtered to ${on.join("; ")}` : "Showing all"}. ${numbers.length ? numbers.join(". ") : `${this.views.length} chart${this.views.length === 1 ? "" : "s"} updated`}.`;
+    this.announce(`${on.length ? `Filtered to ${on.join("; ")}` : "Showing all"}. ${numbers.length ? numbers.join(". ") : `${this.views.length} chart${this.views.length === 1 ? "" : "s"} updated`}.`);
   }
 }

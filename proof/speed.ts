@@ -100,7 +100,7 @@ async function measure(rows: number, kind: Kind, charts: Charts) {
   return { rows, kind, charts, kept: board.rows.kept, load, middle: at(ms, 0.5), most: at(ms, 0.95), best: Math.max(...steps.map(([w]) => Math.min(...times.filter(t => t.what === w).map(t => t.ms)))), slowest };
 }
 
-export async function run(tests: [number, Kind, Charts?][] = [[1e5, "spread"], [1e6, "spread"], [5e6, "typical"], [5e6, "spread"], [5e6, "missing"], [5e6, "spread", "bars"], [5e6, "spread", "hidden"], [5e6, "spread", "extras"], [5e6, "spread", "shapes"]]) {
+export async function run(tests: [number, Kind, Charts?][] = [[1e5, "spread"], [1e6, "spread"], [5e6, "typical"], [5e6, "spread"], [5e6, "missing"], [5e6, "spread", "bars"], [5e6, "spread", "hidden"], [5e6, "spread", "extras"], [5e6, "spread", "shapes"], [5e6, "spread", "flows"], [5e6, "spread", "hiddenFlows"]]) {
   const results = [];
   for (const [rows, kind, charts = "linked"] of tests) {
     const r = await measure(rows, kind, charts); results.push(r);

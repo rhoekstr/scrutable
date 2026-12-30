@@ -30,6 +30,10 @@ export async function start(rules?: string) {
     },
   };
 }
+/** One chart, by its title. */
+export const view = (page: Page, title: string) => page.locator("#charts .view", { has: page.getByRole("heading", { name: title, exact: true }) });
+/** Rules that Scrutable's own checker says are broken. */
+export const failed = (page: Page) => page.evaluate(() => window.board.check().filter(r => r.result === "failed"));
 const axeCode = await readFile(new URL("../../node_modules/axe-core/axe.min.js", import.meta.url), "utf8");
 /** What axe, an outside checker, says is wrong with the charts. */
 export async function axe(page: Page, where = "#charts"): Promise<string[]> {

@@ -3,7 +3,7 @@ import { isOthers, STATUS, type Answer } from "../data/answer.ts";
 import { keyList, px as n } from "./dial.ts";
 import { arrange, choice, html, measure, newId, remOf, svg, tick, writePair } from "./dom.ts";
 import { GROW, moveFrom, SHIFT } from "./motion.ts";
-import { textured } from "./texture.ts";
+import { RIM, rim, textured } from "./texture.ts";
 import type { Chart } from "./view.ts";
 import { nameItem, readValue, upper } from "./words.ts";
 
@@ -124,15 +124,22 @@ function pressable(labels: Label[], { rem, width }: Space) {
   const wide = Math.max(24, ...labels.map(l => width(l.text, l.bold))), { x, anchor } = labels[0]!, high = Math.max(24, labels.length * LINE * rem), middle = (labels[0]!.y + labels.at(-1)!.y) / 2;
   return svg("rect", { class: "press", "data-decoration": true, x: n(anchor === "start" ? x : anchor === "end" ? x - wide : x - wide / 2), y: n(middle - high / 2), width: n(wide), height: n(high) });
 }
+/** The space between two pieces, in pixels. It's the thickness of their edges in the background color, and each is half inside its piece. */
+const GAP = 2;
+/** How far the middle of a border is from the real edge of its piece, in pixels. A piece's own area is exact, and its edge is drawn in the background color, for a gap between two pieces. */
+const INSET = (GAP + RIM) / 2;
 const circle = (r: number, way: 0 | 1) => `M${n(r)} 0A${n(r)} ${n(r)} 0 1 ${way} ${n(-r)} 0A${n(r)} ${n(r)} 0 1 ${way} ${n(r)} 0Z`;
-function outline({ from, to, outer }: Piece, hole: number) {
-  if (to - from > TURN - 0.0005) return circle(outer, 1) + (hole ? circle(hole, 0) : "");
-  const at = point, large = to - from > Math.PI ? 1 : 0;
-  return `M${at(hole, from)}L${at(outer, from)}A${n(outer)} ${n(outer)} 0 ${large} 1 ${at(outer, to)}L${at(hole, to)}A${n(hole)} ${n(hole)} 0 ${large} 0 ${at(hole, from)}Z`;
+function outline(piece: Piece, hole: number, inset: number) {
+  const half = (piece.to - piece.from) / 2, middle = piece.from + half, outer = Math.max(piece.outer - inset, 0);
+  if (2 * half > TURN - 0.0005) return circle(outer, 1) + (hole ? circle(hole + inset, 0) : "");
+  // The straight sides move in by the same distance all along, so they turn more near the middle.
+  const inner = Math.min(outer, hole ? hole + inset : inset / Math.sin(Math.min(half, Math.PI / 2))), turn = (r: number) => Math.max(0, half - (r > inset ? Math.asin(inset / r) : Math.PI / 2));
+  const at = (r: number, side: 1 | -1) => point(r, middle + side * turn(r)), large = (r: number) => 2 * turn(r) > Math.PI ? 1 : 0;
+  return `M${at(inner, -1)}L${at(outer, -1)}A${n(outer)} ${n(outer)} 0 ${large(outer)} 1 ${at(outer, 1)}L${at(inner, 1)}A${n(inner)} ${n(inner)} 0 ${large(inner)} 0 ${at(inner, -1)}Z`;
 }
 /** Every piece that's drawn, the middle included. */
-const outlines = ({ hole, pieces }: Layout, all: number) => [
-  ...pieces.map(piece => ({ set: piece.set, path: outline(piece, hole) })), ...(hole ? [{ set: all, path: circle(hole, 1) }] : [])];
+const outlines = ({ hole, pieces }: Layout, all: number, inset = 0) => [
+  ...pieces.map(piece => ({ set: piece.set, path: outline(piece, hole, inset) })), ...(hole ? [{ set: all, path: circle(Math.max(hole - inset, 0), 1) }] : [])];
 
 /** The answer, sorted into sets. The picture and the summary both use this, so they always agree. */
 function read({ items, values, status }: Answer, groups: string[]) {
@@ -153,7 +160,6 @@ export function overlap({ title, groups, list: hasList }: { title: string; group
   const count = groups.length as 2 | 3, all = 2 ** count - 1; // questionFor() refuses any other number.
   // Each piece is a button, together with its label. With a list, the buttons are there, and the picture is hidden from screen readers.
   const picture = svg("svg", { ...(hasList ? { "aria-hidden": "true" } : { role: "group", "aria-label": `Pieces: ${title}` }), "data-grow": "out" }), list = html("ul", { class: "lines" }), element = html("div", { class: "overlap" }, picture, hasList && list), key = keyList();
-  picture.style.height = `${HEIGHT}rem`;
   /** The amounts that are drawn now, to move from. */
   let drawnNow: number[] | undefined;
   /** Each piece with its label, by its name. They stay the same elements, so focus does too. */
@@ -200,7 +206,7 @@ export function overlap({ title, groups, list: hasList }: { title: string; group
         return { d: 0, k, beside: !!place, x: place?.x ?? left + width / 2, top: place?.y ?? top, bottom: place?.y ?? bottom };
       },
     },
-    draw({ answer, format, kept, pick, ink }, moves) {
+    draw({ answer, format, kept, pick, ink, tall }, moves) {
       const { sets, amounts, missing, hidden, none, canDraw } = read(answer, groups), keys = answer.items.map(nameItem);
       /** The middle is black unless another chart gave it a color. */
       const look = (set: number) => { const found = ink(answer.items[sets.indexOf(set)]!); return set === all && found.color === "others" ? undefined : found; }, color = (set: number) => look(set)?.color ?? "ink";
@@ -223,8 +229,9 @@ export function overlap({ title, groups, list: hasList }: { title: string; group
       drawnNow = canDraw ? amounts : undefined;
       if (!canDraw) { drawKey([], color); return; }
 
+      picture.style.height = `${HEIGHT * tall}rem`;
       // Everything follows the reader's text size, so labels never outgrow the space they're given.
-      const rem = remOf(), wide = Math.max(picture.clientWidth, 160), high = HEIGHT * rem, pen = measure(picture);
+      const rem = remOf(), wide = Math.max(picture.clientWidth, 160), high = HEIGHT * tall * rem, pen = measure(picture);
       const space: Space = { wide, high, rem, width: (text, bold) => pen(text, SMALL * rem, bold ? 700 : 400) }, amount = (set: number) => format.short(amounts[set]!), radius = ringSize(groups, [ALONE, ...groups.map((_, i) => alone(amount(1 << i)))], space);
       const layout = layOut(amounts, count, radius), { labels, leaders } = placeLabels(layout, {
         name: set => groups[Math.log2(set)] ?? "", amount, color,
@@ -239,10 +246,11 @@ export function overlap({ title, groups, list: hasList }: { title: string; group
         return hasPlate ? [svg("rect", { class: "plate", "data-decoration": true, x: n(-half), y: n(-0.7 * rem), width: n(2 * half), height: n(1.4 * rem), rx: n(0.3 * rem) }), label] : [label];
       });
       drawKey(layout.pieces.map(p => p.set).concat(layout.hole ? all : []), color, none ? format.short(none) : "");
+      const rims = new Map(outlines(layout, all, INSET).map(({ set, path }) => [set, path]));
       const edge = radius + 0.2 * rem, paths = outlines(layout, all).map(({ set, path }) => {
         const key = keys[sets.indexOf(set)]!, chosen = kept.has(key), piece = svg("path", { d: path, class: chosen ? "piece chosen" : "piece" }), joins = leaders.filter(l => l.set === set);
         piece.style.fill = `var(--${color(set)})`;
-        const shapes = [piece, ...look(set) ? [textured(look(set)!.texture, path, chosen, look(set)!.isReused)] : []], words = written(set), outer = layout.pieces.find(p => p.set === set)?.outer ?? 0;
+        const shapes = [piece, ...look(set) ? [textured(look(set)!.texture, path, chosen, look(set)!.isReused)] : [], rim(color(set), rims.get(set)!)], words = written(set), outer = layout.pieces.find(p => p.set === set)?.outer ?? 0;
         let slice = slices.get(key);
         if (!slice) {
           slices.set(key, slice = svg("g", { class: "slice", "data-set": set }));
@@ -273,10 +281,10 @@ export function overlap({ title, groups, list: hasList }: { title: string; group
       if (!from) { moves.add(() => () => { for (const part of picture.children) moveFrom(part, { transform: "scale(0)" }, GROW); }); return; }
       if (from.every((amount, set) => amount === amounts[set])) return;
       // Every step is a real donut, so the pieces always fit together on the way.
-      const total = amounts.reduce((sum, v) => sum + v, 0), frames = Array.from({ length: STEPS }, (_, i) => new Map(outlines(layOut(amounts.map((to, set) => to && Math.max(total / 1e4, from[set]! + (to - from[set]!) * i / STEPS)), count, radius), all).map(({ set, path }) => [set, path])));
+      const total = amounts.reduce((sum, v) => sum + v, 0), on = Array.from({ length: STEPS }, (_, i) => layOut(amounts.map((to, set) => to && Math.max(total / 1e4, from[set]! + (to - from[set]!) * i / STEPS)), count, radius)), [frames, edges] = [0, INSET].map(inset => on.map(layout => new Map(outlines(layout, all, inset).map(({ set, path }) => [set, path])))) as [Map<number, string>[], Map<number, string>[]];
       for (const { set, shapes } of paths) {
-        const steps = frames.map((frame, i) => ({ offset: i / STEPS, d: `path("${frame.get(set)}")` }));
-        if (frames.every(frame => frame.has(set))) moves.add(() => () => { for (const shape of shapes) moveFrom(shape, steps, SHIFT); });
+        if (!frames.every(frame => frame.has(set))) continue;
+        for (const shape of shapes) { const steps = (shape.matches(".rim") ? edges : frames).map((frame, i) => ({ offset: i / STEPS, d: `path("${frame.get(set)}")` })); moves.add(() => () => moveFrom(shape, steps, SHIFT)); }
       }
     },
     summary({ answer, format }) {

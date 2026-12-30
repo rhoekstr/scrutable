@@ -1,8 +1,8 @@
 // What each kind of chart can do. A new kind has to answer all of this, so it can't quietly accept something it doesn't show.
-import type { AnyView, ViewSpec } from "./view.ts";
+import type { AnyView, SizeSpec, ViewSpec } from "./view.ts";
 import { INSIDES } from "../look/theme.ts";
 
-type Setting = Exclude<keyof AnyView, "kind" | "title" | "value" | "by">;
+type Setting = Exclude<keyof AnyView, "kind" | "title" | "value" | "by" | keyof SizeSpec>;
 export type Kind = {
   /** What messages call it. */
   name: string;
@@ -10,7 +10,7 @@ export type Kind = {
   isOne: boolean;
   /** Has a place for every date. The others add the dates up, or use the latest. */
   eachDate: boolean;
-  /** The most names it shows, counting "All others". */
+  /** The most names it shows, counting "Others". */
   most: number | undefined;
   by: "never" | "maybe" | "always";
   /** Color tells its names apart. The other charts then use the same colors for those names. */
@@ -25,9 +25,13 @@ export type Kind = {
 type Kinds = { [K in ViewSpec["kind"]]: Kind & { takes: (Setting & keyof Extract<ViewSpec, { kind: K }>)[] } };
 
 const ONE = { isOne: true, eachDate: false, most: undefined, by: "never", tellsApart: false, saysDistance: false } as const, SPLIT = { isOne: false, eachDate: false, by: "always", tellsApart: false, moves: true, saysDistance: false } as const, POINTED = ["tooltip", "description"] as const;
+const MANY_NUMBERS = { isOne: false, eachDate: true, most: undefined, by: "never", tellsApart: true, moves: true, saysDistance: false, takes: ["values", "tooltip"] } satisfies Omit<Kind, "name">;
 export const KINDS: Kinds = {
   // Past this many lines there are no more marks to tell them apart.
   trend: { name: "a trend", isOne: false, eachDate: true, most: INSIDES.length, by: "maybe", tellsApart: true, moves: true, saysDistance: false, takes: ["target", "compare", "earlier", "projection", ...POINTED] },
+  // The lines are different things, so there's no "Others" to add the rest up in. Too many are refused.
+  lines: { ...MANY_NUMBERS, name: "a chart of several numbers" },
+  dual: { ...MANY_NUMBERS, name: "a chart with two scales" },
   bars: { ...SPLIT, name: "a bar chart", most: 12, takes: ["target", "compare", "earlier", "upright", ...POINTED] },
   overlap: { ...SPLIT, name: "a donut", most: undefined, tellsApart: true, takes: ["list", ...POINTED] },
   distribution: { ...SPLIT, name: "a distribution", most: INSIDES.length, by: "maybe", tellsApart: true, takes: ["count", "scale", "boxplot", "tooltip"] },
@@ -41,10 +45,10 @@ export const KINDS: Kinds = {
 export const kindsThat = (can: (kind: Kind) => boolean) => listOf(Object.entries(KINDS).filter(([, kind]) => can(kind)).map(([name]) => name));
 
 const WORDS: Record<Setting, string> = {
-  stages: "stages", target: "a target", compare: "a comparison", earlier: "an earlier period", projection: "projections", upright: "upright bars", tooltip: "a tooltip", description: "a description", scale: "a scale", reach: "a reach", count: "a count", boxplot: "a box plot", along: "a number to go along", alongScale: "a second scale", list: "a list",
+  values: "several numbers", stages: "stages", target: "a target", compare: "a comparison", earlier: "an earlier period", projection: "projections", upright: "upright bars", tooltip: "a tooltip", description: "a description", scale: "a scale", reach: "a reach", count: "a count", boxplot: "a box plot", along: "a number to go along", alongScale: "a second scale", list: "a list",
 };
 export const SETTINGS = Object.keys(WORDS) as Setting[];
-const listOf = (names: string[]) => names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`;
+export const listOf = (names: string[]) => names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`;
 /** Such as: is a donut, which can't have a target. Use trend, bars, number, gauge or level. */
 export const refuse = (kind: ViewSpec["kind"], setting: Setting) =>
   `is ${KINDS[kind].name}, which can't have ${WORDS[setting]}. Use ${kindsThat(kind => kind.takes.includes(setting))}.`;

@@ -3,9 +3,9 @@ import { isOthers, STATUS, type Answer, type Item, type Numbers } from "../data/
 import { readDate, type Format } from "../data/format.ts";
 import type { TableSpec } from "../data/table.ts";
 
-/** What a chart knows an item by. "All others" is "", because how many it holds can change. */
+/** What a chart knows an item by. "Others" is "", because how many it holds can change. */
 export const keyOf = (item: Item) => isOthers(item) ? "" : item.name;
-export const nameItem = (item: Item) => isOthers(item) ? `All others (${item.others})` : item.name;
+export const nameItem = (item: Item) => isOthers(item) ? `Others (${item.others})` : item.name;
 
 export function readValue({ values, status }: Numbers, at: number, format: Format, isSpoken = false) {
   return status[at] === STATUS.dividedByZero ? "Can't divide by 0" : status[at] === STATUS.hidden ? "Hidden" : format[isSpoken ? "spoken" : "short"](values[at]!);
@@ -13,6 +13,8 @@ export function readValue({ values, status }: Numbers, at: number, format: Forma
 
 /** A number for a file, without the noise from adding up decimals. */
 export const full = (value: number) => Number.isNaN(value) ? "" : Number(value.toPrecision(15));
+/** Such as "Riders, trips and hours", with only the first one's capital. */
+export const listAll = (names: string[]) => { const all = names.map((n, i) => i ? lower(n) : n); return all.length < 2 ? all.join() : `${all.slice(0, -1).join(", ")} and ${all.at(-1)}`; };
 export const upper = (text: string) => text.slice(0, 1).toUpperCase() + text.slice(1);
 /** A label in the middle of a sentence. One like "FTE plan" keeps its capitals. */
 export const lower = (text: string) => /^\p{Lu}\p{Ll}/u.test(text) ? text[0]!.toLowerCase() + text.slice(1) : text;

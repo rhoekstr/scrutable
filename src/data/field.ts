@@ -24,8 +24,12 @@ export function smoothField(cells: Float64Array, across: number, up: number, usu
   const [least, most] = levelsFor(out, CROWD) as [number, number], few = FEW * usual / total * peakOf(sideways) * peakOf(upward);
   return { shares: out, edge: Math.max(most, Math.min(least, few)) };
 }
-/** How thick the crowd is at the edge of the part that holds this share of it. Everything thicker is inside. */
-export function levelsFor(field: Float64Array, shares: number[]): number[] {
+/** How thick the crowd is at the edge of the part that holds this share of it. Everything thicker is inside. With `counts`, it's a share of the rows themselves, because smoothing moves some of them out. */
+export function levelsFor(field: Float64Array, shares: number[], counts?: Float64Array): number[] {
+  if (counts) {
+    const order = Uint32Array.from(field.keys()).filter(i => counts[i]! > 0).sort((a, b) => field[b]! - field[a]!), all = order.reduce((sum, i) => sum + counts[i]!, 0);
+    return shares.map(share => { let sum = 0, i = 0; while (i < order.length - 1 && (sum += counts[order[i]!]!) < share * all) i++; return field[order[i]!] ?? 0; });
+  }
   const sorted = Float64Array.from(field).sort(), all = sorted.reduce((a, b) => a + b, 0);
   return shares.map(share => {
     let sum = 0, i = sorted.length;

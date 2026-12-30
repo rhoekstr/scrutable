@@ -26,7 +26,7 @@ const questions: Question[] = [
 /** What a group of courses is called in an answer. */
 const setName = (set: string[]) => set.length > 1 ? [...set].sort().join(" + ") : set.length ? `${set[0]} only` : "None of these";
 
-test("every number matches DuckDB after each of 100 random filters, including All others", async () => {
+test("every number matches DuckDB after each of 100 random filters, including Others", async () => {
   const input = madeUp(ROWS, { seed: 21, dates: DATES, missing: 0.08 });
   const db = await (await DuckDBInstance.create(":memory:", { threads: "1" })).connect();
   await db.run("create table t(month varchar, department varchar, job varchar, area varchar, courses varchar, employees double, hires double, pay double)");
@@ -80,10 +80,10 @@ test("every number matches DuckDB after each of 100 random filters, including Al
       checkOrder(answer, q, chosen.get(q.by ?? "") ?? []);
     }
   }
-  assert.ok(compared > 10000 && others > 1000, `${compared} compared, ${others} of them All others`);
+  assert.ok(compared > 10000 && others > 1000, `${compared} compared, ${others} of them Others`);
 });
 
-/** Largest first, and nothing in "All others" is larger, unless people's own choices pushed it out. */
+/** Largest first, and nothing in "Others" is larger, unless people's own choices pushed it out. */
 function checkOrder(answer: Answer, q: Question, chosen: string[]) {
   const width = answer.items.length, row = [...answer.values.slice(-width)].slice(0, answer.items.some(isOthers) ? -1 : undefined).map(v => Number.isNaN(v) ? -Infinity : v);
   assert.deepEqual(row, row.toSorted((a, b) => b - a), `largest first, ${JSON.stringify(q)}`);

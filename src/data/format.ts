@@ -83,8 +83,8 @@ export function fitted(usual: Format, numbers: Iterable<number>, longest = LONGE
 }
 
 /** The shortest format that still writes each of these numbers exactly, for round numbers such as the ones on a scale. It's the usual one when they fit, or when none can. */
-export function exactly(usual: Format, numbers: number[]): Format {
-  const largest = Math.max(...numbers.map(Math.abs)), fits = (f: Format) => f.short(largest).length <= LONGEST;
+export function exactly(usual: Format, numbers: number[], longest = LONGEST): Format {
+  const largest = Math.max(...numbers.map(Math.abs)), fits = (f: Format) => f.short(largest).length <= longest;
   if (usual.isPercent || !largest || fits(usual)) return usual;
   const [, dollar, comma, digits, , scale = ""] = CODE.exec(usual.code)!, names = Object.keys(SCALES) as (keyof typeof SCALES)[];
   for (const name of names.slice(names.indexOf(scale as keyof typeof SCALES))) for (let places = 0; places <= MOST_PLACES; places++) {

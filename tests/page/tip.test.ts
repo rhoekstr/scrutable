@@ -3,7 +3,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
-import { axe, SCREENS, start } from "./open.ts";
+import { axe, failed, SCREENS, start } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
@@ -32,7 +32,6 @@ const tip = (page: Page) => page.locator("#charts .tip:not([hidden])");
 /** What the tooltip says, a line for each part. */
 const words = async (page: Page) => (await tip(page).locator("p, .tip-name, strong, .soft, dt, dd").allTextContents());
 const plot = async (page: Page) => (await page.locator("#charts .trend > svg").boundingBox())!;
-const failed = (page: Page) => page.evaluate(() => window.board.check().filter(r => r.result === "failed"));
 
 test("pointing at a bar says its name, number, target and description", async () => {
   const { page, complaints } = await browser.open("/try");
@@ -83,7 +82,7 @@ test("sliding along a trend gives every line's number on that date, the same one
   await page.keyboard.press("Home");
   const said: string[] = [];
   for (let d = 0; d < 12; d++) { said.push((await page.locator("#charts .slide").getAttribute("aria-valuetext"))!); await page.keyboard.press("ArrowRight"); }
-  await page.locator("#charts .tools button[aria-pressed]").click();
+  await page.locator("#charts .tools button[aria-label^=Table]").click();
   const more = page.getByRole("button", { name: /Show more/ });
   await more.click();
   const [head, ...rows] = await page.locator("#charts tr").evaluateAll(all => all.map(r => [...(r as HTMLTableRowElement).cells].map(c => c.textContent!)));
@@ -131,7 +130,7 @@ test("the keyboard gets the same words, and a button points to what it doesn't s
   const { page } = await browser.open("/try");
   await show(page, [{ ...BARS, target: { min: 900 } }]);
   await page.locator("#charts select").last().focus();
-  for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");
+  for (let i = 0; i < 5; i++) await page.keyboard.press("Tab");
   const focused = page.locator("#charts .bar:focus");
   assert.match((await focused.textContent())!, /North/);
   assert.equal((await words(page))[0], "North");
@@ -146,7 +145,7 @@ test("the keyboard gets the same words, and a button points to what it doesn't s
   // A description isn't on the button either.
   await show(page, [{ ...BARS, target: { min: 900 }, description: "about" }]);
   await page.locator("#charts select").last().focus();
-  for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");
+  for (let i = 0; i < 5; i++) await page.keyboard.press("Tab");
   const ids = (await page.locator("#charts .bar:focus").getAttribute("aria-describedby"))!.split(" ");
   assert.deepEqual(await Promise.all(ids.map(id => page.locator(`#charts #${id}`).textContent())), ["North is an area", "Minimum900TargetMet"]);
   await page.close();

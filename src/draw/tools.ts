@@ -4,8 +4,9 @@ import { button, html, newId, svg } from "./dom.ts";
 
 const line = (x1: number, y1: number, x2 = x1, y2 = y1) => svg("line", { x1, y1, x2, y2 });
 const icon = (...parts: SVGElement[]) => svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, ...parts);
-/** A grid, an i in a circle, and three dots. */
+/** A grid, an i in a circle, arrows to two corners, and three dots. */
 const GRID = () => icon(svg("rect", { x: 3.5, y: 5, width: 17, height: 14, rx: 2 }), svg("path", { d: "M3.5 10h17M3.5 14.5h17M9.5 10v9" }));
+const FULL = () => icon(svg("path", { d: "M14 4.5h5.5V10M19.5 4.5L14 10M10 19.5H4.5V14M4.5 19.5L10 14" }));
 const INFO = () => icon(svg("circle", { cx: 12, cy: 12, r: 9 }), line(12, 11, 12, 16.5), line(12, 7.75)), DOTS = () => icon(line(5, 12), line(12, 12), line(19, 12));
 
 export type Needs = {
@@ -16,6 +17,8 @@ export type Needs = {
   actions: [name: string, act: () => string | Promise<string>, kind?: "download" | "moving"][];
   /** Shows the table in place of the chart, or the chart again. */
   showTable(on: boolean): void;
+  /** Shows the chart as large as the window, or puts it back. */
+  toggleFull(): void;
   check(): Result[];
   /** Says something in the dashboard's one status line. */
   say(text: string): void;
@@ -35,6 +38,7 @@ export class Tools {
   private results: HTMLElement;
   private infoButton: HTMLButtonElement;
   private menuButton: HTMLButtonElement;
+  private fullButton: HTMLButtonElement;
   private downloads: { item: HTMLElement; kind: "download" | "moving" }[] = [];
   private checkItem: HTMLElement;
   private done = html("span", { class: "soft", "aria-hidden": "true" });
@@ -61,12 +65,13 @@ export class Tools {
       table.title = on ? "Show as a chart" : "Show as a table";
       needs.showTable(on);
     }, { class: "icon", title: "Show as a table", "aria-label": `Table: ${title}`, "aria-pressed": "false" }, GRID());
-    this.bar = html("div", { class: "tools" }, this.done, table, this.infoButton, this.menuButton, this.menu);
+    this.fullButton = button(() => needs.toggleFull(), { class: "icon", title: "Full size", "aria-label": `Full size: ${title}`, "aria-pressed": "false" }, FULL());
+    this.bar = html("div", { class: "tools" }, this.done, table, this.infoButton, this.fullButton, this.menuButton, this.menu);
     this.panels = html("div", { class: "panels" }, this.info, this.results);
 
     for (const part of [this.bar, this.panels]) part.addEventListener("keydown", event => {
       if (event.key !== "Escape" || [this.info, this.menu, this.results].every(p => p.hidden)) return;
-      event.stopPropagation();
+      event.stopPropagation(); event.preventDefault(); // At full size, Escape would put the chart back too.
       this.open();
     });
     // The menu lies over the chart, so it closes once people move on. Waiting a moment lets a click inside it land first.
@@ -81,6 +86,13 @@ export class Tools {
     if (items.every(({ item, on }) => item.hidden === !on)) return;
     this.open(); // Focus can't stay on a choice that's going away.
     for (const { item, on } of items) item.hidden = !on;
+  }
+
+  /** The button moves with the chart, so focus follows it. */
+  setFull(on: boolean) {
+    this.fullButton.setAttribute("aria-pressed", String(on));
+    this.fullButton.title = on ? "Back to its place" : "Full size";
+    this.fullButton.focus({ preventScroll: true });
   }
 
   /** Keeps the Info panel in step with the chart. An old 508 check goes away, because the chart has changed. */

@@ -50,6 +50,14 @@ test("whatever the charts show, names beside each other differ, and names that s
   }
 });
 
+test("where the same looks can't work in every chart, they still differ in each one", () => {
+  const inks = new Inks(), charts = [[..."abcde"], [], [..."abcdf"], ["e", "f"]];
+  for (const all of [charts, charts.toReversed()]) {
+    inks.update(all);
+    all.forEach((chart, i) => assert.equal(new Set(chart.map(name => inks.of({ name }, i).inside)).size, chart.length, `${chart}`));
+  }
+});
+
 test("one color is enough when no chart tells names apart by color", () => {
   const inks = new Inks();
   inks.update([]);

@@ -70,7 +70,7 @@ export function distribution({ title, boxplot }: { title: string; boxplot?: bool
         { words: isAlone ? `Middle half: ${only.low.text} to ${only.high.text}` : "Middle half", icon: boxIcon("M-7 -5H7V5H-7Z") },
         { words: isAlone ? `Middle 90%: ${only.first.text} to ${only.last.text}` : "Middle 90%", icon: boxIcon("M-7 -4V4M-7 0H7M7 -4V4") }]]);
 
-      const rem = remOf(), over = parts.length ? (parts.length * SPACE.box + SPACE.over) * rem : 0, TOP = SPACE.top * rem + over, BOTTOM = SPACE.bottom * rem, HEIGHT = SPACE.height * rem + over, wide = Math.max(picture.clientWidth, 160), floor = HEIGHT - BOTTOM, size = 0.8125 * rem;
+      const rem = remOf(), over = parts.length ? (parts.length * SPACE.box + SPACE.over) * rem : 0, TOP = SPACE.top * rem + over, BOTTOM = SPACE.bottom * rem, HEIGHT = SPACE.height * shown.tall * rem + over, wide = Math.max(picture.clientWidth, 160), floor = HEIGHT - BOTTOM, size = 0.8125 * rem;
       picture.style.height = `${HEIGHT}px`;
       const width = measure(picture), side = SPACE.side * rem, total = (list: number[]) => list.reduce((a, b) => a + b, 0);
       // Numbers too far from the rest get one bar past the end of the scale. Its room stays when a filter leaves nothing in it, so the scale doesn't move.

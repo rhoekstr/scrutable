@@ -19,7 +19,7 @@ for (const [name, options] of SCREENS) test(`nothing fails in ${name}, and axe a
   const results = await check(page);
   assert.deepEqual(results.filter(r => r.result === "failed"), []);
   assert.deepEqual(await axe(page), []);
-  await page.evaluate(() => document.querySelector("#charts")!.shadowRoot!.querySelectorAll<HTMLElement>(".tools button[aria-pressed]").forEach(b => b.click()));
+  await page.evaluate(() => document.querySelector("#charts")!.shadowRoot!.querySelectorAll<HTMLElement>(".tools button[aria-label^=Table]").forEach(b => b.click()));
   assert.deepEqual((await check(page)).filter(r => r.result === "failed"), [], "with every table showing");
   assert.deepEqual(await axe(page), []);
   assert.deepEqual(complaints, [], "nothing is blocked or logged");
@@ -181,12 +181,15 @@ test("text on a shape is measured against the shape, and borders are measured to
   assert.notEqual(fixed, "rgb(20, 20, 90)");
 
   // Two colors with nothing else to tell them apart is for a person to judge.
-  const more = await page.evaluate(() => {
+  // The report names the chart in full, however long its title is.
+  const long = "Where people came from, and the hours they work now", more = await page.evaluate(title => {
+    for (const name of document.querySelector("#charts")!.shadowRoot!.querySelectorAll(".view .name")) name.textContent = title;
     const picture = document.querySelector("#charts")!.shadowRoot!.querySelector("[data-view=trend] .trend > svg")!;
     for (const fill of ["#101070", "#701010"]) { const shape = document.createElementNS("http://www.w3.org/2000/svg", "rect"); for (const [n, v] of Object.entries({ x: "100", y: "50", width: "200", height: "60", fill })) shape.setAttribute(n, v); picture.append(shape); }
-    return window.board.check().find(r => r.rule === "More than color")!.result;
-  });
-  assert.equal(more, "person");
+    const { result, detail } = window.board.check().find(r => r.rule === "More than color")!;
+    return [result, detail.includes(`"${title}"`)];
+  }, long);
+  assert.deepEqual(more, ["person", true]);
 
   await page.evaluate(() => { document.querySelector("#charts")!.shadowRoot!.querySelector("select")!.style.borderColor = "#f4f4f4"; });
   assert.ok(only(await check(page), "fixed").includes("Shape contrast"));

@@ -59,7 +59,7 @@ test("flows count the same rows as a slow version, whatever the filters are", ()
   }
 });
 
-test("a flow with small counts hidden can't be worked out from its names' totals", () => {
+test("when every pair has rows, a flow with small counts hidden can't be worked out from its names' totals", () => {
   for (const [below, share] of [[5, 0.05], [10, 0.1], [40, 0.2]] as const) {
     const list = rows.filter(() => next() < share), stages = ["from", "tags", "step"], answers = new Answers(make(list, { below }), [{ value: "hires", stages, most: 6 }], []);
     const look = ({ flow }: Answer) => {
@@ -109,7 +109,7 @@ test("hidden flows aren't given away by several names together", () => {
   assert.ok(isHidden("B", "Y") && [["A", "Z"], ["B", "Z"], ["C", "W"], ["D", "X"]].some(([from, to]) => isHidden(from!, to!)));
 });
 
-test("whatever the counts are, the totals and flows that show never leave one small count", () => {
+test("when every pair has rows, the totals and flows that show never leave one small count, whatever the counts are", () => {
   let hidden = 0, all = 0;
   for (let t = 0; t < 300; t++) {
     const many = Array.from({ length: 16 }, () => next() < 0.3 ? 1 + pick(4) : 5 + pick(30));

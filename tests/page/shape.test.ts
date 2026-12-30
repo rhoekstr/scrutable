@@ -1,9 +1,10 @@
 // Distributions and density fields on a page: what they draw, how people read them, and what they refuse.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
 import type { DashboardSpec } from "../../src/index.ts";
-import { axe, SCREENS, start } from "./open.ts";
+import { axe, failed, SCREENS, start, view } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
@@ -24,8 +25,6 @@ const show = (page: Page, views: object[] = VIEWS, more: { hide?: object; motion
     return "";
   } catch (error) { return (error as Error).message; }
 }, { views, ...more });
-const view = (page: Page, title: string) => page.locator("#charts .view", { has: page.getByRole("heading", { name: title, exact: true }) });
-const failed = (page: Page) => page.evaluate(() => window.board.check().filter(r => r.result === "failed"));
 
 for (const [name, options] of SCREENS) test(`distributions and density fields pass both checkers in ${name}`, async () => {
   const { page, complaints } = await browser.open("/try", options);
@@ -50,10 +49,10 @@ test("the keyboard reaches every range and every dot, and hears what the table s
     const last = Number(await slider.getAttribute("max"));
     for (let i = 0; i <= last; i++) { heard.push((await slider.getAttribute("aria-valuetext"))!); if (i < last) await page.keyboard.press("ArrowRight"); }
     assert.equal(new Set(heard).size > last * 0.9, true, `${title}: each place says something else`);
-    await one.locator(".tools button[aria-pressed=false]").click();
+    await one.locator(".tools button[aria-label^=Table]").click();
     const more = one.locator(".more");
     while (await more.isVisible() && /more/.test((await more.textContent())!)) await more.click();
-    const rows = await one.locator("tbody tr").evaluateAll(all => all.map(r => [...(r as HTMLTableRowElement).cells].map(c => c.textContent!)));
+    const rows = await one.locator("table:not(.first) tbody tr").evaluateAll(all => all.map(r => [...(r as HTMLTableRowElement).cells].map(c => c.textContent!)));
     assert.equal(rows.length, last + 1, `${title}: a row for each place`);
     if (title === "Pay") rows.forEach((row, i) => { for (const cell of [row[0]!, row[2]!]) assert.ok(heard[i]!.includes(cell), `${cell} in ${heard[i]}`); });
   }
@@ -73,6 +72,60 @@ test("pointing at a dot says whose it is, and it's really far from the rest", as
   // Each name's dots have a shape of their own.
   assert.equal(await dots.evaluateAll(all => new Set(all.map(d => d.getAttribute("d"))).size === new Set(all.map(d => getComputedStyle(d).fill)).size), true);
   assert.deepEqual(complaints, []);
+  await page.close();
+});
+
+test("an outline says how many are really inside, how far it goes and its slope, the same everywhere", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 1100, height: 900 } });
+  await show(page);
+  const one = view(page, "Pay by branch"), said = (await one.locator("[data-summary]").textContent())!;
+  await one.locator(".tools button[aria-label^=Table]").click();
+  const rows = await one.locator("table.first tr").evaluateAll(all => all.map(r => [...(r as HTMLTableRowElement).cells].map(c => c.textContent!)));
+  assert.equal(rows.length, 4); assert.deepEqual(rows[0]!.slice(-2), ["Slope, for every 1 of years worked", "Outliers"]);
+  for (const [name, many, share, , , low, high, slope, far] of rows.slice(1)) {
+    assert.match(far!, /^\d+(, most with .+)?$/); assert.ok(said.split(`${name}: `)[1]!.includes(`${parseInt(far!)} outliers`), said);
+    assert.ok(Math.abs(Number(many) / 5 - parseInt(share!)) <= 1, `${many} of 500 is ${share}`);
+    assert.ok(parseInt(share!) >= 45 && parseInt(share!) <= 60, share);
+    // Pay really goes up by 1,500 a year.
+    const steep = Number(/^About \+\$([\d,]+), (fairly )?closely$/.exec(slope!)![1]!.replace(",", ""));
+    assert.ok(Math.abs(steep - 1500) < 250, slope);
+    for (const words of [share!, `$${steep.toLocaleString("en-US")}`.slice(1), low!.slice(1), high!.slice(1)]) assert.ok(said.split(`${name}: `)[1]!.includes(words), `${words} in ${said}`);
+  }
+  await one.locator(".tools button[aria-label^=Table]").click();
+  await one.locator(".line-name", { hasText: "Main" }).hover();
+  assert.ok((await page.locator("#charts .tip:not([hidden])").textContent())!.includes(`In the outline${rows.find(r => r[0] === "Main")![2]}`));
+  await page.getByRole("button", { name: "Menu: Pay by branch", exact: true }).click();
+  const waiting = page.waitForEvent("download");
+  await one.getByRole("button", { name: "Download numbers (CSV)" }).click();
+  const file = await readFile(await (await waiting).path(), "utf8");
+  assert.match(file, /\r\n\r\nOutlines\r\nBranch,[^\r]*"Slope, for every 1 of years worked",Outliers\r\n(Main|Hill|River),/);
+  // With small counts hidden, a slope would say more than the ranges do.
+  await show(page, VIEWS, { hide: { below: 5 } });
+  assert.doesNotMatch((await one.locator("[data-summary]").textContent())!, /goes up by/);
+  assert.match((await one.locator("[data-summary]").textContent())!, /the outline .*holds about \d+%/);
+  await page.close();
+});
+
+test("a density field shows a name's center only while someone points at it, and one crowd's while they read it", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 1100, height: 900 } });
+  await show(page);
+  const many = view(page, "Pay by branch"), centers = (of = many) => of.locator(".center").evaluateAll(all => all.map(c => getComputedStyle(c).display !== "none"));
+  assert.deepEqual(await centers(), [false, false, false]);
+  await many.locator(".line-name").nth(1).hover();
+  assert.deepEqual(await centers(), [false, true, false]);
+  assert.ok(await many.locator(".center.on .path").count() && await many.locator(".center.on .outline").count());
+  await page.mouse.move(0, 0);
+  await many.locator("button.line-name").nth(2).focus();
+  assert.deepEqual(await centers(), [false, false, true]);
+  await many.locator(".slide").focus();
+  assert.deepEqual(await centers(), [false, false, false]);
+  const one = view(page, "Pay");
+  assert.deepEqual(await centers(one), [false]);
+  await one.locator(".slide").focus();
+  assert.deepEqual(await centers(one), [true]);
+  // Shading has no edge, so high contrast always has the outlines.
+  await page.evaluate(() => window.board.look({ contrast: "high" }));
+  assert.deepEqual(await many.locator(".center").evaluateAll(all => all.map(c => [".outline", ".path"].map(s => getComputedStyle(c.querySelector(s)!).display !== "none" && getComputedStyle(c).display !== "none"))), [[true, false], [true, false], [true, false]]);
   await page.close();
 });
 
@@ -107,7 +160,7 @@ test("what's past an end is one bar, with how many and how far, and the table sa
   assert.match((await slider.getAttribute("aria-valuetext"))!, /^Over [\d,]+, up to 510\. .*: 12 \(1\.2%\)$/);
   await page.keyboard.press("Home");
   assert.match((await slider.getAttribute("aria-valuetext"))!, /^−288 to under −?[\d,]+\. .*: 3 \(0\.3%\)$/);
-  await one.locator(".tools button[aria-pressed=false]").click();
+  await one.locator(".tools button[aria-label^=Table]").click();
   const more = one.locator(".more");
   while (await more.isVisible() && /more/.test((await more.textContent())!)) await more.click();
   const rows = await one.locator("tbody tr").allTextContents();
@@ -220,6 +273,42 @@ test("very few rows are still drawn, and settings that can't work are refused in
   await page.close();
 });
 
+test("many rows in one place are inside the outline, and few of them don't break it", async () => {
+  const { page } = await browser.open("/try");
+  const share = async (age: number[], size: number[], more = {}) => { await draw(page, [crowd], { age, size, team: age.map(() => "One") }, { format: ",.0f", ...more }); const said = (await view(page, "Crowd").locator("[data-summary]").textContent())!; return { said, share: Number(/holds (?:about )?(\d+)%/.exec(said)![1]) }; };
+  const list = (many: number, make: (i: number) => number) => Array.from({ length: many }, (_, i) => make(i)), at = 7919;
+  const heap = await share(list(500, i => i % 10 < 7 ? 0 : i * at % 40), list(500, i => i % 10 < 7 ? 0 : i * at % 90));
+  assert.ok(heap.share >= 70 && /ys? .*from 0|from 0 to/.test(heap.said), heap.said);
+  assert.equal((await share(list(200, () => 5), list(200, () => 50))).share, 100);
+  assert.equal((await share([5], [50])).share, 100);
+  for (const [age, size] of [[list(400, () => 5), list(400, i => i * at % 90)], [list(400, i => i % 2), list(400, i => i * at % 90)], [list(500, i => 1 + i % 5), list(500, i => 1 + Math.floor(i / 5) % 5)]] as const) {
+    const found = await share(age, size);
+    assert.ok(found.share >= 44, found.said);
+  }
+  await page.close();
+});
+
+test("with small counts hidden, a field's words and table never give a count", async () => {
+  const { page } = await browser.open("/try");
+  await draw(page, [{ ...crowd, by: "team" }], { size: Array.from({ length: 306 }, (_, i) => i * 7919 % 90), team: Array.from({ length: 306 }, (_, i) => i < 6 ? "Small" : "Large") }, { hide: { below: 5 }, format: ",.0f" });
+  const one = view(page, "Crowd");
+  await one.locator(".tools button[aria-label^=Table]").click();
+  const rows = await one.locator("table.first tr").evaluateAll(all => all.map(r => [...(r as HTMLTableRowElement).cells].map(c => c.textContent!)));
+  assert.equal(rows[0]![1], "Share in the outline");
+  for (const row of rows.slice(1)) assert.match(row[1]!, /^About \d*0%$/);
+  await page.close();
+});
+
+test("a slope's unit is one the scale can say, and a slope that rounds to something has its number", async () => {
+  const { page } = await browser.open("/try"), age = Array.from({ length: 800 }, (_, i) => i * 7919 % 400 / 100 + 1);
+  const said = async (size: number[], format: string, age: number[]) => { await draw(page, [{ ...crowd, by: "team" }], { size, age, team: age.map(() => "One") }, { format }); return (await view(page, "Crowd").locator("[data-summary]").textContent())!; };
+  assert.match(await said(age.map(a => a * 0.97), ",.0f", age), /goes up by about 1 for every/);
+  await draw(page, [{ ...crowd, value: "age", along: "size", by: "team" }], { size: age.map(a => 1.5e6 + a * 2e5), age: age.map(a => a * 1e4), team: age.map(() => "One") }, { format: "$,.1f millions" });
+  const words = (await view(page, "Crowd").locator("[data-summary]").textContent())!;
+  assert.match(words, /for every/); assert.doesNotMatch(words, /less than/);
+  await page.close();
+});
+
 test("a picture of each one can be downloaded, and nothing in it is missing", async () => {
   const { page } = await browser.open("/try", { acceptDownloads: true, reducedMotion: "no-preference", viewport: { width: 1100, height: 900 } });
   await show(page, VIEWS, { motion: "auto" });
@@ -230,7 +319,13 @@ test("a picture of each one can be downloaded, and nothing in it is missing", as
     const text = Buffer.concat(chunks).toString("utf8");
     for (const word of words) assert.ok(text.includes(word), word);
     // The shading is see-through on the page, so it is in the file too.
-    if (title === "Pay by branch") assert.ok((text.match(/fill-opacity="0\.13"/g) ?? []).length >= 9);
+    if (title === "Pay by branch") {
+      assert.ok((text.match(/fill="rgb[^"]*" fill-opacity="0\.2"/g) ?? []).length >= 9);
+      // Each name's pattern is in its own color, and its center isn't in the picture.
+      const drawn = new Set(text.match(/fill="url\(#[^)]+\)"/g)), made = text.match(/<pattern id="[^"]+"/g) ?? [];
+      assert.deepEqual([drawn.size, made.length], [3, 3]);
+      assert.doesNotMatch(text, /stroke-width="7\.5"/);
+    }
     assert.doesNotMatch(text, /="var\(|NaN|undefined/);
   }
   await page.close();

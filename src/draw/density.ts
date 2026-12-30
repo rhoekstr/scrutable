@@ -1,45 +1,51 @@
 // How two numbers go together: shaded where the crowd is, with a line through its middle and dots for the ones farthest from it.
-import { MOST_FAR, STATUS, type Answer, type Field } from "../data/answer.ts";
-import { levelsFor, middleLine } from "../data/field.ts";
+import { isOthers, MOST_FAR, STATUS, type Answer, type Field } from "../data/answer.ts";
 import { type Format } from "../data/format.ts";
 import { placeOf, rangesFrom, stepsIn, valueAt } from "../data/shape.ts";
-import { contours } from "./contour.ts";
+import { crowdRows, crowdsOf, pairsOf, sayCrowds } from "./crowd.ts";
 import { keyList } from "./dial.ts";
 import { readBetween, readRangeOf, readStep, roundStep, ticksFor } from "./distribution.ts";
-import { linesOf, measure, remOf, svg } from "./dom.ts";
+import { linesOf, measure, newId, remOf, svg } from "./dom.ts";
 import type { Cell } from "./export.ts";
 import { GROW, moveFrom, REVEAL, SHIFT } from "./motion.ts";
+import { pattern, type Texture } from "./texture.ts";
 import { spotFor } from "./tip.ts";
-import { across as lineAlong, DOT, dotsAt, kindOf, looksOf, lineOf, nearest, plotFor, sampleOf, shade, within, type LineLook } from "./trend.ts";
+import { across as lineAlong, DOT, dotsAt, kindOf, looksOf, lineOf, nearest, plotFor, shade, within, type LineLook } from "./trend.ts";
 import type { Chart, Shown } from "./view.ts";
 import { lower, nameItem } from "./words.ts";
 
 /** Sizes in rem. The words at the top and bottom say what each direction is. */
 const SPACE = { top: 1.75, bottom: 2.875, end: 0.75, height: 19, line: 1.0625 };
-/** Inside the whole crowd, the darker parts hold these shares of each name's total. The outline is around the half. */
-const BANDS = [0.75, 0.5, 0.25], HALF = BANDS.indexOf(0.5) + 1;
 /** Each name's dots have a shape of their own, about as large as each other, around 0, 0. */
 const MARKS = ["M-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z", "M-2.75 -2.75H2.75V2.75H-2.75Z", "M0 -3.75L3.75 0L0 3.75L-3.75 0Z"];
 /** How near a dot a pointer has to be, in pixels. */
 const NEAR = 10;
-/** The outline leaves out pieces smaller than this share of its largest. They're still shaded. */
-const SPECK = 0.03;
+/** How a name looks beside the chart: its shading, as dark as the middle of a crowd. */
+const swatch = (paint: Paint) => svg("svg", { "aria-hidden": "true" }, ...shaded(paint, "M1 1H27V12H1Z", "sample"));
 /** A name's whole crowd, in place of one range or dot. */
 const WHOLE = -1;
 
+/** A color, and the address of a pattern drawn in it. */
+type Paint = { color: string; pattern: string; texture: Texture };
+/** Shading, with its pattern in the same color. Where bands are on top of each other, both get darker. */
+function shaded({ color, pattern, texture }: Paint, d: string, kind: string) {
+  const fill = shade(kind, d), lines = shade(`${kind} hatch`, d);
+  fill.style.fill = color; lines.setAttribute("fill", `url(#${pattern})`); lines.setAttribute("data-texture", texture);
+  lines.style.setProperty("--texture", color);
+  return [fill, lines];
+}
+
 export function density({ title }: { title: string }): Chart {
   const { element, picture, lines, slider, cover, beside } = plotFor(`Ranges and outliers: ${title}`), key = keyList();
-  element.classList.add("tall");
-  /** Each crowd's edges and middle, in steps. A new width doesn't change them, so they're found once for each answer. */
-  let found: { field: Field; crowds: { rings: [number, number][][][]; middle: number[] }[] } | undefined;
-  let plot: { shown: Shown; x(step: number): number; y(step: number): number; dots: { x: number; y: number }[]; look: LineLook[]; wide: number; top: number; bottom: number } | undefined, slot: SVGElement | undefined;
+  const id = newId();
+  let plot: { shown: Shown; x(step: number): number; y(step: number): number; dots: { x: number; y: number }[]; look: LineLook[]; paints: Paint[]; centers: Map<number, SVGElement>; wide: number; top: number; bottom: number } | undefined, slot: SVGElement | undefined, isOnly = false;
 
   return {
     element, key: key.list,
     fitsWidth: true,
     pointed: {
       slider,
-      sample: k => sampleOf(plot!.look[k]!),
+      sample: k => swatch(plot!.paints[k]!),
       find(target, place, isAll) {
         if (!plot) return;
         const name = target.closest(".line-name");
@@ -55,7 +61,10 @@ export function density({ title }: { title: string }): Chart {
       },
       mark(spot) {
         slot?.remove(); slot = undefined;
-        if (!spot || !plot || spot.d === WHOLE) return;
+        if (!plot) return;
+        // A name's center only shows while someone points at it, so the shading is easy to see. One crowd on its own has no name to point at.
+        for (const [k, center] of plot.centers) center.classList.toggle("on", !!spot && (spot.d === WHOLE ? spot.k === k : isOnly));
+        if (!spot || spot.d === WHOLE) return;
         const { shown: { answer }, x, y, dots, look, top, bottom } = plot, { starts, middles } = answer.field!, ranges = starts.length - 1;
         if (spot.d >= ranges) { const { x, y } = dots[spot.d - ranges]!; slot = svg("circle", { class: "ring", "data-decoration": true, cx: x, cy: y, r: DOT + 2 }); picture.append(slot); return; }
         const from = x(starts[spot.d]!), to = x(starts[spot.d + 1]!);
@@ -64,15 +73,15 @@ export function density({ title }: { title: string }): Chart {
       },
     },
     draw(shown, moves) {
-      const { answer, format, along, kept, label } = shown, { items, values, status } = answer, field = answer.field!, across = stepsIn(field.x), up = stepsIn(field.y), size = across * up, isAlone = items.length === 1 && !nameItem(items[0]!);
-      const look = looksOf(shown);
-      lines.hidden = isAlone;
-      if (!isAlone) beside(shown, look, k => status[k] === STATUS.hidden ? "Hidden" : shown.counted!.format.short(values[k]!));
+      const { answer, format, along, kept, label } = shown, { items, values, status } = answer, field = answer.field!, across = stepsIn(field.x), up = stepsIn(field.y), isAlone = items.length === 1 && !nameItem(items[0]!);
+      const look = looksOf(shown), paints = items.map((item, k): Paint => ({ color: look[k]!.color, texture: shown.ink(item).texture, pattern: `${id}-${k}` })), centers = new Map<number, SVGElement>();
+      lines.hidden = isOnly = isAlone;
+      if (!isAlone) beside(shown, look, k => status[k] === STATUS.hidden ? "Hidden" : shown.counted!.format.short(values[k]!), k => swatch(paints[k]!));
 
       const rem = remOf(), wide = Math.max(picture.clientWidth, 160), letters = 0.8125 * rem, width = measure(picture), room = (text: string) => width(text, letters);
       // A long name for a direction takes more lines, and the picture gets taller to make room.
       const [upName, overName] = [label, along!.label].map(name => linesOf(name, wide, text => width(text, letters, 600))) as [string[], string[]], LINE = SPACE.line * rem, more = [upName, overName].map(l => (l.length - 1) * LINE) as [number, number];
-      const TOP = SPACE.top * rem + more[0], HEIGHT = SPACE.height * rem + more[0] + more[1], floor = HEIGHT - SPACE.bottom * rem - more[1];
+      const TOP = SPACE.top * rem + more[0], HEIGHT = SPACE.height * shown.tall * rem + more[0] + more[1], floor = HEIGHT - SPACE.bottom * rem - more[1];
       picture.style.height = `${HEIGHT}px`;
       const ups = ticksFor(field.y, format, () => 1.5 * rem, floor - TOP), left = Math.max(...ups.map(t => room(t.text))) + 8, right = wide - SPACE.end * rem, overs = ticksFor(field.x, along!.format, text => room(text) + rem, right - left);
       const x = (step: number) => left + step / across * (right - left), y = (step: number) => floor - step / up * (floor - TOP);
@@ -83,32 +92,28 @@ export function density({ title }: { title: string }): Chart {
       if (isNew) slider.value = String(Math.floor(ranges / 2));
       cover(left, right, floor);
       const wasDrawn = !!plot;
-      plot = { shown, x, y, dots, look, wide, top: TOP, bottom: floor };
+      plot = { shown, x, y, dots, look, paints, centers, wide, top: TOP, bottom: floor };
 
-      if (found?.field !== field) found = { field, crowds: items.map((_, k) => {
-        if (!(values[k]! > 0)) return { rings: [], middle: [] };
-        const share = field.shares.subarray(k * size, (k + 1) * size);
-        // With small counts hidden, a line would say exactly where the middle is.
-        return { rings: [field.edges[k]!, ...levelsFor(share, BANDS)].map(level => contours(share, across, up, level)), middle: field.isEven ? [] : [...middleLine(share, across, up)] };
-      }) };
-      const { crowds } = found, shapes = items.flatMap((item, k) => {
-        const { rings, middle: steps } = crowds[k]!, quiet = kept.size > 0 && !kept.has(nameItem(item));
-        if (!rings.length) return [];
+      const crowds = crowdsOf(answer), shapes = items.flatMap((item, k) => {
+        const crowd = crowds[k], quiet = kept.size > 0 && !kept.has(nameItem(item));
+        if (!crowd?.bands[0]!.length) return [];
         const trace = (loops: [number, number][][]) => loops.map(loop => `M${loop.map(([a, b]) => `${x(a).toFixed(1)} ${y(b).toFixed(1)}`).join("L")}Z`).join("");
-        const bands = rings.map(loops => { const band = shade("band", trace(loops)); band.style.fill = look[k]!.color; return band; });
-        const outline = lineOf(look[k]!, trace(largest(rings[HALF]!, SPECK)), "outline");
-        const middle = lineAlong(steps.map((step, i) => [x(i + 0.5), 0, step]), y);
+        const bands = crowd.bands.flatMap(loops => shaded(paints[k]!, trace(loops), "band"));
+        const outline = lineOf(look[k]!, trace(crowd.outline.loops), "outline");
+        const middle = lineAlong(crowd.middle.map((step, i) => [x(i + 0.5), 0, step]), y);
         const line = lineOf(look[k]!, middle, kindOf(isAlone, quiet)), mine = field.far.flatMap((far, i) => {
           if (far.k !== k) return [];
           const dot = svg("path", { class: "far", d: MARKS[k % MARKS.length]!, transform: `translate(${dots[i]!.x.toFixed(1)} ${dots[i]!.y.toFixed(1)})` });
           dot.style.fill = look[k]!.color;
           return [dot];
         });
-        return [{ under: bands, over: [...outline, ...(middle ? [svg("path", { class: "halo", "data-decoration": true, d: middle }), ...line] : []), ...mine] }];
+        centers.set(k, svg("g", { class: "center" }, ...outline, ...(middle ? [svg("path", { class: "halo", "data-decoration": true, d: middle }), ...line] : [])));
+        return [{ under: bands, over: mine }];
       });
-      // Every crowd is under every line, so none is hidden.
-      const all = svg("g", { "data-grow": "across" }, ...shapes.flatMap(s => s.under), ...shapes.flatMap(s => s.over));
+      // Every crowd is under every dot, so none is hidden.
+      const all = svg("g", { "data-grow": "across" }, ...shapes.flatMap(s => s.under), ...shapes.flatMap(s => s.over), ...centers.values());
       picture.replaceChildren(
+        svg("defs", {}, ...paints.map(({ color, pattern: name, texture }) => { const made = pattern(texture, name); (made.firstElementChild as SVGElement).style.stroke = color; return made; })),
         ...ups.map(({ step }) => svg("line", { class: "grid", "data-decoration": true, x1: left, x2: right, y1: y(step), y2: y(step) })), ...overs.map(({ step }) => svg("line", { class: "grid", "data-decoration": true, x1: x(step), x2: x(step), y1: TOP, y2: floor })), all,
         ...ups.map(({ step, text }) => svg("text", { x: left - 8, y: y(step) + letters * 0.35, "text-anchor": "end" }, text)), ...overs.map(({ step, text }) => svg("text", { x: Math.max(left + room(text) / 2 - 8, Math.min(wide - room(text) / 2, x(step))), y: floor + 1.125 * rem, "text-anchor": "middle" }, text)),
         ...upName.map((text, i) => svg("text", { x: 0, y: letters + i * LINE, class: "axis" }, text)),
@@ -117,30 +122,20 @@ export function density({ title }: { title: string }): Chart {
       const icon = (...shapes: SVGElement[]) => svg("svg", { "aria-hidden": "true", viewBox: "-7 -7 14 14" }, ...shapes), isDrawn = shapes.length > 0;
       const tint = isAlone ? look[0]!.color : "var(--others)", inked = (shape: SVGElement, property: "fill" | "stroke") => { shape.style[property] = tint; return shape; };
       key.draw(!isDrawn ? [] : [
-        ...(field.isEven ? [] : [{ words: "Middle", icon: icon(inked(svg("line", { class: "path only", x1: -7, x2: 7, y1: 0, y2: 0 }), "stroke")) }]),
-        { words: "Half are inside", icon: icon(inked(svg("circle", { class: "outline", cx: 0, cy: 0, r: 5.5 }), "stroke")) },
+        { words: "Stronger shade: more", icon: icon(...[6.5, 4.5, 2.5].map(r => inked(svg("circle", { class: "band", "data-decoration": true, cx: 0, cy: 0, r }), "fill"))) },
         ...(dots.length ? [{ words: "Outliers", icon: icon(inked(svg("path", { class: "far", d: MARKS[isAlone ? 0 : 1]! }), "fill")) }] : [])]);
 
       if (moves) moves.add(() => () => moveFrom(all, wasDrawn ? { opacity: 0 } : REVEAL, wasDrawn ? SHIFT : GROW));
     },
-    summary({ answer, format, along }) {
-      const { items } = answer, { starts, counts, middles } = answer.field!, ranges = starts.length - 1, all = rangesAcross(answer, along!.format.spoken);
-      return items.flatMap((item, k) => {
-        const mine = Array.from({ length: ranges }, (_, i) => i), total = mine.reduce((sum, i) => sum + counts[k * ranges + i]!, 0);
-        // The ends often hold only a few, and they'd say something else.
-        const usual = mine.filter(i => counts[k * ranges + i]! >= total * 0.05 && !Number.isNaN(middles[(k * ranges + i) * 3 + 1]!)), [from, to] = [usual[0], usual.at(-1)];
-        if (from === undefined || !(total > 0)) return [];
-        const read = (i: number) => sayMiddle(answer.field!, k * ranges + i, format, true), who = nameItem(item) ? `${nameItem(item)}: the` : "The";
-        return [from === to ? `${who} middle is ${read(from)}, with ${lower(along!.label)} at ${all[from]!}.` : answer.field!.isEven ? `${who} middle is ${read(from)}, with ${lower(along!.label)} at ${all[from]!}, and ${read(to!)}, at ${all[to!]!}.` : `${who} middle goes from ${read(from)}, with ${lower(along!.label)} at ${all[from]!}, to ${read(to!)}, at ${all[to!]!}.`];
-      }).join(" ");
-    },
+    summary: sayCrowds,
     caveat({ answer, counted }) {
       const { off, hasMissing } = answer.field!, sum = off.reduce((a, b) => a + b, 0);
       return [answer.status.includes(STATUS.hidden) && "Some names are hidden.", sum > 0 && `${counted!.format.spoken(sum)} ${sum === 1 ? "is" : "are"} off the scale.`, hasMissing && "Some are missing one of the numbers, so they're left out."].filter(Boolean).join(" ");
     },
     own: {
-      about: ({ answer: { items, field } }) => `It's darker where there are more. ${field!.isEven ? "Half" : "The line follows the middle, and half"} are inside the thin outline.${field!.far.length ? ` Dots are the ones farthest from the rest, up to ${MOST_FAR}${items.length > 1 ? " for each name" : ""}.` : ""}${items.length > 1 ? " Every name is as dark as the others, however many it has." : ""}${field!.x.isLog || field!.y.isLog ? " Where the scale's numbers multiply, each step is several times the one before." : ""}`,
-      made: ({ counted, label, along }) => `Each row is put in its place by its ${lower(along!.label)} and ${lower(label)}${counted!.isNamed ? `, and counts once for each of its ${lower(counted!.label)}` : ""}. The shading is smoothed. The table has the counts.`,
+      about: ({ answer: { items, field } }) => `The shade is stronger where there are more. Point at ${items.length > 1 ? "a name" : "it"} to see a thin outline around about half of them${field!.isEven ? "" : ", and a line through the middle"}. The table has how many are really inside.${field!.far.length ? ` Dots are the ones farthest from the rest, up to ${MOST_FAR}${items.length > 1 ? " for each name" : ""}.` : ""}${items.length > 1 ? " Every name is as dark as the others, however many it has." : ""}${field!.x.isLog || field!.y.isLog ? " Where the scale's numbers multiply, each step is several times the one before." : ""}`,
+      made: ({ counted, label, along, answer: { items, field: { isEven } = {} } }) => `Each row is put in its place by its ${lower(along!.label)} and ${lower(label)}${counted!.isNamed ? `, and counts once for each of its ${lower(counted!.label)}` : ""}. The shading is smoothed. The table has the counts.${isEven ? "" : " A slope is the middle of the slopes between pairs of points, so a few far ones don't pull it."}${!isEven && items.some(isOthers) ? ' "Others" has none, because it mixes names that may each go their own way.' : ""}`,
+      first: (shown, isFile) => ({ name: "Outlines", rows: crowdRows(shown, isFile) }),
       many: ({ answer }) => answer.field!.starts.length - 1 + answer.field!.far.length,
       rows(shown, isFile, most) {
         const { answer, counted, along, format } = shown, { items, status } = answer, { counts, far, isEven } = answer.field!, isAlone = items.length === 1 && !nameItem(items[0]!), ranges = answer.field!.starts.length - 1;
@@ -154,7 +149,7 @@ export function density({ title }: { title: string }): Chart {
       read(shown, { d, k }) {
         const { answer, label, counted, along, format } = shown, { items, values, status } = answer, { starts, counts, middles, far, isEven } = answer.field!, ranges = starts.length - 1, name = k === undefined ? "" : nameItem(items[k]!);
         const total = (k: number) => status[k] === STATUS.hidden ? "Hidden" : counted!.format.short(values[k]!);
-        if (d === WHOLE) return { title: name || label, lines: [{ name: counted!.label, value: total(k!), k: k! }], more: [] };
+        if (d === WHOLE) return { title: name || label, lines: [{ name: counted!.label, value: total(k!), k: k! }], more: pairsOf(shown, k!) };
         if (d >= ranges) { const dot = far[d - ranges]!, who = nameItem(items[dot.k]!); return { title: who || label, about: "Far from the rest", lines: [{ name: label, value: format.short(dot.y), k: dot.k }], more: [[along!.label, along!.format.short(dot.x)], ...(counted!.isNamed || dot.count > 1 ? [[counted!.label, counted!.format.short(dot.count)] as [string, string]] : [])] }; }
         const range = `${along!.label}: ${rangesAcross(answer, along!.format.short)[d]!}`, isNone = (k: number) => Number.isNaN(middles[(k * ranges + d) * 3]!), read = (k: number, part?: number) => status[k] === STATUS.hidden ? "Hidden" : isNone(k) ? "None" : sayMiddle(answer.field!, k * ranges + d, format, false, part);
         const one = k ?? (items.length === 1 ? 0 : undefined);
@@ -169,11 +164,6 @@ function sayMiddle({ y, middles, isEven }: Field, at: number, format: Format, is
   if (!isEven) return readStep(y, middles[at * 3 + part]!, format, isSpoken);
   const [from, to] = [middles[at * 3]!, middles[at * 3 + 2]!];
   return readBetween(from <= 0 && y.isCut[0] ? undefined : valueAt(y, from), to >= stepsIn(y) && y.isCut[1] ? undefined : valueAt(y, to), format[isSpoken ? "spoken" : "short"]);
-}
-/** The loops that are at least this share of the largest one. */
-function largest(loops: [number, number][][], share: number) {
-  const areas = loops.map(loop => Math.abs(loop.reduce((sum, [x, y], i) => { const [nextX, nextY] = loop[(i + 1) % loop.length]!; return sum + x * nextY - nextX * y; }, 0))), most = Math.max(...areas);
-  return loops.filter((_, i) => areas[i]! >= most * share);
 }
 /** Each range of the number that goes across, in words. */
 function rangesAcross({ field }: Answer, read: (n: number) => string) {

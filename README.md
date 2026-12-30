@@ -12,9 +12,10 @@ Every chart can say where its numbers came from, and can be saved as a picture o
 
 ## What it does
 
-- **Charts:** a trend (line chart), bars across or upright (column chart), single numbers, a gauge chart (or KPI gauge), a level, and an overlap donut, which works like a Venn diagram with numbers. The level shows how far one number is from its target, like the bubble in a builder's level. It can do some of the work of a bullet chart.
-- **How numbers are spread out:** a distribution (a density plot), instead of a histogram, with a box plot over it if you like, and a density field, which is a 2D density plot that keeps the outliers as dots. It's for when a scatter plot would have too many points to read (overplotting).
-- **How things flow:** a Sankey chart (or Sankey diagram, and close to an alluvial diagram) follows a total from the names in one column to the names in the next. Choosing a name shows its share of every band, all the way across.
+- **Charts:** a trend (line chart), several numbers on one scale, two numbers with a scale each (dual-axis chart), bars across or upright (column chart), single numbers, a gauge chart (or KPI gauge), a level, and an overlap donut, which works like a Venn diagram with numbers. The level shows how far one number is from its target, like the bubble in a builder's level. It can do some of the work of a bullet chart.
+- **How numbers are spread out:** a distribution (a density plot), instead of a histogram, with a box plot (box-and-whisker plot) over it if you like, and a density field, which is a 2D density plot that keeps the outliers as dots. It's for when a scatter plot would have too many points to read (overplotting).
+- **How things flow:** a Sankey chart (also called a Sankey diagram or flow diagram, and close to an alluvial diagram) follows a total from the names in one column to the names in the next. Choosing a name shows its share of every band, all the way across.
+- **Your layout:** each chart can be a third, half or all of a row wide, and short, medium or tall. People can make any chart as large as the window.
 - **Linked filters:** choosing a name in one chart filters the others.
 - **Comparisons:** targets, plans, the same dates a year earlier (year-over-year), and projections with confidence ranges.
 - **Tooltips** that work with a mouse, touch or the keyboard.
@@ -82,8 +83,8 @@ const results = board.check(); // What passed, what was fixed, what failed, and 
 
 ```js
 [
-  { result: "passed", rule: "Text contrast", standard: "1.4.3 Contrast (minimum)", in508: true, detail: "25 pieces of text pass." },
-  { result: "passed", rule: "Keyboard reach", standard: "2.1.1 Keyboard", in508: true, detail: "13 controls took focus." },
+  { result: "passed", rule: "Text contrast", standard: "1.4.3 Contrast (minimum)", in508: true, detail: "29 pieces of text pass." },
+  { result: "passed", rule: "Keyboard reach", standard: "2.1.1 Keyboard", in508: true, detail: "15 controls took focus." },
   { result: "person", rule: "Screen reader use", standard: "Section 508, 302.1", in508: true, detail: "Someone who uses a screen reader every day should try it." },
   // and 21 more
 ]

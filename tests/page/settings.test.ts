@@ -3,7 +3,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
-import { axe, SCREENS, start } from "./open.ts";
+import { axe, failed, SCREENS, start } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
@@ -14,7 +14,6 @@ const isOn = async (page: Page, name: "high" | "still" | "textures") => { await 
 /** The charts hear about a change on the device in their own time. */
 const device = async (page: Page, asked: Parameters<Page["emulateMedia"]>[0], name: "high" | "still") => { await page.emulateMedia(asked); await board(page).and(page.locator(`[data-${name}]`)).waitFor(); };
 const tag = (page: Page, name: string, value: string) => page.evaluate(([name, value]) => { document.documentElement.setAttribute(name!, value!); }, [name, value]);
-const failed = (page: Page) => page.evaluate(() => window.board.check().filter(r => r.result === "failed"));
 
 test("high contrast comes from the app, the page or the device, and nobody can turn down what another asked for", async () => {
   const { page } = await browser.open();
@@ -166,7 +165,7 @@ test("a name has the same color and pattern in every chart, before and after a f
     };
   });
   const agree = async () => {
-    const { lines, bars, flows } = await looks(), named = Object.keys(lines).filter(n => !n.startsWith("All others")), rest = lines[Object.keys(lines).find(n => n.startsWith("All others"))!];
+    const { lines, bars, flows } = await looks(), named = Object.keys(lines).filter(n => !n.startsWith("Others")), rest = lines[Object.keys(lines).find(n => n.startsWith("Others"))!];
     assert.equal(named.length, 4);
     for (const name of named) assert.equal(flows[name], lines[name], name);
     for (const [name, color] of Object.entries(bars)) assert.equal(color, lines[name] ?? flows[name] ?? rest, name);

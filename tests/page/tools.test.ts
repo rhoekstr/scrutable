@@ -3,13 +3,12 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
-import { axe, said, start } from "./open.ts";
+import { axe, said, start, view } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
 after(() => browser.stop());
 
-const view = (page: Page, title: string) => page.locator("#charts .view", { has: page.getByRole("heading", { name: title, exact: true }) });
 const open = async (page: Page, title: string, what: "Info" | "Menu") => { await page.getByRole("button", { name: `${what}: ${title}`, exact: true }).click(); return view(page, title); };
 const focusName = (page: Page) => page.evaluate(() => { const e = document.querySelector("#charts")!.shadowRoot!.activeElement; return e?.getAttribute("aria-label") ?? e?.textContent; });
 async function save(page: Page, title: string, choice: string) {
@@ -31,7 +30,7 @@ test("Info says where the number comes from, and keeps up with the filters", asy
   await page.evaluate(() => window.board.filter("job", ["Field"]));
   assert.equal((await facts())["Filters in use"], "Department: Parks; Kind of job: Field. This chart ignores its own Department filter, so you can compare your choices with the rest.");
   const trend = await open(page, "Employees over time", "Info");
-  assert.match((await trend.locator("dl").textContent())!, /Your choices and the next largest are shown, 4 in all\. The other 6 are added up as "All others"\./);
+  assert.match((await trend.locator("dl").textContent())!, /Your choices and the next largest are shown, 4 in all\. The other 6 are added up as "Others"\./);
   assert.deepEqual(complaints, []);
   await page.close();
 });
@@ -46,7 +45,7 @@ test("Info and Menu work by keyboard, and give focus back", async () => {
   assert.equal(await info.getAttribute("aria-expanded"), "false");
   assert.equal(await focusName(page), "Info: Employees now");
 
-  await page.keyboard.press("Tab");
+  for (const name of ["Full size: Employees now", "Menu: Employees now"]) { await page.keyboard.press("Tab"); assert.equal(await focusName(page), name); }
   await page.keyboard.press("Space");
   await page.keyboard.press("Tab");
   assert.equal(await focusName(page), "Copy picture");

@@ -40,7 +40,7 @@ export function copyPicture(blocks: Element[], background: string, title: string
 function copy(element: Element, x: number, y: number, scale: number): Mark[] {
   if (element.matches("caption, .said")) return []; // Only for screen readers.
   const style = getComputedStyle(element), { fontSize: size, fontWeight: weight, fontFamily: family } = style;
-  const name = element.getAttribute("data-texture") as Texture | null, texture = name ? { name, color: style.getPropertyValue("--background").trim() } : undefined;
+  const name = element.getAttribute("data-texture") as Texture | null, texture = name ? { name, color: (style.getPropertyValue("--texture") || style.getPropertyValue("--background")).trim() } : undefined;
   if (element instanceof SVGGraphicsElement) {
     const { a, b, c, d, e, f } = element.getScreenCTM()!, matrix = [a, b, c, d, e - x, f - y].map(v => v / scale) as Matrix;
     if (element instanceof SVGTextElement) {
@@ -52,9 +52,13 @@ function copy(element: Element, x: number, y: number, scale: number): Mark[] {
   }
   const marks: Mark[] = [], box = element.getBoundingClientRect(), at = (left: number, top: number): Matrix => [1, 0, 0, 1, (left - x) / scale, (top - y) / scale];
   if ((!element.childNodes.length || element.matches("[data-decoration]")) && readColor(style.backgroundColor)?.alpha !== 0) {
-    const fill: Mark = { matrix: at(box.left, box.top), path: `M0 0H${box.width / scale}V${box.height / scale}H0Z`, fill: style.backgroundColor, solid: 1, stroke: "none", width: 0, dash: "none" };
+    // The middle of its border is half a border in from its edge, and so is everything under it.
+    const edge = style.borderTopStyle === "none" ? 0 : parseFloat(style.borderTopWidth), half = edge / 2, wide = box.width / scale - edge, high = box.height / scale - edge, round = style.borderTopLeftRadius;
+    const r = Math.max(0, Math.min(round.endsWith("%") ? Infinity : parseFloat(round) - half, wide / 2, high / 2));
+    const fill: Mark = { matrix: at(box.left, box.top), path: roundBox(half, half, Math.max(0, wide), Math.max(0, high), r), fill: style.backgroundColor, solid: 1, stroke: "none", width: 0, dash: "none" };
     marks.push(fill);
     if (texture && getComputedStyle(element, "::after").backgroundImage !== "none") marks.push({ ...fill, fill: "none", texture });
+    if (edge) marks.push({ ...fill, fill: "none", stroke: style.borderTopColor, width: edge });
   }
   if (element.matches("th, td") && parseFloat(style.borderBottomWidth))
     marks.push({ matrix: at(box.left, box.bottom), path: `M0 0H${box.width / scale}`, fill: "none", solid: 1, stroke: style.borderBottomColor, width: parseFloat(style.borderBottomWidth), dash: "none" });
@@ -65,13 +69,15 @@ function copy(element: Element, x: number, y: number, scale: number): Mark[] {
 }
 
 const number = (e: Element, name: string) => Number(e.getAttribute(name) ?? 0);
+/** A box with round corners, from its top left. */
+const roundBox = (x: number, y: number, wide: number, high: number, r: number) => { const turn = (x: number, y: number) => `a${r} ${r} 0 0 1 ${x} ${y}`; return `M${x + r} ${y}h${wide - 2 * r}${turn(r, r)}v${high - 2 * r}${turn(-r, r)}h${2 * r - wide}${turn(-r, -r)}v${2 * r - high}${turn(r, -r)}Z`; };
 const moved = ([a, b, c, d, e, f]: Matrix, x: number, y: number): Matrix => [a, b, c, d, a * x + c * y + e, b * x + d * y + f];
 function outline(e: Element) {
   const n = (name: string) => number(e, name);
   if (e.tagName === "path") return e.getAttribute("d")!;
   if (e.tagName === "line") return `M${n("x1")} ${n("y1")}L${n("x2")} ${n("y2")}`;
   if (e.tagName === "circle") return `M${n("cx") - n("r")} ${n("cy")}a${n("r")} ${n("r")} 0 1 0 ${2 * n("r")} 0a${n("r")} ${n("r")} 0 1 0 ${-2 * n("r")} 0Z`;
-  if (e.tagName === "rect") { const r = n("rx"), [w, h] = [n("width") - 2 * r, n("height") - 2 * r], turn = (x: number, y: number) => `a${r} ${r} 0 0 1 ${x} ${y}`; return `M${n("x") + r} ${n("y")}h${w}${turn(r, r)}v${h}${turn(-r, r)}h${-w}${turn(-r, -r)}v${-h}${turn(r, -r)}Z`; }
+  if (e.tagName === "rect") return roundBox(n("x"), n("y"), n("width"), n("height"), n("rx"));
   // Leaving a shape out without a word would make the picture wrong.
   if (e instanceof SVGGeometryElement) throw new Error(`Pictures can't copy <${e.tagName}> yet.`);
   return "";
@@ -101,7 +107,16 @@ function lines(node: Text, font: string, scale: number) {
   return found;
 }
 
-const texturesIn = (marks: Mark[]) => new Map(marks.flatMap(m => "texture" in m && m.texture ? [[m.texture.name, m.texture.color] as const] : []));
+/** Every pattern in a picture, with a name of its own for each color it's drawn in. */
+function texturesIn(marks: Mark[]) {
+  const found = new Map<string, { id: string; name: Texture; color: string }>(), ids = new Set<string>();
+  for (const m of marks) if ("texture" in m && m.texture && !found.has(keyOf(m.texture))) {
+    const { name, color } = m.texture, id = ids.has(name) ? `${name}-${ids.size}` : name;
+    ids.add(id); found.set(keyOf(m.texture), { id, name, color });
+  }
+  return found;
+}
+const keyOf = ({ name, color }: { name: Texture; color: string }) => `${name} ${color}`;
 
 /** Leaves room for thick lines at the edges of what's being uncovered. */
 const ROOM = 9;
@@ -121,13 +136,13 @@ export function toSvg({ width, height, background, title, words, marks }: Pictur
     return [grow, group];
   }));
   const covers = grows.flatMap((g, i) => !isCover(g) ? [] : [svg("clipPath", { id: `grow-${i}` }, svg("rect", { class: g.way, x: g.x - ROOM, y: g.y - ROOM, width: g.width + 2 * ROOM, height: g.height + 2 * ROOM }))]);
-  const picture = svg("svg", { width, height, viewBox: `0 0 ${width} ${height}`, role: "img" },
-    svg("title", {}, title), svg("desc", {}, words), svg("defs", {}, ...[...texturesIn(marks)].map(([name, color]) => pattern(name, name, color)), ...covers), ...(grows.length ? [svg("style", {}, STYLE)] : []), svg("rect", { width, height, fill: background }),
+  const textures = texturesIn(marks), picture = svg("svg", { width, height, viewBox: `0 0 ${width} ${height}`, role: "img" },
+    svg("title", {}, title), svg("desc", {}, words), svg("defs", {}, ...[...textures.values()].map(({ id, name, color }) => pattern(name, id, color)), ...covers), ...(grows.length ? [svg("style", {}, STYLE)] : []), svg("rect", { width, height, fill: background }),
     ...new Set(marks.map(m => { const drawn = draw(m), group = m.grow && held.get(m.grow); group?.append(drawn); return group ?? drawn; })));
   function draw(m: Mark) {
       const transform = `matrix(${m.matrix.map(v => +v.toFixed(3)).join(" ")})`;
       return "text" in m ? svg("text", { transform, ...(m.halo ? { fill: "none", stroke: m.color, "stroke-width": m.halo, "stroke-linejoin": "round" } : { fill: m.color }), "font-size": m.size, "font-weight": m.weight, "font-family": m.family, "text-anchor": m.anchor }, m.text)
-        : svg("path", { transform, d: m.path, fill: m.texture ? `url(#${m.texture.name})` : m.fill, "fill-opacity": m.solid < 1 && m.solid, stroke: m.stroke, "stroke-width": m.width, "stroke-dasharray": m.dash, "stroke-linejoin": "round" });
+        : svg("path", { transform, d: m.path, fill: m.texture ? `url(#${textures.get(keyOf(m.texture))!.id})` : m.fill, "fill-opacity": m.solid < 1 && m.solid, stroke: m.stroke, "stroke-width": m.width, "stroke-dasharray": m.dash, "stroke-linejoin": "round" });
   }
   // XML doesn't allow these control characters, and a file with one won't open.
   return new Blob([new XMLSerializer().serializeToString(picture).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g, "")], { type: "image/svg+xml" });
@@ -176,7 +191,7 @@ function easel({ width, height, background, marks }: Picture) {
     }
   } };
 }
-function paintOne(pen: CanvasRenderingContext2D, m: Mark, tiles: Map<Texture, CanvasPattern>) {
+function paintOne(pen: CanvasRenderingContext2D, m: Mark, tiles: Map<string, CanvasPattern>) {
   if ("text" in m) {
     pen.font = `${m.weight} ${m.size} ${m.family}`; pen.fillStyle = m.color; pen.textAlign = m.anchor === "middle" ? "center" : m.anchor;
     if (m.halo) { pen.strokeStyle = m.color; pen.lineWidth = m.halo; pen.setLineDash([]); pen.strokeText(m.text, 0, 0); } else pen.fillText(m.text, 0, 0);
@@ -184,16 +199,16 @@ function paintOne(pen: CanvasRenderingContext2D, m: Mark, tiles: Map<Texture, Ca
   }
   const path = new Path2D(m.path);
   if (m.fill !== "none") { pen.globalAlpha = m.solid; pen.fillStyle = m.fill; pen.fill(path); pen.globalAlpha = 1; }
-  if (m.texture) { pen.fillStyle = tiles.get(m.texture.name)!; pen.fill(path); }
+  if (m.texture) { pen.globalAlpha = m.solid; pen.fillStyle = tiles.get(keyOf(m.texture))!; pen.fill(path); pen.globalAlpha = 1; }
   if (m.stroke !== "none") { pen.strokeStyle = m.stroke; pen.lineWidth = m.width; pen.setLineDash(m.dash === "none" ? [] : m.dash.split(/[\s,]+/).map(Number)); pen.stroke(path); }
 }
-function tilesFor(marks: Mark[], pen: CanvasRenderingContext2D, sharp: number): Map<Texture, CanvasPattern> {
-  return new Map([...texturesIn(marks)].map(([name, color]) => {
+function tilesFor(marks: Mark[], pen: CanvasRenderingContext2D, sharp: number): Map<string, CanvasPattern> {
+  return new Map([...texturesIn(marks)].map(([key, { name, color }]) => {
     const tile = document.createElement("canvas"), small = tile.getContext("2d")!;
     tile.width = tile.height = TEXTURES[name].wide * sharp;
     small.scale(sharp, sharp); small.strokeStyle = color; small.lineWidth = THICK; small.stroke(new Path2D(TEXTURES[name].d));
     const made = pen.createPattern(tile, "repeat")!;
     made.setTransform(new DOMMatrix().scale(1 / sharp));
-    return [name, made];
+    return [key, made];
   }));
 }

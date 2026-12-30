@@ -181,7 +181,7 @@ export function sayDates(answer: Answer, extras: Extras): string {
   return found && `${extras.compare ? `Above ${nameIn(extras.compare)}` : "The target was met"} on ${found}.`;
 }
 
-/** How many names are where they should be on the latest date. "All others" isn't one name, so it doesn't count. */
+/** How many names are where they should be on the latest date. "Others" isn't one name, so it doesn't count. */
 export function sayCount(answer: Answer, extras: Extras, what: string, format: Format): string {
   const { items, projected } = answer, { min, max, compare } = extras, latest = (projected - 1) * items.length;
   const places = items.flatMap((item, k) => isOthers(item) ? [] : [latest + k]), { found, isOne } = tally(answer, extras, places, what);

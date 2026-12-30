@@ -249,13 +249,13 @@ export class Checker {
   }
 
   private missingWords(chart: Element) {
-    const table = chart.querySelector("table"), rows = table ? [...table.tBodies].flatMap(b => [...b.rows]) : [];
+    const tables = [...chart.querySelectorAll("table")], rows = tables.flatMap(t => [...t.tBodies].flatMap(b => [...b.rows]));
     const lacks = [
       !this.nameOf(chart) && "a name",
       ![...chart.querySelectorAll("[data-summary]")].some(s => s.textContent!.trim()) && "a summary",
       !rows.length && !chart.querySelector("[data-summary=empty]") && "a table",
-      table && !table.caption?.textContent?.trim() && "a table caption",
-      table && ![...table.querySelectorAll("thead th")].every(h => h.getAttribute("scope") === "col") && "column headers",
+      tables.some(t => !t.caption?.textContent?.trim()) && "a table caption",
+      tables.some(t => [...t.querySelectorAll("thead th")].some(h => h.getAttribute("scope") !== "col")) && "column headers",
       rows.some(r => r.cells[0]?.getAttribute("scope") !== "row") && "row headers",
     ].filter(Boolean);
     return lacks.length ? [`${describe(chart)} needs ${lacks.join(", ")}`] : [];
@@ -284,8 +284,9 @@ const ratio = (value: number) => `${(Math.floor(value * 100) / 100).toFixed(2)} 
 const count = (n: number, thing: string) => `${n} ${thing}${n === 1 ? "" : "s"}`;
 const some = (items: string[]) => `${items.slice(0, 5).join(". ")}${items.length > 5 ? `. And ${items.length - 5} more` : ""}.`;
 const describe = (e: Element) => {
-  const words = (e.getAttribute("aria-label") ?? (e.querySelector(":scope > .head .name") ?? e).textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40);
-  // A chart's own name is enough. Anything smaller needs its tag, to be found.
+  const all = (e.getAttribute("aria-label") ?? (e.querySelector(":scope > .head .name") ?? e).textContent ?? "").trim().replace(/\s+/g, " ");
+  // A chart's own name is enough. Anything smaller needs its tag, to be found, and only its first few words.
+  const words = e.matches(".view") || all.length <= 40 ? all : `${all.slice(0, 40).replace(/\s\S*$/, "")}…`;
   return e.matches(".view") && words ? `"${words}"` : `<${e.tagName.toLowerCase()}>${words ? ` "${words}"` : ""}`;
 };
 

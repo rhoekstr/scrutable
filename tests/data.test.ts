@@ -246,6 +246,20 @@ test("a number from too few is hidden, and so is the one that would give it away
   assert.deepEqual(ask({ below: 3 }, [...rows.slice(0, 3), ...rows.slice(0, 3), ...rows.slice(0, 2), rows[0]!]), [["A", 360], ["B", "hidden"], ["C", "hidden"]]);
 });
 
+test("two numbers in one chart are each safe, and both decide which dates it has", () => {
+  const months = ["2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06"], number = { ...people, overTime: "sum" as const };
+  const make = (staff: number[], a: (number | null)[], c: (number | null)[], more: Partial<TableSpec> = {}) => table({ ...small, asOf: "2026-06-30", columns: { month: small.columns.month!, staff: number, a: { ...number, label: "A" }, c: { ...number, label: "C" } }, ...more }, { month: months.slice(0, staff.length), staff, a, c });
+  // January is hidden. It has no A, so A alone would think that nothing can be worked out, but the total of C would give it away. That hides February, and then A needs March too.
+  const hidden = make([3, 9, 20, 20], [null, 5, 5, 5], [111, 500, 700, 800], { asOf: "2026-04-30", hide: { below: 5, count: "staff" } });
+  for (const [value, other] of [["a", "c"], ["c", "a"]] as const) {
+    const [pair] = new Answers(hidden, [{ value, eachDate: true, also: [{ value: other, isDrawn: true }] }, { value: "c" }]).all(), both = value === "c" ? pair! : pair!.also[0]!;
+    assert.deepEqual([...both.status].map(s => s === STATUS.hidden), [true, true, true, false], value);
+  }
+  // C goes on after A stops, and the order they're in makes no difference. A target doesn't add dates.
+  const later = make([9, 9, 9, 9, 9, 9], [1, 2, 3, 4, null, null], [1, 2, 3, 4, 5, 6], { asOf: "2026-04-30" }), last = (q: Question) => new Answers(later, [q]).all()[0]!.dates.at(-1);
+  assert.deepEqual([last({ value: "a", eachDate: true, also: [{ value: "c", isDrawn: true }] }), last({ value: "c", eachDate: true, also: [{ value: "a", isDrawn: true }] }), last({ value: "a", eachDate: true, also: [{ value: "c" }] })], ["2026-06", "2026-06", "2026-04"]);
+});
+
 test("small counts hide everything that goes with them", () => {
   const spec: TableSpec = { ...small, columns: { month: small.columns.month!, people, pay: { ...people, label: "Pay" } }, rates: { each: { label: "Each", format: ",.0f", divide: ["pay", "people"] } }, hide: { below: 5, count: "people" } };
   const [each, both] = new Answers(table(spec, { month: ["2025-01", "2026-01"], people: [4, 9], pay: [400, 990] }), [{ value: "each", earlier: true }, { value: "pay", eachDate: true, also: [{ value: "each" }] }]).all();
@@ -345,7 +359,7 @@ test("a missing number doesn't cover for a hidden one", () => {
   const amounts = (counts: number[], pays: (number | null)[], most?: number) => new Answers(table({ ...small, hide: { below: 5, count: "people" }, columns: { month: small.columns.month!, team: small.columns.team!, people, pay: { ...people, label: "Pay" } } },
     { month: counts.map(() => "2026-01"), team: counts.map((_, i) => `T${i}`), people: counts, pay: pays }), [{ value: "pay", by: "team", most }]).all()[0]!;
   assert.deepEqual([...amounts([2, 6, 50, 60], [70, null, 500, 600]).values], [600, NaN, NaN, NaN]);
-  // Two are left for "All others": the hidden one and the missing one.
+  // Two are left for "Others": the hidden one and the missing one.
   assert.equal(amounts([50, 60, 70, 2, 6], [500, 600, 700, 70, null], 4).status.at(-1), STATUS.hidden);
 });
 

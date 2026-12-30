@@ -30,7 +30,7 @@ const show = (page: Page, views: object[]) => page.evaluate(async ({ views, DATE
 const says = (page: Page) => page.locator("#charts .view p[data-summary]").last().textContent();
 const north = (page: Page) => page.evaluate(() => window.board.filter("area", ["North"]));
 const cells = async (page: Page) => {
-  await page.locator("#charts .tools button[aria-pressed=false]").click();
+  await page.locator("#charts .tools button[aria-label^=Table]").click();
   return page.locator("#charts table tr").evaluateAll(rows => rows.map(r => [...(r as HTMLTableRowElement).cells].map(c => c.textContent)));
 };
 const trend = { kind: "trend", title: "Trend" }, bars = { kind: "bars", title: "Bars", by: "area" }, one = { kind: "number", title: "One" };
@@ -274,7 +274,7 @@ for (const [name, options] of SCREENS)
 test("settings that can't work are refused, with a way to fix them", async () => {
   const { page } = await browser.open("/try");
   assert.equal(await show(page, [{ ...bars, value: "n", projection: null }, { ...trend, value: "n", upright: false }]), "", "a setting that's off does no harm");
-  assert.match(await show(page, [{ ...bars, value: "n", upright: true, goal: 5 }]), /It can have: kind, title, value, by, target, compare, earlier, upright, tooltip, description\./);
+  assert.match(await show(page, [{ ...bars, value: "n", upright: true, goal: 5 }]), /It can have: kind, title, value, by, width, height, target, compare, earlier, upright, tooltip, description\./);
   const range = { level: 95, low: "low", high: "high" };
   for (const [view, words] of [
     [{ ...trend, value: "n", target: { min: 1 }, compare: "plan" }, /a target or a comparison, and not both/], [{ ...trend, value: "n", target: {} }, /needs a min, a max or both/],
@@ -405,7 +405,7 @@ test("a chart shortens long numbers, and its table, tooltip and files keep them 
   await view("Bars").locator(".bar").first().hover();
   assert.match((await page.locator("#charts .tip:not([hidden])").first().textContent())!, /\$5,989,204,113\.27/);
   await page.mouse.move(0, 0);
-  await view("Bars").locator(".tools button[aria-pressed=false]").click();
+  await view("Bars").locator(".tools button[aria-label^=Table]").click();
   assert.match((await view("Bars").locator("table").textContent())!, /\$5,989,204,113\.27.*\$86,123,456\.50/);
   assert.doesNotMatch((await view("Bars").textContent())!, /in millions/);
   assert.deepEqual(await page.evaluate(() => window.board.check().filter(r => r.result === "failed")), []);

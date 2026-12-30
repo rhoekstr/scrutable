@@ -58,7 +58,7 @@ Can it be fast enough on a slower computer, and can linked charts be clear and u
 | **508 checker** | Bad colors are fixed, and planted problems are caught. An outside checker, axe, finds nothing either |
 | **Security** | It runs under strict security rules, with nothing blocked |
 | **Jupyter** | It works in a notebook. Tested without the worker only |
-| **Numbers** | Every total matches DuckDB, including "All others" |
+| **Numbers** | Every total matches DuckDB, including "Others" |
 
 **Speed on December 30, 2026,** on Robert's M4 Mac in Chromium. Times are from the choice to the new charts on screen.
 
@@ -72,8 +72,8 @@ Can it be fast enough on a slower computer, and can linked charts be clear and u
 | 5 million, nothing adds up, 8 bar charts with targets from a column | 77 ms | 0.4 s |
 | The same, with small counts hidden | 106 ms | 0.4 s |
 | 5 million, nothing adds up, with targets, comparisons, and a projection with 2 ranges | 100 ms | 0.5 s |
-| 5 million, nothing adds up, with 4 distributions and 2 density fields | 70 ms | 0.6 s |
-| The same with 100,000 | 18 ms | 0.1 s |
+| 5 million, nothing adds up, with 4 distributions and 2 density fields | 85 ms | 0.7 s |
+| The same with 100,000 | 27 ms | 0.1 s |
 | 5 million, nothing adds up, with 4 Sankey charts | 90 ms | 0.4 s |
 | The same, with small counts hidden | 92 ms | 0.5 s |
 | The same with 100,000 | 31 ms | Under 0.1 s |
@@ -185,8 +185,14 @@ Robert's list from December 30, in the order to build it. Each stage ends with s
 - **Two kinds of tooltip,** and the app picks one:
   - **One thing:** its name, a description from a text column, the number, and its target or difference.
   - **Everything at one point:** slide along the axis, and every line's number changes together.
-- **Five lines at most on a trend,** counting "All others". Beyond that, they're too hard to follow.
-- **Bars across or upright.** Upright bars suit short names. They take the whole row when they need it, and lie down when even that isn't enough. A bar for each date isn't built, because a trend does that job so far.
+- **Five lines at most on a trend,** counting "Others". Beyond that, they're too hard to follow.
+- **Different numbers on one trend,** which Robert asked for. Up to five in the same unit share a scale (`lines`), and two in different units get one on each side (`dual`). More than five are refused, because different numbers can't be added up as "Others".
+- **Every card is laid out the same way.** The title is at the upper left, the buttons at the upper right, and notes at the lower left. The chart fills the middle or is centered in it, with any color key on its right.
+- **Borders on filled shapes,** in a stronger shade of the same color, so they stand out from the background and from each other.
+- **A size for each view,** as a share of a row and one of three heights, in place of exact pixels. Those wouldn't fit every screen.
+- **Full size, for one chart at a time.** It fills the window, not the whole screen, so it works on every device and Escape always puts it back.
+- **Dates between the first and last** appear under a trend only when there's room to spare around each one.
+- **Bars across or upright.** Upright bars suit short names. They take the whole row when they need it, unless someone set a width, and lie down when there isn't enough room. A bar for each date isn't built, because a trend does that job so far.
 
 ### Built: B. One number and its target
 - **One list of what each kind of chart can do,** in `src/draw/kinds.ts`. A new kind has to fill it in, and settings it can't show are refused.
@@ -196,6 +202,8 @@ Robert's list from December 30, in the order to build it. Each stage ends with s
 ### Built: C. The shape of the data
 - **A distribution:** a real curve of how values spread. It isn't bars with another name.
 - **A field:** where two numbers meet, drawn as shaded density for up to three categories. Only outliers are single dots. The goal is the trend and the outliers, and not every dot.
+- **A field is only shading and outliers.** Center lines and outlines on top of each other were hard to read, so they show when someone points at a name. Each name's shading has its pattern, so color isn't the only thing that tells them apart.
+- **A field's outline in words and in a table.** It gives the share really inside the outline, how far it goes, a slope, and where most of the outliers are. "Others" has no slope. This is what a screen reader gets in place of the shading.
 - **With small counts hidden,** a field draws no dots, and every chart of the same number joins the same small ranges. Otherwise, comparing two charts could give a small count away.
 - **Robert's requests along the way:**
   - The donut has no list beside it unless an app asks. Its numbers are always in the same places.
@@ -207,10 +215,15 @@ Robert's list from December 30, in the order to build it. Each stage ends with s
   - One number can have a plan and the prior year together. The prior year is a small triangle on a gauge and a level, and a line on bars, where many triangles would crowd it.
 
 ### Built: D. Flows
-- **A Sankey chart,** from one category to the next, for two to four columns. Each column shows up to 6 names, and the smallest are grouped as "All others". Names in the columns between the first and last are in a box of their color.
+- **A Sankey chart,** from one category to the next, for two to four columns. Each column shows up to 6 names, and the smallest are grouped as "Others". Names in the columns between the first and last are in a box of their color.
 - **Choosing a name follows it across.** The darker part of each band is what the filters keep, so people see where one group goes, beside everyone else.
 - **Names and numbers are always in the same place,** beside their bars. On a phone, each pair of columns gets its own picture.
 - **Not built:** a list of links with a "from" and a "to", which could go in circles or skip a column. The table is one row for each thing, and this chart reads it across.
+
+### Next: a play button
+Robert asked for this:
+- **An icon at the lower right of charts over time.** A bar slides forward through the dates, and every other view changes to that date's numbers. All charts over time move together. Without one, there's no button.
+- **With reduced motion, nothing plays by itself.** Each press goes forward one date, so people can step through the same information.
 
 ### E. Maps
 - **Boundaries for countries, and for states or regions,** and nothing smaller. An app can bring its own.

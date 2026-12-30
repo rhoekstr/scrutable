@@ -1,5 +1,5 @@
 import { isOthers, STATUS, type Answer } from "../data/answer.ts";
-import { readDate, type Format } from "../data/format.ts";
+import { exactly, readDate, type Format } from "../data/format.ts";
 import { arrange, choice, html, remOf, svg, tick, writePair } from "./dom.ts";
 import type { Extras } from "./extras.ts";
 import { partsThatMove } from "./motion.ts";
@@ -10,6 +10,10 @@ import { isHidden, keyOf, lower, nameItem, readValue } from "./words.ts";
 
 /** Sizes in rem, so the picture follows the reader's own text size. `LETTER` is about as wide as one gets in a label, for a reader who spaces letters out. */
 const SPACE = { top: 0.75, bottom: 1.625, height: 15 }, LETTER = 0.56;
+/** The least of the width that two scales leave for the lines. */
+const PLOT = 0.45;
+/** How much space there is at least between two dates under the chart, in rem. */
+const APART = 2;
 /** With this many dates or fewer, a line on its own gets a dot at each one. */
 const FEW = 12;
 /** Past this many points, lines go straight to their new shape. Moving that many makes the page drop frames. */
@@ -22,11 +26,15 @@ export type LineLook = { color: string; inside: string };
 /** A line that hasn't happened yet is hollow. */
 const AHEAD = "none", GOAL: LineLook = { color: "var(--ink)", inside: "10 4" };
 
-export function trend({ title }: { title: string }): Chart {
+/** One line, a line for each name, or a line for each of several numbers. With `dual`, two numbers each have a scale of their own. */
+export function trend({ title, kind }: { title: string; kind: string }): Chart {
+  const isDual = kind === "dual";
   // The picture is hidden from screen readers. The summary, the line names and the table say the same thing better.
   const { element, picture, lines, slider, cover, beside } = plotFor(`Dates: ${title}`);
+  // Each name goes over its own scale.
+  element.classList.toggle("dual", isDual);
   /** Where everything was drawn, for pointing at it. */
-  let plot: { answer: Answer; x(d: number): number; y(v: number): number; look: LineLook[]; wide: number; top: number; bottom: number } | undefined, guide: SVGElement | undefined;
+  let plot: { answer: Answer; x(d: number): number; y(v: number, k: number): number; look: LineLook[]; wide: number; top: number; bottom: number } | undefined, guide: SVGElement | undefined;
   /** Everything moves but the scale and its words. It's in two groups, because the scale goes between them. */
   const startMoving = partsThatMove();
   /** The place of the newest real date. Focus can land on a name while the chart is still being drawn, before `plot` is up to date. */
@@ -48,34 +56,39 @@ export function trend({ title }: { title: string }): Chart {
         const spot = spotAt(d, x(d), top, bottom);
         if (isAll || !at) return spot;
         // A missing number is never the nearest, unless they all are.
-        return { ...spot, k: nearest(items.length, k => Math.abs(y(values[d * items.length + k]!) - at.y)) };
+        return { ...spot, k: nearest(items.length, k => Math.abs(y(values[d * items.length + k]!, k) - at.y)) };
       },
       mark(spot) {
         guide?.remove(); guide = undefined;
         if (!spot || !plot) return;
         const { answer: { items, values }, x, y, look, top, bottom } = plot, at = x(spot.d).toFixed(1);
-        picture.append(guide = svg("g", {}, svg("line", { class: "guide", "data-decoration": true, x1: at, x2: at, y1: top, y2: bottom }), ...dotsAt(look, spot.k, at, k => y(values[spot.d * items.length + k]!))));
+        picture.append(guide = svg("g", {}, svg("line", { class: "guide", "data-decoration": true, x1: at, x2: at, y1: top, y2: bottom }), ...dotsAt(look, spot.k, at, k => y(values[spot.d * items.length + k]!, k))));
       },
     },
     draw(shown, moves) {
-      const { answer, format, kept, extras, label: meaning } = shown;
+      const { answer, format, formats, kept, extras, label: meaning } = shown;
       const { dates, items, values, projected } = answer, width = items.length, last = projected - 1, latest = last * width, isAlone = width === 1 && !nameItem(items[0]!), key = explain(answer, extras, format, meaning, isAlone), look = looksOf(shown);
 
       newest = last;
       lines.hidden = isAlone && !key.length;
       lines.querySelectorAll(".key").forEach(old => old.remove());
-      if (!isAlone) beside(shown, look, k => readValue(answer, latest + k, format));
+      if (!isAlone) beside(shown, look, k => readValue(answer, latest + k, formats?.[k] ?? format));
       lines.append(...key);
 
-      const rem = remOf(), TOP = SPACE.top * rem, BOTTOM = SPACE.bottom * rem, HEIGHT = SPACE.height * rem, wide = Math.max(picture.clientWidth, 160), ticks = scale(withExtras(values, extras), format), high = ticks.at(-1)!, low = ticks[0]!;
-      const tickNames = ticks.map(format.short), room = (text: string) => text.length * LETTER * rem, left = Math.max(...tickNames.map(room)) + 8, right = wide - 6;
+      const rem = remOf(), TOP = SPACE.top * rem, BOTTOM = SPACE.bottom * rem, HEIGHT = SPACE.height * shown.tall * rem, given = Math.max(picture.clientWidth, 160), scales = isDual ? inStep(formats!.map((f, k) => scale(values.filter((_, at) => at % width === k), f))) : [scale(withExtras(values, extras), format)], ticks = scales[0]!, high = ticks.at(-1)!, low = ticks[0]!;
+      const room = (text: string) => text.length * LETTER * rem, write = (longest?: number) => scales.map((all, i) => { const usual = formats?.[i] ?? format; return all.map((longest ? exactly(usual, all, longest) : usual).short); });
+      const sides = (names: string[][]) => { const [left, end = 6] = names.map(all => Math.max(...all.map(room)) + 8) as [number, number?]; return { left, end }; };
+      // Two scales can take most of a narrow screen, so their numbers get shorter there. If that isn't enough, the picture shrinks to fit.
+      const taken = (names: string[][]) => { const { left, end } = sides(names); return left + end; }, tries = (isDual ? [undefined, 5, 4, 3] : [undefined]).map(write);
+      const tickNames = tries.find(names => taken(names) <= given * (1 - PLOT)) ?? tries.reduce((a, b) => taken(b) < taken(a) ? b : a);
+      const { left, end } = sides(tickNames), wide = Math.max(given, left + end + 3 * rem), right = wide - end;
       const times = dates.map(d => Date.parse(d)), span = times.at(-1)! - times[0]!;
       const x = (d: number) => span ? left + (times[d]! - times[0]!) / span * (right - left) : (left + right) / 2;
-      const y = (v: number) => TOP + (high - v) / (high - low) * (HEIGHT - TOP - BOTTOM);
+      const y = (v: number, k = 0) => { const all = scales[k] ?? ticks, high = all.at(-1)!; return TOP + (high - v) / (high - all[0]!) * (HEIGHT - TOP - BOTTOM); };
       const final = dates.length - 1, isTight = room(readDate(dates[0]!)) + room(readDate(dates[final]!)) + rem > right - left;
       // On a small screen with large text, there's only room for the last date. The line above the chart has both.
-      const ends: [number, string][] = span ? [...(isTight ? [] : [[0, "start"] as [number, string]]), [final, "end"]] : [[0, "middle"]];
-      picture.setAttribute("viewBox", `0 0 ${wide} ${HEIGHT}`);
+      const ends: [number, string][] = span ? [...(isTight ? [] : [[0, "start"] as [number, string], ...datesBetween(dates, x, d => room(readDate(dates[d]!)), APART * rem).map((d): [number, string] => [d, "middle"])]), [final, "end"]] : [[0, "middle"]];
+      picture.setAttribute("viewBox", `0 0 ${wide} ${HEIGHT}`); picture.style.height = `${HEIGHT}px`;
       // New dates start the slider at the newest real one.
       const isNew = plot?.answer.dates.join() !== dates.join(), isMany = values.length > MANY;
       if (isNew) { slider.max = String(final); slider.value = String(last); }
@@ -102,8 +115,8 @@ export function trend({ title }: { title: string }): Chart {
       const over = svg("g", { "data-grow": "across" },
         // The largest line is drawn last, so it's on top.
         ...items.map((_, k) => k).reverse().flatMap(k => {
-          const { path, dots } = trace(answer, k, x, y, 0, projected), quiet = kept.size > 0 && !kept.has(nameItem(items[k]!));
-          const later = projected < dates.length ? trace(answer, k, x, y, last, dates.length) : { path: "", dots: [] };
+          const up = (v: number) => y(v, k), { path, dots } = trace(answer, k, x, up, 0, projected), quiet = kept.size > 0 && !kept.has(nameItem(items[k]!));
+          const later = projected < dates.length ? trace(answer, k, x, up, last, dates.length) : { path: "", dots: [] };
           const drawn = [path, later.path].flatMap((d, i) => {
             const parts = d ? lineOf(i && isAlone ? { ...look[k]!, inside: AHEAD } : look[k]!, d, kindOf(isAlone, quiet)) : [];
             return parts.map((part, j) => named(`line ${i} ${j} ${keyOf(items[k]!)}`, part));
@@ -119,25 +132,60 @@ export function trend({ title }: { title: string }): Chart {
       picture.replaceChildren(under,
         ...ticks.flatMap((t, i) => [
           svg("line", { class: "grid", "data-decoration": true, x1: left, x2: right, y1: y(t), y2: y(t) }),
-          svg("text", { x: left - 8, y: y(t) + rem / 4, "text-anchor": "end" }, tickNames[i]!)]),
+          svg("text", { x: left - 8, y: y(t) + rem / 4, "text-anchor": "end" }, tickNames[0]![i]!),
+          ...(isDual ? [svg("text", { x: right + 8, y: y(t) + rem / 4 }, tickNames[1]![i]!)] : [])]),
+        // The edge by each scale is drawn like its line.
+        ...(isDual ? [left, right].flatMap((at, k) => lineOf(look[k]!, `M${at.toFixed(1)} ${TOP}V${HEIGHT - BOTTOM}`, "path edge")) : []),
         ...ends.map(([d, anchor]) => svg("text", { x: x(d), y: HEIGHT - 0.375 * rem, "text-anchor": anchor }, readDate(dates[d]!))),
         over,
         // One line has a key that says this.
         ...(projected < dates.length && !isAlone ? [svg("text", { class: "note", x: right - 4, y: HEIGHT - BOTTOM - 0.375 * rem, "text-anchor": "end" }, "Projected")] : []));
       go(under, over);
     },
-    summary({ answer: { dates, items, values, status, largerInOthers, projected }, format, label }) {
-      const width = items.length, last = projected - 1, start = readDate(dates[0]!), end = readDate(dates[last]!);
-      const now = values[last * width]!, before = values[0]!; // The largest comes first.
-      if (status[last * width] === STATUS.hidden) return `The number for ${end} is hidden.`;
-      if (Number.isNaN(now)) return `There is no data for ${end}.`;
-      const name = nameItem(items[0]!), who = name ? `${name} is highest${largerInOthers ? " of those shown" : ""}, with ` : `${label}: `;
-      let change = "";
-      if (last > 0 && !Number.isNaN(before))
-        change = now === before ? `, the same as in ${start}` : `, ${now > before ? "up" : "down"} from ${format.spoken(before)} in ${start}`;
-      return `${who}${format.spoken(now)} in ${end}${change}.`;
+    summary({ answer, format, formats, label }) {
+      // Of several names, the largest comes first. Several numbers each have their own sentence.
+      return formats ? formats.map((f, k) => `${nameItem(answer.items[k]!)}: ${sayLine(answer, k, f)}`).join(" ") : sayLine(answer, 0, format, nameItem(answer.items[0]!) || label);
     },
   };
+}
+
+/** Steps between dates: days, then months and years, then whole numbers of weeks for weekly data. */
+const STEPS: [months: number, days: number][] = [...[1, 2, 7, 14].map((days): [number, number] => [0, days]), ...[1, 2, 3, 6, 12, 24, 60, 120, 240, 600, 1200, 2400, 6000].map((months): [number, number] => [months, 0]), ...[28, 56, 182, 364].map((days): [number, number] => [0, days])];
+/** More of these than could ever fit under a chart. */
+const MANY_DATES = 200, DAY = 864e5;
+/** Dates a day, a week, a month, a year or so apart, wherever there's room for all of them with this much space around each. The first and last already have their own words, and the last one here can be left out to make room for those. */
+export function datesBetween(dates: string[], x: (d: number) => number, room: (d: number) => number, apart: number): number[] {
+  const [year, month, day = 1] = dates[0]!.split("-").map(Number) as [number, number, number?], final = dates.length - 1, places = new Map(dates.map((date, d) => [Date.parse(date), d]));
+  const first = Date.parse(dates[0]!), end = Date.parse(dates[final]!), stop = x(final) - room(final) - apart, isMonthly = dates[0]!.length === 7;
+  const lastOf = (m: number) => new Date(new Date(0).setUTCFullYear(year, m + 1, 0)).getUTCDate(), isEnd = !isMonthly && day === lastOf(month - 1);
+  next: for (const [months, days] of STEPS) {
+    const step = (months * 30 + days) * DAY, found: number[] = [];
+    if (isMonthly && days || (end - first) / step > MANY_DATES) continue;
+    let edge = x(0) + room(0), known = 0, all = 0;
+    for (let i = 1; ; i++) {
+      // A month after January 31 is the end of February.
+      const m = month - 1 + i * months, time = months ? new Date(0).setUTCFullYear(year, m, isEnd ? lastOf(m) : Math.min(day, lastOf(m))) : first + i * step;
+      if (!(time < end)) break;
+      const d = places.get(time);
+      all++;
+      if (d === undefined) continue; // Data can skip a date, and then nothing is said there.
+      known++;
+      if (x(d) + room(d) / 2 > stop) continue;
+      if (x(d) - room(d) / 2 - apart < edge) continue next;
+      found.push(d); edge = x(d) + room(d) / 2;
+    }
+    // Steps that only meet the data by chance would leave uneven gaps.
+    if (found.length && known > all / 2) return found;
+  }
+  return [];
+}
+/** The newest number on a line, and how it changed. `name` starts the sentence. */
+function sayLine({ dates, items, values, status, largerInOthers, projected }: Answer, k: number, format: Format, name = "") {
+  const width = items.length, last = projected - 1, start = readDate(dates[0]!), end = readDate(dates[last]!), now = values[last * width + k]!, before = values[k]!;
+  if (status[last * width + k] === STATUS.hidden) return `The number for ${end} is hidden.`;
+  if (Number.isNaN(now)) return `There is no data for ${end}.`;
+  const change = !last || Number.isNaN(before) ? "" : now === before ? `, the same as in ${start}` : `, ${now > before ? "up" : "down"} from ${format.spoken(before)} in ${start}`;
+  return `${!name ? "" : nameItem(items[k]!) !== name ? `${name}: ` : `${name} is highest${largerInOthers ? " of those shown" : ""}, with `}${format.spoken(now)} in ${end}${change}.`;
 }
 
 /** What a chart with names beside it is made of. The slider lies over the picture, and shows only when it has focus. The arrow keys, Home and End move it. */
@@ -169,16 +217,16 @@ export const looksOf = ({ answer: { items }, ink }: Shown): LineLook[] => items.
 const piece = (look: LineLook, kind?: string) => lineOf(look, "M1 6.5H27", kind);
 export const sampleOf = (look: LineLook) => svg("svg", { "aria-hidden": "true" }, ...piece(look));
 
-/** The names beside a chart with lines, each with a piece of its line and what `read` says about it. */
+/** The names beside a chart with lines, each with a piece of its line, or another `sample` of how it looks, and what `read` says about it. */
 export function namesBeside(lines: Element) {
   const labels = new Map<string, HTMLElement>();
-  return ({ answer: { items }, kept, pick }: Shown, look: LineLook[], read: (k: number) => string) => {
+  return ({ answer: { items }, kept, pick }: Shown, look: LineLook[], read: (k: number) => string, sample = (k: number) => sampleOf(look[k]!)) => {
     for (const key of labels.keys()) if (!items.some(item => keyOf(item) === key)) labels.delete(key);
     arrange(lines, items.map((item, k) => {
       const others = isOthers(item), key = keyOf(item);
       const label = labels.get(key) ?? html("li", {}, choice("line-name", pick && !others ? () => pick(key) : undefined, tick(), svg("svg"), html("span", { class: "text" }), html("strong")));
       labels.set(key, label);
-      label.querySelector("svg")!.replaceWith(sampleOf(look[k]!));
+      label.querySelector("svg")!.replaceWith(sample(k));
       writePair(label.querySelector(".text")!, label.querySelector("strong")!, nameItem(item), read(k));
       if (pick && !others) label.firstElementChild!.setAttribute("aria-pressed", String(kept.has(key)));
       return label;
@@ -287,6 +335,12 @@ function explain(answer: Answer, { min, max, compare, ranges }: Extras, format: 
 function withExtras(values: Float64Array, { min, max, compare, ranges }: Extras) {
   const all = [min, max, compare?.at, ...ranges.flatMap(r => [r.low, r.high])].filter(e => e !== undefined);
   return all.length ? Float64Array.from([...values, ...all.flatMap(e => Array.from(values, (_, at) => e(at)))]) : values;
+}
+
+/** Two scales with as many steps under zero and over it as each other, so they share the lines behind them, and zero is in the same place on both. */
+function inStep(scales: number[][]) {
+  const under = Math.max(...scales.map(s => s.indexOf(0))), over = Math.max(...scales.map(s => s.length - 1 - s.indexOf(0)));
+  return scales.map(s => { const step = s[1]! - s[0]!; return Array.from({ length: under + over + 1 }, (_, i) => (i - under) * step); });
 }
 
 /** Round numbers that include zero, and never closer together than the format can show. */

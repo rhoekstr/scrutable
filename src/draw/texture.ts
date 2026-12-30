@@ -3,6 +3,8 @@ import { svg } from "./dom.ts";
 
 /** How thick a pattern's lines are. */
 export const THICK = 1.5;
+/** How thick the border around a filled shape is, in pixels. */
+export const RIM = 1.5;
 /** One square of each pattern, drawn as lines, and how wide the square is. They all tilt, because lines straight across or down look odd on a bar. The middle of a donut stays solid, and is the only thing that does. */
 export const TEXTURES = {
   "series-1": { d: "M-2 2L2 -2M0 8L8 0M6 10L10 6", wide: 8 }, "series-2": { d: "M-2 6L2 10M0 0L8 8M6 -2L10 2", wide: 8 },
@@ -18,3 +20,9 @@ export const patterns = () => svg("svg", { class: "patterns", "aria-hidden": "tr
   svg("defs", {}, ...(Object.keys(TEXTURES) as Texture[]).map(name => pattern(name, `texture-${name}`))));
 /** Goes over a shape of that color. It only shows when patterns are on, unless `isReused` says that another shape has the same color. */
 export const textured = (name: Texture, d: string, isChosen = false, isReused = false) => svg("path", { d, class: `texture${isChosen ? " chosen" : ""}${isReused ? " reused" : ""}`, fill: `url(#texture-${name})`, "data-texture": name, "data-decoration": true });
+/** The border of a filled shape, in a stronger shade of its color. It goes over the pattern, so the shape has a clean edge. */
+export function rim(color: string, d: string) {
+  const line = svg("path", { class: "rim", d });
+  line.style.stroke = `var(--rim-${color})`;
+  return line;
+}

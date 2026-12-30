@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; script-src 'self'; style-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types scrutable-worker">
 <title>Scrutable playground: accessible JavaScript charts that filter each other</title>
-<meta name="description" content="Try linked charts that work from the keyboard, each with a real data table. They check themselves against part of WCAG 2.2 AA. The data is made up.">
+<meta name="description" content="Try linked charts that work from the keyboard, each with a real data table. They check themselves against part of WCAG 2.2 AA. Includes Sankey diagrams, density plots and box plots. The data is made up.">
 <link rel="canonical" href="https://scrutable.awrylabs.com/">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <meta property="og:type" content="website">
@@ -37,7 +37,7 @@
 <a class="skip" href="#charts">Skip to the charts</a>
 <header>
   <div class="brand"><h1>Scrutable playground</h1> <a class="home" href="https://awrylabs.com/">by <em>awry</em><strong>Labs</strong></a></div>
-  <p>Scrutable is a JavaScript library for accessible charts that filter each other. They work without a mouse, and check themselves against part of WCAG 2.2 AA. There are four samples to try: city jobs, library visits, trail repairs and bus service. The data is made up. Scrutable doesn't collect anything, but GitHub hosts this page and records visitors' IP addresses.</p>
+  <p>Scrutable is a JavaScript library for accessible charts that filter each other. It draws line and bar charts, gauges, Sankey diagrams, density plots and box plots. They work without a mouse, and check themselves against part of WCAG 2.2 AA. There are four samples to try: city jobs, library visits, trail repairs and bus service. The data is made up. Scrutable doesn't collect anything, but GitHub hosts this page and records visitors' IP addresses.</p>
 </header>
 <main>
   <div class="top">
@@ -87,11 +87,13 @@
     <fieldset>
       <legend>Add a chart</legend>
       <div class="row">
-        <label class="field">Kind <select id="kind"><option value="bars">Bars</option><option value="upright">Upright bars</option><option value="trend">Trend</option><option value="distribution">Distribution</option><option value="density">Density field</option><option value="overlap">Overlap donut</option><option value="sankey">Sankey</option><option value="number">One number</option><option value="gauge">Gauge</option><option value="level">Level, against the prior year</option></select></label>
+        <label class="field">Kind <select id="kind"><option value="bars">Bars</option><option value="upright">Upright bars</option><option value="trend">Trend</option><option value="dual">Two numbers, two scales</option><option value="lines">Two numbers, one scale</option><option value="distribution">Distribution</option><option value="density">Density field</option><option value="overlap">Overlap donut</option><option value="sankey">Sankey</option><option value="number">One number</option><option value="gauge">Gauge</option><option value="level">Level, against the prior year</option></select></label>
         <label class="field">Showing <select id="value"></select></label>
-        <label class="field" id="across" hidden>Against <select id="along"></select></label>
+        <label class="field" id="across" hidden><span id="joined">Against</span> <select id="along"></select></label>
         <label class="field" id="split">Split by <select id="by"></select></label>
         <label class="field" id="next" hidden>Then by <select id="then"></select></label>
+        <label class="field">Width <select id="width"><option value="third">A third</option><option value="half" selected>Half</option><option value="full">Full</option></select></label>
+        <label class="field">Height <select id="height"><option value="short">Short</option><option value="medium" selected>Medium</option><option value="tall">Tall</option></select></label>
         <button type="submit">Add it</button>
         <button type="button" id="reset">Start over</button>
       </div>
@@ -117,7 +119,14 @@
     <ul>
       <li><time datetime="2026-12-30">December 30, 2026</time>:
         <ul>
+          <li>Two arrows at the upper right of a chart make it as large as the window. Escape puts it back.</li>
+          <li>A chart can be a third, half or all of a row wide, and short, medium or tall. Try it under Add a chart.</li>
+          <li>Bars, gauges, levels, donuts and Sankey charts have a border in a stronger shade of their color, so they're easier to see.</li>
+          <li>Every card is laid out the same way, with its chart or number in the middle. A trend has more dates under it when there's room.</li>
+          <li>A density field is now only shading, with each name's pattern, and outliers. Point at a name to see its center line and an outline around about half of it. Its words and table say how many are really inside, how far the outline goes, the slope, and where most of the outliers are.</li>
           <li>In a Sankey chart, the names in the middle columns are in boxes of their own color.</li>
+          <li>A trend can show different numbers together. Up to five in the same unit share one scale, and two in different units each get their own, on the left and the right. Both are in City jobs.</li>
+          <li>The boxes in a Sankey diagram fit more closely around their words, and "All others" is now "Others" everywhere.</li>
           <li>Wording is shorter, and what a chart's marks mean is always at the bottom left of its card. A donut says there how many are in none of its groups. Beside a trend, names line up on the left and numbers on the right.</li>
           <li>A Sankey chart follows people from where they came from, through their department, to the hours they work. Choose a name to see its share all the way across. It's in City jobs, and you can add one to any sample with two columns to split by.</li>
           <li>Lines are solid now, with a pattern inside in place of dashes and dots. A break in a line always means a missing or hidden number.</li>
