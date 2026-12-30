@@ -3,14 +3,14 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
-import type { Dashboard, Result } from "../../src/index.ts";
+import type { Result } from "../../src/index.ts";
 import { start } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
 after(() => browser.stop());
 
-const check = (page: Page) => page.evaluate(() => (window as unknown as { board: Dashboard }).board.check());
+const check = (page: Page) => page.evaluate(() => window.board.check());
 const only = (results: Result[], kind: Result["result"]) => results.filter(r => r.result === kind).map(r => r.rule);
 const axeCode = await readFile(new URL("../../node_modules/axe-core/axe.min.js", import.meta.url), "utf8");
 const axe = async (page: Page) => {
@@ -27,7 +27,7 @@ for (const [name, options] of Object.entries({
   light: {}, dark: { colorScheme: "dark" }, phone: { viewport: { width: 320, height: 700 } }, "high contrast": { forcedColors: "active" },
 } as const)) test(`nothing fails in ${name}, and axe agrees`, async () => {
   const { page, complaints } = await browser.open("/", options);
-  await page.evaluate(() => (window as unknown as { board: Dashboard }).board.filter("department", ["Parks"]));
+  await page.evaluate(() => window.board.filter("department", ["Parks"]));
   const results = await check(page);
   assert.deepEqual(results.filter(r => r.result === "failed"), []);
   await page.evaluate(() => document.querySelector("#charts")!.shadowRoot!.querySelectorAll("details").forEach(d => { d.open = true; }));

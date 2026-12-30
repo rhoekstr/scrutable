@@ -1,0 +1,25 @@
+// How answers read in words, the same in every chart, table and export.
+import { isOthers, STATUS, type Answer, type Item } from "../data/answer.ts";
+import { readDate, type Format } from "../data/format.ts";
+
+export const nameItem = (item: Item) => isOthers(item) ? `All others (${item.others})` : item.name;
+
+export function readValue({ values, status }: Answer, at: number, format: Format) {
+  return status[at] === STATUS.dividedByZero ? "Can't divide by 0" : format.short(values[at]!);
+}
+
+/** Why a chart has nothing to show, or nothing at all when it does. */
+export function whyEmpty({ values, status }: Answer, filtered: boolean) {
+  if (!values.every(Number.isNaN)) return "";
+  if (status.includes(STATUS.missing)) return "The numbers are missing from the data.";
+  if (status.includes(STATUS.dividedByZero)) return "This can't be worked out, because it would divide by zero.";
+  return filtered ? "Nothing matches these filters." : "There is no data.";
+}
+
+export const readRange = (from: string, to: string) => from === to ? readDate(from) : `${readDate(from)} to ${readDate(to)}`;
+
+/** The dates behind an answer. The two halves of a rate can cover different ones. */
+export function readPeriod({ covers }: Answer, labelOf: (column: string) => string) {
+  const ranges = covers.map(({ from, to }) => readRange(from, to));
+  return new Set(ranges).size === 1 ? ranges[0]! : covers.map(({ column }, i) => `${labelOf(column)}: ${ranges[i]}`).join(". ");
+}

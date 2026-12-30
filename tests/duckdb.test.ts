@@ -2,14 +2,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DuckDBInstance } from "@duckdb/node-api";
-import { Answers, type Question } from "../src/data/answer.ts";
-import { table, type Coded } from "../src/data/table.ts";
-import { COURSES, madeUp, random, spec } from "./made-up.ts";
+import { Answers, isOthers, partsOf, STATUS, type Answer, type Question } from "../src/data/answer.ts";
+import { table, type Coded, type NumberSpec } from "../src/data/table.ts";
+import { madeUp, random, spec as city } from "./made-up.ts";
 
 const ROWS = 4000, DATES = 14;
+const spec = { ...city, rates: { ...city.rates, hireRate: { label: "Hires per employee", format: ".1%", divide: ["hires", "employees"] as [string, string] } } };
 const questions: Question[] = [
   { value: "employees", by: "department", eachDate: true },
-  { value: "hires", by: "department" },
+  { value: "employees", by: "department", eachDate: true, most: 3 },
+  { value: "hires", by: "department", most: 4 },
+  { value: "averagePay", by: "department", most: 4 },
+  { value: "averagePay", by: "job", eachDate: true, most: 2 },
+  { value: "hireRate", by: "department", most: 5 },
   { value: "employees", by: "job" },
   { value: "averagePay", by: "area" },
   { value: "averagePay", eachDate: true },
@@ -17,25 +22,27 @@ const questions: Question[] = [
   { value: "employees" },
   { value: "averagePay" },
 ];
-const LAST = { employees: true, hires: false, pay: true } as Record<string, boolean>;
 
-test("every number matches DuckDB after each of 100 random filters", async () => {
+/** What a group of courses is called in an answer. */
+const setName = (set: string[]) => set.length > 1 ? [...set].sort().join(" + ") : set.length ? `${set[0]} only` : "None of these";
+
+test("every number matches DuckDB after each of 100 random filters, including All others", async () => {
   const input = madeUp(ROWS, { seed: 21, dates: DATES, missing: 0.08 });
   const db = await (await DuckDBInstance.create(":memory:", { threads: "1" })).connect();
   await db.run("create table t(month varchar, department varchar, job varchar, area varchar, courses varchar, employees double, hires double, pay double)");
-  const names = (c: string, i: number) => { const { codes, names } = input[c] as Coded<string | string[]>; const n = names[codes[i]!]!; return Array.isArray(n) ? n.join(" and ") || "None of these" : n; };
-  const number = (c: string, i: number) => { const v = (input[c] as Float64Array)[i]!; return Number.isNaN(v) ? "null" : v; };
+  const name = (column: string, i: number) => { const { codes, names } = input[column] as Coded<string | string[]>, n = names[codes[i]!]!; return Array.isArray(n) ? setName(n) : n; };
+  const number = (column: string, i: number) => { const v = (input[column] as Float64Array)[i]!; return Number.isNaN(v) ? "null" : v; };
   const lines = Array.from({ length: ROWS }, (_, i) =>
-    `(${["month", "department", "job", "area", "courses"].map(c => `'${names(c, i)}'`)},${["employees", "hires", "pay"].map(c => number(c, i))})`);
+    `(${["month", "department", "job", "area", "courses"].map(c => `'${name(c, i)}'`)},${["employees", "hires", "pay"].map(c => number(c, i))})`);
   await db.run(`insert into t values ${lines.join(",")}`);
 
   const answers = new Answers(table(spec, input), questions);
   const allDates = answers.small.dates, next = random(3), chosen = new Map<string, string[]>();
-  let from = allDates[0]!, to = allDates.at(-1)!, current = answers.all(), compared = 0;
+  let from = allDates[0]!, to = allDates.at(-1)!, current = answers.all(), compared = 0, others = 0;
 
   for (let step = 0; step <= 100; step++) {
     if (step) {
-      const columns = ["department", "job", "area", "courses", "dates"], column = columns[Math.floor(next() * 5)]!;
+      const column = ["department", "job", "area", "courses", "dates"][Math.floor(next() * 5)]!;
       let changed;
       if (column === "dates") {
         const a = Math.floor(next() * DATES), b = Math.floor(next() * DATES);
@@ -49,29 +56,34 @@ test("every number matches DuckDB after each of 100 random filters", async () =>
       current = changed.map((a, i) => a ?? current[i]!);
     }
     for (const [i, q] of questions.entries()) {
-      const answer = current[i]!, where = [`month between '${from}' and '${to}'`];
-      for (const [column, wanted] of chosen) {
-        if (!wanted.length || column === q.by) continue;
-        where.push(column === "courses"
-          ? `(${wanted.map(w => `courses like '%${w}%'`).join(" or ")})`
-          : `${column} in (${wanted.map(w => `'${w}'`)})`);
-      }
-      const parts = q.value === "averagePay" ? ["pay", "employees"] : [q.value];
-      const latest = !q.eachDate && LAST[parts[0]!] ? ` and month = '${to}'` : "";
-      const keys = [q.eachDate ? "month" : `'${to}'`, q.by ?? "''"];
-      const sql = `select ${keys[0]} as d, ${keys[1]} as k, ${parts.map((p, n) => `sum(${p}) as v${n}`)}, ${parts.map(p => `count(*) - count(${p})`).join(" + ")} as gaps
-        from t where ${where.join(" and ")}${latest} group by 1, 2`;
+      const answer = current[i]!, shown = answer.items.flatMap(item => isOthers(item) ? [] : [item.name]);
+      const where = [`month between '${from}' and '${to}'`];
+      for (const [column, wanted] of chosen) if (wanted.length && column !== q.by) where.push(column === "courses"
+        ? `(${wanted.map(w => `courses like '%${w}%'`).join(" or ")})` : `${column} in (${wanted.map(w => `'${w}'`)})`);
+      const key = !q.by ? "''" : `case when ${q.by} in (${shown.map(n => `'${n}'`).concat("''")}) then ${q.by} else 'others' end`;
+      // Something counted at a moment uses only the last date.
+      const parts = partsOf(spec, q.value)!, only = (part: string) => !q.eachDate && (spec.columns[part] as NumberSpec).overTime === "last" ? ` filter (where month = '${to}')` : "";
+      const sql = `select ${q.eachDate ? "month" : `'${to}'`} as d, ${key} as k, ${parts.map((p, n) =>
+        `sum(${p})${only(p)} as v${n}, (count(*)${only(p)} - count(${p})${only(p)}) as g${n}, count(*)${only(p)} as r${n}`)} from t where ${where.join(" and ")} group by 1, 2`;
       const expected = new Map((await (await db.run(sql)).getRowObjects()).map(r => [`${r.d}|${r.k}`, r]));
-      answer.dates.forEach((date, d) => answer.names.forEach((name, k) => {
-        const row = expected.get(`${date}|${name}`), at = d * answer.names.length + k;
-        const v0 = row?.v0 ?? NaN, v1 = parts[1] ? row?.v1 ?? NaN : 1;
-        const want = Number(v0) / Number(v1), got = answer.values[at]!;
-        assert.ok(Number.isNaN(want) ? Number.isNaN(got) : Math.abs(got - want) <= 1e-9 * Math.max(1, Math.abs(want)), `step ${step}, ${JSON.stringify(q)}, ${date} ${name}: got ${got}, DuckDB has ${want}`);
-        assert.equal(answer.partial[at], Number(row?.gaps ?? 0) > 0 ? 1 : 0, `partial, step ${step}, ${JSON.stringify(q)}, ${date} ${name}`);
-        compared++;
+
+      answer.dates.forEach((date, d) => answer.items.forEach((item, k) => {
+        const row = expected.get(`${date}|${isOthers(item) ? "others" : item.name}`), at = d * answer.items.length + k, about = `step ${step}, ${JSON.stringify(q)}, ${date} ${JSON.stringify(item)}`;
+        const half = (n: number) => Number(row?.[`v${n}`] ?? NaN), want = half(0) / (parts[1] ? half(1) : 1), got = answer.values[at]!;
+        assert.ok(Number.isNaN(want) ? Number.isNaN(got) : Math.abs(got - want) <= 1e-9 * Math.max(1, Math.abs(want)), `${about}: got ${got}, DuckDB has ${want}`);
+        const rows = parts.map((_, n) => Number(row?.[`r${n}`] ?? 0)), gaps = parts.some((_, n) => Number(row?.[`g${n}`] ?? 0) > 0);
+        assert.equal(answer.status[at], rows.every(r => !r) ? STATUS.noRows : Number.isNaN(want) ? STATUS.missing : gaps ? STATUS.partial : STATUS.known, `status, ${about}`);
+        compared++; if (isOthers(item)) others++;
       }));
+      checkOrder(answer, q, chosen.get(q.by ?? "") ?? []);
     }
   }
-  assert.ok(compared > 5000);
-  assert.equal(COURSES.length, 8);
+  assert.ok(compared > 10000 && others > 1000, `${compared} compared, ${others} of them All others`);
 });
+
+/** Largest first, and nothing in "All others" is larger, unless people's own choices pushed it out. */
+function checkOrder(answer: Answer, q: Question, chosen: string[]) {
+  const width = answer.items.length, row = [...answer.values.slice(-width)].slice(0, answer.items.some(isOthers) ? -1 : undefined).map(v => Number.isNaN(v) ? -Infinity : v);
+  assert.deepEqual(row, row.toSorted((a, b) => b - a), `largest first, ${JSON.stringify(q)}`);
+  if (!chosen.length) assert.equal(answer.largerInOthers, false);
+}

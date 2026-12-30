@@ -1,4 +1,5 @@
 // The one list of colors. The charts are drawn with it, and the 508 checker reads what was drawn.
+import { fail, onlyThese } from "../data/error.ts";
 import { nudge } from "./color.ts";
 
 export type Mode = "light" | "dark";
@@ -22,20 +23,16 @@ const BASE = {
 const LINES = ["#2f6fb7", "#c2571a", "#0f8a68", "#8a4fbf", "#a87900"];
 export const DASHES = ["", "7 3", "2 3", "11 3 2 3", "5 5"];
 
-export function makeTheme({ accent = LINES[0]!, font }: Look, mode: Mode) {
-  const base = BASE[mode], fixes: Fix[] = [];
-  const fit = (what: string, color: string, least: number, report = false) => {
-    const to = nudge(color, base.background, least);
-    if (report && to !== color.toLowerCase()) fixes.push({ what, from: color, to, why: `It needs a contrast of ${least} to 1 against the background` });
-    return to;
-  };
-  const lines = [accent, ...LINES.slice(1)].map((c, i) => fit(i ? `Line color ${i + 1}` : "Accent color", c, SHAPE, i === 0));
+export function makeTheme(look: Look | undefined = {}, mode: Mode) {
+  onlyThese(look, ["accent", "font", "mode"], "The look");
+  if (look.mode && !["light", "dark", "auto"].includes(look.mode)) fail(`The look's mode is "${look.mode}". Use light, dark or auto.`);
+  const { accent = LINES[0]!, font } = look, base = BASE[mode], fit = (color: string, least: number) => nudge(color, base.background, least);
+  const lines = [accent, ...LINES.slice(1)].map(color => fit(color, SHAPE)), main = lines[0]!;
+  const fixes: Fix[] = main === accent.toLowerCase() ? [] : [{ what: "Accent color", from: accent, to: main, why: `It needs a contrast of ${SHAPE} to 1 against the background` }];
   const colors: Record<string, string> = {
-    background: base.background, line: base.line,
-    ink: fit("Text", base.ink, TEXT), soft: fit("Quiet text", base.soft, TEXT),
-    edge: fit("Borders", base.edge, SHAPE), others: fit("All others", base.others, SHAPE),
-    focus: fit("Focus ring", accent, SHAPE),
+    background: base.background, line: base.line, focus: main,
+    ink: fit(base.ink, TEXT), soft: fit(base.soft, TEXT), edge: fit(base.edge, SHAPE), others: fit(base.others, SHAPE),
   };
-  lines.forEach((c, i) => { colors[`series-${i + 1}`] = c; });
+  lines.forEach((color, i) => { colors[`series-${i + 1}`] = color; });
   return { colors, fixes, font: font ? `${font}, system-ui, sans-serif` : "system-ui, sans-serif" };
 }

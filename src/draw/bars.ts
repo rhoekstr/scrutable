@@ -1,50 +1,49 @@
-import { arrange, html } from "./dom.ts";
-import type { Chart, Shown } from "./view.ts";
+import { isOthers } from "../data/answer.ts";
+import { arrange, choice, html } from "./dom.ts";
+import type { Chart } from "./view.ts";
+import { nameItem, readValue } from "./words.ts";
 
-type Row = { item: HTMLElement; amount: HTMLElement; bar: HTMLElement; name: string };
-
-/** Largest first, "All others" at the end, and names with no data after that. */
-const order = ({ answer: { names, values, hasOthers } }: Shown) => {
-  const size = (k: number) => Number.isNaN(values[k]!) ? -Infinity : values[k]!, last = hasOthers ? names.length - 1 : -1;
-  return names.map((_, k) => k).sort((a, b) => a === last ? 1 : b === last ? -1 : size(b) - size(a) || a - b);
-};
+type Row = { item: HTMLElement; body: HTMLElement; label: HTMLElement; amount: HTMLElement; bar: HTMLElement };
 
 export function bars(): Chart {
   const element = html("ul", { class: "bars" }), rows = new Map<string, Row>();
   return {
-    element, order,
-    draw(shown) {
-      const { answer: { names, values, hasOthers }, format, chosen, pick } = shown;
-      const longest = Math.max(...values.map(v => v || 0), 0);
-      arrange(element, order(shown).map(k => {
-        const isOthers = hasOthers && k === names.length - 1, key = isOthers ? "" : names[k]!;
+    element,
+    draw({ answer, format, kept, pick }) {
+      const { items, values } = answer, known = [...values].filter(v => !Number.isNaN(v));
+      const low = Math.min(0, ...known), size = Math.max(0, ...known) - low || 1;
+      const amounts = items.map((_, k) => readValue(answer, k, format));
+      // The longest bar still leaves room for its amount.
+      const room = Math.max(...amounts.map(a => a.length)) * 0.62 + 0.75;
+      const part = (share: number) => `calc((100% - ${room.toFixed(2)}rem) * ${share.toFixed(4)})`;
+      arrange(element, items.map((item, k) => {
+        const others = isOthers(item), key = others ? "" : item.name, value = values[k]!;
         let row = rows.get(key);
-        if (!row) rows.set(key, row = build(key, isOthers ? undefined : pick));
-        const share = longest ? Math.max(0, values[k]! || 0) / longest : 0;
-        row.name = names[k]!;
-        row.item.querySelector(".label")!.textContent = names[k]!;
-        row.amount.textContent = format.short(values[k]!);
-        // Leaves room for the amount at the end of the longest bar.
-        row.bar.style.width = `calc((100% - 6.5rem) * ${share.toFixed(4)})`;
-        row.bar.hidden = Number.isNaN(values[k]!);
-        if (!isOthers && pick) row.item.firstElementChild!.setAttribute("aria-pressed", String(chosen.has(key)));
+        if (!row) rows.set(key, row = build(others, others || !pick ? undefined : () => pick(key)));
+        row.label.textContent = nameItem(item);
+        row.amount.textContent = amounts[k]!;
+        // Bars start at zero, so ones below zero run the other way.
+        row.bar.hidden = !value;
+        row.bar.style.width = `max(2px, ${part(Math.abs(value || 0) / size)})`;
+        row.bar.style.marginInlineStart = low < 0 ? part((Math.min(value || 0, 0) - low) / size) : "";
+        if (!others && pick) row.body.setAttribute("aria-pressed", String(kept.has(key)));
         return row.item;
       }));
     },
-    summary(shown) {
-      const { answer: { names, values, hasOthers }, format } = shown;
-      const known = order(shown).filter(k => !Number.isNaN(values[k]!) && !(hasOthers && k === names.length - 1));
-      if (!known.length) return "Nothing matches these filters.";
-      const say = (k: number) => `${names[k]}, with ${format.spoken(values[k]!)}`;
-      return known.length === 1 ? `Only ${say(known[0]!)}.` : `Highest: ${say(known[0]!)}. ${hasOthers ? "Lowest shown" : "Lowest"}: ${say(known.at(-1)!)}.`;
+    summary({ answer: { items, values, largerInOthers }, format }) {
+      const known = items.map((_, k) => k).filter(k => !isOthers(items[k]!) && !Number.isNaN(values[k]!));
+      const say = (k: number) => `${nameItem(items[k]!)}, with ${format.spoken(values[k]!)}`;
+      if (!known.length) return "";
+      if (known.length === 1) return `Only ${say(known[0]!)}.`;
+      const some = items.some(isOthers);
+      return `${largerInOthers ? "Highest shown" : "Highest"}: ${say(known[0]!)}. ${some ? "Lowest shown" : "Lowest"}: ${say(known.at(-1)!)}.`;
     },
   };
 }
 
-function build(name: string, pick?: (name: string) => void): Row {
-  const amount = html("span", { class: "amount" }), bar = html("span", { class: name ? "fill" : "fill others", "data-shape": true });
-  const inside = [html("span", { class: "label" }), html("span", { class: "track" }, bar, amount)];
-  const body = pick ? html("button", { type: "button", class: "bar" }, ...inside) : html("div", { class: "bar" }, ...inside);
-  if (pick) body.addEventListener("click", () => pick(name));
-  return { item: html("li", {}, body), amount, bar, name };
+function build(others: boolean, act?: () => void): Row {
+  const label = html("span", { class: "label" }), amount = html("span", { class: "amount" });
+  const bar = html("span", { class: others ? "fill others" : "fill", "data-shape": "backgroundColor" });
+  const body = choice("bar", act, label, html("span", { class: "track" }, bar, amount));
+  return { item: html("li", {}, body), body, label, amount, bar };
 }

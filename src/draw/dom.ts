@@ -12,13 +12,26 @@ export const html = <T extends keyof HTMLElementTagNameMap>(tag: T, props: Props
 export const svg = <T extends keyof SVGElementTagNameMap>(tag: T, props: Props = {}, ...children: Child[]) =>
   fill(document.createElementNS("http://www.w3.org/2000/svg", tag), props, children);
 
+export function button(act: () => void, props: Props, ...children: Child[]) {
+  const made = html("button", { type: "button", ...props }, ...children);
+  made.addEventListener("click", act);
+  return made;
+}
+/** A button when there's something to choose, and plain text when there isn't. */
+export const choice = (name: string, act: (() => void) | undefined, ...children: Child[]) =>
+  act ? button(act, { class: name, "aria-pressed": "false" }, ...children) : html("div", { class: name }, ...children);
+
 let made = 0;
 export const newId = () => `scrutable-${++made}`;
 
-/** Puts items in order without losing the reader's place when the focused one moves. */
+/** Puts items in order. If the one with focus moves, focus moves with it. If it leaves, the nearest one gets focus. */
 export function arrange(parent: Element, items: Element[]) {
   if (items.length === parent.children.length && items.every((item, i) => parent.children[i] === item)) return;
   const focused = (parent.getRootNode() as ShadowRoot).activeElement as HTMLElement | null;
+  const place = focused ? [...parent.children].findIndex(item => item.contains(focused)) : -1;
   parent.replaceChildren(...items);
-  if (focused && parent.contains(focused)) focused.focus({ preventScroll: true });
+  if (!focused || place < 0) return;
+  const nearest = () => [...items.slice(0, place + 1).reverse(), ...items.slice(place + 1)].map(item => item.querySelector("button")).find(Boolean);
+  const next = parent.contains(focused) ? focused : nearest() ?? parent.closest(".view")?.querySelector("summary");
+  next?.focus({ preventScroll: true });
 }

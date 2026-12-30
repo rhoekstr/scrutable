@@ -1,5 +1,5 @@
 // One short code says how a number reads everywhere: on the chart, in the table and aloud.
-import { TableError } from "./table.ts";
+import { fail } from "./error.ts";
 
 const SCALES = { "": 1, thousands: 1e3, millions: 1e6, billions: 1e9 } as const;
 const LETTER = { "": "", thousands: "K", millions: "M", billions: "B" } as const;
@@ -12,19 +12,14 @@ export type Format = {
   spoken(value: number): string;
   /** For a chart's header, such as "millions of dollars". Empty when there's nothing to add. */
   unit: string;
+  /** The smallest difference this format can show. */
+  step: number;
 };
 
-const made = new Map<string, Format>();
 export function format(code: string): Format {
-  let found = made.get(code);
-  if (!found) made.set(code, found = make(code));
-  return found;
-}
-
-function make(code: string): Format {
   const match = /^(\$?)(,?)\.(\d)([f%])(?: (thousands|millions|billions))?$/.exec(code);
   if (!match || (match[4] === "%" && (match[1] || match[5])))
-    throw new TableError(`"${code}" isn't a number format. Try ",.0f" for 1,234, "$,.1f millions" for $4.2M, or ".1%" for 12.4%.`);
+    return fail(`"${code}" isn't a number format. Try ",.0f" for 1,234, "$,.1f millions" for $4.2M, or ".1%" for 12.4%.`);
   const [, dollar, comma, digits, kind] = match, scale = (match[5] ?? "") as Scale;
   const percent = kind === "%", places = Number(digits);
   const plain = new Intl.NumberFormat("en-US", { minimumFractionDigits: places, maximumFractionDigits: places, useGrouping: comma === "," });
@@ -42,6 +37,7 @@ function make(code: string): Format {
     short: value => write(value, n => percent ? `${n}%` : `${dollar}${n}${LETTER[scale]}`),
     spoken: value => write(value, n => percent ? `${n} percent` : `${n}${word}${dollar && " dollars"}`).replace("−", "minus "),
     unit: scale && [scale, dollar && "dollars"].filter(Boolean).join(" of "),
+    step: 10 ** -places * (percent ? 0.01 : SCALES[scale]),
   };
 }
 

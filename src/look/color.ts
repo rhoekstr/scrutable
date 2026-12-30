@@ -1,9 +1,10 @@
 // Contrast, and nudging a color until it passes.
+import { fail } from "../data/error.ts";
 
 export type RGB = [number, number, number];
 
 export function readHex(hex: string): RGB {
-  if (!/^#[0-9a-f]{6}$/i.test(hex)) throw new Error(`"${hex}" isn't a color Scrutable can read. Write it like #185FA5.`);
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) fail(`"${hex}" isn't a color Scrutable can read. Write it like #185FA5.`);
   return [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)) as RGB;
 }
 export const writeHex = (rgb: RGB) => "#" + rgb.map(v => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, "0")).join("");

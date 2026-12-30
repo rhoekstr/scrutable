@@ -1,4 +1,6 @@
 // The table an app hands over: plain columns, plus what each one means.
+import { fail, list, onlyThese } from "./error.ts";
+import { format } from "./format.ts";
 
 export type NumberSpec = {
   type: "number"; label: string; format: string;
@@ -45,101 +47,137 @@ export type Table = {
   numbers: Record<string, Float32Array | Float64Array>;
 };
 
-/** A problem the person building the page can fix. The message says how. */
-export class TableError extends Error { override name = "TableError"; }
-const fail = (message: string): never => { throw new TableError(message); };
-
-const list = (names: string[]) => names.length ? names.join(", ") : "none";
-export const groupName = (members: string[]) => members.length ? members.join(" and ") : "None of these";
-
 export function codesFor(names: number, rows: number): Codes {
   return names <= 256 ? new Uint8Array(rows) : names <= 65536 ? new Uint16Array(rows) : new Uint32Array(rows);
 }
 
 const DATE = /^\d{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?$/;
+export const isDate = (value: unknown): value is string => typeof value === "string" && DATE.test(value);
 
 export function table(spec: TableSpec, input: Input): Table {
-  if (!spec.source) fail(`Say where the data comes from. Add source: "...".`);
-  if (!DATE.test(spec.asOf ?? "")) fail(`Say what date the data describes. Add asOf: "2026-10-31".`);
-  if (spec.columns[spec.date]?.type !== "date")
-    fail(`date: "${spec.date}" must name a column with type "date".`);
-
+  checkSpec(spec);
   const out: Table = { spec, rows: -1, coded: {}, numbers: {} };
   for (const [name, column] of Object.entries(spec.columns)) {
-    if (!column.label) fail(`Column "${name}" needs a label that people will read.`);
-    if (column.type === "date" && name !== spec.date) fail(`Only one date column is supported, and "${name}" is a second one.`);
-    const data = input[name] ?? fail(`Column "${name}" is described, but no data came with it. Data came for: ${list(Object.keys(input))}.`);
-    const rows = "codes" in data ? data.codes.length : data.length;
-    if (out.rows === -1) out.rows = rows;
-    if (rows !== out.rows) fail(`Column "${name}" has ${rows} rows, and the columns before it have ${out.rows}. They must match.`);
-    if (column.type === "number") out.numbers[name] = readNumbers(name, column, data);
-    else out.coded[name] = readNames(name, column.type, data);
+    if (!Object.hasOwn(input, name)) fail(`Column "${name}" is described, but no data came with it. Data came for: ${list(Object.keys(input))}.`);
+    const data = input[name]!, coded = isCoded(data), values = coded ? data.codes : data;
+    if (!isList(values) || coded && !Array.isArray(data.names)) fail(`Column "${name}" must be a list of values, or { codes, names }.`);
+    if (out.rows === -1) out.rows = values.length;
+    if (values.length !== out.rows) fail(`Column "${name}" has ${values.length} rows, and the columns before it have ${out.rows}. They must match.`);
+    if (column.type !== "number") out.coded[name] = readNames(name, column.type, data);
+    else if (coded) fail(`"${name}" is a number, so send plain numbers instead of codes.`);
+    else out.numbers[name] = readNumbers(name, data);
   }
   if (out.rows < 1) fail("The table has no rows.");
-
-  for (const [name, rate] of Object.entries(spec.rates ?? {})) {
-    if (spec.columns[name]) fail(`"${name}" is both a column and a rate. Rename one.`);
-    if (!rate.label) fail(`Rate "${name}" needs a label that people will read.`);
-    for (const part of rate.divide)
-      if (spec.columns[part]?.type !== "number") fail(`Rate "${name}" divides by or from "${part}", which isn't a number column.`);
-  }
   return out;
 }
 
-function readNumbers(name: string, column: NumberSpec, data: ArrayLike<unknown> | Coded<unknown>) {
-  if (column.across !== "sum" || !["sum", "last"].includes(column.overTime))
-    fail(`Say how "${name}" adds up: across: "sum", and overTime: "sum" for things that happen or "last" for things you count at a moment.`);
-  if ("codes" in data) return fail(`"${name}" is a number, so send plain numbers instead of codes.`);
+const isList = (data: unknown): data is ArrayLike<unknown> => Array.isArray(data) || ArrayBuffer.isView(data) && !(data instanceof DataView);
+const isCoded = (data: unknown): data is Coded<unknown> => typeof data === "object" && data !== null && Object.hasOwn(data, "codes");
+
+function checkSpec(spec: TableSpec) {
+  onlyThese(spec, ["source", "asOf", "date", "columns", "rates"], "The table");
+  if (!spec.source) fail(`Say where the data comes from. Add source: "...".`);
+  if (!isDate(spec.asOf)) fail(`Say what date the data describes. Add asOf: "2026-10-31".`);
+  if (typeof spec.columns !== "object" || !spec.columns) fail(`Describe the table's columns. Add columns: { ... }.`);
+  const { columns, rates = {} } = spec, column = (name: string) => Object.hasOwn(columns, name) ? columns[name] : undefined;
+  if (column(spec.date)?.type !== "date") fail(`date: "${spec.date}" must name a column with type "date".`);
+
+  const label = (where: string, value: string) => { if (typeof value !== "string" || !value.trim()) fail(`${where} needs a label that people will read.`); };
+  const number = (where: string, code: string) => { try { format(code); } catch (error) { fail(`${where}: ${(error as Error).message}`); } };
+  for (const name of [...Object.keys(columns), ...Object.keys(rates)]) if (name === "__proto__") fail(`A column can't be named "__proto__".`);
+
+  for (const [name, c] of Object.entries(columns)) {
+    const where = `Column "${name}"`;
+    if (!["date", "category", "groups", "number"].includes(c?.type)) fail(`${where} has type "${c?.type}". Use date, category, groups or number.`);
+    onlyThese(c, c.type === "number" ? ["type", "label", "format", "across", "overTime"] : ["type", "label"], where);
+    label(where, c.label);
+    if (c.type === "date" && name !== spec.date) fail(`Only one date column is supported, and "${name}" is a second one.`);
+    if (c.type !== "number") continue;
+    number(where, c.format);
+    if (c.across !== "sum" || !["sum", "last"].includes(c.overTime))
+      fail(`Say how "${name}" adds up: across: "sum", and overTime: "sum" for things that happen or "last" for things you count at a moment.`);
+  }
+  for (const [name, rate] of Object.entries(rates)) {
+    const where = `Rate "${name}"`;
+    onlyThese(rate, ["label", "format", "divide"], where);
+    if (column(name)) fail(`"${name}" is both a column and a rate. Rename one.`);
+    label(where, rate.label);
+    number(where, rate.format);
+    if (!Array.isArray(rate.divide) || rate.divide.length !== 2) fail(`${where} needs divide: ["the top", "the bottom"].`);
+    for (const part of rate.divide) if (column(part)?.type !== "number") fail(`${where} uses "${part}", which isn't a number column.`);
+  }
+}
+
+function readNumbers(name: string, data: ArrayLike<unknown>) {
   if (data instanceof Float64Array || data instanceof Float32Array) {
     if (data.some(v => v === Infinity || v === -Infinity)) fail(`"${name}" holds an infinite number.`);
     return data;
   }
   return Float64Array.from(data, (v, row) => {
-    if (v === null || v === undefined || (typeof v === "number" && Number.isNaN(v))) return NaN;
+    if (v === null || v === undefined || Number.isNaN(v)) return NaN;
     if (typeof v !== "number" || !Number.isFinite(v)) return fail(`"${name}" has ${JSON.stringify(v)} in row ${row + 1}. Send a number, or null if it's missing.`);
     return v;
   });
 }
 
-function readNames(name: string, type: "date" | "category" | "groups", data: ArrayLike<unknown> | Coded<unknown>): CodedColumn {
-  // Give every different value a number, unless the app already did.
-  let raw: unknown[], codes: ArrayLike<number>;
-  if ("codes" in data) {
-    raw = data.names; codes = data.codes;
-    for (let i = 0; i < codes.length; i++)
-      if (!(codes[i]! < raw.length) || codes[i]! < 0) fail(`"${name}" has code ${codes[i]} in row ${i + 1}, but only ${raw.length} names.`);
-  } else {
-    raw = [];
-    const seen = new Map<string, number>(), found = new Uint32Array(data.length);
-    for (let i = 0; i < data.length; i++) {
-      const value = data[i], key = Array.isArray(value) ? JSON.stringify([...value].sort()) : value as string;
-      let code = seen.get(key);
-      if (code === undefined) { seen.set(key, code = raw.length); raw.push(value); }
-      found[i] = code;
-    }
-    codes = found;
-  }
+type Kind = "date" | "category" | "groups";
 
-  const names = raw.map(value => {
-    if (type === "groups") {
-      if (!Array.isArray(value) || value.some(v => typeof v !== "string" || !v)) return fail(`"${name}" holds groups, so each value must be a list of names, such as ["Safety", "Training"].`);
-      return groupName([...new Set(value as string[])].sort());
-    }
-    if (typeof value !== "string" || !value.trim()) return fail(`"${name}" has an empty or unreadable value (${JSON.stringify(value)}). Send text, such as "Not stated".`);
-    if (type === "date" && !DATE.test(value)) return fail(`"${name}" has "${value}". Write dates as 2026-10 or 2026-10-31.`);
-    return value;
+function readNames(name: string, type: Kind, data: ArrayLike<unknown> | Coded<unknown>): CodedColumn {
+  const { raw, codes } = isCoded(data) ? checkCodes(name, data) : findCodes(data);
+  const members = type === "groups" ? raw.map(value => readGroups(name, value)) : undefined;
+  const names = members ? members.map(nameGroups) : raw.map(value => readName(name, type, value));
+
+  // Two different sets of groups must never end up as one.
+  const sets = new Map<string, string>();
+  members?.forEach((set, i) => {
+    const key = JSON.stringify(set), before = sets.get(names[i]!);
+    if (before !== undefined && before !== key) fail(`In "${name}", ${before} and ${key} would both read "${names[i]}". Rename one of the groups.`);
+    sets.set(names[i]!, key);
   });
 
   // Put names in order, so a later date always has a higher code.
   const sorted = [...new Set(names)].sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
-  if (type === "date" && new Set(sorted.map(d => d.length)).size > 1) fail(`"${name}" mixes months and days. Use one of them throughout.`);
+  if (type === "date" && sorted.some(d => d.length !== sorted[0]!.length)) fail(`"${name}" mixes months and days. Use one of them throughout.`);
   const place = new Map(sorted.map((n, i) => [n, i])), move = names.map(n => place.get(n)!);
   const final = codesFor(sorted.length, codes.length);
   for (let i = 0; i < final.length; i++) final[i] = move[codes[i]!]!;
-  const column: CodedColumn = { codes: final, names: sorted };
-  if (type === "groups") {
-    column.members = [];
-    raw.forEach((value, i) => { column.members![move[i]!] = [...new Set(value as string[])].sort(); });
-  }
-  return column;
+  if (!members) return { codes: final, names: sorted };
+  const inOrder: string[][] = [];
+  members.forEach((set, i) => { inOrder[move[i]!] = set; });
+  return { codes: final, names: sorted, members: inOrder };
 }
+
+/** Gives every different value a number. */
+function findCodes(data: ArrayLike<unknown>) {
+  const raw: unknown[] = [], seen = new Map<unknown, number>(), codes = new Uint32Array(data.length);
+  for (let i = 0; i < data.length; i++) {
+    const value = data[i], key = Array.isArray(value) ? JSON.stringify(value) : value;
+    let code = seen.get(key);
+    if (code === undefined) { seen.set(key, code = raw.length); raw.push(value); }
+    codes[i] = code;
+  }
+  return { raw, codes };
+}
+
+/** Checks codes the app sent, and drops names no row uses. An unused later month would look like missing data. */
+function checkCodes(name: string, { codes, names }: Coded<unknown>) {
+  const place = new Int32Array(names.length).fill(-1), raw: unknown[] = [], found = new Uint32Array(codes.length);
+  for (let i = 0; i < codes.length; i++) {
+    const code = codes[i]!, at = place[code];
+    if (at === undefined) fail(`"${name}" has code ${code} in row ${i + 1}, but only ${names.length} names.`);
+    found[i] = at === -1 ? (place[code] = raw.push(names[code]) - 1) : at!;
+  }
+  return { raw, codes: found };
+}
+
+function readName(name: string, type: Kind, value: unknown): string {
+  if (typeof value !== "string" || !value.trim()) return fail(`"${name}" has an empty or unreadable value (${JSON.stringify(value)}). Send text, such as "Not stated".`);
+  if (type === "date" && !isDate(value)) return fail(`"${name}" has "${value}". Write dates as 2026-10 or 2026-10-31.`);
+  return value;
+}
+function readGroups(name: string, value: unknown): string[] {
+  if (!Array.isArray(value) || value.some(v => typeof v !== "string" || !v.trim())) return fail(`"${name}" holds groups, so each value must be a list of names, such as ["Safety", "Training"].`);
+  return [...new Set(value as string[])].sort();
+}
+/** "Safety" means anyone in Safety, so the ones in nothing else read "Safety only". */
+const nameGroups = (set: string[]) => set.length > 1 ? set.join(" + ") : set.length ? `${set[0]} only` : "None of these";

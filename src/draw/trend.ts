@@ -1,107 +1,114 @@
-import { readDate } from "../data/format.ts";
+import { isOthers, type Answer } from "../data/answer.ts";
+import { readDate, type Format } from "../data/format.ts";
 import { DASHES } from "../look/theme.ts";
-import { arrange, html, svg } from "./dom.ts";
-import type { Chart, Shown } from "./view.ts";
+import { arrange, choice, html, svg } from "./dom.ts";
+import type { Chart } from "./view.ts";
+import { nameItem, readValue } from "./words.ts";
 
 const TOP = 12, BOTTOM = 26, HEIGHT = 240;
-
-/** Highest line first, by its latest number, with "All others" at the end. */
-const order = ({ answer: { dates, names, values, hasOthers } }: Shown) => {
-  const latest = (k: number) => { const v = values[(dates.length - 1) * names.length + k]!; return Number.isNaN(v) ? -Infinity : v; };
-  const last = hasOthers ? names.length - 1 : -1;
-  return names.map((_, k) => k).sort((a, b) => a === last ? 1 : b === last ? -1 : latest(b) - latest(a) || a - b);
-};
 
 export function trend(): Chart {
   // The picture is hidden from screen readers. The summary, the line names and the table say the same thing better.
   const picture = svg("svg", { "aria-hidden": "true" }), lines = html("ul", { class: "lines" });
-  const element = html("div", { class: "trend" }, picture, lines), names = new Map<string, HTMLElement>();
-  const used = new Map<string, number>();
-  return {
-    element, order,
-    draw(shown) {
-      const { answer, format, chosen, pick } = shown, { dates, values } = answer, width = answer.names.length;
-      const ranked = order(shown), isOthers = (k: number) => answer.hasOthers && k === width - 1;
-      // A line keeps its look for as long as it's on the chart.
-      const looks = new Map<number, number>();
-      for (const k of ranked) if (!isOthers(k)) looks.set(k, lookFor(answer.names[k]!, answer.names));
-      const color = (k: number) => isOthers(k) ? "var(--others)" : `var(--series-${looks.get(k)! + 1})`;
-      const dash = (k: number) => isOthers(k) ? "1 4" : DASHES[looks.get(k)!]!;
+  const element = html("div", { class: "trend" }, picture, lines);
+  const labels = new Map<string, HTMLElement>(), looks = new Map<string, number>();
 
-      lines.hidden = !answer.names[0];
-      arrange(lines, ranked.map(k => {
-        const name = answer.names[k]!, key = isOthers(k) ? "" : name;
-        let item = names.get(key);
-        if (!item) {
-          const parts = [svg("svg", { "aria-hidden": "true" }, svg("line", { class: "path", "data-shape": true, x1: 1, x2: 27, y1: 6, y2: 6 })), html("span")];
-          const body = pick && key ? html("button", { type: "button", class: "line-name" }, ...parts) : html("div", { class: "line-name" }, ...parts);
-          if (pick && key) body.addEventListener("click", () => pick(key));
-          names.set(key, item = html("li", {}, body));
+  /** Each name keeps its color and dashes for as long as it's on the chart. */
+  function chooseLooks({ items }: Answer) {
+    const names = items.flatMap(item => isOthers(item) ? [] : [item.name]);
+    for (const old of looks.keys()) if (!names.includes(old)) looks.delete(old);
+    for (const name of names) if (!looks.has(name)) {
+      const taken = [...looks.values()];
+      looks.set(name, DASHES.findIndex((_, i) => !taken.includes(i)));
+    }
+    return items.map(item => isOthers(item)
+      ? { color: "var(--others)", dash: "1 4" }
+      : { color: `var(--series-${looks.get(item.name)! + 1})`, dash: DASHES[looks.get(item.name)!]! });
+  }
+
+  return {
+    element,
+    draw({ answer, format, kept, pick }) {
+      const { dates, items, values } = answer, width = items.length, latest = (dates.length - 1) * width, look = chooseLooks(answer);
+
+      lines.hidden = width === 1 && !nameItem(items[0]!);
+      arrange(lines, items.map((item, k) => {
+        const others = isOthers(item), key = others ? "" : item.name;
+        let label = labels.get(key);
+        if (!label) {
+          const sample = svg("svg", { "aria-hidden": "true" }, svg("line", { class: "path", "data-shape": "stroke", x1: 1, x2: 27, y1: 6, y2: 6 }));
+          labels.set(key, label = html("li", {}, choice("line-name", pick && !others ? () => pick(key) : undefined, sample, html("span"))));
         }
-        const sample = item.querySelector("line")!;
-        sample.style.stroke = color(k); sample.style.strokeDasharray = dash(k);
-        item.querySelector("span")!.textContent = `${name}: ${format.short(values[(dates.length - 1) * width + k]!)}`;
-        if (pick && key) item.firstElementChild!.setAttribute("aria-pressed", String(chosen.has(key)));
-        return item;
+        paint(label.querySelector("line")!, look[k]!);
+        label.querySelector("span")!.textContent = `${nameItem(item)}: ${readValue(answer, latest + k, format)}`;
+        if (pick && !others) label.firstElementChild!.setAttribute("aria-pressed", String(kept.has(key)));
+        return label;
       }));
 
-      const wide = Math.max(picture.clientWidth, 160), ticks = scale(values), high = ticks.at(-1)!, low = ticks[0]!;
-      const tickNames = ticks.map(t => format.short(t)), left = Math.max(...tickNames.map(n => n.length)) * 7.5 + 8, right = wide - 6;
-      const x = (d: number) => dates.length === 1 ? (left + right) / 2 : left + d / (dates.length - 1) * (right - left);
-      const y = (v: number) => TOP + (high - v) / (high - low || 1) * (HEIGHT - TOP - BOTTOM);
+      const wide = Math.max(picture.clientWidth, 160), ticks = scale(values, format), high = ticks.at(-1)!, low = ticks[0]!;
+      const tickNames = ticks.map(format.short), left = Math.max(...tickNames.map(n => n.length)) * 7.5 + 8, right = wide - 6;
+      const times = dates.map(d => Date.parse(d)), span = times.at(-1)! - times[0]!;
+      const x = (d: number) => span ? left + (times[d]! - times[0]!) / span * (right - left) : (left + right) / 2;
+      const y = (v: number) => TOP + (high - v) / (high - low) * (HEIGHT - TOP - BOTTOM);
+      const ends: [number, string][] = span ? [[0, "start"], [dates.length - 1, "end"]] : [[0, "middle"]];
       picture.setAttribute("viewBox", `0 0 ${wide} ${HEIGHT}`);
-      const ends = dates.length === 1 ? [0] : [0, dates.length - 1];
       picture.replaceChildren(
         ...ticks.flatMap((t, i) => [
           svg("line", { class: "grid", x1: left, x2: right, y1: y(t), y2: y(t) }),
           svg("text", { x: left - 8, y: y(t) + 4, "text-anchor": "end" }, tickNames[i]!)]),
-        ...ends.map(d => svg("text", { x: x(d), y: HEIGHT - 6, "text-anchor": ends.length === 1 ? "middle" : d ? "end" : "start" }, readDate(dates[d]!))),
-        ...ranked.toReversed().flatMap(k => {
-          const { path, dots } = trace(values, k, width, dates.length, x, y);
-          const line = svg("path", { class: "path", "data-shape": true, d: path });
-          line.style.stroke = color(k); line.style.strokeDasharray = dash(k);
-          if (chosen.size && !chosen.has(answer.names[k]!)) line.style.strokeWidth = "1.25";
-          return [...(path ? [line] : []), ...dots.map(([cx, cy]) => { const dot = svg("circle", { class: "dot", "data-shape": true, cx, cy, r: 3.5 }); dot.style.fill = color(k); return dot; })];
+        ...ends.map(([d, anchor]) => svg("text", { x: x(d), y: HEIGHT - 6, "text-anchor": anchor }, readDate(dates[d]!))),
+        // The largest line is drawn last, so it's on top.
+        ...items.map((_, k) => k).reverse().flatMap(k => {
+          const { path, dots } = trace(answer, k, x, y), quiet = kept.size > 0 && !kept.has(nameItem(items[k]!));
+          const line = svg("path", { class: "path", "data-shape": "stroke", d: path });
+          paint(line, look[k]!);
+          if (quiet) line.style.strokeWidth = "1.25";
+          return [...(path ? [line] : []), ...dots.map(([cx, cy]) => {
+            const dot = svg("circle", { "data-shape": "fill", cx, cy, r: 3.5 });
+            dot.style.fill = look[k]!.color;
+            return dot;
+          })];
         }));
     },
-    summary({ answer: { dates, names, values, hasOthers }, format, label }) {
-      const width = names.length, last = dates.length - 1, at = (d: number, k: number) => values[d * width + k]!;
-      const known = names.map((_, k) => k).filter(k => !(hasOthers && k === width - 1) && !Number.isNaN(at(last, k)));
-      if (!known.length) return values.every(Number.isNaN) ? "Nothing matches these filters." : `There is no data for ${readDate(dates[last]!)}.`;
-      const top = known.reduce((a, b) => at(last, b) > at(last, a) ? b : a), now = at(last, top), before = at(0, top);
-      const who = names[top] ? `${names[top]} is highest, with ` : `${label}: `;
-      const change = last === 0 || Number.isNaN(before) ? "" : now === before ? `, the same as in ${readDate(dates[0]!)}` : `, ${now > before ? "up" : "down"} from ${format.spoken(before)} in ${readDate(dates[0]!)}`;
-      return `${who}${format.spoken(now)} in ${readDate(dates[last]!)}${change}.`;
+    summary({ answer: { dates, items, values, largerInOthers }, format, label }) {
+      const width = items.length, last = dates.length - 1, start = readDate(dates[0]!), end = readDate(dates[last]!);
+      const now = values[last * width]!, before = values[0]!; // The largest comes first.
+      if (Number.isNaN(now)) return `There is no data for ${end}.`;
+      const name = nameItem(items[0]!), who = name ? `${name} is highest${largerInOthers ? " of those shown" : ""}, with ` : `${label}: `;
+      let change = "";
+      if (last > 0 && !Number.isNaN(before))
+        change = now === before ? `, the same as in ${start}` : `, ${now > before ? "up" : "down"} from ${format.spoken(before)} in ${start}`;
+      return `${who}${format.spoken(now)} in ${end}${change}.`;
     },
   };
+}
 
-  /** Gives each name its own color and dashes, and frees them when the name leaves. */
-  function lookFor(name: string, present: string[]) {
-    for (const old of used.keys()) if (!present.includes(old)) used.delete(old);
-    if (!used.has(name)) { const taken = [...used.values()]; used.set(name, DASHES.findIndex((_, i) => !taken.includes(i))); }
-    return used.get(name)!;
-  }
+function paint(line: SVGElement, { color, dash }: { color: string; dash: string }) {
+  line.style.stroke = color;
+  line.style.strokeDasharray = dash;
 }
 
 /** The line, broken where data is missing. A number with no neighbors becomes a dot. */
-function trace(values: Float64Array, k: number, width: number, dates: number, x: (d: number) => number, y: (v: number) => number) {
-  let path = ""; const dots: [number, number][] = [];
-  for (let d = 0; d < dates; d++) {
-    const v = values[d * width + k]!;
-    if (Number.isNaN(v)) continue;
-    const before = d > 0 && !Number.isNaN(values[(d - 1) * width + k]!), after = d < dates - 1 && !Number.isNaN(values[(d + 1) * width + k]!);
-    if (!before && !after) dots.push([x(d), y(v)]);
-    else path += `${before ? "L" : "M"}${x(d).toFixed(1)} ${y(v).toFixed(1)}`;
+function trace({ dates, items, values }: Answer, k: number, x: (d: number) => number, y: (v: number) => number) {
+  const at = (d: number) => values[d * items.length + k] ?? NaN, dots: [number, number][] = [];
+  let path = "";
+  for (let d = 0; d < dates.length; d++) {
+    if (Number.isNaN(at(d))) continue;
+    const before = d > 0 && !Number.isNaN(at(d - 1)), after = !Number.isNaN(at(d + 1));
+    if (!before && !after) dots.push([x(d), y(at(d))]);
+    else path += `${before ? "L" : "M"}${x(d).toFixed(1)} ${y(at(d)).toFixed(1)}`;
   }
   return { path, dots };
 }
 
-/** Three to six round numbers that always include zero. */
-function scale(values: Float64Array): number[] {
+/** Round numbers that include zero, and never closer together than the format can show. */
+function scale(values: Float64Array, { step: finest }: Format): number[] {
   let low = 0, high = 0;
   for (const v of values) { if (v < low) low = v; if (v > high) high = v; }
-  if (low === high) return [0, 1];
-  const rough = (high - low) / 4, power = 10 ** Math.floor(Math.log10(rough)), step = [1, 2, 2.5, 5, 10].find(s => s * power >= rough)! * power;
+  if (low === high) return [0, finest];
+  const rough = Math.max((high - low) / 4, finest), power = 10 ** Math.floor(Math.log10(rough) + 1e-9);
+  const shows = (step: number) => Math.abs(step / finest - Math.round(step / finest)) < 1e-6;
+  const step = [1, 2, 2.5, 5, 10].map(s => s * power).find(s => s >= rough * (1 - 1e-9) && shows(s))!;
   const first = Math.floor(low / step), last = Math.ceil(high / step);
   return Array.from({ length: last - first + 1 }, (_, i) => (first + i) * step);
 }

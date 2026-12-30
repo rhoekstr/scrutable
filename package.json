@@ -2,7 +2,7 @@
   "name": "scrutable",
   "version": "0.0.0",
   "private": true,
-  "description": "Accessible charts that work together, and that anyone can read in five seconds.",
+  "description": "Accessible charts that work together, made to be read in five seconds.",
   "type": "module",
   "engines": {
     "node": ">=22.18"
@@ -12,7 +12,7 @@
     "types": "tsc --noEmit",
     "test": "node --test tests/*.test.ts",
     "test:page": "npm run build && node --test tests/page/*.test.ts",
-    "proof": "npm run build && node proof/serve.mjs",
+    "proof": "npm run build && node proof/serve.ts",
     "speed": "npm run build && node proof/speed-run.mjs",
     "notebook": "npm run build && node proof/notebook-run.mjs"
   },

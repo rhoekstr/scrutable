@@ -1,7 +1,7 @@
 // Runs the speed page in a real browser and prints the results. Half of 300 ms stands in for an office laptop.
 import os from "node:os";
 import { chromium } from "playwright";
-import { serve } from "./serve.mjs";
+import { serve } from "./serve.ts";
 
 const TARGET = { 100000: 50, 1000000: 150, 5000000: 150 }, load = () => os.loadavg()[0].toFixed(0);
 const { server, address } = await serve(), browser = await chromium.launch(), page = await browser.newPage();

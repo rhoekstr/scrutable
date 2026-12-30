@@ -1,0 +1,14 @@
+/** A mistake the person building the page can fix. The message says how. */
+export class SpecError extends Error { override name = "SpecError"; }
+export const fail = (message: string): never => { throw new SpecError(message); };
+
+export const list = (names: Iterable<string>) => {
+  const all = [...names];
+  return all.length > 12 ? `${all.slice(0, 12).join(", ")}, and ${all.length - 12} more` : all.join(", ") || "none";
+};
+
+/** Catches misspelled settings, which would otherwise be ignored. */
+export function onlyThese(value: unknown, allowed: string[], where: string) {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return fail(`${where} must be an object with these settings: ${list(allowed)}.`);
+  for (const key of Object.keys(value)) if (!allowed.includes(key)) fail(`${where} has "${key}", which isn't a setting. It can have: ${list(allowed)}.`);
+}

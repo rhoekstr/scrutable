@@ -79,8 +79,7 @@ test("quick changes end on the newest one, the same with or without the worker",
   for (const path of ["/", "/?noworker"]) {
     const { page } = await browser.open(path);
     results.push(await page.evaluate(async () => {
-      const { board } = window as unknown as { board: import("../../src/index.ts").Dashboard };
-      const root = document.querySelector("#charts")!.shadowRoot!;
+      const { board } = window, root = document.querySelector("#charts")!.shadowRoot!;
       void board.filter("job", ["Field"]); void board.filter("department", ["Fire"]);
       await new Promise(done => setTimeout(done, 3));
       void board.filter("department", ["Fire", "Water"]); void board.dates("2024-01", "2025-06"); void board.filter("job", []);
@@ -97,8 +96,12 @@ test("quick changes end on the newest one, the same with or without the worker",
 
 test("no matches says so", async () => {
   const { page } = await browser.open("/?rows=40");
-  await page.evaluate(() => (window as unknown as { board: import("../../src/index.ts").Dashboard }).board.dates("2022-01", "2022-01").then(() => (window as unknown as { board: import("../../src/index.ts").Dashboard }).board.filter("job", ["Clerical"])).then(() => (window as unknown as { board: import("../../src/index.ts").Dashboard }).board.filter("courses", ["Wages"])).catch(e => e));
-  assert.match((await page.locator("#charts .views").textContent())!, /Nothing matches these filters|There is no data/);
-  assert.match((await said(page))!, /./);
+  await page.evaluate(async () => {
+    await window.board.dates("2022-01", "2022-01");
+    await window.board.filter("job", ["Clerical"]);
+    await window.board.filter("courses", ["Wages"]);
+  });
+  assert.match((await page.locator("#charts [data-view=bars] [data-summary]").first().textContent())!, /^Nothing matches these filters\.$/);
+  assert.match((await said(page))!, /^Filtered to Clerical; Wages; Jan 2022\. Employees: No data\./);
   await page.close();
 });

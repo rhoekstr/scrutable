@@ -9,8 +9,8 @@ export type SmallTable = {
   coded: Record<string, CodedColumn>;
   numbers: Record<string, {
     values: Float64Array;
-    /** How many missing numbers went into each row. Left out when nothing is missing. */
-    gaps?: Uint32Array;
+    /** 1 where a missing number went into a row. Left out when nothing is missing. */
+    gaps?: Uint8Array;
   }>;
 };
 
@@ -20,7 +20,7 @@ export function shrink(table: Table, categories: string[], numbers: string[]): S
   const inputs = numbers.map(name => table.numbers[name]!);
   const firstRow = new Uint32Array(table.rows), starts = new Uint32Array(date.names.length + 1);
   const sums = inputs.map(() => new Float64Array(table.rows));
-  const gaps = inputs.map(values => values.some(Number.isNaN) ? new Uint32Array(table.rows) : undefined);
+  const gaps = inputs.map(values => values.some(Number.isNaN) ? new Uint8Array(table.rows) : undefined);
 
   // Each combination of categories gets one number, so rows can be matched quickly.
   const combinations = columns.reduce((n, c) => n * c.names.length, 1);
@@ -42,7 +42,7 @@ export function shrink(table: Table, categories: string[], numbers: string[]): S
       if (isNew) { firstRow[rows] = row; rows++; }
       for (let n = 0; n < inputs.length; n++) {
         const value = inputs[n]![row]!, sum = sums[n]!;
-        if (Number.isNaN(value)) { gaps[n]![target]!++; if (isNew) sum[target] = NaN; }
+        if (Number.isNaN(value)) { gaps[n]![target] = 1; if (isNew) sum[target] = NaN; }
         else sum[target] = isNew || Number.isNaN(sum[target]!) ? value : sum[target]! + value;
       }
     }
@@ -79,17 +79,18 @@ function largestDate(starts: Uint32Array) {
 /** A small lookup from key to row. It's reused for each date, which keeps it small and fast. */
 class Slots {
   private keys: Float64Array; private rows: Uint32Array; private used: Uint32Array;
-  private round = 0; private mask: number;
+  private round = 0; private mask: number; private shift: number;
+  // Random every time, so nobody can prepare a table that lands every key in the same place.
+  private low = Math.random() * 2 ** 32 | 1; private high = Math.random() * 2 ** 32 | 1;
   constructor(most: number) {
-    let size = 16;
-    while (size < most * 2) size *= 2;
+    const bits = Math.max(4, Math.ceil(Math.log2(most * 2))), size = 2 ** bits;
     this.keys = new Float64Array(size); this.rows = new Uint32Array(size); this.used = new Uint32Array(size);
-    this.mask = size - 1;
+    this.mask = size - 1; this.shift = 32 - bits;
   }
   clear() { this.round++; }
   /** The row already holding this key, or `fresh` after saving it. */
   find(key: number, fresh: number) {
-    let slot = (Math.imul(key % 4294967296, 0x9e3779b1) ^ Math.imul(key / 4294967296, 0x85ebca6b)) >>> 7 & this.mask;
+    let slot = Math.imul(key % 2 ** 32, this.low) + Math.imul(key / 2 ** 32, this.high) >>> this.shift;
     while (this.used[slot] === this.round) {
       if (this.keys[slot] === key) return this.rows[slot]!;
       slot = slot + 1 & this.mask;

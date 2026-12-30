@@ -1,4 +1,5 @@
-export { table, TableError, type Input, type TableSpec, type Table } from "./data/table.ts";
+export { table, type Input, type TableSpec, type Table } from "./data/table.ts";
+export { SpecError } from "./data/error.ts";
 export { dashboard, type Dashboard, type DashboardSpec } from "./draw/dashboard.ts";
 export type { ViewSpec } from "./draw/view.ts";
 export type { Result } from "./check/check508.ts";
