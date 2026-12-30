@@ -63,3 +63,14 @@ test("anyone can add a chart, check it all and start over, by keyboard", async (
   assert.deepEqual(complaints, []);
   await page.close();
 });
+
+test("without its script, the page says why there are no charts", async () => {
+  const { page } = await browser.open("/playground/");
+  const note = page.getByText("The charts go here, and they need JavaScript.");
+  assert.equal(await note.isVisible(), false, "the charts take its place");
+  await page.route("**/playground.js", route => route.abort());
+  await page.reload();
+  await note.waitFor();
+  assert.equal(await note.isVisible(), true);
+  await page.close();
+});

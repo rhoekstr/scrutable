@@ -100,7 +100,7 @@ It's the last of the first four charts. Before it's drawn:
 
 Robert asked for it on December 29. It has three made-up samples that anyone can filter, add charts to, recolor and check. It uses the real build, not pictures of it, and follows light and dark mode.
 
-He adds the DNS, and he decides when it goes online, because a public page gives away the built code. Where it's hosted is also still open.
+He adds the DNS, and he decides when it goes online, because a public page gives away the built code. Where it's hosted is also still open. Until launch, it asks search engines not to list it. Remove that line in `playground/index.html` when it goes live.
 
 ## Step 2: The table
 

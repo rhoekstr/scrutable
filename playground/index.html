@@ -4,8 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types scrutable-worker">
-<title>Scrutable playground</title>
-<meta name="description" content="Try accessible charts that filter each other, using made-up data.">
+<title>Scrutable playground: accessible charts that filter each other</title>
+<!-- Remove this line when Robert launches the page. -->
+<meta name="robots" content="noindex">
+<meta name="description" content="Try linked charts that work from the keyboard, each with a real data table. They check themselves against part of WCAG 2.2 AA. The data is made up.">
 <link rel="stylesheet" href="page.css">
 <script type="module" src="playground.js"></script>
 </head>
@@ -13,7 +15,7 @@
 <a class="skip" href="#charts">Skip to the charts</a>
 <header>
   <h1>Scrutable playground</h1>
-  <p>Charts that filter each other, work without a mouse, and check themselves against part of the Section 508 standard. The data is made up, and this page doesn't collect anything.</p>
+  <p>Scrutable is a JavaScript library for accessible charts that filter each other. They work without a mouse, and check themselves against part of WCAG 2.2 AA. The data is made up, and this page doesn't collect anything.</p>
 </header>
 <main>
   <div class="top">
@@ -42,7 +44,7 @@
   </div>
   <p id="said" role="status"></p>
 
-  <div id="charts"></div>
+  <div id="charts"><p>The charts go here, and they need JavaScript. If they don't appear, reload the page.</p></div>
 
   <form id="add">
     <fieldset>

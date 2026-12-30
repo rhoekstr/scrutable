@@ -2,7 +2,7 @@
   "name": "scrutable",
   "version": "0.0.0",
   "private": true,
-  "description": "Accessible charts that work together, made to be read in five seconds.",
+  "description": "Accessible charts that filter each other, each with keyboard use and a real data table.",
   "type": "module",
   "engines": {
     "node": ">=22.18"
