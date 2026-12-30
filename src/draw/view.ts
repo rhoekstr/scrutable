@@ -64,7 +64,7 @@ export type ViewSpec = { title: string } & SizeSpec & (
   /** A real table with shaded cells. It has a row for each name in `by`. */
   | { kind: "heat"; by: string; /** Where the shades start and end, and whether each step multiplies. Without it, the numbers decide. */ scale?: Scale } & HeatSpec & Pick<WordSpec, "tooltip">
   /** Places filled with a stronger shade for a larger number. `by` is a category column with their names or codes. */
-  | { kind: "map"; by: string; /** The same as for a heat table. */ scale?: Scale } & MapSpec & Pick<WordSpec, "tooltip">
+  | { kind: "map"; by: string; /** Where the shades start and end, and whether each step multiplies. Without it, the numbers decide. */ scale?: Scale } & MapSpec & Pick<WordSpec, "tooltip">
   | ({ by?: undefined } & Omit<ExtraSpec, "projection"> & SaidSpec & (
     | { kind: "number" }
     /** Half a ring that fills up to the number. */

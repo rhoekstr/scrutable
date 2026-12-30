@@ -8,7 +8,7 @@
   "bugs": "https://github.com/rhoekstr/scrutable/issues",
   "author": "Robert Hoekstra (https://awrylabs.com)",
   "license": "MIT",
-  "keywords": ["accessibility", "a11y", "accessible-charts", "chart", "charts", "dataviz", "data-visualization", "dashboard", "sparkline", "small-multiples", "sankey", "wcag", "section-508", "cross-filtering", "crossfilter", "keyboard-navigation", "typescript"],
+  "keywords": ["accessibility", "a11y", "accessible-charts", "chart", "charts", "dataviz", "data-visualization", "dashboard", "sparkline", "small-multiples", "sankey", "choropleth", "geojson", "wcag", "section-508", "cross-filtering", "crossfilter", "keyboard-navigation", "typescript"],
   "type": "module",
   "engines": {
     "node": ">=22.18"

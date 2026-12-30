@@ -100,11 +100,11 @@ function pointAt(middle: Vector, x: number, y: number): Vector {
   const [east, north] = waysFrom(middle), size = Math.min(1, Math.hypot(x, y)), depth = Math.sqrt(Math.max(0, 1 - size ** 2));
   return sized([0, 1, 2].map(i => middle[i]! * depth + east[i]! * x - north[i]! * y) as Vector);
 }
-/** How far apart places are, as the most of the globe a view from above their middle would need. Half of it is the most a globe can show at once. */
+/** Whether places are too far apart to see at once. A view from above their middle shows half of the globe. */
 export const isTooWide = (places: Place[]) => { const { at } = cameraFor(places); return places.some(p => p.rings[p.main]!.some(point => !at(point)[2])); };
 
 type Shape = { type: string; coordinates?: unknown; geometries?: Shape[]; properties?: Record<string, unknown> | null; id?: string | number; geometry?: Shape | null };
-/** Makes places from GeoJSON, such as an app's own districts. `name` is the property with each one's name, and `also` are properties with other ways to write it. */
+/** Makes places from GeoJSON, such as an app's own districts. `name` is the property with each one's name, and `also` are properties with other ways to write it. `source` says who made the shapes, for the Info panel. `what` is what one of them is called, such as "district". `apart` has the names that get a small map of their own. */
 export function placesFrom({ data, name, also = [], source, what, apart }: { data: unknown; name: string; also?: string[]; source: string; what: string; apart?: string[] }): Places {
   const features = (data as { features?: Shape[] } | null)?.features;
   if (!features || !Array.isArray(features)) return fail("placesFrom() needs GeoJSON with a list of features, which is a FeatureCollection. For TopoJSON, change it with topojson-client first.");

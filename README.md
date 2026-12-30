@@ -18,7 +18,7 @@ Every chart can say where its numbers came from, and can be saved as a picture o
 - **Likert charts for survey answers:** a small bar for each answer, or bars on both sides of a line (a diverging stacked bar chart), with neutral across the middle and "Not applicable" counted apart.
 - **Before and after:** a dumbbell chart (also called a dumbbell plot or a connected dot plot), with two dots for each name, a line between them and every number beside it.
 - **A highlight table** (or heat table): a real table with its cells shaded by value, like a heat map that keeps its numbers. It's for names over time or two categories at once, and nothing depends on telling shades apart.
-- **A map of places** (a choropleth map), with a stronger shade for a larger number. The US states come with it, or bring your own shapes as GeoJSON. Every place has its name and number for a screen reader, and arrow keys go from one to the next.
+- **A choropleth map** shades each place by its number. A US state map comes with it, or bring your own shapes as GeoJSON. Every place has its name and number for a screen reader, and arrow keys go from one to the next.
 - **A table with sparklines,** or with small bars, before and after charts, gauges, levels, distributions or surveys, where every small chart also has its value as text. Clicking one opens all of it, as large as the window.
 - **Small multiples** (also called a trellis chart, or faceted or panel charts): the same small chart, once for each name.
 - **Your layout:** each chart can be a third, half or all of a row wide, and short, medium or tall. People can make any chart as large as the window.
@@ -56,7 +56,7 @@ Then open http://127.0.0.1:8010 for an example, or http://127.0.0.1:8010/playgro
 
 **Send only data you're willing to show.** Anyone who can open the page can get the data behind its charts, whatever the charts show or hide. Choosing what's safe to share is up to whoever provides the data.
 
-Scrutable isn't on npm yet. Run `npm run build`, then copy `dist/scrutable.js`, `dist/scrutable-worker.js`, `dist/inter-license.txt` and `LICENSE` into your site. The last two are the licenses for the built-in font and for Scrutable. The page needs an empty `<div id="charts"></div>`, and this in a module script:
+Scrutable isn't on npm yet. Run `npm run build`, then copy `dist/scrutable.js`, `dist/scrutable-worker.js`, `dist/inter-license.txt` and `LICENSE` into your site. The last two are the licenses for the built-in font and for Scrutable. For a map of the US states, copy `dist/us-states.js` too. The page needs an empty `<div id="charts"></div>`, and this in a module script:
 
 ```js
 import { dashboard, table } from "./scrutable.js";
@@ -102,4 +102,4 @@ How it works, and every setting: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 
 ## License
 
-[MIT](LICENSE). The built-in Inter font has its own license, and so do the shapes of the US states.
+[MIT](LICENSE). The built-in Inter font has its own license, and so do the shapes of the US states. Theirs is inside `us-states.js`.

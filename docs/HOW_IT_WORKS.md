@@ -108,7 +108,7 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 | `sankey` | `title`, `value`, and `stages`, two to four category or groups columns in order. `value` can't be a rate. See "Follow a total from one column to the next" | A column of names for each stage, with bands between them. Up to 6 names in each. With more names than that, the 5 largest and "Others" |
 | `survey` | `title`, `value`, `by`, the column with the questions, and `answers`. `sides` puts the bars on both sides of a line, and `questions` says which come first. `value` can't be a rate. See "Likert charts for survey answers" | A row for each question, with the share of people who gave each answer. The first 10 questions, and a button for more |
 | `heat` | `title`, `value`, `by`, and `across` for a column for each name in a second category. Without `across`, there's a column for each date. See "Highlight tables: a heat map with its numbers" | A real table with shaded cells. The first 10 names, and a button for more. Up to 13 columns, or more dates if you ask for them |
-| `map` | `title`, `value`, `by`, a category column with places, and `places`, their shapes. See "Show places on a map" | Places filled with a stronger shade for more, as they look from above a globe |
+| `map` | `title`, `value`, `by`, a category column with places, and `places`, their shapes. See "Choropleth maps: shade each place by its number" | Places filled with a stronger shade for more, as they look from above a globe |
 | `number` | `title`, `value` | One number |
 | `gauge` | `title`, `value`. `scale: { from, to }` sets its ends | One number, as half a ring that fills up to it |
 | `level` | `title`, `value`, and `target`, `compare` or `earlier`. `reach` sets how far past the target its ends are | A builder's level. Its bubble shows how far one number is from where it should be |
@@ -218,9 +218,9 @@ A highlight table is a real table with its cells shaded by value, like a heat ma
 - **By keyboard,** Tab goes to each name, across the top and then down the side, and Space or Enter filters by it. A name at the side opens a tooltip with its whole row. There's no slider, because every number is already in the table.
 - It can't have a target, a comparison, a projection, a description or a sentence of its own, and it can't be a small chart.
 
-### Show places on a map
+### Choropleth maps: shade each place by its number
 
-A map that fills each place with a stronger shade for a larger number, often called a choropleth map. The shapes are in a file of their own, so a page without a map never loads them:
+A choropleth map, or filled map, shades each place by its number, and a larger number gets a stronger shade. A map of the US by state comes with Scrutable, and your own shapes can come from GeoJSON. The shapes are in a file of their own, so a page without a map never loads them. The US states are 39 KB, or 15 KB compressed:
 
 ```js
 import { usStates } from "./us-states.js";
@@ -229,13 +229,13 @@ import { usStates } from "./us-states.js";
 ```
 
 - **Choose it** when where things are matters. To compare numbers, bars are easier to read, because a large place looks like more even when its number is small.
-- **`by` is a category column with places.** For `usStates`, a name can be "North Carolina", "NC" or "37", its Census number, in capitals or not. It has the 50 states, the District of Columbia, and 5 territories. Two ways to write the same place in one column are refused, because one place can't have two numbers.
-- **A name that isn't on the map is never lost.** A line at the bottom says its number, and it's in the table.
+- **`by` is a category column with places.** For `usStates`, a name can be "North Carolina", "NC" or its Census number, "37". Capitals don't matter. The number needs both digits, such as "01" for Alabama. It has the 50 states, the District of Columbia, and 5 territories. Two ways to write the same place in one column are refused, because one place can't have two numbers.
+- **A name that isn't on the map is never lost.** A line at the bottom has up to three of them with their numbers, and says how many more there are. All of them are in the table.
 - **It's what you'd see from above a globe,** and not a flat map. The view is centered on the places in the data, with 10% to spare around them. So a map of three states shows those three, with their neighbors in outline.
 - **Far places get a small map of their own:** Alaska, Hawaii and the territories. A line says they aren't to scale. `apart: ["Alaska"]` chooses which ones, and `apart: []` puts them all on one map. A map refuses places that are farther apart than one side of the globe.
 - **A place with no number is empty,** and the key says "No data". A hidden one is gray, and the key says "Hidden".
 - **Shades work as they do in a heat table:** 7 of them, with a second color below zero, and a key with both ends.
-- **Each place has its letters where they fit.** Places without a short code have their name.
+- **Each place has its letters where they fit,** such as NC. A place without a code of two or three capital letters has its name, as your data writes it.
 - **By keyboard,** the map is one stop for Tab. The arrow keys go to the place beside this one, Page Up and Page Down go through every name in order, and Home and End go to the first and the last. Typing the start of a name goes straight to it. Space or Enter filters by it, and its tooltip says its number.
 - **A small place can be hard to press,** and Rhode Island can be a few pixels wide. It's easier with the arrow keys, at full size, or from a menu, so add `by` to the dashboard's `filters`.
 - It can't have a target, a comparison, a projection, a description or a sentence of its own, and it can't be a small chart.
@@ -248,9 +248,12 @@ import { placesFrom } from "./scrutable.js";
 const districts = placesFrom({ data: await (await fetch("districts.json")).json(), name: "DISTRICT", also: ["CODE"], source: "City of Example, 2026", what: "district" });
 ```
 
-- `name` is the property with each one's name, and `also` lists others that your data might use in place of it.
+Then use `places: districts` in the view.
+
+- `name` is the property with each one's name, and `also` lists others that your data might use in place of it. A shape's own `id` works too.
 - `source` says who made the shapes, for Info, and `what` is what one of them is called.
 - `apart` lists the ones that get small maps, unless a view says otherwise.
+- **Each place needs one entry,** in a list of shapes (a FeatureCollection). When two entries have the same name, only the last one is filled. Put a place with several parts in one entry, as a MultiPolygon.
 - **It fills areas only,** so points and lines are skipped. It needs longitudes and latitudes, as GeoJSON always has. Simplify very detailed shapes first, because every point is drawn.
 - **Every border is someone's choice.** Scrutable comes with the US states, from the US Census Bureau, and Info always names the source of the shapes.
 
@@ -386,7 +389,7 @@ table({
 | `tooltip` | What it shows |
 | --- | --- |
 | `"one"` | One thing: its name, date and number, with its target or difference. On a trend, it's the nearest line. This is what you get without the setting |
-| `"all"` | Every line's number on that date, changing together as people slide along. On a distribution or a density field, it's every name's number for that range. On a Sankey chart, a name lists every band that touches it. On a survey, it's every answer to that question. On a heat table, it's the whole row. Bars, `change` and donuts have nothing more to list at each point, so there it's the same as `"one"` |
+| `"all"` | Every line's number on that date, changing together as people slide along. On a distribution or a density field, it's every name's number for that range. On a Sankey chart, a name lists every band that touches it. On a survey, it's every answer to that question. On a heat table, it's the whole row. Bars, `change`, donuts and maps have nothing more to list at each point, so there it's the same as `"one"` |
 | `"none"` | Nothing. A chart with a keyboard slider, such as a trend or a survey, loses that too, so people read its numbers in the table |
 
 What it says about a trend is true of `lines` and `dual` too, but they can't have a `description`.
@@ -434,7 +437,7 @@ Charts over time (`trend`, `lines` and `dual`, a `heat` table of dates, and smal
 
 - **A bar goes through the dates** on every chart over time together, with a dot on each line. In a heat table of dates, the column with that date is marked instead. If its dates are joined, it still has the numbers for all of them. The numbers beside the lines are for that date.
 - **Every other chart shows that date alone,** and says so under its title. Something counted at a moment, such as employees, is as of that date. Something added up over time, such as hires, is for that date only, and not a running total.
-- **Names, their order, and the scales of bars, `change`, gauges and levels stay the same** from date to date, so a longer bar always means a larger number. With more than 12 names, the scale of a `change` chart can get longer as it plays, but never shorter. In a heat table with `across`, the scale of the shades works the same way with any number of names, so a number can get paler as it plays, but never stronger. A distribution, a density field, a donut and a Sankey chart always fill their space, so read the numbers to compare their totals. With more than 2 million dates times names, such as 3,650 days of 600 names, finding one scale would take too long, so each date gets its own.
+- **Names, their order, and the scales of bars, `change`, gauges and levels stay the same** from date to date, so a longer bar always means a larger number. With more than 12 names, the scale of a `change` chart can get longer as it plays, but never shorter. In a heat table with `across`, the scale of the shades works the same way with any number of names, so a number can get paler as it plays, but never stronger. A map's shades do the same. A distribution, a density field, a donut and a Sankey chart always fill their space, so read the numbers to compare their totals. With more than 2 million dates times names, such as 3,650 days of 600 names, finding one scale would take too long, so each date gets its own.
 - **Pause holds a date,** and filters still work there. The date is beside the play button, and not in the list of filters. The ✕ shows all of the dates again, and so does reaching the end or choosing dates that leave that one out.
 - **An earlier period is that one date a year before.** Dates in the first year of the data have nothing to compare with, and the charts say so.
 - **A target for the whole range is hidden** while one date shows, just as it is with a filter on dates.
@@ -493,7 +496,7 @@ One dashboard can split and filter by up to 8 columns. Making a second dashboard
 
 ## How it looks
 
-**The font is Inter,** and it's built in, so nothing is fetched and it works offline. It covers Latin letters. Other alphabets use the reader's own font, and so does everything if Inter can't load. It adds 64 KB to the library, or 51 KB compressed. Inter's license lets anyone include it, as long as the license goes along. If you copy `scrutable.js` to your site, publish `inter-license.txt` and Scrutable's own `LICENSE` beside it.
+**The font is Inter,** and it's built in, so nothing is fetched and it works offline. It covers Latin letters. Other alphabets use the reader's own font, and so does everything if Inter can't load. It adds 64 KB to the library, or 51 KB compressed. Inter's license lets anyone include it, as long as the license goes along. If you copy `scrutable.js` to your site, publish `inter-license.txt` and Scrutable's own `LICENSE` beside it. The license for the shapes of the US states is inside `us-states.js`.
 
 **To use your own font,** load it on the page, such as with `@font-face`, and name it: `look: { font: "Your Font" }`. Scrutable never fetches it. Letters it doesn't have come from the reader's own font.
 
@@ -551,7 +554,7 @@ The page has the finished numbers, words and table from the start, so motion nev
 
 Patterns are in downloaded pictures too. The middle of a donut stays solid, and so do the small donuts in the key or the list.
 
-A device's forced colors, such as Windows contrast themes, replace all of these colors with the reader's own. Bars, gauges and levels are solid then. In `change`, the solid dots stay solid and the hollow ones stay hollow. In a survey, the pale bars are only outlines. A heat table has no shades then, only its numbers.
+A device's forced colors, such as Windows contrast themes, replace all of these colors with the reader's own. Bars, gauges and levels are solid then. In `change`, the solid dots stay solid and the hollow ones stay hollow. In a survey, the pale bars are only outlines. A heat table has no shades then, only its numbers. A map keeps its shades, because without them it would show only where places are.
 
 ## Table, Info and Menu
 
@@ -570,7 +573,7 @@ Either one is enough, and the Menus change as soon as an attribute does. Copying
 
 **Full size** makes one chart as large as the window, and draws it again to fit. Filtering by its names, its tooltip, table, Info and Menu all still work. The same button or Escape puts it back, and focus stays on the button. If Info, the Menu or the 508 results are open, the first Escape closes those. When a chart has more than fits, such as a long table or large text, the window scrolls.
 
-**Info** starts with the summary. It also says how to read a distribution and its box plot, a density field, a Sankey chart, a survey or a heat table, where the numbers come from, how they were made, whether the chart shortened them, which dates and filters are in use, and whether anything is missing.
+**Info** starts with the summary. It also says how to read a distribution and its box plot, a density field, a Sankey chart, a survey or a heat table, where the numbers come from, who made the shapes on a map, how the numbers were made, whether the chart shortened them, which dates and filters are in use, and whether anything is missing.
 
 | Menu choice | What you get |
 | --- | --- |
@@ -616,7 +619,7 @@ Each file and copy carries the title, dates, filters and source, and the date th
 | --- | --- |
 | **Seeing** | Contrast of text, shapes, and the borders of buttons and menus. Lines that differ by more than color. Nothing it can't measure, such as an image |
 | **Words** | Every chart has a name, a summary, and a table with a caption and headers. It doesn't compare the table with the chart. The language is set |
-| **Keyboard** | It moves focus to every control that's showing, and presses the keys that go from place to place on a map. Each one must take it, and show it clearly. The order must follow the page |
+| **Keyboard** | It moves focus to every control that's showing, and presses Page Down to go through the places on a map. Each one must take it, and show it clearly. On a map, it looks at the outline of only one place. The order must follow the page |
 | **Controls** | Names, names that match the words shown, and size |
 | **Structure** | Heading order, labels, reading order, and one place for announcements |
 | **Zoom and small screens** | For an instant it draws the dashboard as it would be at 200% zoom, with only the text at twice the size, at 320 pixels wide (400% zoom in a 1,280-pixel window), and with wider letter spacing. Each time, it looks for anything cut off, and for words in a picture that leave their chart or cover each other. It skips the doubled text when the dashboard is narrower than 640 pixels at the usual text size, because the 320-pixel check is already harder |
@@ -652,10 +655,11 @@ The browser tests run only in Chromium. They cover ARIA with axe, use the charts
 | `src/data` | The table, filters, math and formats | The page |
 | `src/look` | Colors, contrast and styles. The colors are in `theme.ts` and `palettes.ts` | The data |
 | `src/check` | The 508 checker | The data |
+| `src/places` | The shapes of the US states, for `us-states.js`. `proof/make-places.mjs` makes them | The page |
 | `src/draw` | Charts, controls, Info and Menu, exports and announcements | The math |
 | `proof` | Pages that show it working | |
 | `npm` | What goes in the npm package, and its README | |
-| `playground` | A page for the public to try it on, with made-up data. `npm run build` puts it in `dist/playground`. Each push to `main` runs the tests, then publishes that folder at https://scrutable.awrylabs.com | The inside of Scrutable. It uses the built file |
+| `playground` | A page for the public to try it on, with made-up data. `npm run build` puts it in `dist/playground`. Each push to `main` runs the tests, then publishes that folder at https://scrutable.awrylabs.com | The inside of Scrutable, apart from the shapes of the states. It uses the built file |
 
 The page, speed and notebook commands need a browser. Get it once with `npx playwright install chromium`.
 

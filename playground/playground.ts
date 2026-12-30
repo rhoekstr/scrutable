@@ -1,4 +1,4 @@
-// The playground page. It uses the same built file that an app would, and nothing from inside Scrutable.
+// The playground page. It uses the same built file that an app would, and nothing from inside Scrutable but the shapes of the states.
 import { dashboard, PALETTES, SpecError, table, type Dashboard, type DashboardSpec, type Look, type Result, type Table } from "scrutable";
 import { usStates } from "scrutable/us-states";
 import { SAMPLES, type Sample } from "./samples.ts";

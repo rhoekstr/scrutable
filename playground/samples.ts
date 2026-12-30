@@ -199,7 +199,7 @@ export const SAMPLES: Sample[] = [
       { kind: "map", title: "Share still alive", value: "share", by: "state", places: usStates },
       { kind: "number", title: "All trees", value: "planted" },
     ],
-    ideas: ["Point at a state to read its number, or choose it to see only its trees in the other charts.", "With the keyboard, Tab to the map. The arrow keys go to the state beside it, and typing the start of a name goes straight there.", "Pick Pine from the Tree menu, and see which states get darker.",
+    ideas: ["Point at a state to read its number, or choose it to see only its trees in the other charts.", "With the keyboard, Tab to the map. The arrow keys go to the state beside it, and typing the start of a name goes straight there.", "Pick Pine from the Tree menu, and see which states get a stronger shade.",
       "Alaska, Hawaii and Puerto Rico have small maps of their own, and a line says they aren't to scale.", "Press Play under Trees planted each month, and watch the map change with the seasons."],
   },
   {

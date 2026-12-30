@@ -165,7 +165,7 @@ When only some of the numbers behind a point are missing, the line is drawn thro
 
 ## Online: a playground at scrutable.awrylabs.com
 
-Robert asked for it on December 29, and had it put online the same day. It has five made-up samples that anyone can filter, add charts to, recolor and check. It uses the real build, not pictures of it, and follows light and dark mode.
+Robert asked for it on December 29, and had it put online the same day. It has six made-up samples that anyone can filter, add charts to, recolor and check. It uses the real build, not pictures of it, and follows light and dark mode.
 
 - `.github/workflows/playground.yml` runs every test on each push to `main`, then publishes `dist/playground` to GitHub Pages. If a test fails, the old page stays up.
 - Only those built files are public, and the workflow stops if there's any other file. The repository is private.
@@ -303,7 +303,7 @@ Next, one version at a time:
 - **What the data shows is the choice of whoever provides it.** An outlier's dot may be a person, and so may a bar with a count of 1. Scrutable draws what it's given, says so in the guide for each kind of chart, and can hide small counts when the table asks it to.
 
 ### For Robert to decide, before the stage that needs it
-- **E: whose boundaries.** Natural Earth is free to use and covers countries and states, but any set takes a side on disputed borders. The Info panel should name the source.
+- **E: whose boundaries for countries.** The US states use the Census Bureau's. Natural Earth is free to use and covers countries and states, but any set takes a side on disputed borders. The Info panel should name the source.
 
 ### The largest unknown, answered
 Rows that match are added up, and that's why it's fast. A distribution or a field needs separate values. Robert expected that working things out ahead of time would be enough, and it is, so the stack stays as it is. Each number gets its place on the scale when the data loads, and a filter only counts places. In a trial with 5 million rows on one thread of one fast Mac, that took 126 ms at load. After a filter, 10 curves took 6 ms, and a field with 3 names and its outliers took 11 ms. The finished charts are in the table under "Speed".

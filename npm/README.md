@@ -54,6 +54,8 @@ const results = board.check(); // What passed, what was fixed, what failed, and 
 
 **For large tables,** copy `node_modules/@awrylabs/scrutable/scrutable-worker.js` to your site, and add its address: `worker: "/scrutable-worker.js"`. Counting then runs in the background, so the page doesn't freeze. Copy it again with each new version.
 
+**For a map,** the shapes of the US states are in a file of their own: `import { usStates } from "@awrylabs/scrutable/us-states"`. Without a build tool, copy `us-states.js` to your site too, and import from `"./us-states.js"`.
+
 **Every setting** is in `GUIDE.md`, which comes with the package.
 
 ## What it does
@@ -64,7 +66,7 @@ const results = board.check(); // What passed, what was fixed, what failed, and 
 - **Likert charts for survey answers:** a small bar for each answer, or bars on both sides of a line (a diverging stacked bar chart). "Not applicable" is counted apart.
 - **Before and after:** a dumbbell chart (or connected dot plot), with two dots for each name and a line between them.
 - **A highlight table** (or heat table): a real table with its cells shaded by value, like a heat map that keeps its numbers, for names over time or two categories at once.
-- **A map of places** (a choropleth map): the US states, or your own shapes as GeoJSON. Each place has its name and number for a screen reader, and arrow keys go from one to the next.
+- **A choropleth map** shades each place by its number: a US state map, or your own shapes as GeoJSON. Each place has its name and number for a screen reader, and arrow keys go from one to the next.
 - **A table with sparklines** or other small charts, where every small chart also has its value as text. Clicking one opens all of it.
 - **Small multiples** (also called a trellis chart, or faceted or panel charts): the same small chart, once for each name.
 - **Linked filters:** choosing a name in one chart filters the others.
@@ -76,12 +78,12 @@ const results = board.check(); // What passed, what was fixed, what failed, and 
 
 ## When not to use it
 
-- You need a map, or a scatter plot with every dot.
+- You need a map with streets, or a scatter plot with every dot.
 - You need to be sure that it works in Safari or Firefox. So far it's been tested only in Chromium, which Chrome and Edge are built on.
 - You need proof that it works with a screen reader. Nobody who uses one every day has tested it yet.
 
 ## License
 
-MIT. The built-in Inter font has its own license, in `inter-license.txt`. The shapes of the US states have one too, at the top of `us-states.js`. If you copy `scrutable.js` to your site by hand, copy both licenses too.
+MIT. The built-in Inter font has its own license, in `inter-license.txt`. The shapes of the US states have one too, at the end of `us-states.js`. If you copy `scrutable.js` to your site by hand, copy `inter-license.txt` and `LICENSE` too.
 
 Made by [Awry Labs](https://awrylabs.com/scrutable.html).
