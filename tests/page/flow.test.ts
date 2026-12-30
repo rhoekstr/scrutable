@@ -1,0 +1,167 @@
+// Sankey charts on a page: what they draw, how people read them and choose names, and what they refuse.
+import { readFile } from "node:fs/promises";
+import { after, before, test } from "node:test";
+import assert from "node:assert/strict";
+import type { Page } from "playwright";
+import type { DashboardSpec } from "../../src/index.ts";
+import { axe, SCREENS, start } from "./open.ts";
+
+let browser: Awaited<ReturnType<typeof start>>;
+before(async () => { browser = await start(); });
+after(() => browser.stop());
+
+const TWO = { kind: "sankey", title: "First steps", value: "people", stages: ["source", "step"] }, THREE = { kind: "sankey", title: "All the way", value: "people", stages: ["source", "step", "end"] };
+type More = { rows?: number; hide?: object; motion?: "auto" | "reduced"; negative?: boolean };
+/** People who came from seven places, and what they did. Returns why, when the views are refused. */
+const show = (page: Page, views: object[] = [TWO, THREE], more: More = {}) => page.evaluate(async ({ views, rows = 2000, hide, motion = "reduced", negative }) => {
+  const { table, dashboard } = window.scrutable;
+  let seed = 5;
+  const next = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296, pick = (names: string[], tilt: number) => Array.from({ length: rows }, () => names[Math.floor(next() ** tilt * names.length)]!);
+  const source = pick(["Search", "Email", "Friends", "Ads", "Events", "Radio", "Posters"], 1.8), category = (label: string) => ({ type: "category", label }) as const;
+  try {
+    window.board = await dashboard(document.getElementById("charts")!, { title: "Flows", views: views as DashboardSpec["views"], look: { motion },
+      table: table({ source: "Test", asOf: "2026-12-31", date: "day", ...(hide && { hide: hide as never }), columns: { day: { type: "date", label: "Day" }, source: category("Heard from"), step: category("First step"), end: category("Outcome"), people: { type: "number", label: "People", format: ",.0f", across: "sum", overTime: "sum" } }, rates: { each: { label: "Each", format: ".1%", divide: ["people", "people"] } } },
+        { day: source.map(() => "2026-12"), source, step: pick(["Asked a question", "Applied online", "Left"], 1.4), end: pick(["Hired", "Turned down", "Still waiting"], 1), people: source.map((_, i) => negative && !i ? -5 : 1) }) });
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+    return "";
+  } catch (error) { return (error as Error).message; }
+}, { views, ...more });
+const view = (page: Page, title: string) => page.locator("#charts .view", { has: page.getByRole("heading", { name: title, exact: true }) });
+const failed = (page: Page) => page.evaluate(() => window.board.check().filter(r => r.result === "failed"));
+const settled = (page: Page) => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+
+for (const [name, options] of SCREENS) test(`Sankey charts pass both checkers in ${name}`, async () => {
+  const { page, complaints } = await browser.open("/try", options);
+  for (const more of [{}, { hide: { below: 10 }, rows: 300 }]) {
+    assert.equal(await show(page, [TWO, THREE], more), "");
+    assert.deepEqual([await failed(page), await axe(page)], [[], []]);
+    await page.evaluate(() => window.board.filter("step", ["Left"]));
+    assert.deepEqual([await failed(page), await axe(page)], [[], []]);
+  }
+  await page.evaluate(() => window.board.look({ textures: true, contrast: "high" }));
+  assert.deepEqual([await failed(page), complaints], [[], []]);
+  await page.close();
+});
+
+test("the keyboard hears every flow, in the order and words of the table", async () => {
+  const { page } = await browser.open("/try");
+  await show(page);
+  await page.evaluate(() => window.board.filter("end", ["Hired"]));
+  for (const title of ["First steps", "All the way"]) {
+    const one = view(page, title), slider = one.locator(".slide"), heard: string[] = [];
+    await slider.focus();
+    assert.equal(await slider.inputValue(), "0", "it starts at the first flow");
+    const last = Number(await slider.getAttribute("max"));
+    for (let i = 0; i <= last; i++) { heard.push((await slider.getAttribute("aria-valuetext"))!); if (i < last) await page.keyboard.press("ArrowRight"); }
+    assert.equal(await one.locator(".tip").isVisible(), true);
+    await one.locator(".tools button[aria-pressed=false]").click();
+    const more = one.locator(".more");
+    while (await more.isVisible() && /more/.test((await more.textContent())!)) await more.click();
+    const rows = await one.locator("tbody tr").evaluateAll(all => all.map(r => [...(r as HTMLTableRowElement).cells].map(c => c.textContent!)));
+    const flows = rows.filter(r => r[0] !== "Total" && r[1] !== "Total"), plain = (name: string) => name.replace(/^(Heard from|First step|Outcome): /, "");
+    assert.equal(flows.length, last + 1);
+    flows.forEach(([from, to, people, kept], i) => { for (const words of [`${plain(from!)} to ${plain(to!)}`, `People: ${people}`, ...(kept ? [`Kept by the filters: ${kept}`] : [])]) assert.ok(heard[i]!.includes(words), `${words} in ${heard[i]}`); });
+    assert.equal(rows[0]!.length, title === "All the way" ? 4 : 3, "only a chart that shows the filtered column says what's kept");
+  }
+  await page.close();
+});
+
+test("choosing a name keeps focus, and follows its people all the way across", async () => {
+  const { page } = await browser.open("/try");
+  await show(page);
+  const chart = view(page, "All the way"), email = chart.getByRole("button", { name: /^Email/ });
+  await email.focus(); await page.keyboard.press("Enter");
+  await page.locator("#charts [role=status]", { hasText: "Filtered to Email" }).waitFor();
+  assert.deepEqual([await email.getAttribute("aria-pressed"), await email.evaluate(e => (e.getRootNode() as ShadowRoot).activeElement === e)], ["true", true]);
+  // Everyone who heard by email is in the darker parts of both steps.
+  const parts = await chart.locator(".flow.part").evaluateAll(all => all.map(p => { const [, , , , x, y, , low] = (p.getAttribute("d")!.match(/-?[\d.]+/g) ?? []).map(Number); return { x: Math.round(x!), tall: low! - y!, y }; }));
+  assert.equal(new Set(parts.map(p => p.x)).size >= 1, true);
+  const total = await chart.locator(".flow.part").evaluateAll(all => { const sums: Record<string, number> = {}; for (const p of all) { const n = p.getAttribute("d")!.match(/-?[\d.]+/g)!.map(Number), step = String(Math.round(n[0]!)); sums[step] = (sums[step] ?? 0) + n.at(-1)! - n[1]!; } return Object.values(sums); });
+  assert.equal(total.length, 2);
+  assert.ok(Math.abs(total[0]! - total[1]!) < 0.5, `as tall in both steps: ${total}`);
+  await page.keyboard.press("Enter");
+  await page.locator("#charts [role=status]", { hasText: "Showing everything" }).waitFor();
+  assert.equal(await chart.locator(".flow.part").count(), 0);
+  await page.close();
+});
+
+test("pointing at a band or a name says what it holds, and Escape closes it", async () => {
+  const { page } = await browser.open("/try");
+  await show(page, [{ ...TWO, tooltip: "all" }]);
+  const chart = view(page, "First steps"), tip = chart.locator(".tip"), { x, y } = await chart.locator(".flow").first().evaluate(band => { const path = band as SVGPathElement, m = path.getScreenCTM()!, box = path.getBBox(); return { x: m.e + (box.x + 6) * m.a, y: m.f + (Number(path.getAttribute("d")!.match(/-?[\d.]+/g)![1]) + 6) * m.d }; });
+  await page.mouse.move(x, y);
+  assert.match((await tip.textContent())!, /^Search to Asked a questionPeople\d+Share of Search[\d.]+%Share of Asked a question[\d.]+%$/);
+  assert.equal(await chart.locator("svg .ring").count(), 1);
+  await page.keyboard.press("Escape");
+  assert.deepEqual([await tip.isVisible(), await chart.locator("svg .ring").count()], [false, 0]);
+  await chart.getByRole("button", { name: /^Left/ }).hover();
+  assert.match((await tip.textContent())!, /^LeftFirst stepPeople\d+Share of the total[\d.]+%From Search\d+/);
+  assert.equal(await chart.locator("svg .ring").count(), 6);
+  await page.close();
+});
+
+test("a column has colors only when its names need them, and they match the other charts", async () => {
+  const { page } = await browser.open("/try"), colors = (title: string) => view(page, title).locator(".stop").evaluateAll(all => all.map(p => (p as SVGPathElement).style.fill));
+  const own = async () => { const all = await colors("First steps"); return [new Set(all.slice(0, 5)).size, new Set(all.slice(6)).size, all[6]]; };
+  await show(page, [TWO]);
+  assert.deepEqual(await own(), [5, 1, "var(--others)"], "the first column, when no other chart has colors");
+  await show(page, [TWO, { kind: "distribution", title: "Curves", value: "people", by: "step" }]);
+  const all = await colors("First steps"), lines = await view(page, "Curves").locator(".line-name line").evaluateAll(all => all.map(l => [l.closest(".line-name")!.textContent!.trim().split(":")[0]!, (l as SVGElement).style.stroke]));
+  assert.deepEqual([...new Set(all.slice(0, 6))], ["var(--others)"], "one column has colors at a time");
+  const names = await view(page, "First steps").locator(".stages > div").nth(1).locator(".text").allTextContents();
+  names.forEach((name, k) => assert.equal(all[6 + k], lines.find(([line]) => name.endsWith(line!))![1], name));
+  await page.close();
+});
+
+test("on a narrow screen, three columns become two pictures, and no name is cut", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 320, height: 800 } });
+  await show(page, [THREE]);
+  const chart = view(page, "All the way"), heads = () => chart.locator(".axis").allTextContents();
+  assert.deepEqual(await heads(), ["Heard from", "First step", "First step", "Outcome"]);
+  const boxes = await chart.locator(".stage-name").evaluateAll(all => all.map(b => { const { left, right, top, bottom } = b.getBoundingClientRect(); return { left, right, top, bottom, isCut: b.scrollHeight > b.clientHeight + 1 || b.scrollWidth > b.clientWidth + 1 }; }));
+  boxes.forEach((a, i) => { assert.equal(a.isCut, false); assert.ok(a.bottom - a.top >= 24); for (const b of boxes.slice(i + 1)) assert.ok(a.right <= b.left || b.right <= a.left || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5, "names don't overlap"); });
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelectorAll(".axis").length === 3);
+  await page.close();
+});
+
+test("bands move from where they were, and are done within a second", async () => {
+  const { page } = await browser.open("/try", { reducedMotion: "no-preference" }), running = () => page.evaluate(() => document.querySelector("#charts")!.shadowRoot!.getAnimations().filter(a => a.id === "scrutable").map(a => { const { target, getKeyframes } = a.effect as KeyframeEffect; return [target!.getAttribute("class") ?? target!.tagName, Object.keys(getKeyframes.call(a.effect)[0]!).find(k => ["d", "clipPath", "transform", "opacity"].includes(k)), Number(a.effect!.getComputedTiming().endTime)] as const; }));
+  await show(page, [THREE], { motion: "auto" });
+  const first = await running();
+  assert.deepEqual(first.map(a => a[1]), ["clipPath"], "it's drawn from left to right at first");
+  await page.waitForFunction(() => !document.querySelector("#charts")!.shadowRoot!.getAnimations().length);
+  await page.evaluate(() => window.board.filter("source", ["Email"]));
+  await page.evaluate(() => window.board.filter("source", ["Posters"])); // One that was in "All others", so the rest make room.
+  await settled(page);
+  const then = await running();
+  assert.ok(then.some(([name, what]) => name.startsWith("flow") && what === "d"), JSON.stringify(then));
+  for (const [, , end] of [...first, ...then]) assert.ok(end <= 1000);
+  await page.close();
+});
+
+test("a Sankey chart downloads as a picture and as numbers", async () => {
+  const { page } = await browser.open("/try");
+  await show(page, [THREE]);
+  const chart = view(page, "All the way"), save = async (name: string) => { await chart.getByRole("button", { name: /Menu/ }).click(); const [file] = await Promise.all([page.waitForEvent("download"), chart.getByRole("button", { name }).click()]); return readFile(await file.path(), "utf8"); };
+  const picture = await save("Download picture (SVG)"), bands = await chart.locator(".flow").count();
+  for (const words of ["Heard from", "Outcome", "Asked a", "All others", "Still waiting"]) assert.ok(picture.includes(words), words);
+  assert.equal(picture.match(/fill-opacity="0.3"/g)!.length, bands);
+  const lines = (await save("Download numbers (CSV)")).replace(/^\ufeff/, "").split("\r\n"), head = lines.findIndex(l => l.startsWith("From,To,People"));
+  assert.ok(head >= 0);
+  assert.match(lines[head + 1]!, /^Heard from: Search,Total,\d+$/);
+  await page.close();
+});
+
+test("what can't be drawn is refused, or said in words", async () => {
+  const { page } = await browser.open("/try");
+  for (const [change, why] of [[{ stages: undefined }, /needs stages/], [{ stages: ["source"] }, /two to four/], [{ stages: ["source", "source"] }, /same column twice/], [{ value: "each" }, /a rate can't be split into flows/], [{ by: "source" }, /can't be split by "source"/], [{ target: { min: 5 } }, /can't have a target/], [{ stages: ["source", "people"] }, /isn't a category or groups column/]] as const)
+    assert.match(await show(page, [{ ...TWO, ...change }]), why);
+  assert.match(await show(page, [{ kind: "bars", title: "Bars", value: "people", by: "step", stages: ["source", "step"] }]), /can't have stages\. Use sankey/);
+  assert.equal(await show(page, [TWO], { negative: true, rows: 3 }), "");
+  assert.equal(await page.locator("#charts .flow").count(), 0);
+  assert.match((await page.locator("#charts [data-summary]").textContent())!, /below zero, so they can't be drawn as bands/);
+  await page.evaluate(() => window.board.filter("source", []));
+  assert.deepEqual(await failed(page), []);
+  await page.close();
+});

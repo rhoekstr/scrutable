@@ -74,6 +74,8 @@ Can it be fast enough on a slower computer, and can linked charts be clear and u
 | 5 million, nothing adds up, with targets, comparisons, and a projection with 2 ranges | 100 ms | 0.5 s |
 | 5 million, nothing adds up, with 4 distributions and 2 density fields | 70 ms | 0.6 s |
 | The same with 100,000 | 18 ms | 0.1 s |
+| 5 million, nothing adds up, with 4 Sankey charts | 92 ms | 0.4 s |
+| The same with 100,000 | 31 ms | Under 0.1 s |
 
 Those 8 bar charts split by 5 columns, so some share their totals. With 8 different columns and small counts hidden, it would probably miss 150 ms.
 
@@ -200,8 +202,11 @@ Robert's list from December 30, in the order to build it. Each stage ends with s
   - Numbers too long for a chart are shortened as little as it takes.
   - One number can have a plan and the year before together. The year before is a small triangle on a gauge and a level, and a line on bars, where many triangles would crowd it.
 
-### D. Flows
-- **A Sankey chart,** from one category to the next, with the smallest flows grouped.
+### Built: D. Flows
+- **A Sankey chart,** from one category to the next, for two to four columns. Each column shows up to 6 names, and the smallest are grouped as "All others".
+- **Choosing a name follows it across.** The darker part of each band is what the filters keep, so people see where one group goes, beside everyone else.
+- **Names and numbers are always in the same place,** beside their bars. On a phone, each pair of columns gets its own picture.
+- **Not built:** a list of links with a "from" and a "to", which could go in circles or skip a column. The table is one row for each thing, and this chart reads it across.
 
 ### E. Maps
 - **Boundaries for countries, and for states or regions,** and nothing smaller. An app can bring its own.

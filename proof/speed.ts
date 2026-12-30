@@ -19,8 +19,8 @@ const spec: TableSpec = {
 
 /** "spread" gives every row its own mix, so nothing can be added up. "typical" repeats mixes, as real records do. "missing" is spread, with 1 number in 10 left out. */
 type Kind = "spread" | "typical" | "missing";
-/** "bars" is eight bar charts with a target from a column, and "hidden" also hides small counts. "extras" has targets, a gauge, a comparison, and projections with two ranges for the last 12 months. "shapes" has distributions and density fields of every row. */
-type Charts = "linked" | "bars" | "hidden" | "extras" | "shapes";
+/** "bars" is eight bar charts with a target from a column, and "hidden" also hides small counts. "extras" has targets, a gauge, a comparison, and projections with two ranges for the last 12 months. "shapes" has distributions and density fields of every row. "flows" has four Sankey charts. */
+type Charts = "linked" | "bars" | "hidden" | "extras" | "shapes" | "flows";
 function make(rows: number, kind: Kind, charts: Charts) {
   const next = random(11), dates = 250, column = <T>(make: () => T, into: { [i: number]: T }) => { for (let i = 0; i < rows; i++) into[i] = make(); };
   const pick = (n: number) => () => Math.floor(next() * n), few = kind === "typical";
@@ -32,7 +32,7 @@ function make(rows: number, kind: Kind, charts: Charts) {
   const more: Record<string, Float64Array> = {}, blank = () => new Float64Array(rows);
   for (const name of Object.keys(spec.columns).slice(9)) more[name] = blank();
   if (charts === "shapes") for (let i = 0; i < rows; i++) { const years = more.years![i] = (next() + next() + next()) * 10; more.wage![i] = 40 + years * 2 + (next() + next()) * 20; }
-  else if (charts !== "linked") for (let i = 0; i < rows; i++) {
+  else if (charts !== "linked" && charts !== "flows") for (let i = 0; i < rows; i++) {
     const isAhead = charts === "extras" && month[i]! >= dates - 12;
     more.goal![i] = isAhead ? NaN : 1;
     for (const [name, part] of [["guess", 1], ["low80", 0.9], ["high80", 1.1], ["low95", 0.8], ["high95", 1.2]] as const) more[name]![i] = isAhead ? people[i]! * part : NaN;
@@ -59,6 +59,10 @@ const VIEWS: Record<Charts, DashboardSpec["views"]> = {
     { kind: "trend", title: "Against the goal", value: "hires", compare: "goal" },
     { kind: "trend", title: "Expected", value: "people", projection: { value: "guess", ranges: [{ level: 80, low: "low80", high: "high80" }, { level: 95, low: "low95", high: "high95" }] } },
     ...["department", "place", "job", "age", "courses"].map(by => bar("hires", by)), { kind: "gauge", title: "Hires", value: "hires", compare: "goal" },
+  ],
+  flows: [
+    ...[["department", "place"], ["department", "age", "courses"], ["job", "department", "place", "age"], ["courses", "job"]].map(stages => ({ kind: "sankey" as const, title: stages.join(" to "), value: "hires", stages })),
+    { kind: "trend", title: "People over time", value: "people", by: "department" }, ...["place", "job"].map(by => ({ kind: "bars" as const, title: `Hires by ${by}`, value: "hires", by })), { kind: "number", title: "People", value: "people" },
   ],
   shapes: [
     { kind: "distribution", title: "Years", value: "years" }, { kind: "distribution", title: "Wages by department", value: "wage", by: "department" }, { kind: "distribution", title: "Years by age", value: "years", by: "age" }, { kind: "distribution", title: "Years by place", value: "years", by: "place" },

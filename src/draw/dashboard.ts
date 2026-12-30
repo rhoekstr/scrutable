@@ -1,5 +1,5 @@
 // Puts the charts on the page and keeps their filters in step.
-import { isOthers, slim, type Answer } from "../data/answer.ts";
+import { columnsOf, isOthers, slim, type Answer, type Item } from "../data/answer.ts";
 import { startCounter, type Counter } from "../data/counter.ts";
 import { fail, onlyThese } from "../data/error.ts";
 import { checkFilter, groupsIn, keeps, type Filter } from "../data/filter.ts";
@@ -12,7 +12,7 @@ import { loadFont } from "../look/font.ts";
 import { patterns } from "./texture.ts";
 import { STYLE } from "../look/style.ts";
 import { button, html, remOf } from "./dom.ts";
-import { Inks, MAIN } from "./inks.ts";
+import { Inks } from "./inks.ts";
 import { KINDS } from "./kinds.ts";
 import { Moves, settle } from "./motion.ts";
 import { questionFor, View, type AnyView, type ViewSpec } from "./view.ts";
@@ -122,8 +122,8 @@ class Board {
   constructor(element: HTMLElement, spec: DashboardSpec, counter: Counter, menus: string[], notes: (Notes | undefined)[]) {
     this.spec = spec; this.counter = counter; this.answers = [...counter.first]; this.range = this.allDates;
     const { columns } = spec.table.spec, level = spec.level ?? 2, { dates } = counter;
-    for (const column of [...menus, ...spec.views.map(v => v.by)]) if (column) this.coded[column] = spec.table.coded[column]!;
-    for (const { by } of spec.views) if (by) this.inks.set(by, new Inks());
+    for (const column of [...menus, ...spec.views.flatMap(columnsOf)]) this.coded[column] = spec.table.coded[column]!;
+    for (const column of spec.views.flatMap(columnsOf)) this.inks.set(column, new Inks());
 
     const menu = (label: string, options: [string, string][], change: () => void) => {
       const select = html("select", {}, ...options.map(([value, text]) => html("option", { value }, text)));
@@ -142,7 +142,7 @@ class Board {
     });
 
     this.views = spec.views.map((v, i) => new View(v, spec.table.spec, {
-      level: level + 1, notes: notes[i], lastReal: counter.dates.at(-1)!, groups: v.by ? groupsIn(this.coded[v.by]!) : [], ink: item => this.inks.get(v.by ?? "")?.of(item) ?? MAIN, pick: v.by ? name => this.toggle(v.by!, name) : undefined,
+      level: level + 1, notes: notes[i], lastReal: counter.dates.at(-1)!, splits: columnsOf(v).map(column => ({ groups: groupsIn(this.coded[column]!), ink: item => this.inks.get(column)!.of(item), pick: name => this.toggle(column, name) })),
       check: view => { this.checker.repair(); return this.checker.inspect(view.element); }, say: text => { this.status.textContent = `${v.title}: ${text}.`; }, changed: () => this.repairSoon(),
     }));
     this.board = html("div", { class: "board", lang: "en", dir: "ltr", tabindex: -1 },
@@ -271,7 +271,7 @@ class Board {
   private quietly(change: Promise<void>) { change.catch(() => {}); }
 
   /** The names a column's own filter keeps. Empty when that filter is off. */
-  private keptIn(column = ""): ReadonlySet<string> {
+  private keptIn(column: string): ReadonlySet<string> {
     const chosen = this.chosen.get(column);
     if (!chosen) return new Set();
     const kept = keeps(this.coded[column]!, chosen);
@@ -298,12 +298,17 @@ class Board {
   private show() {
     const moves = this.board.hasAttribute("data-still") ? undefined : new Moves(this.root);
     const hadFocus = this.root.activeElement, filters = this.filtersOn.map(f => f.words);
-    for (const [column, inks] of this.inks) inks.update(this.spec.views.flatMap(({ kind, by }, i) => by !== column || !KINDS[kind].tellsApart ? []
+    const { views } = this.spec, namesIn = (items: Item[]) => items.flatMap(item => isOthers(item) ? [] : [item.name]);
+    for (const [column, inks] of this.inks) inks.update(views.flatMap((view, i) => {
+      const { kind, by } = view, { items, flow } = this.answers[i]!;
+      if (!columnsOf(view).includes(column) || !KINDS[kind].tellsApart) return [];
+      if (flow) return this.coloredIn(view).includes(column) ? [namesIn(flow.stages.find(s => s.column === column)!.items)] : [];
       // A donut has one color for each group, whether or not it has a piece of its own right now.
-      : [kind === "overlap" ? groupsIn(this.coded[column]!).map(group => nameGroups([group])) : this.answers[i]!.items.flatMap(item => isOthers(item) ? [] : [item.name])]));
+      return [kind === "overlap" ? groupsIn(this.coded[by!]!).map(group => nameGroups([group])) : namesIn(items)];
+    }));
     this.answers.forEach((answer, i) => {
-      const { by } = this.spec.views[i]!;
-      this.views[i]!.show(answer, this.keptIn(by), filters, { names: [...this.chosen.keys()].some(c => c !== by), dates: !!this.rangeText }, moves);
+      const own = columnsOf(views[i]!);
+      this.views[i]!.show(answer, own.map(column => this.keptIn(column)), filters, { names: [...this.chosen.keys()].some(c => !own.includes(c)), dates: !!this.rangeText }, moves);
     });
     if (moves) requestAnimationFrame(() => { if (!this.board.hasAttribute("data-still")) moves.start(); });
     if (hadFocus && !this.root.activeElement) {
@@ -311,6 +316,11 @@ class Board {
       this.checker.note({ rule: "Focus isn't lost", detail: "The control with focus went away, so focus moved to the dashboard" });
     }
     this.repairSoon();
+  }
+  /** The stages of a Sankey chart that need colors: the ones that have them in another chart, or else the first. Colors in every stage would look like the same names. */
+  private coloredIn(sankey: AnyView) {
+    const others = new Set(this.spec.views.flatMap(({ kind, by }) => by && KINDS[kind].tellsApart ? [by] : [])), both = sankey.stages!.filter(s => others.has(s));
+    return both.length ? both : [sankey.stages![0]!];
   }
   /** New parts get checked too, once people have stopped changing things. */
   private repairSoon() {
@@ -333,7 +343,7 @@ class Board {
     const hadFocus = this.active.contains(this.root.activeElement);
     const buttons = this.filtersOn.map(({ words, off }) => button(() => this.quietly(off()), { "aria-label": `Remove filter: ${words}` }, `${words} ✕`));
     if (buttons.length > 1) buttons.push(button(() => this.quietly(this.clear()), { class: "plain" }, "Clear all"));
-    this.active.replaceChildren(...(buttons.length ? buttons : [html("span", { class: "soft" }, `Showing everything.${this.spec.views.some(v => v.by) ? " Choose a name in a chart to filter by it." : ""}`)]));
+    this.active.replaceChildren(...(buttons.length ? buttons : [html("span", { class: "soft" }, `Showing everything.${this.spec.views.some(v => columnsOf(v).length) ? " Choose a name in a chart to filter by it." : ""}`)]));
     if (hadFocus) (buttons[0] ?? this.from).focus();
   }
 

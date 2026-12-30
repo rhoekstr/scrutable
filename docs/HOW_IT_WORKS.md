@@ -60,6 +60,7 @@ This is often called small-number suppression, and it has limits, which are belo
 
 - two sets of filters, or a chart before and after choosing a name that was in "All others"
 - charts split by different columns, such as departments and the divisions they're in
+- a Sankey chart with bars that are filtered to one of its names
 - a trend with a total of all its dates, in a few cases that can't be covered, such as a name with only one date
 - a distribution or a density field with a chart that covers other dates, counts something else, or shows how many numbers are missing
 - two columns that hold the same number
@@ -95,6 +96,7 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 | `overlap` | `title`, `value`, and `by`, a groups column with 2 or 3 groups. `value` can't be a rate, because the pieces of a rate don't add up. `list: true` adds a list beside it, with every combination in words | A donut with a piece for each group alone and each overlap. Every number is just outside its piece, apart from the middle's. The pieces are buttons. Rows in no group aren't drawn, and a line under the donut says how many there are. If any number is below zero, there's no donut, only a line that says so, the table, and the list if you asked for one |
 | `distribution` | `title`, `value`, and `by` for a curve for each name. See "Show how numbers are spread out" | A smooth curve, highest where most of the numbers are, with a line at the middle. Up to 5 curves. With more names than that, the 4 largest and "All others" |
 | `density` | `title`, `value`, `along`, a number to go across, and `by` for a color for each name | Shading where most rows are, a line through the middle of them, and dots for the ones farthest away. Up to 3 colors. With more names than that, the 2 largest and "All others" |
+| `sankey` | `title`, `value`, and `stages`, two to four category or groups columns in order. `value` can't be a rate. See "Follow a total from one column to the next" | A column of names for each stage, with bands between them. Up to 6 names in each. With more names than that, the 5 largest and "All others" |
 | `number` | `title`, `value` | One number |
 | `gauge` | `title`, `value`. `scale: { from, to }` sets its ends | One number, as half a ring that fills up to it |
 | `level` | `title`, `value`, and `target`, `compare` or `earlier`. `reach` sets how far past the target its ends are | A builder's level. Its bubble shows how far one number is from where it should be |
@@ -151,14 +153,33 @@ A total or an average can hide a lot. These two charts look at each row's own nu
 - **A dot can be one person.** When the table hides small counts, no dots are drawn, small ranges are joined to the ones beside them, and nothing says how many are past the end of the scale. The middle is given only as the range it's in. Charts of the same number then need the same `scale`, or they're refused.
 - They can't have a target, a comparison or a description.
 
+### Follow a total from one column to the next
+
+A Sankey chart shows how a total splits up, and how the parts mix again. It's also called a Sankey diagram, and it's close to an alluvial diagram:
+
+```js
+{ kind: "sankey", title: "Where people came from, and the hours they work", value: "employees", stages: ["before", "department", "hours"] }
+```
+
+- **Choose a Sankey chart** when what matters is how two or more categories go together, such as which departments hire from which places. To compare sizes, bars are easier to read.
+- **Every column holds the same total,** split another way. The wider a band, the more goes from one name to the next. `stages` says which columns, and in what order.
+- **It reads each row across,** so every row needs a name in each of those columns. It isn't for a list of links with a "from" and a "to", where a name can come back later.
+- **Choose a name to follow it.** The darker part of each band is what the filters keep, from the first column to the last. The rest stays, in a lighter color, so people can compare. The table and the tooltip say how much is kept.
+- **One column's names have colors.** It's the one that has them in another chart, or else the first. The other columns are gray, so two names never look related because they share a color. If other charts color two of the columns, both keep their colors.
+- **The numbers are always under the names,** and a name takes more lines when it's long. When three or four columns don't fit, such as on a phone, each pair is drawn on its own, one under the other.
+- **By keyboard,** Tab goes to each name, and Space or Enter chooses it. After the names comes a slider that goes through every band. `tooltip: "all"` lists all of a name's bands when people point at it, and `"none"` turns off the tooltip and the slider.
+- **With small counts hidden,** a band that comes from too few isn't drawn, and the table says "Hidden". Another one is hidden with it when the name's total would give it away. Choosing a name then marks only the bands that touch it, because how much of the others is theirs could be a small count.
+- If any number is below zero, there are no bands, only the names, the table and a line that says why.
+- It can't have a target, a comparison or a description.
+
 ### Add tooltips and descriptions
 
-`tooltip` goes on a trend, bars, a donut, a distribution or a density field, and says what opens when someone points at it:
+`tooltip` goes on a trend, bars, a donut, a distribution, a density field or a Sankey chart, and says what opens when someone points at it:
 
 | `tooltip` | What it shows |
 | --- | --- |
 | `"one"` | One thing: its name, date and number, with its target or difference. On a trend, it's the nearest line. This is what you get without the setting |
-| `"all"` | Every line's number on that date, changing together as people slide along. On a distribution or a density field, it's every name's number for that range. Bars and donuts have one number at each point, so there it's the same as `"one"` |
+| `"all"` | Every line's number on that date, changing together as people slide along. On a distribution or a density field, it's every name's number for that range. On a Sankey chart, a name lists every band that touches it. Bars and donuts have one number at each point, so there it's the same as `"one"` |
 | `"none"` | Nothing. A trend loses its keyboard slider too, so people read its numbers in the table |
 
 `description: "note"` adds words from a `text` or `category` column. **They show only when every row behind a mark has the same ones,** because there's no honest way to pick. For bars and donuts, that means every row with that name. For a trend, it's every row with that name on that date. Filters don't change it. A hidden number has no description. The table and the CSV have the words too.
@@ -240,7 +261,7 @@ Each chart is a rounded card on a tinted background, two across where there's ro
 - **Each color gets darker or lighter until it can be seen,** in light, dark and high contrast. For your own colors, the 508 checker's report says what changed.
 - In `navy` and `gray`, some colors look much alike, and in high contrast some are the same. Each line still has its own dashes, and its name beside it.
 - **With more names than colors,** two that aren't in the same chart can share a color. The second one always shows a pattern, even with patterns off.
-- **A name looks the same in every chart.** When a trend, a donut, a distribution or a density field colors its names, bars split by the same column use those colors and patterns too. A name that's only part of "All others" there is gray. When no chart needs colors to tell names apart, every bar is the accent color.
+- **A name looks the same in every chart.** When a trend, a donut, a distribution, a density field or a Sankey chart colors its names, bars split by the same column use those colors and patterns too. A name that's only part of "All others" there is gray. When no chart needs colors to tell names apart, every bar is the accent color.
 
 To choose the color for a name, add `colors` to the look, by column:
 
@@ -285,7 +306,7 @@ Either one is enough, and the Menus change as soon as an attribute does. Copying
 
 **Table** puts the chart's numbers in its place, and the same button brings the chart back. Filters keep working either way. A long table starts with 10 rows, and a button under it shows 50 more at a time.
 
-**Info** starts with the summary. It also says how to read a distribution or a density field, where the numbers come from, how they were made, whether the chart shortened them, which dates and filters are in use, and whether anything is missing.
+**Info** starts with the summary. It also says how to read a distribution, a density field or a Sankey chart, where the numbers come from, how they were made, whether the chart shortened them, which dates and filters are in use, and whether anything is missing.
 
 | Menu choice | What you get |
 | --- | --- |
@@ -306,7 +327,7 @@ Each file and copy carries the title, dates, filters and source. The tables and 
 ## Filters
 
 - Two choices of the same kind widen the result. Two different kinds narrow it.
-- A chart ignores filters on what it's split by, and marks what was chosen. So two charts split by department both keep showing the other departments, and the other charts change.
+- A chart ignores filters on what it's split by, and marks what was chosen. A Sankey chart does that for all of its columns, and also shows how much of each band the filters keep. So two charts split by department both keep showing the other departments, and the other charts change.
 - For groups, choosing "Safety" keeps everyone in Safety. "Safety only" is people in no other group, and "Safety + Training" is people in exactly those two. On the donut, the piece for "Safety only" reads "Safety", with "alone" after its number. Choosing a name that's already kept takes it out. So if Safety is on, choosing "Safety only" leaves the people who are in Safety and another group.
 - Every active filter is listed, with a button that removes it.
 

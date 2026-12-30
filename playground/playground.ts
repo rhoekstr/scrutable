@@ -6,7 +6,7 @@ const MOST_CHARTS = 16, PALE = "#ffe680";
 const get = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
 const make = <T extends keyof HTMLElementTagNameMap>(tag: T, props: { className?: string; value?: string; type?: string; name?: string } = {}, ...children: (Node | string)[]) => { const e = document.createElement(tag); Object.assign(e, props); e.append(...children); return e; };
 const form = get<HTMLFormElement>("setup"), adding = get<HTMLFormElement>("add"), accent = get<HTMLInputElement>("accent"), said = get("said"), results = get("results");
-const kind = get<HTMLSelectElement>("kind"), value = get<HTMLSelectElement>("value"), by = get<HTMLSelectElement>("by"), along = get<HTMLSelectElement>("along"), palette = get<HTMLSelectElement>("palette");
+const kind = get<HTMLSelectElement>("kind"), value = get<HTMLSelectElement>("value"), by = get<HTMLSelectElement>("by"), along = get<HTMLSelectElement>("along"), then = get<HTMLSelectElement>("then"), palette = get<HTMLSelectElement>("palette");
 
 let sample = SAMPLES[0]!, views = [...sample.views], board: Dashboard | undefined;
 const tables = new Map<Sample, Table>();
@@ -63,7 +63,9 @@ function showSample() {
   const numbers = () => [...all.filter(([, c]) => c.type === "number"), ...Object.entries(rates)].map(option);
   value.replaceChildren(...numbers()); along.replaceChildren(...numbers());
   along.selectedIndex = 1; // The same number both ways would be refused.
-  by.replaceChildren(...all.filter(([, c]) => c.type === "category" || c.type === "groups").map(option));
+  const splits = () => all.filter(([, c]) => c.type === "category" || c.type === "groups").map(option);
+  by.replaceChildren(...splits()); then.replaceChildren(...splits());
+  then.selectedIndex = Math.min(1, then.length - 1); // The same column twice would be refused.
   get("ideas").replaceChildren(...[...sample.ideas, "Choose the grid at the top of a chart to see its table, then again for the chart.", "Put the mouse away. Tab moves, Space and Enter choose, and Escape closes a menu."].map(idea => make("li", {}, idea)));
 }
 
@@ -100,14 +102,14 @@ get("pale").addEventListener("click", () => {
 
 /** Kinds that show one number, so there's nothing to split. */
 const ONE = ["number", "gauge", "level"];
-kind.addEventListener("change", () => { get("split").hidden = ONE.includes(kind.value); get("across").hidden = kind.value !== "density"; });
+kind.addEventListener("change", () => { get("split").hidden = ONE.includes(kind.value); get("across").hidden = kind.value !== "density"; get("next").hidden = kind.value !== "sankey"; });
 adding.addEventListener("submit", event => {
   event.preventDefault();
   if (wanted.length >= MOST_CHARTS) { said.textContent = `That's ${MOST_CHARTS} charts, which is plenty for one page. Choose Start over to clear them.`; return; }
   const name = (select: HTMLSelectElement) => select.selectedOptions[0]!.text, plain = name(value);
-  const split = { trend: `${plain} over time by ${name(by).toLowerCase()}`, bars: `${plain} by ${name(by).toLowerCase()}`, upright: `${plain} by ${name(by).toLowerCase()}`, number: plain, gauge: plain, level: `${plain} against the year before`, overlap: `How ${name(by).toLowerCase()} overlap, by ${plain.toLowerCase()}`, distribution: `${plain}, spread out by ${name(by).toLowerCase()}`, density: `${plain} against ${name(along).toLowerCase()}` };
+  const split = { trend: `${plain} over time by ${name(by).toLowerCase()}`, bars: `${plain} by ${name(by).toLowerCase()}`, upright: `${plain} by ${name(by).toLowerCase()}`, number: plain, gauge: plain, level: `${plain} against the year before`, overlap: `How ${name(by).toLowerCase()} overlap, by ${plain.toLowerCase()}`, distribution: `${plain}, spread out by ${name(by).toLowerCase()}`, density: `${plain} against ${name(along).toLowerCase()}`, sankey: `${plain}, from ${name(by).toLowerCase()} to ${name(then).toLowerCase()}` };
   const chosen = kind.value as keyof typeof split;
-  const chart = { kind: chosen === "upright" ? "bars" : chosen, title: split[chosen], value: value.value, ...(!ONE.includes(chosen) && { by: by.value }), ...(chosen === "upright" && { upright: true }), ...(chosen === "density" && { along: along.value }), ...(chosen === "level" && { earlier: true }) } as DashboardSpec["views"][number];
+  const chart = { kind: chosen === "upright" ? "bars" : chosen, title: split[chosen], value: value.value, ...(chosen === "sankey" ? { stages: [by.value, then.value] } : !ONE.includes(chosen) && { by: by.value }), ...(chosen === "upright" && { upright: true }), ...(chosen === "density" && { along: along.value }), ...(chosen === "level" && { earlier: true }) } as DashboardSpec["views"][number];
   void draw([...wanted, chart], () => `Added ${split[chosen]}, at the end. The filters are off again.${chosen === "level" ? " If it has nothing to compare with, choose a later From date." : ""}${chosen === "upright" && !get("charts").shadowRoot!.querySelector(".view:last-child .upright") ? " There isn't room here for every name under its own bar, so the bars lie across. Try a wider window, or split by something with fewer or shorter names." : ""}`);
 });
 get("reset").addEventListener("click", () => { void draw([...sample.views], "The sample is back to how it started."); });

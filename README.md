@@ -14,6 +14,7 @@ Every chart can say where its numbers came from, and can be saved as a picture o
 
 - **Charts:** a trend (line chart), bars across or upright (column chart), single numbers, a gauge chart (or KPI gauge), a level, and an overlap donut, which works like a Venn diagram with numbers. The level shows how far one number is from its target, like the bubble in a builder's level. It can do some of the work of a bullet chart.
 - **How numbers are spread out:** a distribution (a density plot), instead of a histogram, and a density field, which is a 2D density plot that keeps the outliers as dots. It's for when a scatter plot would have too many points to read (overplotting).
+- **How things flow:** a Sankey chart (or Sankey diagram, and close to an alluvial diagram) follows a total from the names in one column to the names in the next. Choosing a name shows its share of every band, all the way across.
 - **Linked filters:** choosing a name in one chart filters the others.
 - **Comparisons:** targets, plans, the same dates a year earlier (year-over-year), and projections with confidence ranges.
 - **Tooltips** that work with a mouse, touch or the keyboard.

@@ -1,6 +1,6 @@
 // What every chart has: a name, a summary, and the same numbers as a table.
 import type { Result } from "../check/check508.ts";
-import { isOthers, partsOf, specOf, STATUS, type Answer, type Question, type Item } from "../data/answer.ts";
+import { columnsOf, isOthers, partsOf, specOf, STATUS, type Answer, type Question, type Item } from "../data/answer.ts";
 import { fail, onlyThese } from "../data/error.ts";
 import { fitted, format, readDate, type Format } from "../data/format.ts";
 import { groupsIn } from "../data/filter.ts";
@@ -14,12 +14,13 @@ import { copyMarkdown, copyPng, copyTable, download, toCsv, type Cell } from "./
 import { askFor, extraColumns, othersIn, readExtras, sayAhead, sayChange, sayCount, sayDates, sayNow, type Column, type Extras, type ExtraSpec } from "./extras.ts";
 import type { Notes } from "../data/notes.ts";
 import { gauge } from "./gauge.ts";
-import type { Ink } from "./inks.ts";
+import { MAIN, type Ink } from "./inks.ts";
 import { KINDS, kindsThat, refuse, SETTINGS, type Kind } from "./kinds.ts";
 import { level } from "./level.ts";
 import { settle, type Moves } from "./motion.ts";
 import { number } from "./number.ts";
 import { overlap } from "./overlap.ts";
+import { sankey } from "./sankey.ts";
 import { copyPicture, toMovingGif, toPng, toSvg } from "./picture.ts";
 import { Tip, type MarkName, type Pointed, type Spot, type Words } from "./tip.ts";
 import { Tools, type Offers } from "./tools.ts";
@@ -36,6 +37,8 @@ export type ViewSpec = { title: string; value: string } & (
   | { kind: "distribution"; by?: string; /** The column that says how many each row stands for, such as employees. Without it, each row is one. */ count?: string; /** Where the scale starts and ends, and whether each step multiplies. Without it, all of the data decides. */ scale?: Scale } & Pick<WordSpec, "tooltip">
   /** How two numbers go together, a row at a time. `value` goes up, and `along` goes across. It's shaded where the crowd is, with dots for the ones farthest from it. */
   | { kind: "density"; along: string; by?: string; count?: string; scale?: Scale; /** The same as `scale`, for `along`. */ alongScale?: Scale } & Pick<WordSpec, "tooltip">
+  /** How a total goes from the names in one column to the names in the next. `stages` is two to four category or groups columns, in order. */
+  | { kind: "sankey"; by?: undefined; stages: string[] } & Pick<WordSpec, "tooltip">
   | ({ by?: undefined } & Omit<ExtraSpec, "projection"> & (
     | { kind: "number" }
     /** Half a ring that fills up to the number. */
@@ -56,8 +59,10 @@ type WordSpec = {
 };
 
 /** A view with every setting any kind can have, to check or read one without knowing its kind. */
-export type AnyView = { kind: ViewSpec["kind"]; title: string; value: string; by?: string; upright?: boolean; list?: boolean } & ExtraSpec & WordSpec & Omit<OneSpec, "scale"> & { scale?: Scale; count?: string; along?: string; alongScale?: Scale };
+export type AnyView = { kind: ViewSpec["kind"]; title: string; value: string; by?: string; stages?: string[]; upright?: boolean; list?: boolean } & ExtraSpec & WordSpec & Omit<OneSpec, "scale"> & { scale?: Scale; count?: string; along?: string; alongScale?: Scale };
 
+/** A column a chart is split by: which of its names the filters keep, how each looks, and what choosing one does. */
+export type Split = { label: string; kept: ReadonlySet<string>; ink(item: Item): Ink; pick?(name: string): void };
 export type Shown = {
   answer: Answer;
   label: string;
@@ -72,6 +77,8 @@ export type Shown = {
   extras: Extras;
   /** How a name looks, the same in every chart. */
   ink(item: Item): Ink;
+  /** Every column it's split by. The three above are about the first one. */
+  splits: Split[];
   /** What a question about shape counts. Without a column of its own, it has no name to use in a sentence. */
   counted?: { label: string; format: Format; isNamed: boolean };
   /** The number that goes across, in a density field. */
@@ -105,7 +112,7 @@ export type Chart = {
   };
 };
 
-const MAKE: Record<ViewSpec["kind"], (spec: AnyView & { groups: string[] }) => Chart> = { trend, bars, overlap, number, gauge, level, distribution, density };
+const MAKE: Record<ViewSpec["kind"], (spec: AnyView & { groups: string[] }) => Chart> = { trend, bars, overlap, number, gauge, level, distribution, density, sankey };
 
 /** Checks a view, and says what it needs to know. */
 export function questionFor(view: AnyView, { spec, coded }: Table): Question {
@@ -124,6 +131,12 @@ export function questionFor(view: AnyView, { spec, coded }: Table): Question {
     if (groups < 2 || groups > 3) fail(`"${view.title}" can show how 2 or 3 groups overlap, and "${view.by}" has ${groups}. Use bars instead.`);
     if (partsOf(spec, view.value)?.length === 2) fail(`"${view.title}" can't show "${view.value}", because a rate can't be split into pieces that add up. Use bars instead.`);
   }
+  if (view.kind === "sankey") {
+    const { stages } = view as { stages?: unknown };
+    if (!Array.isArray(stages) || stages.length < 2 || stages.length > 4 || stages.some(s => typeof s !== "string")) fail(`"${view.title}" needs stages: ["...", "..."], two to four category columns in order.`);
+    if (new Set(stages as string[]).size < (stages as string[]).length) fail(`"${view.title}" has the same column twice in its stages. Use each one once.`);
+    if (partsOf(spec, view.value)?.length === 2) fail(`"${view.title}" can't show "${view.value}", because a rate can't be split into flows that add up. Use bars instead.`);
+  }
   // Names that aren't there are refused later, with the ones to choose from.
   const inUse = (name: string) => partsOf(spec, name)?.map(part => spec.columns[part] as NumberSpec), main = inUse(view.value);
   for (const name of [view.target?.min, view.target?.max, view.compare, view.projection?.value]) {
@@ -132,7 +145,7 @@ export function questionFor(view: AnyView, { spec, coded }: Table): Question {
     if (main.length !== other.length) fail(`"${view.title}" can't use "${name}" with "${view.value}", because one is a rate and the other is an amount.`);
     if (!eachDate && main.some((part, i) => part.overTime !== other[i]!.overTime)) fail(`"${view.title}" can't use "${name}" with "${view.value}", because one uses only the latest date and the other adds up every date. Give them the same overTime, or use a trend.`);
   }
-  return { value: view.value, by: view.by, eachDate, most: view.by ? most : undefined, ...askFor(view), ...(takes.includes("count") && { shape: { count: view.count, scale: view.scale, ...(view.along !== undefined && { along: { value: view.along, scale: view.alongScale } }) } }) };
+  return { value: view.value, by: view.by, ...(view.stages && { stages: view.stages }), eachDate, most: columnsOf(view).length ? most : undefined, ...askFor(view), ...(takes.includes("count") && { shape: { count: view.count, scale: view.scale, ...(view.along !== undefined && { along: { value: view.along, scale: view.alongScale } }) } }) };
 }
 
 function checkSettings({ kind, title, value, along, upright, list, tooltip, count, scale: anyScale, alongScale, reach, target, compare, earlier }: AnyView) {
@@ -166,14 +179,11 @@ const full = (value: number) => Number.isNaN(value) ? "" : Number(value.toPrecis
 export type Around = {
   /** The words that go with its numbers. */
   notes?: Notes;
-  /** Every group in the column it's split by. */
-  groups: string[];
-  ink(item: Item): Ink;
+  /** The columns it's split by, with every group in each. */
+  splits: (Omit<Split, "kept" | "label"> & { groups: string[] })[];
   level: number;
   /** The last date with real numbers. Projections come after it. */
   lastReal: string;
-  /** Called when someone clicks a name. */
-  pick?: (name: string) => void;
   check(view: View): Result[];
   say(text: string): void;
   /** Called when the chart and its table trade places. */
@@ -210,12 +220,12 @@ export class View {
 
   constructor(spec: AnyView, table: TableSpec, around: Around) {
     this.spec = spec; this.source = table; this.around = around;
-    const { level, groups, check, say, changed } = around, { label, format: code } = specOf(table, spec.value);
+    const { level, splits, check, say, changed } = around, { label, format: code } = specOf(table, spec.value);
     const usual = format(code);
     this.meaning = { label, format: usual, step: usual.step, isRate: Object.hasOwn(table.rates ?? {}, spec.value) };
     if (KINDS[spec.kind].takes.includes("count")) { const { label, format: code } = spec.count ? specOf(table, spec.count) : { label: "How many", format: ",.0f" }; this.meaning.counted = { label, format: format(code), isNamed: !!spec.count }; }
     if (spec.along !== undefined) { const { label, format: code } = specOf(table, spec.along); this.meaning.along = { label, format: format(code) }; }
-    this.chart = MAKE[spec.kind]({ ...spec, groups });
+    this.chart = MAKE[spec.kind]({ ...spec, groups: splits[0]?.groups ?? [] });
     const { element: drawn, pointed } = this.chart;
     if (pointed && spec.tooltip !== "none") this.tip = new Tip(drawn, pointed, spec.tooltip === "all", spot => this.describe(spot));
     else pointed?.slider?.remove();
@@ -254,12 +264,13 @@ export class View {
   }
 
   /** `filters` lists what's on, in words. `narrowed` says whether other columns or the dates are filtered. */
-  show(answer: Answer, kept: ReadonlySet<string>, filters: string[], narrowed: { names: boolean; dates: boolean }, moves?: Moves) {
+  show(answer: Answer, kept: ReadonlySet<string>[], filters: string[], narrowed: { names: boolean; dates: boolean }, moves?: Moves) {
     const { spec, source } = this, column = source.columns[spec.value], { eachDate } = this.kind;
     // A target of 100,000 people is wrong for one department. A rate's target is right for everyone.
     const isPaused = column?.type === "number" && (narrowed.names || narrowed.dates && !eachDate && column.overTime === "sum");
     const extras = readExtras(spec, answer, name => this.labelOf(name), isPaused);
-    this.shown = { answer, ...this.meaning, kept, pick: this.around.pick, extras, ink: this.around.ink };
+    const splits = this.around.splits.map(({ ink, pick }, i): Split => ({ label: this.labelOf(columnsOf(spec)[i]!), kept: kept[i]!, ink, pick }));
+    this.shown = { answer, ...this.meaning, kept: splits[0]?.kept ?? new Set(), pick: splits[0]?.pick, extras, ink: splits[0]?.ink ?? (() => MAIN), splits };
     this.filters = filters;
     this.short = this.shorten();
     this.draw(this.tableBox.hidden ? moves : undefined);
@@ -288,8 +299,9 @@ export class View {
   }
   /** Every number the chart has room for, so they can all be written the same way. */
   private *drawnNumbers() {
-    const { answer: { values }, extras: { min, max, compare, before, ranges } } = this.shown, besides = [min, max, compare?.at, before?.at, ...ranges.flatMap(r => [r.low, r.high])].filter(at => at !== undefined);
+    const { answer: { values, flow }, extras: { min, max, compare, before, ranges } } = this.shown, besides = [min, max, compare?.at, before?.at, ...ranges.flatMap(r => [r.low, r.high])].filter(at => at !== undefined);
     yield* values;
+    for (const stage of flow?.stages ?? []) yield* stage.values;
     for (const at of besides) for (let i = 0; i < values.length; i++) { yield at(i); if (this.kind.isOne) yield values[i]! - at(i); }
   }
   /** Only the chart shortens long numbers. The table, the tooltip, the files and the sentences have them as they were asked for. */
@@ -386,7 +398,7 @@ export class View {
 
   /** Where the number comes from, for the Info panel. */
   private info(): [string, string][] {
-    const { answer, label, kept } = this.shown, { spec, source } = this, by = spec.by && this.labelOf(spec.by);
+    const { answer, label, kept, splits } = this.shown, { spec, source } = this;
     const parts = partsOf(source, spec.value)!, counted = [...parts, ...(spec.along ? partsOf(source, spec.along)! : []), ...(spec.count ? [spec.count] : [])], isLast = counted.some(p => (source.columns[p] as NumberSpec).overTime === "last");
     const others = answer.items.find(isOthers), shown = answer.items.length - (others ? 1 : 0);
     const made = parts.length > 1 ? `${this.labelOf(parts[0]!)} divided by ${this.labelOf(parts[1]!)}. Each is added up first.` : `${label}, added up from the rows that match.`;
@@ -401,7 +413,7 @@ export class View {
       ["Dates", `${this.period}.`],
       ...(spec.projection ? [["Projections", `Dates after ${readDate(this.around.lastReal)} are projected. They come with the data, from "${this.labelOf(spec.projection.value)}". Scrutable doesn't work them out.`] as [string, string]] : []),
       ...(this.shown.extras.before ? [["Compared with", `The same dates ${answer.earlier!.years === 1 ? "a year" : `${answer.earlier!.years} years`} earlier: ${readRange(answer.earlier!.from, answer.earlier!.to)}.`] as [string, string]] : []),
-      ["Filters in use", (this.filters.join("; ") || "None") + (kept.size ? `. This chart ignores its own ${by} filter, so you can compare your choices with the rest.` : ".")],
+      ["Filters in use", (this.filters.join("; ") || "None") + (!splits.some(s => s.kept.size) ? "." : answer.flow ? ". This chart shows everything the filters on its own columns leave out, too, so you can compare your choices with the rest." : `. This chart ignores its own ${splits[0]!.label} filter, so you can compare your choices with the rest.`)],
       ...(others ? [["Not shown", `${kept.size ? `Your choices and the next largest are shown, ${shown} in all` : `The ${shown} largest are shown`}. The other ${others.others} are added up as "All others".`] as [string, string]] : []),
       ...(source.hide ? [["Small counts", `${sayHidden(source)} When only one is small, the next smallest is hidden too. This is for presentation, and it doesn't protect the data.`] as [string, string]] : []),
       ["Missing numbers", [someMissing(answer) && "Some are missing. They're left out, and never counted as zero.", this.hasBreaks && "Some dates have no rows in the data, so the line breaks there."].filter(Boolean).join(" ") || "None."],

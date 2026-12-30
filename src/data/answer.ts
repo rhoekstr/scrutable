@@ -13,6 +13,8 @@ export type Question = {
   value: string;
   /** Split by this category or groups column. */
   by?: string;
+  /** Follow it through these columns, from each name in one to each name in the next. In place of `by`. */
+  stages?: string[];
   /** One result for each date, instead of one for the whole range. */
   eachDate?: boolean;
   /** Keep this many of the largest, and add the rest up as "All others". */
@@ -70,7 +72,16 @@ export type Answer = {
   spread?: Spread;
   /** How two values go together, for a question that has both. */
   field?: Field;
+  /** What goes from each name to the next, for a question with stages. */
+  flow?: Flow;
 };
+export type Flow = {
+  /** The names in each column, with one number for each. */
+  stages: (Numbers & { column: string; items: Item[] })[];
+  /** Every pair that any rows have. `stage` is where it starts, and `from` and `to` are places in that stage's items and the next one's. */
+  links: Link[];
+};
+export type Link = { stage: number; from: number; to: number; value: number; status: number; /** How much of it the filters on these columns keep. Only there when one is on, and never with small counts hidden. */ part?: number };
 export type Spread = {
   axis: Axis;
   /** How many are in each step of the scale, a name at a time. Below and above are for what's off it. */
@@ -107,7 +118,7 @@ type Cell = { value: number; status: number };
 /** Which dates to add up for the earlier answer. */
 type Span = { years: number; from: string; to: string; start: number; last: number; first(part: string): number; /** For each date showing, the place of the one it's compared with, or -1. */ places: number[] };
 /** One question's totals, for its own dates and the earlier ones. */
-type Kept = { now: Map<string, Totals>; span?: Span | null; before: Map<string, Totals> };
+type Kept = { now: Map<string, Totals>; span?: Span | null; before: Map<string, Totals>; /** For stages, each pair of columns has its own. `parts` heeds every filter. */ pairs?: Map<string, Totals>[]; parts?: Map<string, Totals>[] };
 /** The name of a count of the rows sent. */
 const ROWS = "\0";
 /** Every row's place on a question's scale. The codes put the name and the place in one number, and each name has `many` places. The last one is for what has no number. With two scales, `across` is the second one. */
@@ -144,6 +155,8 @@ export class Answers {
   /** The scale for each question about shape. */
   private placed: (Placed | undefined)[];
   private sorted: (Sorted | undefined)[] = [];
+  /** For each question with stages, every row's place in each pair of columns next to each other. */
+  private pairs: ({ codes: Codes; width: number }[] | undefined)[];
   /** Where the ranges of each scale start, when small counts are hidden. Every chart of the same number has the same ones, or comparing two would show what's between them. */
   private joined = new Map<string, number[]>();
 
@@ -189,6 +202,11 @@ export class Answers {
       if (split) for (let r = 0; r < codes.length; r++) codes[r] = split.codes[r]! * many + places[r]!;
       return { ...own, codes, width };
     });
+    this.pairs = questions.map(({ stages }) => stages?.slice(1).map((to, i) => {
+      const from = this.small.coded[stages[i]!]!, next = this.small.coded[to]!, wide = next.names.length, width = from.names.length * wide, codes = codesFor(width, this.small.rows);
+      for (let r = 0; r < codes.length; r++) codes[r] = from.codes[r]! * wide + next.codes[r]!;
+      return { codes, width };
+    }));
     for (const key of made.keys()) delete this.small.coded[key]; // The questions have these places now, and nobody can filter by them.
     const { dates } = this.small, isPast = (date: string) => date.slice(0, table.spec.asOf.length) <= table.spec.asOf;
     // A later date counts when it has a real number. With projections, only their own views can say so, because a plan often runs past the data.
@@ -215,11 +233,11 @@ export class Answers {
       changed.add("");
     }
     // A chart ignores a filter on what it's split by, so people can still see the other choices.
-    const onlyOwn = this.questions.map(q => !!q.by && [...changed].every(column => column === q.by));
+    const onlyOwn = this.questions.map(q => { const own = columnsOf(q); return own.length > 0 && [...changed].every(column => own.includes(column)); });
     this.count(this.questions.map((_, i) => !onlyOwn[i] || !this.totals[i]));
     this.joinRanges();
     // With small counts hidden, it can change which numbers have to be.
-    return this.questions.map((q, i) => onlyOwn[i] && !q.most && !(this.floor && changed.size) ? null : this.answer(q, i));
+    return this.questions.map((q, i) => onlyOwn[i] && !q.most && !q.stages && !(this.floor && changed.size) ? null : this.answer(q, i));
   }
 
   private mark(column: string, names: string[]) {
@@ -234,6 +252,7 @@ export class Answers {
 
   private answer(q: Question, index: number): Answer {
     if (q.shape) return this.answerShape(q, index);
+    if (q.stages) return this.answerFlow(q, q.stages, index);
     const names = q.by ? this.small.coded[q.by]!.names : [""], columns = partsOf(this.spec, q.value)!;
     const { now: totals, span, before } = this.totals[index]!, partsFor = (value: string) => partsOf(this.spec, value)!.map(part => totals.get(part)!);
     const parts = partsFor(q.value), dates = q.eachDate ? this.small.dates.slice(this.from, this.end(q) + 1) : [this.small.dates[this.to]!];
@@ -260,6 +279,61 @@ export class Answers {
     if (hidden) this.hideSmall(q, [{ values, status }, ...also], hidden, totals.get(this.floor!)!, dates.map((_, d) => Math.min(d, projected - 1) * names.length), codes, names.length);
     const covers = columns.map(column => ({ column, from: this.small.dates[this.firstDate(column, q)]!, to: this.small.dates[this.to]! }));
     return { dates, items, values, status, covers, largerInOthers, also, projected, ...(q.earlier && { earlier: span ? this.readEarlier(q, span, before, codes, names.length) : null }) };
+  }
+
+  private answerFlow(q: Question, stages: string[], index: number): Answer {
+    const { pairs, parts } = this.totals[index]!, { value } = q, coded = stages.map(column => this.small.coded[column]!), wide = (pair: number) => coded[pair + 1]!.names.length;
+    /** Each name's total in one stage, from the pair it's in. */
+    const collapse = (stage: number, part: string): Totals => {
+      const pair = Math.min(stage, pairs!.length - 1), { sum, marks } = pairs![pair]!.get(part)!, size = coded[stage]!.names.length, all: Totals = { sum: new Float64Array(size), marks: new Uint8Array(size) };
+      for (let at = 0; at < sum.length; at++) if (marks[at]) { const code = pair === stage ? Math.floor(at / wide(pair)) : at % wide(pair); all.sum[code]! += sum[at]!; all.marks[code]! |= marks[at]!; }
+      return all;
+    };
+    let largerInOthers = false;
+    const shown = stages.map((by, stage) => {
+      const own = { value, by, most: q.most }, totals = [collapse(stage, value)], counts = this.floor ? collapse(stage, this.floor) : undefined, { names } = coded[stage]!;
+      const hidden = counts && this.tooFew(own, totals, counts, [0], names.length), { items, codes, largerInOthers: isLarger } = this.choose(own, totals, names, 1, [], 1, hidden), cells = codes.map(group => read(totals, group, 0));
+      const numbers = { values: Float64Array.from(cells, c => c.value), status: Uint8Array.from(cells, c => c.status) }, itemOf = new Uint8Array(names.length);
+      if (hidden) this.hideSmall(own, [numbers], hidden, counts, [0], codes, names.length);
+      codes.forEach((group, k) => { for (const code of group) itemOf[code] = k; });
+      largerInOthers ||= isLarger;
+      return { column: by, items, ...numbers, itemOf };
+    });
+    const links = pairs!.flatMap((totals, stage) => {
+      const from = shown[stage]!, to = shown[stage + 1]!, across = to.items.length, size = from.items.length * across, next = wide(stage);
+      /** Adds up the names that are shown together. */
+      const group = ({ sum, marks }: Totals): Totals => {
+        const all: Totals = { sum: new Float64Array(size), marks: new Uint8Array(size) };
+        for (let at = 0; at < sum.length; at++) if (marks[at]) { const cell = from.itemOf[Math.floor(at / next)]! * across + to.itemOf[at % next]!; all.sum[cell]! += sum[at]!; all.marks[cell]! |= marks[at]!; }
+        return all;
+      };
+      const all = group(totals.get(value)!), kept = parts && group(parts[stage]!.get(value)!).sum, isGone = ({ status }: Numbers, k: number) => status[k] === STATUS.hidden;
+      const hidden = this.floor && this.thinLinks(group(totals.get(this.floor)!).sum, all.marks, across, cell => isGone(from, Math.floor(cell / across)) || isGone(to, cell % across));
+      return Array.from(all.marks, (mark, cell): Link[] => {
+        const place = { stage, from: Math.floor(cell / across), to: cell % across };
+        return !mark ? [] : hidden && hidden[cell] ? [{ ...place, value: NaN, status: STATUS.hidden }] : [{ ...place, ...read([all], [cell], 0), ...(kept && { part: kept[cell]! }) }];
+      }).flat();
+    });
+    const first = [collapse(0, value)], all = coded[0]!.names.map((_, code) => code), { value: total, status } = read(first, all, 0), counts = this.floor && collapse(0, this.floor), isSmall = counts && status !== STATUS.noRows && !(sumAt(counts, all, 1, 0) >= this.spec.hide!.below);
+    return {
+      dates: [this.small.dates[this.to]!], items: [{ name: "" }], values: Float64Array.of(isSmall ? NaN : total), status: Uint8Array.of(isSmall ? STATUS.hidden : status), largerInOthers, also: [], projected: 1,
+      covers: [{ column: value, from: this.small.dates[this.firstDate(value, q)]!, to: this.small.dates[this.to]! }], flow: { stages: shown.map(({ itemOf: _, ...stage }) => stage), links },
+    };
+  }
+  /** Which pairs come from too few. Each name's hidden ones have to reach the floor together, and there are at least two, or the name's total would give them away. If not, the next smallest goes too. */
+  private thinLinks(counts: Float64Array, marks: Uint8Array, across: number, isGone: (cell: number) => boolean) {
+    const { below } = this.spec.hide!, hidden = Array.from(counts, (n, cell) => marks[cell]! > 0 && (n < below || isGone(cell))), cells = [...hidden.keys()].filter(cell => marks[cell]! & HAS_NUMBER);
+    const lines = [...Array.from({ length: counts.length / across }, (_, from) => cells.filter(cell => Math.floor(cell / across) === from)), ...Array.from({ length: across }, (_, to) => cells.filter(cell => cell % across === to))];
+    for (let isDone = false; !isDone;) {
+      isDone = true;
+      for (const line of lines) {
+        const gone = line.filter(cell => hidden[cell]);
+        if (!gone.length || gone.length > 1 && gone.reduce((sum, cell) => sum + counts[cell]!, 0) >= below) continue;
+        const next = line.filter(cell => !hidden[cell]).sort((a, b) => counts[a]! - counts[b]!)[0];
+        if (next !== undefined) { hidden[next] = true; isDone = false; }
+      }
+    }
+    return hidden;
   }
 
   /** Adds up places for each group of names. `inside` says which places count. */
@@ -398,7 +472,7 @@ export class Answers {
     return found.flat().map(({ k, r }) => ({ k, x: xs[r]!, y: ys[r]!, count: weights[r]! }));
   }
   /** The filters a question follows: all that are on, but its own. */
-  private heeds(q: Question) { return this.active & ~(q.by ? this.bits.get(q.by)! : 0); }
+  private heeds(q: Question) { return columnsOf(q).reduce((heeds, column) => heeds & ~this.bits.get(column)!, this.active); }
 
   /** The first date a question about shape counts. When any part of it is counted at a moment, that's the last one. */
   private firstOf(q: Question) { return Math.max(...[...partsOf(this.spec, q.value)!, ...(q.shape!.along ? partsOf(this.spec, q.shape!.along.value)! : []), ...(q.shape!.count ? [q.shape!.count] : [])].map(part => this.firstDate(part, q))); }
@@ -512,6 +586,7 @@ export class Answers {
     const { starts, numbers, coded } = this.small, lists = new Map<number, { rows: Uint32Array; length: number }>(), made = new Map<string, Totals>();
     let cells = 0;
     const jobs = this.questions.flatMap((q, index) => {
+      if (q.stages) return this.countFlow(q, index, needed[index]!, lists, size => { if ((cells += size) > MOST_CELLS) fail(`"${q.stages!.join('", "')}" have too many names to follow from one to the next. Group some of them first.`); });
       if (!needed[index]) return [];
       const placed = this.placed[index], split = placed ?? (q.by ? coded[q.by] : undefined), width = placed?.width ?? (q.by ? coded[q.by]!.names.length : 1), last = this.end(q), height = q.eachDate ? last - this.from + 1 : 1, size = height * width;
       const span = q.earlier ? this.spanFor(q) : undefined, tall = span ? q.eachDate ? span.last - span.start + 1 : 1 : 0;
@@ -541,6 +616,22 @@ export class Answers {
     });
     addUp(starts, this.fails, lists, jobs);
     for (const { add, totals: { sum, marks } } of jobs) if (add === addOnes) for (let at = 0; at < sum.length; at++) if (sum[at]) marks[at] = HAS_NUMBER;
+  }
+
+  /** What there is to add up for a question with stages. Its own filters only change `parts`. */
+  private countFlow(q: Question, index: number, isAll: boolean, lists: Map<number, List>, claim: (cells: number) => void): Job[] {
+    const { value } = q, kept = this.totals[index] ??= { now: new Map(), before: new Map() }, pairs = this.pairs[index]!, heeds = this.heeds(q), columns = [...new Set([value, ...(this.floor ? [this.floor] : [])])];
+    const add = (heeds: number, columns: string[], into: Map<string, Totals>[]) => pairs.flatMap(({ codes, width }, pair) => columns.map((part): Job => {
+      const { values, marks } = this.small.numbers[part]!, totals = { sum: new Float64Array(width), marks: new Uint8Array(width) }, list = lists.get(heeds) ?? { rows: new Uint32Array(this.longest), length: 0 };
+      claim(width); lists.set(heeds, list); into[pair]!.set(part, totals);
+      // The count behind a number covers the same dates.
+      const first = Math.max(this.firstDate(value, q), part === ROWS ? 0 : this.firstDate(part, q));
+      return { list, codes, values, marks, totals, step: 0, start: 0, first, last: this.to, add: marks ? addMarkedSplit : addSplit };
+    }));
+    const empty = () => pairs.map(() => new Map<string, Totals>());
+    if (isAll) kept.pairs = empty();
+    kept.parts = heeds !== this.active && !this.floor ? empty() : undefined;
+    return [...(isAll ? add(heeds, columns, kept.pairs!) : []), ...(kept.parts ? add(this.active, [value], kept.parts) : [])];
   }
 
   /** Picks which names to show, and puts them in order. Anything someone chose is shown first. */
@@ -622,6 +713,8 @@ function eachRow({ spec, numbers }: Table, value: string) {
   return bottom ? Float64Array.from(top!, (v, r) => bottom[r] === 0 ? NaN : v / bottom[r]!) : top!;
 }
 
+/** The columns a question splits by. */
+export const columnsOf = ({ by, stages }: { by?: string; stages?: string[] }) => stages ?? (by ? [by] : []);
 /** The columns behind a value: itself, or the two halves of a rate. */
 export function partsOf({ columns, rates = {} }: TableSpec, value: string): string[] | undefined {
   if (Object.hasOwn(rates, value)) return rates[value]!.divide;
@@ -638,8 +731,8 @@ export function slim(table: Table, questions: Question[], filters: string[]): Ta
 /** Checks what the views ask for, and lists the columns that takes. `added` leaves out numbers that are never added up. */
 function columnsFor({ spec, coded }: Table, questions: Question[], filters: string[]) {
   const { columns, rates = {} } = spec, categories = new Set(filters), numbers = new Set<string>(), added = new Set<string>();
-  for (const { by, value, also = [], ahead, shape } of questions) {
-    if (by !== undefined) categories.add(by);
+  for (const { by, stages, value, also = [], ahead, shape } of questions) {
+    for (const column of [by ?? [], stages ?? []].flat()) categories.add(column);
     for (const name of [value, ...also.map(a => a.value), ...(ahead === undefined ? [] : [ahead]), ...(shape?.along ? [shape.along.value] : [])]) {
       const parts = partsOf(spec, name) ?? fail(`"${name}" isn't a number column or a rate. Choose one of: ${list([...Object.keys(columns).filter(c => columns[c]!.type === "number"), ...Object.keys(rates)])}.`);
       for (const part of parts) {

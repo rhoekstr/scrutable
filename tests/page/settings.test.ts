@@ -159,17 +159,20 @@ test("a name has the same color and pattern in every chart, before and after a f
     const root = document.querySelector("#charts")!.shadowRoot!, paint = (e: Element, name: "stroke" | "backgroundColor") => getComputedStyle(e)[name], view = (title: string) => [...root.querySelectorAll(".view")].find(v => v.querySelector("h3")!.textContent === title)!;
     return {
       lines: Object.fromEntries([...view("Employees over time").querySelectorAll(".line-name")].map(l => [l.textContent!.replace(/^✓ /, "").split(":")[0]!, paint(l.querySelector("line")!, "stroke")])),
+      // The Sankey chart has room for one more name than the trend. Its second column is the departments.
+      flows: Object.fromEntries([...view("Where people came from, and the hours they work").querySelectorAll<HTMLElement>(".stages > :nth-child(2) .stage-name")].map(n => [n.querySelector(".text")!.textContent!.replace(/^✓ /, ""), getComputedStyle(root.querySelector(`.stop[data-name="${n.dataset.name}"]`)!).fill])),
       bars: Object.fromEntries([...view("Largest departments").querySelectorAll(".bar")].map(b => [b.querySelector(".label span:last-child")!.textContent!, paint(b.querySelector(".fill")!, "backgroundColor")])),
       textures: [...view("Largest departments").querySelectorAll<HTMLElement>(".fill")].map(f => f.dataset.texture),
     };
   });
   const agree = async () => {
-    const { lines, bars } = await looks(), named = Object.keys(lines).filter(n => !n.startsWith("All others")), rest = lines[Object.keys(lines).find(n => n.startsWith("All others"))!];
+    const { lines, bars, flows } = await looks(), named = Object.keys(lines).filter(n => !n.startsWith("All others")), rest = lines[Object.keys(lines).find(n => n.startsWith("All others"))!];
     assert.equal(named.length, 4);
-    for (const [name, color] of Object.entries(bars)) assert.equal(color, lines[name] ?? rest, name);
+    for (const name of named) assert.equal(flows[name], lines[name], name);
+    for (const [name, color] of Object.entries(bars)) assert.equal(color, lines[name] ?? flows[name] ?? rest, name);
   };
   await agree();
-  assert.deepEqual((await looks()).textures.slice(0, 5), ["series-1", "series-2", "series-3", "series-4", "others"]);
+  assert.deepEqual((await looks()).textures.slice(0, 5), ["series-1", "series-2", "series-3", "series-4", "series-5"]);
   const fire = (await looks()).lines.Fire;
   await page.evaluate(() => window.board.filter("department", ["Transit", "Fire"]));
   await agree();

@@ -60,11 +60,18 @@ function buses(): Input {
   };
 }
 
+/** Where people worked before each department hired them, and their hours. Each list is the share of 100 for each name. */
+const BEFORE = ["Another city", "A company", "A school or college", "The military", "A nonprofit", "A hospital", "Self-employed"], HOURS = ["Full time", "Part time", "Seasonal"];
+const CAME = [[30, 8, 6, 46, 4, 4, 2], [10, 14, 20, 4, 16, 34, 2], [26, 30, 12, 2, 24, 2, 4], [12, 12, 52, 1, 18, 1, 4], [18, 26, 28, 4, 10, 1, 13], [34, 10, 10, 38, 4, 2, 2], [30, 44, 8, 8, 2, 1, 7], [10, 8, 68, 2, 9, 1, 2], [34, 42, 6, 10, 2, 1, 5], [40, 36, 12, 6, 2, 1, 3]];
+const WORKS = [[96, 3, 1], [76, 23, 1], [88, 11, 1], [48, 50, 2], [34, 18, 48], [95, 4, 1], [80, 5, 15], [62, 34, 4], [82, 16, 2], [92, 5, 3]];
+const pickFrom = (shares: number[], at: number) => { let left = at * 100; return Math.max(0, shares.findIndex(share => (left -= share) < 0)); };
+
 /** The city's jobs, with how many are funded, what was set aside for pay, and how long each team has worked there. */
 function jobs(): Input {
   const next = random(3), input = madeUp(200_000, { missing: 0 }), { employees, pay, month, department } = input as unknown as { employees: Float64Array; pay: Float64Array; month: { codes: Uint16Array }; department: { codes: Uint8Array } };
+  const codes = (shares: number[][]) => Uint8Array.from(department.codes, code => pickFrom(shares[code]!, next())), before = codes(CAME), hours = codes(WORKS);
   // Fewer jobs are empty each month.
-  return { ...input, funded: employees.map((n, i) => n + Math.floor(next() * n * (0.6 - month.codes[i]! * 0.0075))), budget: pay.map(n => n * (0.93 + next() * 0.11)),
+  return { ...input, before: { codes: before, names: BEFORE }, hours: { codes: hours, names: HOURS }, funded: employees.map((n, i) => n + Math.floor(next() * n * (0.6 - month.codes[i]! * 0.0075))), budget: pay.map(n => n * (0.93 + next() * 0.11)),
     // Teams with more years are paid more, apart from a few. People stay longest in Fire.
     years: employees.map((n, i) => { const usual = (pay[i]! / n - 44_000) / 2600 + (department.codes[i] ? 5 : 13), far = next() < 0.01 ? 8 + next() * 8 : 0; return Math.max(0.5, Math.round((usual + (next() + next() + next() - 1.5) * 4 + far) * 10) / 10); }) };
 }
@@ -75,7 +82,7 @@ export const SAMPLES: Sample[] = [
     name: "City jobs", title: "Who works for the city", data: jobs, filters: ["job", "courses"],
     spec: {
       ...city,
-      columns: { ...city.columns, funded: { type: "number", across: "sum", overTime: "last", label: "Funded jobs", format: ",.0f" }, budget: { type: "number", across: "sum", overTime: "last", label: "Pay budget", format: "$,.1f millions" }, years: { type: "number", across: "none", overTime: "last", label: "Years worked", format: ",.1f" } },
+      columns: { ...city.columns, before: { type: "category", label: "Came from" }, hours: { type: "category", label: "Hours" }, funded: { type: "number", across: "sum", overTime: "last", label: "Funded jobs", format: ",.0f" }, budget: { type: "number", across: "sum", overTime: "last", label: "Pay budget", format: "$,.1f millions" }, years: { type: "number", across: "none", overTime: "last", label: "Years worked", format: ",.1f" } },
       rates: { ...city.rates, filled: { label: "Jobs filled", format: ".1%", divide: ["employees", "funded"] } },
     },
     // One of each kind, so everything can be seen at once.
@@ -87,10 +94,12 @@ export const SAMPLES: Sample[] = [
       { kind: "bars", title: "Largest departments", value: "employees", by: "department", earlier: true },
       { kind: "bars", title: "Employees by area", value: "employees", by: "area", upright: true },
       { kind: "overlap", title: "Courses people took", value: "employees", by: "courses" },
+      { kind: "sankey", title: "Where people came from, and the hours they work", value: "employees", stages: ["before", "department", "hours"] },
       { kind: "distribution", title: "How long people have worked here", value: "years", count: "employees" },
       { kind: "density", title: "Pay and years worked, team by team", value: "averagePay", along: "years", by: "department" },
     ],
     ideas: ["Choose a department in any chart that lists them. Every other chart changes to match.", "Choose a second department to compare them, then choose it again to let it go.",
+      "Choose The military in Where people came from. The darker part of each band follows those people through their departments to their hours.",
       "Point at a dot in Pay and years worked. Each one is a team far from the rest. With the keyboard, Tab to the chart and hold the right arrow key.",
       "Open Info, the i beside Average pay now, to see how it was worked out, and what it's compared with."],
   },
