@@ -34,7 +34,7 @@ export function whyEmpty({ values, status, spread, field }: Answer, filtered: bo
 /** True when a line breaks because the data has no rows there. It may be missing, or there may never have been any. */
 export const someEmpty = ({ status }: Answer) => status.includes(STATUS.noRows);
 export const someMissing = ({ status, grid }: Answer) => [...status, ...(grid?.status ?? [])].some(s => s === STATUS.partial || s === STATUS.missing);
-const statuses = ({ status, also, earlier, flow, survey, grid }: Answer) => [status, ...(grid ? [grid.status] : []), ...(survey ? [survey.status] : []), ...also.map(a => a.status), ...(earlier ? [earlier.status] : []), ...(flow ? [...flow.stages.map(s => s.status), flow.links.map(l => l.status)] : [])];
+const statuses = ({ status, also, earlier, flow, survey, grid }: Answer) => [status, ...[grid, survey, earlier, ...also].flatMap(numbers => numbers ? [numbers.status] : []), ...(flow ? [...flow.stages.map(s => s.status), flow.links.map(l => l.status)] : [])];
 export const someHidden = (answer: Answer) => statuses(answer).some(s => s.includes(STATUS.hidden));
 /** True when this number, or one it's shown beside, is hidden. */
 export const isHidden = (answer: Answer, at: number) => statuses(answer).some(s => s[at] === STATUS.hidden);

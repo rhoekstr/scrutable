@@ -116,7 +116,7 @@ type WordSpec = {
 };
 
 /** A view with every setting any kind can have, to check or read one without knowing its kind. */
-export type AnyView = SizeSpec & { kind: ViewSpec["kind"]; title: string; value: string; values?: string[]; by?: string; stages?: string[]; answers?: AnswerSpec; sides?: SurveySpec["sides"]; questions?: string[]; upright?: boolean; list?: boolean; boxplot?: boolean; across?: string; order?: string[]; each?: Each; columns?: AnyView[]; chart?: AnyView; scales?: ScalesSpec["scales"] } & ExtraSpec & WordSpec & SaidSpec & Omit<OneSpec, "scale"> & { scale?: Scale; count?: string; along?: string; alongScale?: Scale };
+export type AnyView = SizeSpec & { kind: ViewSpec["kind"]; title: string; value: string; values?: string[]; by?: string; stages?: string[]; answers?: AnswerSpec; sides?: SurveySpec["sides"]; questions?: string[]; upright?: boolean; list?: boolean; boxplot?: boolean; columns?: AnyView[]; chart?: AnyView; scales?: ScalesSpec["scales"] } & HeatSpec & ExtraSpec & WordSpec & SaidSpec & Omit<OneSpec, "scale"> & { scale?: Scale; count?: string; along?: string; alongScale?: Scale };
 
 /** A column a chart is split by: which of its names the filters keep, how each looks, and what choosing one does. `isColored` is only about Sankey charts, surveys, and before and after charts. */
 export type Split = { label: string; kept: ReadonlySet<string>; isColored(): boolean; ink(item: Item): Ink; pick?(name: string): void };
@@ -235,8 +235,11 @@ function checkValues({ kind, title, value, values = [] }: AnyView, spec: TableSp
 
 /** The most answers on a scale, and apart from it. */
 const MOST_NONE = 2;
-function checkAnswers({ title, by, answers, sides, questions }: AnyView, { coded, spec }: Table) {
-  const isList = (names: unknown, least: number, most: number) => Array.isArray(names) && names.length >= least && names.length <= most && names.every(n => typeof n === "string" && n.trim()) && new Set(names).size === names.length;
+/** Whether it's a list of different names, with this many of them. */
+const isList = (names: unknown, least = 1, most = Infinity) => Array.isArray(names) && names.length >= least && names.length <= most && names.every(n => typeof n === "string" && n.trim()) && new Set(names).size === names.length;
+/** The names in a category column. Columns that aren't there are refused later, with the ones to choose from. */
+const namesIn = ({ coded }: Table, column: string) => Object.hasOwn(coded, column) ? coded[column]!.names : undefined;
+function checkAnswers({ title, by, answers, sides, questions }: AnyView, table: Table) {
   if (typeof answers !== "object" || !answers || typeof answers.column !== "string") return fail(`"${title}" needs answers: { column: "...", order: ["...", "..."] }, the column with the answers, and every answer in order.`);
   const { column, order, none = [] } = answers;
   onlyThese(answers, ["column", "order", "none"], `The answers of "${title}"`);
@@ -244,28 +247,27 @@ function checkAnswers({ title, by, answers, sides, questions }: AnyView, { coded
   if (!isList(none, 0, MOST_NONE) || none.some(n => order.includes(n))) fail(`The answers of "${title}" can have none: ["..."], one or two answers that aren't in order.`);
   if (column === by) fail(`"${title}" uses "${column}" for the questions and the answers. Use two different columns.`);
   if (sides !== undefined && typeof sides !== "boolean" && !(isList(sides, 2, 2))) fail(`"${title}" has sides: ${JSON.stringify(sides)}. Use true or false, or two different names, such as ["Disagree", "Agree"].`);
-  if (Object.hasOwn(spec.columns, column) && spec.columns[column]!.type !== "category") fail(`"${title}" can't use "${column}" for its answers, because it isn't a category column.`);
-  // Columns that aren't there are refused later, with the ones to choose from.
-  const namesIn = (name: string) => Object.hasOwn(coded, name) ? coded[name]!.names : undefined, extra = namesIn(column)?.filter(name => !order.includes(name) && !none.includes(name)) ?? [];
+  if (Object.hasOwn(table.spec.columns, column) && table.spec.columns[column]!.type !== "category") fail(`"${title}" can't use "${column}" for its answers, because it isn't a category column.`);
+  const extra = namesIn(table, column)?.filter(name => !order.includes(name) && !none.includes(name)) ?? [];
   if (extra.length) fail(`"${title}" doesn't say where these answers go: ${list(extra)}. Add them to order, or to none if they aren't on the scale.`);
   if (questions === undefined) return;
-  if (!isList(questions, 1, Infinity)) fail(`"${title}" has questions that aren't a list of different names. Use questions: ["...", "..."].`);
-  const asked = namesIn(by!), lost = asked ? questions.filter(q => !asked.includes(q)) : [];
+  if (!isList(questions)) fail(`"${title}" has questions that aren't a list of different names. Use questions: ["...", "..."].`);
+  const asked = namesIn(table, by!), lost = asked ? questions.filter(q => !asked.includes(q)) : [];
   if (lost.length) fail(`"${title}" lists questions that aren't in "${by}": ${list(lost)}. Check how they're written.`);
 }
 
-function checkHeat({ title, by, across, order, each }: AnyView, { coded, spec }: Table) {
+function checkHeat({ title, by, across, order, each }: AnyView, table: Table) {
   if (each !== undefined && (across !== undefined || !EACH.includes(each))) fail(`"${title}" has each: "${each}". ${across !== undefined ? "That's for dates, and its columns are names, so leave it out" : `Use ${listOf([...EACH])}`}.`);
   if (across !== undefined && (typeof across !== "string" || !across)) fail(`"${title}" has an across that isn't the name of a column. Name a category column, or leave it out, and there's a column for each date.`);
   if (across === undefined) { if (order !== undefined) fail(`"${title}" has an order, and its columns are dates, which are always in order. Leave it out, or name a column with across.`); return; }
-  if (across === spec.date) fail(`"${title}" has across: "${across}", which is the dates. Leave it out, and there's a column for each date.`);
+  if (across === table.spec.date) fail(`"${title}" has across: "${across}", which is the dates. Leave it out, and there's a column for each date.`);
   if (across === by) fail(`"${title}" uses "${by}" both ways. Use two different columns.`);
-  const names = Object.hasOwn(coded, across) ? coded[across]!.names : undefined, isList = Array.isArray(order) && order.length > 0 && new Set(order).size === order.length;
-  if (order !== undefined && !isList) fail(`"${title}" has an order that isn't a list of different names. Use order: ["...", "..."].`);
-  if (!names) return; // It's refused later, with the ones to choose from.
+  if (order !== undefined && !isList(order)) fail(`"${title}" has an order that isn't a list of different names. Use order: ["...", "..."].`);
+  const names = namesIn(table, across);
+  if (!names) return;
   const lost = order?.filter(name => !names.includes(name)) ?? [], many = (order ?? names).length;
   if (lost.length) fail(`"${title}" lists names that aren't in "${across}": ${list(lost)}. Check how they're written.`);
-  if (many > MOST_ACROSS) fail(`"${title}" would have ${many} columns, and there's room for ${MOST_ACROSS}. ${order ? "List fewer" : `Use order to say which ones${(coded[by!]?.names.length ?? 0) > MOST_ACROSS ? "" : `, or split it by "${across}" and put "${by}" across`}`}.`);
+  if (many > MOST_ACROSS) fail(`"${title}" would have ${many} columns, and there's room for ${MOST_ACROSS}. ${order ? "List fewer" : `Use order to say which ones${(namesIn(table, by!)?.length ?? 0) > MOST_ACROSS ? "" : `, or split it by "${across}" and put "${by}" across`}`}.`);
 }
 
 /** Every question a view asks. Small charts ask one for each column. */

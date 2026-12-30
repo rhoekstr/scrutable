@@ -79,7 +79,7 @@ Can it be fast enough on a slower computer, and can linked charts be clear and u
 | 5 million, nothing adds up, with 4 Sankey charts | 90 ms | 0.4 s |
 | The same, with small counts hidden | 92 ms | 0.5 s |
 | The same with 100,000 | 31 ms | Under 0.1 s |
-| 5 million, nothing adds up, with heat tables | 86 ms | 0.5 s |
+| 5 million, nothing adds up, with heat tables | 89 ms | 0.4 s |
 | The same with 100,000 | 33 ms | Under 0.1 s |
 
 Those 8 bar charts split by 5 columns, so some share their totals. With 8 different columns and small counts hidden, it would probably miss 150 ms. So would Sankey charts of columns with hundreds of names: 4 of them, with 4 columns of 250 to 400 names each, took about 305 ms.

@@ -9,7 +9,7 @@ import { arrange, choice, html, remOf, svg, tick, write } from "./dom.ts";
 import type { Cell } from "./export.ts";
 import { MOST_MOVING, moveFrom, SHIFT } from "./motion.ts";
 import { cornersOf } from "./place.ts";
-import { ROOM, roomFor, steadier, sum, widthsFor } from "./rows.ts";
+import { ROOM, roomFor, steadier, sum, widthsFor, type Piece } from "./rows.ts";
 import { spotFor, type Words } from "./tip.ts";
 import type { AnyView, Chart, Settled } from "./view.ts";
 import { full, keyOf, lower, nameItem, readRange, readValue } from "./words.ts";
@@ -18,19 +18,18 @@ import { full, keyOf, lower, nameItem, readRange, readValue } from "./words.ts";
 const nameOf = ({ name, from }: GridColumn) => from ? readSpan(name) : name;
 /** The numbers of one name, a column at a time. */
 function rowOf({ answer: { grid }, format }: Settled, k: number) {
-  const { columns, values, status } = grid!, at = (a: number) => k * columns.length + a;
-  return {
-    value: (a: number) => values[at(a)]!, isGone: (a: number) => status[at(a)] === STATUS.hidden,
-    say: (a: number) => readValue(grid!, at(a), format), read: (a: number) => readValue(grid!, at(a), format) + (status[at(a)] === STATUS.partial ? " (some missing)" : ""),
-  };
+  const { columns, values, status } = grid!, at = (a: number) => k * columns.length + a, say = (a: number) => readValue(grid!, at(a), format);
+  return { say, value: (a: number) => values[at(a)]!, isGone: (a: number) => status[at(a)] === STATUS.hidden, read: (a: number) => say(a) + (status[at(a)] === STATUS.partial ? " (some missing)" : "") };
 }
 
 type Shading = { low: number; high: number; isLog: boolean; isCut: [below: boolean, above: boolean] };
+/** Whether there are numbers on both sides of zero. */
+const hasBoth = ({ low, high }: Pick<Shading, "low" | "high">) => low < 0 && high > 0;
 /** Where the shades start and end. It's logarithmic when one that isn't would leave nearly everything pale. With numbers on both sides of zero, each side goes as far as the other. */
 export function shadingFor(values: Float64Array, format: Format, scale?: Scale, was?: Shading): Shading | undefined {
   const known = values.filter(v => !Number.isNaN(v));
   if (!known.length) return;
-  const { edges, isLog, isCut } = axisFor(known, format, scale), far = Math.max(...[edges[0]!, edges.at(-1)!].map(Math.abs)), isBoth = edges[0]! < 0 && edges.at(-1)! > 0, low = isBoth ? -far : edges[0]!, high = isBoth ? far : edges.at(-1)!, isOff: Shading["isCut"] = isBoth ? [known.some(v => v < low), known.some(v => v > high)] : isCut;
+  const { edges, isLog, isCut } = axisFor(known, format, scale), ends = { low: edges[0]!, high: edges.at(-1)! }, far = Math.max(-ends.low, ends.high), { low, high } = hasBoth(ends) ? { low: -far, high: far } : ends, isOff: Shading["isCut"] = hasBoth(ends) ? [known.some(v => v < low), known.some(v => v > high)] : isCut;
   // From date to date, it only gets longer, so a pale shade never turns into a strong one for the same number.
   if (!was || was.isLog !== isLog) return { low, high, isLog, isCut: isOff };
   return { low: Math.min(was.low, low), high: Math.max(was.high, high), isLog, isCut: [isOff[0] || was.isCut[0], isOff[1] || was.isCut[1]] };
@@ -47,14 +46,14 @@ export function shader(asked?: Scale) {
 }
 /** The name of a number's shade, from the palest to the strongest. Below zero, there's another color. Nothing at zero, when there are numbers on both sides of it. */
 export function shadeOf(value: number, shading: Shading | undefined): string {
-  if (!shading || Number.isNaN(value)) return "";
-  const { low, high, isLog } = shading, isBoth = low < 0 && high > 0, read = isLog ? Math.log : Number, isUnder = high <= 0 || isBoth && value < 0;
-  if (isBoth && !value) return "";
+  if (!shading || Number.isNaN(value) || hasBoth(shading) && !value) return "";
+  const { low, high, isLog } = shading, isBoth = hasBoth(shading), read = isLog ? Math.log : Number, isUnder = high <= 0 || isBoth && value < 0;
   const share = isBoth ? Math.abs(value) / high : value <= low ? 0 : (read(value) - read(low)) / (read(high) - read(low));
   return `shade-${isUnder ? 2 : 1}-${Math.min(SHADES, Math.max(1, Math.ceil((high <= 0 ? 1 - share : share) * SHADES)))}`;
 }
 
-type Row = { item: HTMLElement; name: HTMLElement; text: HTMLElement; cells: { element: HTMLElement; what: HTMLElement; amount: HTMLElement }[] };
+type Row = { item: HTMLElement; name: HTMLElement; text: HTMLElement; cells: Piece[] };
+const cell = (): Piece => { const what = html("span", { class: "what" }), amount = html("strong"); return { element: html("td", { role: "cell", "data-decoration": true }, what, amount), what, amount }; };
 
 export function heat({ title, scale: asked, across }: AnyView): Chart {
   // The roles look like they repeat what a table already is. But some browsers forget that when CSS shows it as blocks, as it does on a narrow screen.
@@ -78,17 +77,17 @@ export function heat({ title, scale: asked, across }: AnyView): Chart {
       },
       mark(spot) {
         for (const cell of body.querySelectorAll(".pointed")) cell.classList.remove("pointed");
-        if (spot && spot.d !== WHOLE) [...body.children][spot.k!]?.children[spot.d % shown!.answer.grid!.columns.length + 1]?.classList.add("pointed");
+        if (spot && spot.d !== WHOLE) body.children[spot.k!]?.children[spot.d % shown!.answer.grid!.columns.length + 1]?.classList.add("pointed");
       },
     },
     draw(now, moves) {
       shown = now;
       const { activeElement: focused } = element.getRootNode() as ShadowRoot;
       const { answer: { grid, items: all }, format, kept, pick, splits, most = Infinity, tall } = now, { columns, values } = grid!, items = all.slice(0, most), names = columns.map(nameOf), side = across === undefined ? undefined : splits.at(-1)!;
-      const amounts = items.map((_, k) => { const row = rowOf(now, k); return names.map((_, a) => row.say(a)); });
+      const read = items.map((_, k) => rowOf(now, k)), amounts = read.map(row => names.map((_, a) => row.say(a)));
       shading = shade(now, values);
-      const rem = remOf(), least = widthsFor(element, names, amounts, ROOM.small).map(wide => Math.max(wide, 2 * rem) + (side ? 1.5 * rem : 0)), wide = element.clientWidth, room = roomFor(element, items.map(nameItem), 5), nameWide = Math.max(room, 0.22 * wide);
-      element.classList.toggle("stacked", wide > 0 && wide < nameWide + sum(least) + names.length * ROOM.gap * rem);
+      const rem = remOf(), least = widthsFor(element, names, amounts, ROOM.small).map(wide => Math.max(wide, 2 * rem) + (side ? 1.5 * rem : 0)), wide = element.clientWidth, room = roomFor(element, items.map(nameItem), 5), nameWide = Math.max(room, 0.22 * wide), isStacked = wide > 0 && wide < nameWide + sum(least) + names.length * ROOM.gap * rem;
+      element.classList.toggle("stacked", isStacked);
       element.style.setProperty("--name", `${room}px`); element.style.setProperty("--least", `${Math.max(0, ...least).toFixed(1)}px`); element.style.setProperty("--tall", String(tall));
 
       write(corner, splits[0]!.label);
@@ -98,9 +97,12 @@ export function heat({ title, scale: asked, across }: AnyView): Chart {
         choices.set(name, button);
         if (pick) button.setAttribute("aria-pressed", String(side.kept.has(name)));
         return button;
-      }), isStacked = element.classList.contains("stacked");
-      const heading = [...heads.children].slice(1);
-      arrange(heads, [corner, ...columns.map((_, a) => { const head = heading[a] as HTMLElement ?? html("th", { scope: "col", role: "columnheader" }), words = side && !isStacked ? buttons[a]! : undefined; if (words) { if (head.firstChild !== words) head.replaceChildren(words); } else write(head, names[a]!); return head; })]);
+      });
+      arrange(heads, [corner, ...names.map((name, a) => {
+        const head = heads.children[a + 1] ?? html("th", { scope: "col", role: "columnheader" });
+        if (side && !isStacked) arrange(head, [buttons[a]!]); else write(head, name);
+        return head;
+      })]);
 
       // Columns are the same width, unless one has a word or a number that's too long for that.
       const isTight = Math.max(...least) + ROOM.gap * rem > (wide - nameWide) / names.length;
@@ -108,16 +110,15 @@ export function heat({ title, scale: asked, across }: AnyView): Chart {
       const isMoving = moves && items.length * names.length <= MOST_MOVING;
       for (const key of rows.keys()) if (!all.some(item => keyOf(item) === key)) rows.delete(key);
       arrange(body, items.map((item, k) => {
-        const key = keyOf(item), row = rows.get(key) ?? build(pick && (() => pick(key))), isNew = !rows.has(key), numbers = rowOf(now, k);
+        const key = keyOf(item), row = rows.get(key) ?? build(pick && (() => pick(key))), isNew = !rows.has(key);
         rows.set(key, row);
         write(row.text, nameItem(item));
         if (pick) row.name.setAttribute("aria-pressed", String(kept.has(key)));
-        while (row.cells.length < names.length) { const what = html("span", { class: "what" }), amount = html("strong"); row.cells.push({ element: html("td", { role: "cell", "data-decoration": true }, what, amount), what, amount }); }
-        row.cells.length = names.length;
+        row.cells = names.map((_, a) => row.cells[a] ?? cell());
         row.cells.forEach(({ element, what, amount }, a) => {
-          const shade = shadeOf(numbers.value(a), shading), before = isMoving && !isNew && element.dataset.shade !== shade ? getComputedStyle(element).backgroundColor : undefined;
+          const shade = shadeOf(read[k]!.value(a), shading), before = isMoving && !isNew && element.dataset.shade !== shade ? getComputedStyle(element).backgroundColor : undefined;
           write(what, names[a]!); write(amount, amounts[k]![a]!);
-          element.dataset.shade = shade; element.style.backgroundColor = shade ? `var(--${shade})` : ""; element.classList.toggle("none", Number.isNaN(numbers.value(a)));
+          element.dataset.shade = shade; element.style.backgroundColor = shade ? `var(--${shade})` : ""; element.classList.toggle("none", Number.isNaN(read[k]!.value(a)));
           if (before) moves!.add(() => () => moveFrom(element, { backgroundColor: before }, SHIFT));
         });
         arrange(row.item, [row.name.parentElement!, ...row.cells.map(c => c.element)]);
@@ -130,22 +131,22 @@ export function heat({ title, scale: asked, across }: AnyView): Chart {
     },
     follow(at) { marked = at; mark(); },
     summary(now) {
-      const { answer: { items, grid }, format } = now, { columns, values, status } = grid!, places = [...values.keys()].filter(at => !Number.isNaN(values[at]!)), isAll = places.length === values.length && !grid!.leftOut;
+      const { answer: { items, grid }, format } = now, { columns, values } = grid!, places = [...values.keys()].filter(at => !Number.isNaN(values[at]!)), isAll = places.length === values.length && !grid!.leftOut;
       if (!places.length) return "";
-      const [least, most] = places.reduce(([least, most], at) => [Math.min(least, values[at]!), Math.max(most, values[at]!)] as const, [Infinity, -Infinity] as const);
-      const say = (value: number) => { const [first, ...rest] = places.filter(at => values[at] === value) as [number, ...number[]]; return `${nameItem(items[Math.floor(first / columns.length)]!)}, ${nameOf(columns[first % columns.length]!)}, at ${readValue({ values, status }, first, format)}${rest.length ? ` (and ${rest.length} more the same)` : ""}`; };
+      const known = places.map(at => values[at]!), least = known.reduce((a, b) => Math.min(a, b)), most = known.reduce((a, b) => Math.max(a, b));
+      const say = (value: number) => { const [first, ...rest] = places.filter(at => values[at] === value) as [number, ...number[]]; return `${nameItem(items[Math.floor(first / columns.length)]!)}, ${nameOf(columns[first % columns.length]!)}, at ${readValue(grid!, first, format)}${rest.length ? ` (and ${rest.length} more the same)` : ""}`; };
       const shown = isAll ? "" : " shown";
       if (places.length === 1) return `Only one number${shown}: ${say(least)}.`;
-      return least === most ? `Every number${shown} is ${readValue({ values, status }, places[0]!, format)}.` : `Highest${shown}: ${say(most)}. Lowest${shown}: ${say(least)}.`;
+      return least === most ? `Every number${shown} is ${readValue(grid!, places[0]!, format)}.` : `Highest${shown}: ${say(most)}. Lowest${shown}: ${say(least)}.`;
     },
     caveat({ answer: { grid }, splits }) {
-      const { columns, leftOut } = grid!, parts = columns.filter(c => c.isPart);
-      return [...parts.map(c => `${nameOf(c)} has only ${readRange(c.from!, c.to!)}.`), leftOut > 0 && `${splits.at(-1)!.label}: ${leftOut} more ${leftOut > 1 ? "aren't" : "isn't"} shown.`].filter(Boolean).join(" ");
+      const { columns, leftOut } = grid!;
+      return [...columns.filter(c => c.isPart).map(c => `${nameOf(c)} has only ${readRange(c.from!, c.to!)}.`), leftOut > 0 && `${splits.at(-1)!.label}: ${leftOut} more ${leftOut > 1 ? "aren't" : "isn't"} shown.`].filter(Boolean).join(" ");
     },
     own: {
       about({ answer: { grid }, splits }) {
         const { each } = grid!, what = across === undefined ? each : lower(splits.at(-1)!.label);
-        return [`Each row is one ${lower(splits[0]!.label)}, and each column is one ${what}.`, shading && (shading.low < 0 && shading.high > 0 ? "A stronger shade is farther from zero, with one color above it and another below." : shading.high <= 0 ? "A stronger shade is farther below zero." : "A stronger shade is a larger number."), shading?.isLog && "Each shade covers numbers that are several times the ones before, so small numbers can be told apart too."].filter(Boolean).join(" ");
+        return [`Each row is one ${lower(splits[0]!.label)}, and each column is one ${what}.`, shading && (hasBoth(shading) ? "A stronger shade is farther from zero, with one color above it and another below." : shading.high <= 0 ? "A stronger shade is farther below zero." : "A stronger shade is a larger number."), shading?.isLog && "Each shade covers numbers that are several times the ones before, so small numbers can be told apart too."].filter(Boolean).join(" ");
       },
       many: ({ answer: { items } }) => items.length,
       rows(now, isFile, most) {
@@ -164,9 +165,8 @@ export function heat({ title, scale: asked, across }: AnyView): Chart {
 
 /** The shades in order, with the numbers they start and end at. */
 function ramp(shading: Shading, format: Format): HTMLLIElement {
-  const { low, high, isCut } = shading, isBoth = low < 0 && high > 0, one = (side: number) => Array.from({ length: SHADES }, (_, i) => `shade-${side}-${i + 1}`), wide = 10;
-  const shades = isBoth ? [...one(2).reverse(), ...one(1)] : high <= 0 ? one(2).reverse() : one(1), box = { y: 1, height: 12 };
+  const { low, high, isCut } = shading, one = (side: number) => Array.from({ length: SHADES }, (_, i) => `shade-${side}-${i + 1}`), wide = 10;
+  const shades = hasBoth(shading) ? [...one(2).reverse(), ...one(1)] : high <= 0 ? one(2).reverse() : one(1), box = { y: 1, height: 12 };
   const icon = svg("svg", { class: "ramp", "aria-hidden": "true", viewBox: `0 0 ${shades.length * wide} 14` }, ...shades.map((shade, i) => { const part = svg("rect", { ...box, x: i * wide, width: wide, "data-decoration": true }); part.style.fill = `var(--${shade})`; return part; }), svg("rect", { ...box, x: 0.5, width: shades.length * wide - 1, class: "ramp-edge" }));
-  const [from, to] = [`${format.short(low)}${isCut[0] ? " or less" : ""}`, `${format.short(high)}${isCut[1] ? " or more" : ""}`];
-  return html("li", { class: "shades" }, html("span", { class: "said" }, "Shades: "), html("span", {}, from), icon, html("span", { class: "said" }, " to "), html("span", {}, to));
+  return html("li", { class: "shades" }, html("span", { class: "said" }, "Shades: "), html("span", {}, format.short(low) + (isCut[0] ? " or less" : "")), icon, html("span", { class: "said" }, " to "), html("span", {}, format.short(high) + (isCut[1] ? " or more" : "")));
 }

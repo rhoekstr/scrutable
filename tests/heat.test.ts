@@ -1,15 +1,15 @@
 // Heat tables, against a slow and simple version of the same thing.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Answers, joinDates, STATUS, type Answer, type Question } from "../src/data/answer.ts";
+import { Answers, joinDates, STATUS, type Answer, type Each, type Question } from "../src/data/answer.ts";
 import { format as formatter } from "../src/data/format.ts";
 import { shadeOf, shadingFor } from "../src/draw/heat.ts";
 import { table, type TableSpec } from "../src/data/table.ts";
-import { random, solved } from "./made-up.ts";
+import { months, random, solved } from "./made-up.ts";
 
 type Row = { month: string; team: string; job: string; office: string; n: number | null; h: number | null };
-const next = random(47), pick = (n: number) => Math.floor(next() * n), MONTHS = Array.from({ length: 18 }, (_, i) => `${2025 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, "0")}`);
-const spec: TableSpec = { source: "Test", asOf: "2026-06-30", date: "month", columns: {
+const next = random(47), pick = (n: number) => Math.floor(next() * n), MONTHS = months(18);
+const spec: TableSpec = { source: "Test", asOf: "2026-12-31", date: "month", columns: {
   month: { type: "date", label: "Month" }, team: { type: "category", label: "Team" }, job: { type: "category", label: "Job" }, office: { type: "category", label: "Office" },
   n: { type: "number", label: "People", format: ",.0f", across: "sum", overTime: "last" }, h: { type: "number", label: "Hours", format: ",.0f", across: "sum", overTime: "sum" } },
   rates: { r: { label: "Hours for each", divide: ["h", "n"], format: ".1f" } } };
@@ -48,7 +48,7 @@ test("every cell counts the same rows as a slow version, whatever the filters ar
 });
 
 test("dates join only as much as it takes to fit", () => {
-  const each = (many: number, asked?: "date" | "month" | "quarter" | "year") => { const { each, columns } = joinDates(Array.from({ length: many }, (_, i) => `${2020 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, "0")}`), asked); return [each, columns.length]; };
+  const each = (many: number, asked?: Each) => { const { each, columns } = joinDates(months(many), asked); return [each, columns.length]; };
   assert.deepEqual([each(1), each(13), each(14), each(39), each(40), each(240)], [["date", 1], ["date", 13], ["quarter", 5], ["quarter", 13], ["year", 4], ["year", 20]]);
   assert.deepEqual([each(12, "quarter"), each(5, "year"), each(26, "month"), each(27, "month")], [["quarter", 4], ["year", 1], ["month", 26], ["quarter", 9]], "asking for one gets longer ones when those are too many");
   const { columns, places } = joinDates(["2025-02", "2025-03", "2025-04", "2025-05", "2025-06"], "quarter");

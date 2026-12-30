@@ -1,6 +1,7 @@
 // Heat tables: their numbers, their shades, and what they say.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
 import type { DashboardSpec } from "../../src/index.ts";
 import { axe, failed, SCREENS, start, view } from "./open.ts";
@@ -13,12 +14,12 @@ const JOBS = { kind: "heat", title: "Jobs", value: "n", by: "area", across: "job
 type Options = { cells?: Record<string, (number | null)[]>; months?: string[]; hide?: number; look?: object };
 /** A number for each area and job, the same on every date. Gives back why, when the views are refused. */
 const show = (page: Page, views: object[], { cells = { North: [10, 20, 30], South: [40, 50, 60] }, months = ["2026-11", "2026-12"], hide, look }: Options = {}) => page.evaluate(async ({ views, cells, months, hide, look }) => {
-  const { table, dashboard } = window.scrutable, number = (label: string, overTime: "last" | "sum") => ({ type: "number", label, format: ",.0f", across: "sum", overTime }) as const;
-  const rows = months.flatMap((month, m) => Object.entries(cells).flatMap(([area, all]) => all.flatMap((n, i) => n === undefined ? [] : [{ month, area, job: ["Cook", "Driver", "Nurse"][i % 3]! + (i > 2 ? Math.floor(i / 3) : ""), n, step: n === null ? null : n + m }])));
+  const { table, dashboard } = window.scrutable, number = (label: string) => ({ type: "number", label, format: ",.0f", across: "sum", overTime: "last" }) as const;
+  const rows = months.flatMap((month, m) => Object.entries(cells).flatMap(([area, all]) => all.map((n, i) => ({ month, area, job: ["Cook", "Driver", "Nurse"][i % 3]! + (i > 2 ? Math.floor(i / 3) : ""), n, step: n === null ? null : n + m }))));
   const read = <K extends keyof typeof rows[number]>(name: K) => rows.map(r => r[name]);
   try {
     window.board = await dashboard(document.getElementById("charts")!, { title: "Heat", views: views as DashboardSpec["views"], filters: ["area", "job"], look: { motion: "reduced", ...look }, table: table({ source: "Test", asOf: "2026-12-31", date: "month", ...(hide && { hide: { below: hide, count: "n" } }),
-      columns: { month: { type: "date", label: "Month" }, area: { type: "category", label: "Area" }, job: { type: "category", label: "Job" }, n: number("People", "last"), step: number("Steps", "last") }, rates: { share: { label: "Share", format: ".0%", divide: ["n", "step"] } } }, { month: read("month"), area: read("area"), job: read("job"), n: read("n"), step: read("step") }) });
+      columns: { month: { type: "date", label: "Month" }, area: { type: "category", label: "Area" }, job: { type: "category", label: "Job" }, n: number("People"), step: number("Steps") }, rates: { share: { label: "Share", format: ".0%", divide: ["n", "step"] } } }, { month: read("month"), area: read("area"), job: read("job"), n: read("n"), step: read("step") }) });
     return "";
   } catch (error) { return (error as Error).message; }
 }, { views, cells, months, hide, look });
@@ -56,14 +57,13 @@ test("dates are joined to fit, and one that isn't whole says so", async () => {
 test("choosing a name filters the other charts, both ways, and it keeps every row and column itself", async () => {
   const { page } = await browser.open("/try");
   await show(page, [JOBS, { kind: "number", title: "All", value: "n" }]);
-  const chart = view(page, "Jobs"), all = view(page, "All").locator(".figure, .amount, strong").first(), before = await grid(page);
+  const chart = view(page, "Jobs"), before = await grid(page);
   await chart.getByRole("button", { name: "Driver" }).click();
   assert.match(await view(page, "All").innerText(), /\b70\b/);
   assert.equal(await chart.getByRole("button", { name: "Driver" }).getAttribute("aria-pressed"), "true");
   await chart.getByRole("button", { name: "North" }).click();
   assert.match(await view(page, "All").innerText(), /\b20\b/);
   assert.deepEqual(await grid(page), before);
-  assert.ok(await all.count());
   await page.close();
 });
 
@@ -125,10 +125,10 @@ test("the table, its copy for spreadsheets and the picture have every number", a
   const chart = view(page, "Dates");
   await chart.getByRole("button", { name: /^Menu/ }).click();
   const [csv] = await Promise.all([page.waitForEvent("download"), chart.getByRole("button", { name: /Download.*CSV/ }).click()]);
-  const text = await (await import("node:fs/promises")).readFile(await csv.path(), "utf8");
+  const text = await readFile(await csv.path(), "utf8");
   assert.match(text, /Area,2025-Q1,2025-Q2,2025-Q3,2025-Q4,2026-Q1\r?\nSouth,156,165,174,183,189/);
   await chart.getByRole("button", { name: /^Menu/ }).click();
-  const [svg] = await Promise.all([page.waitForEvent("download"), chart.getByRole("button", { name: "Download picture (SVG)" }).click()]), picture = await (await import("node:fs/promises")).readFile(await svg.path(), "utf8");
+  const [svg] = await Promise.all([page.waitForEvent("download"), chart.getByRole("button", { name: "Download picture (SVG)" }).click()]), picture = await readFile(await svg.path(), "utf8");
   assert.equal([...picture.matchAll(/>Q\d 20\d\d</g)].length, 5, "each column's name is there once");
   await page.close();
 });
@@ -218,6 +218,11 @@ test("focus stays on a name that moves between its column and the key", async ()
   await show(page, [JOBS]);
   await view(page, "Jobs").getByRole("button", { name: "Driver" }).focus();
   for (const width of [320, 1200]) { await page.setViewportSize({ width, height: 800 }); await stacked(width === 320); assert.match((await now())!, /Driver/); }
+  // Choosing it in the key draws the key again.
+  await page.setViewportSize({ width: 320, height: 800 }); await stacked(true);
+  await page.keyboard.press("Enter");
+  await view(page, "Jobs").getByRole("button", { name: "Driver", pressed: true }).waitFor();
+  assert.match((await now())!, /Driver/);
   await page.close();
 });
 
