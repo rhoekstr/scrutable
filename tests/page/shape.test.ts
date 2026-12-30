@@ -80,7 +80,7 @@ test("with small counts hidden, no dots are drawn, listed or downloaded", async 
   const { page } = await browser.open("/try");
   await show(page, VIEWS, { hide: { below: 5 } });
   assert.equal(await page.locator("#charts path.far").count(), 0);
-  assert.doesNotMatch((await page.locator("#charts .view").nth(2).textContent())!, /Farthest from the rest/);
+  assert.doesNotMatch((await page.locator("#charts .view").nth(2).textContent())!, /Outliers/);
   await page.close();
 });
 
@@ -223,7 +223,7 @@ test("very few rows are still drawn, and settings that can't work are refused in
 test("a picture of each one can be downloaded, and nothing in it is missing", async () => {
   const { page } = await browser.open("/try", { acceptDownloads: true, reducedMotion: "no-preference", viewport: { width: 1100, height: 900 } });
   await show(page, VIEWS, { motion: "auto" });
-  for (const [title, words] of [["Years", ["Middle: "]], ["Pay by branch", ["Years worked", "Farthest from the rest", "River"]]] as const) for (const kind of ["Download picture (SVG)", "Download moving picture (SVG)"]) {
+  for (const [title, words] of [["Years", ["Middle: "]], ["Pay by branch", ["Years worked", "Outliers", "River"]]] as const) for (const kind of ["Download picture (SVG)", "Download moving picture (SVG)"]) {
     await view(page, title).getByRole("button", { name: /Menu/ }).click();
     const [file] = await Promise.all([page.waitForEvent("download"), view(page, title).getByRole("button", { name: kind }).click()]);
     const chunks: Buffer[] = []; for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);

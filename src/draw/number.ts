@@ -21,7 +21,7 @@ export function figure(note: (shown: Shown) => string = ({ answer, extras, forma
 export function number(): Chart {
   const { element, draw } = figure(), key = keyList();
   return {
-    element: html("div", {}, element, key.list),
+    element, key: key.list,
     draw(shown) { draw(shown); key.draw(marksOf(shown).map(mark => ({ words: sayMark(mark, shown.format) }))); },
   };
 }

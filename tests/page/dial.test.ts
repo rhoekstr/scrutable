@@ -23,7 +23,7 @@ const show = (page: Page, views: object[], north: Data = NORTH, hide?: object) =
     return "";
   } catch (error) { return (error as Error).message; }
 }, { views, north, hide });
-const says = (page: Page) => page.locator("#charts .view > p[data-summary]").last().textContent();
+const says = (page: Page) => page.locator("#charts .view p.caveats").last().textContent();
 const gauge = { kind: "gauge", title: "Gauge" }, level = { kind: "level", title: "Level" }, both = [{ ...gauge, value: "rate", target: { min: 0.9 }, earlier: true }, { ...level, value: "rate", target: { min: 0.9 }, earlier: true }];
 
 /** How far around the ring its end is, from 0 to 1, and what the two ends say. */
@@ -92,6 +92,18 @@ test("a level says how far off the number is, in the units of the number", async
   await page.close();
 });
 
+test("what the marks mean is at the bottom left of every card, and goes away with the chart", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 1200, height: 900 } }), target = { min: 5 };
+  await show(page, [{ ...gauge, value: "n", target }, { ...level, value: "n", target }, { kind: "number", title: "One", value: "n", target }, { kind: "bars", title: "Areas", value: "n", by: "area", target }]);
+  const places = await page.locator("#charts .view").evaluateAll(all => all.map(view => { const [card, name, key] = [view, view.querySelector(".name")!, view.querySelector(".marks li")!].map(e => e.getBoundingClientRect()) as [DOMRect, DOMRect, DOMRect]; return [Math.round(key.left - name.left), Math.round(card.bottom - key.bottom)]; }));
+  assert.equal(places.length, 4);
+  for (const place of places) assert.deepEqual(place, [0, places[0]![1]]);
+  const one = page.locator("#charts .view").first();
+  await one.getByRole("button", { name: /table/i }).click();
+  assert.equal(await one.locator(".marks").isVisible(), false);
+  await page.close();
+});
+
 test("without the numbers it needs, each one says why and draws only what's true", async () => {
   const { page } = await browser.open("/try"), shapes = (kind: string) => page.locator(`#charts .${kind} > svg:not([hidden]) .value`).count();
   await show(page, [{ ...gauge, value: "none", target: { min: 5 } }]);
@@ -105,8 +117,8 @@ test("without the numbers it needs, each one says why and draws only what's true
   await show(page, [{ ...gauge, value: "n", target: { min: 900 } }, { ...level, value: "n", target: { min: 900 } }]);
   await page.evaluate(() => window.board.filter("area", ["North"]));
   assert.equal(await shapes("gauge"), 1); assert.equal(await shapes("level"), 0);
-  assert.match((await says(page))!, /target is for the total without these filters/);
-  assert.equal(await page.locator("#charts .level .marks").textContent(), "", "the key names only what's drawn");
+  assert.match((await says(page))!, /target is for the unfiltered total/);
+  assert.equal(await page.locator("#charts [data-view=level] .marks").textContent(), "", "the key names only what's drawn");
   // Columns can put a minimum above its maximum, and then nothing meets it.
   await show(page, [{ ...gauge, value: "n", target: { min: "of", max: "few" } }, { ...level, value: "n", target: { min: "of", max: "few" } }]);
   assert.equal(await shapes("level"), 0); assert.equal(await page.locator("#charts .good").count(), 0);
@@ -114,7 +126,7 @@ test("without the numbers it needs, each one says why and draws only what's true
   await show(page, both, { ...NORTH, n: [0, 0] }, { hide: { below: 5, count: "n" } });
   assert.deepEqual(await page.locator("#charts .number").allTextContents(), ["Hidden", "Hidden"]);
   assert.equal(await shapes("gauge") + await shapes("level"), 0);
-  assert.doesNotMatch((await page.locator("#charts .marks").first().textContent())!, /year before/);
+  assert.doesNotMatch((await page.locator("#charts .marks").first().textContent())!, /Prior Year/);
   await page.close();
 });
 

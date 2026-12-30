@@ -1,7 +1,7 @@
 // The overlap donut: how much two or three groups share. The area of every piece matches its number.
 import { isOthers, STATUS, type Answer } from "../data/answer.ts";
 import { keyList, px as n } from "./dial.ts";
-import { arrange, choice, html, measure, newId, remOf, svg, tick } from "./dom.ts";
+import { arrange, choice, html, measure, newId, remOf, svg, tick, writePair } from "./dom.ts";
 import { GROW, moveFrom, SHIFT } from "./motion.ts";
 import { textured } from "./texture.ts";
 import type { Chart } from "./view.ts";
@@ -152,7 +152,7 @@ const HEIGHT = 19;
 export function overlap({ title, groups, list: hasList }: { title: string; groups: string[]; list?: boolean }): Chart {
   const count = groups.length as 2 | 3, all = 2 ** count - 1; // questionFor() refuses any other number.
   // Each piece is a button, together with its label. With a list, the buttons are there, and the picture is hidden from screen readers.
-  const picture = svg("svg", { ...(hasList ? { "aria-hidden": "true" } : { role: "group", "aria-label": `Pieces: ${title}` }), "data-grow": "out" }), list = html("ul", { class: "lines" }), element = html("div", { class: "overlap" }, picture, hasList && list), key = keyList(), whole = html("div", {}, element, key.list);
+  const picture = svg("svg", { ...(hasList ? { "aria-hidden": "true" } : { role: "group", "aria-label": `Pieces: ${title}` }), "data-grow": "out" }), list = html("ul", { class: "lines" }), element = html("div", { class: "overlap" }, picture, hasList && list), key = keyList();
   picture.style.height = `${HEIGHT}rem`;
   /** The amounts that are drawn now, to move from. */
   let drawnNow: number[] | undefined;
@@ -171,7 +171,7 @@ export function overlap({ title, groups, list: hasList }: { title: string; group
   /** Layers of their own. If pieces moved to make room for these, focus would leave them for a moment, and close the tooltip. */
   const [gaps, around, within] = [svg("g"), svg("g"), svg("g")];
   let shown: { sets: number[]; keys: string[] } = { sets: [], keys: [] };
-  const rows = new Map<string, { item: HTMLElement; words: HTMLElement; id: string; piece: SVGElement | null }>();
+  const rows = new Map<string, { item: HTMLElement; words: HTMLElement; amount: HTMLElement; id: string; piece: SVGElement | null }>();
 
   /** A small donut with one piece filled in, so a name can be matched to its piece without color. It's too small for a pattern. */
   function icon(...sets: number[]) {
@@ -183,14 +183,14 @@ export function overlap({ title, groups, list: hasList }: { title: string; group
     }));
   }
 
-  /** What the pieces without a name are. With a list, they all have one. */
-  function drawKey(sets: number[], color: (set: number) => string) {
+  /** What the pieces without a name are, and how many are in none of the groups. With a list, every piece has a name. */
+  function drawKey(sets: number[], color: (set: number) => string, none = "") {
     const pairs = sets.filter(set => set !== all && !isOne(set)), painted = (icon: SVGElement, name: string) => { for (const on of icon.querySelectorAll<SVGElement>(".on")) on.style.fill = `var(--${name})`; return icon; };
-    key.draw(hasList ? [] : [...sets.includes(all) ? [{ words: count === 2 ? "In both" : "In all three", icon: painted(icon(all), color(all)) }] : [], ...pairs.length ? [{ words: "In both groups beside it", icon: painted(icon(...[3, 5, 6]), "others") }] : []]);
+    key.draw([...!hasList && sets.includes(all) ? [{ words: count === 2 ? "Both" : "All three", icon: painted(icon(all), color(all)) }] : [], ...!hasList && pairs.length ? [{ words: "Two groups", icon: painted(icon(...[3, 5, 6]), "others") }] : [], ...none ? [{ words: `None: ${none}`, icon: icon() }] : []]);
   }
 
   return {
-    element: whole,
+    element, key: key.list,
     fitsWidth: true,
     pointed: {
       find(target, place) {
@@ -201,7 +201,7 @@ export function overlap({ title, groups, list: hasList }: { title: string; group
       },
     },
     draw({ answer, format, kept, pick, ink }, moves) {
-      const { sets, amounts, missing, hidden, canDraw } = read(answer, groups), keys = answer.items.map(nameItem);
+      const { sets, amounts, missing, hidden, none, canDraw } = read(answer, groups), keys = answer.items.map(nameItem);
       /** The middle is black unless another chart gave it a color. */
       const look = (set: number) => { const found = ink(answer.items[sets.indexOf(set)]!); return set === all && found.color === "others" ? undefined : found; }, color = (set: number) => look(set)?.color ?? "ink";
       shown = { sets, keys };
@@ -209,12 +209,12 @@ export function overlap({ title, groups, list: hasList }: { title: string; group
       if (hasList) arrange(list, keys.map((key, k) => {
         let row = rows.get(key);
         if (!row) {
-          const words = html("span", { class: "text" }), id = newId(), small = icon(sets[k]!), body = choice("line-name", pick && (() => pick(key)), tick(), small, words);
+          const words = html("span", { class: "text" }), amount = html("strong"), id = newId(), small = icon(sets[k]!), body = choice("line-name", pick && (() => pick(key)), tick(), small, words, amount);
           body.id = id;
-          rows.set(key, row = { item: html("li", {}, body), words, id, piece: small.querySelector(".on") });
+          rows.set(key, row = { item: html("li", {}, body), words, amount, id, piece: small.querySelector(".on") });
         }
         if (row.piece) row.piece.style.fill = `var(--${color(sets[k]!)})`;
-        row.words.textContent = `${key}: ${readValue(answer, k, format)}`;
+        writePair(row.words, row.amount, key, readValue(answer, k, format));
         if (pick) row.item.firstElementChild!.setAttribute("aria-pressed", String(kept.has(key)));
         return row.item;
       }));
@@ -238,7 +238,7 @@ export function overlap({ title, groups, list: hasList }: { title: string; group
         label.style.fill = `var(--${color})`; label.style.fontSize = `${SMALL}rem`; label.style.fontWeight = bold ? "700" : "400";
         return hasPlate ? [svg("rect", { class: "plate", "data-decoration": true, x: n(-half), y: n(-0.7 * rem), width: n(2 * half), height: n(1.4 * rem), rx: n(0.3 * rem) }), label] : [label];
       });
-      drawKey(layout.pieces.map(p => p.set).concat(layout.hole ? all : []), color);
+      drawKey(layout.pieces.map(p => p.set).concat(layout.hole ? all : []), color, none ? format.short(none) : "");
       const edge = radius + 0.2 * rem, paths = outlines(layout, all).map(({ set, path }) => {
         const key = keys[sets.indexOf(set)]!, chosen = kept.has(key), piece = svg("path", { d: path, class: chosen ? "piece chosen" : "piece" }), joins = leaders.filter(l => l.set === set);
         piece.style.fill = `var(--${color(set)})`;
@@ -280,18 +280,18 @@ export function overlap({ title, groups, list: hasList }: { title: string; group
       }
     },
     summary({ answer, format }) {
-      const { sets, amounts, missing, total, isNegative } = read(answer, groups), say = format.spoken;
+      const { sets, amounts, missing, none, total, isNegative } = read(answer, groups), say = format.spoken;
       if (isNegative || !total) return "";
       const top = amounts.indexOf(Math.max(...amounts.slice(1)), 1), isShared = (set: number) => set > 0 && !isOne(set);
       const shared = amounts.reduce((sum, v, set) => isShared(set) ? sum + v : sum, 0);
       return [`Largest: ${nameItem(answer.items[sets.indexOf(top)]!)}, with ${say(amounts[top]!)} of ${say(total)}.`,
-        shared ? `${upper(say(shared))} is in ${count === 2 ? "both" : "more than one"}.` : ![...missing].some(isShared) && "Nothing is in more than one."].filter(Boolean).join(" ");
+        shared ? `${upper(say(shared))} is in ${count === 2 ? "both" : "more than one"}.` : ![...missing].some(isShared) && "Nothing is in more than one.", none && `${upper(say(none))} is in none, so it isn't drawn.`].filter(Boolean).join(" ");
     },
     caveat({ answer, format }) {
       const { missing, none, total, isNegative } = read(answer, groups), say = format.spoken;
-      if (isNegative) return "Some of these are below zero, so they can't be drawn as pieces. The table has them all.";
+      if (isNegative) return "Some are below zero, so they can't be drawn. The table has them all.";
       if (!total) return none ? `${upper(say(none))} is in none of them, so there's nothing to draw.` : missing.size ? "There's nothing to draw." : "Everything here is zero.";
-      return none ? `${none > 0 ? `Another ${say(none)}` : upper(say(none))} is in none of them, so it isn't drawn.` : "";
+      return "";
     },
   };
 }

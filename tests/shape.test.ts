@@ -161,7 +161,7 @@ test("a distribution counts the same rows as a slow version, whatever the filter
       assert.deepEqual(rangesOf(answer)[k], wanted);
       assert.deepEqual([below[k], above[k], answer.values[k]], [weigh(known.filter(p => value(p)! < axis.edges[0]!)), weigh(known.filter(p => value(p)! > axis.edges.at(-1)!)), weigh(known)]);
       const off = known.filter(p => !isStaff || p.staff > 0).map(p => value(p)!), least = Math.min(...off), most = Math.max(...off);
-      assert.deepEqual([answer.spread!.lowest[k], answer.spread!.highest[k]], [least < axis.edges[0]! ? least : NaN, most > axis.edges.at(-1)! ? most : NaN], "the farthest one past each end");
+      assert.deepEqual([answer.spread!.lowest[k], answer.spread!.highest[k]], [least < axis.edges[0]! ? least : Infinity, most > axis.edges.at(-1)! ? most : -Infinity], "the farthest one past each end");
     });
   });
   check(answers.all(), () => true);

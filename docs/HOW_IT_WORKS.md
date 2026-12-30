@@ -219,7 +219,8 @@ These go on a view. A view can have one of `target`, `compare` or `earlier`. The
 - **`low` and `high` are number columns,** and not rates.
 - **Ranges can't be added up.** The 95% range for two departments isn't the sum of their ranges. Where several rows are combined, the range is hidden and the chart says why.
 - **Missing numbers behind a target or a plan** are left out, like any others. The chart and the table say when that happens, because the comparison is only approximate.
-- **Being above a plan or the year before isn't called good or bad,** because that depends on what's counted.
+- **Being above a plan or the prior year isn't called good or bad,** because that depends on what's counted.
+- **The key gives the prior year's dates in full,** as in "Prior Year (Jan 2025 – Dec 2025)". A `"last"` column uses only the final date, so there it says "as of Dec 2025", because a range would look like a total for the year. Going back several years, it says "2 Years Prior".
 
 The table and the CSV have all the numbers, and the summary has the main ones in words. The summary is in Info, and screen readers find it on the chart too. A chart shows a sentence only when something would mislead without it, such as hidden or missing numbers. With two ranges, the summary gives the wider one. On a trend with a line for each name, the table has the target, and the summary says how many lines meet it.
 
@@ -227,7 +228,7 @@ The table and the CSV have all the numbers, and the summary has the main ones in
 
 **Long numbers are shortened to fit.** When one would be longer than 10 characters, the chart leaves out decimals first. Upright bars go down to 6 characters, but only when they would have to lie down otherwise. If that isn't enough, it uses thousands, millions, billions or trillions, with up to 2 decimals. Every number in a chart uses the same unit, and the line under the title names it. The table and the tooltip have the numbers in the format you chose, and the CSV has them in full. A picture of the chart has the short ones. Percents are never shortened, and neither is a chart's only number when a far larger target would leave little of it. On a distribution or a density field, only the scales and the middles are shortened, and only when that loses nothing.
 
-**Marks say what they are.** A target, a plan or an earlier period is named in a key under the chart, or beside a trend. On bars, a gauge or a level, pointing at a mark gives its name and number, and the dates of an earlier period.
+**Marks say what they are.** What a chart's marks mean is always in the same place, at the bottom left of its card. A target, a plan or an earlier period is named there, or beside a trend. So is how many are in none of a donut's groups, as "None: 12,538". On bars, a gauge or a level, pointing at a mark gives its name and number, and the dates of an earlier period.
 
 **Order:** largest first, by the latest number. Rates are ordered by the rate itself, so a very small group can come first.
 
@@ -386,7 +387,7 @@ The browser tests run only in Chromium. They cover ARIA with axe, use the charts
 - It runs under a strict content security policy, with no inline code or styles. The worker needs `worker-src 'self'`.
 - With Trusted Types, allow the policy `scrutable-worker`. If the worker can't start within 5 seconds, crashes, or comes from a different build than the page, counting moves to the page and `background` is false. A page with two copies of Scrutable can only use the policy once, so the second copy counts in the page.
 - **Anyone who opens a page can read every row sent to it.** Filter or add up private data on the server first.
-- A dashboard that would need more than 20 million totals is refused, with a message. For each chart, that's its names, times its dates if it's a trend, times the columns it adds up. A distribution counts about 480 places for each name, and a density field about 6,000. A Sankey chart needs the names in each column times the names in the next. While one of its own names is chosen, another filter or new dates need twice that, so they can be refused. Group columns with thousands of names first. A rate uses two columns, and targets, comparisons and projections from columns count too. A dashboard is also refused with more than 10,000 dates, counting projected ones, or 10,000 names in a menu.
+- A dashboard that would need more than 20 million totals is refused, with a message. For each chart, that's its names, times its dates if it's a trend, times the columns it adds up. A distribution counts about 480 places for each name, and a density field about 6,000. A Sankey chart counts every pair of names that some row has, twice over, and two columns next to each other can't have more than 20 million possible pairs. Group columns with thousands of names first. A rate uses two columns, and targets, comparisons and projections from columns count too. A dashboard is also refused with more than 10,000 dates, counting projected ones, or 10,000 names in a menu.
 
 ## The code
 

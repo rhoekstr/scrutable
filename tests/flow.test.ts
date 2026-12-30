@@ -142,6 +142,19 @@ test("names that would need too much room are refused before it's taken", () => 
   assert.ok(process.memoryUsage().arrayBuffers - before < 100e6);
 });
 
+test("with thousands of names, what loads also takes every filter", () => {
+  const many = 3500, list = Array.from({ length: many * 2 }, (_, i): Row => ({ month: i % 2 ? "2026-12" : "2026-11", from: `F${i % many}`, step: `S${i * 7 % many}`, tags: [], people: 1, hires: 1 }));
+  const answers = new Answers(make(list), [{ value: "hires", stages: ["from", "step"], most: 6 }]), all = answers.all()[0]!;
+  assert.equal(all.values[0], many * 2);
+  answers.filter({ kind: "keep", column: "from", names: ["F1"] });
+  const [now] = answers.filter({ kind: "dates", from: "2026-12", to: "2026-12" });
+  assert.equal(now!.values[0], many);
+});
+
+test("hiding small counts refuses more names than it can check", () => {
+  assert.throws(() => new Answers(make(rows, { below: 5 }), [{ value: "hires", stages: ["from", "step"], most: 9 }]), /at most 8 names/);
+});
+
 test("columns that can't be stages are refused", () => {
   assert.throws(() => new Answers(make(rows), [{ value: "hires", stages: ["from", "nope"] }]), /"nope" isn't a category or groups column/);
   assert.throws(() => new Answers(make(rows), [{ value: "hires", stages: ["from", "people"] }]), /"people" isn't a category or groups column/);

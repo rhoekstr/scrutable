@@ -89,6 +89,8 @@ export type Shown = {
 /** A kind of chart: builds its page parts once, then updates them. */
 export type Chart = {
   element: Element;
+  /** Says what its marks are. It goes in the same place in every chart, at the bottom left. */
+  key?: HTMLElement;
   /** `moves` collects what should move. Without it, everything is simply where it belongs. It gives back the format it used, if it had to shorten numbers more. */
   draw(shown: Shown, moves?: Moves): Format | void;
   /** Missing when the chart speaks for itself, as a single number does. */
@@ -148,9 +150,7 @@ export function questionFor(view: AnyView, { spec, coded }: Table): Question {
 }
 
 function checkSettings({ kind, title, value, along, upright, list, boxplot, tooltip, count, scale: anyScale, alongScale, reach, target, compare, earlier }: AnyView) {
-  if (upright !== undefined && typeof upright !== "boolean") fail(`"${title}" has upright: "${upright}". Use true or false.`);
-  if (list !== undefined && typeof list !== "boolean") fail(`"${title}" has list: "${list}". Use true or false.`);
-  if (boxplot !== undefined && typeof boxplot !== "boolean") fail(`"${title}" has boxplot: "${boxplot}". Use true or false.`);
+  for (const [name, setting] of Object.entries({ upright, list, boxplot })) if (setting !== undefined && typeof setting !== "boolean") fail(`"${title}" has ${name}: "${setting}". Use true or false.`);
   if (tooltip !== undefined && !["one", "all", "none"].includes(tooltip)) fail(`"${title}" has the tooltip "${tooltip}". Use one, all or none.`);
   for (const [scale, what] of [[anyScale, "scale"], [alongScale, "alongScale"]] as const) if (scale !== undefined) {
     onlyThese(scale, ["from", "to", ...(kind === "gauge" ? [] : ["log"])], `The ${what} of "${title}"`);
@@ -256,7 +256,7 @@ export class View {
     });
     this.table.classList.toggle("dated", KINDS[spec.kind].eachDate);
     this.element = html("section", { class: "view", "data-view": spec.kind, "aria-labelledby": id },
-      html("div", { class: "head" }, this.title, this.tools.bar), this.tools.panels, this.about, drawn, this.tableBox, this.more, this.summary, this.tip?.element);
+      html("div", { class: "head" }, this.title, this.tools.bar), this.tools.panels, this.about, drawn, this.tableBox, this.more, html("div", { class: "notes" }, this.chart.key, this.summary), this.tip?.element);
     this.more.hidden = true;
   }
 
@@ -265,7 +265,7 @@ export class View {
     const { spec, source } = this, column = source.columns[spec.value], { eachDate } = this.kind;
     // A target of 100,000 people is wrong for one department. A rate's target is right for everyone.
     const isPaused = column?.type === "number" && (narrowed.names || narrowed.dates && !eachDate && column.overTime === "sum");
-    const extras = readExtras(spec, answer, name => this.labelOf(name), isPaused);
+    const extras = readExtras(spec, answer, name => this.labelOf(name), isPaused, this.isMoment(answer));
     const splits = this.around.splits.map(({ isColored, ink, pick }, i): Split => ({ label: this.labelOf(columnsOf(spec)[i]!), kept: kept[i]!, isColored, ink, pick }));
     this.shown = { answer, ...this.meaning, kept: splits[0]?.kept ?? new Set(), pick: splits[0]?.pick, extras, ink: splits[0]?.ink ?? (() => MAIN), splits };
     this.filters = filters;
@@ -275,7 +275,7 @@ export class View {
     this.summary.dataset.summary = empty && "empty";
     const join = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(" ");
     const points = empty ? "" : join(this.chart.summary?.(this.shown), ...this.sayExtras());
-    const caveats = empty ? join(empty, someHidden(answer) && sayHidden(source)) : join(this.chart.caveat?.(this.shown), ...this.sayCaveats(), someMissing(answer) && "Some of the numbers behind this are missing.", this.hasBreaks && "Some dates have no data.", someHidden(answer) && sayHidden(source));
+    const caveats = empty ? join(empty, someHidden(answer) && sayHidden(source)) : join(this.chart.caveat?.(this.shown), ...this.sayCaveats(), someMissing(answer) && "Some numbers are missing.", this.hasBreaks && "Some dates have no data.", someHidden(answer) && sayHidden(source));
     this.points.textContent = points + (points && caveats && " ");
     this.caveats.textContent = caveats;
     this.summary.classList.toggle("said", !caveats);
@@ -363,11 +363,11 @@ export class View {
   private sayCaveats() {
     const { answer: { dates, also }, extras } = this.shown;
     return [
-      extras.isTooEarly && "The data doesn't go back far enough to compare with an earlier period. Choose later or fewer dates.",
-      extras.before && this.isUnfinished && `${readDate(dates.at(-1)!)} isn't over in this data, so it's compared with a full month.`,
+      extras.isTooEarly && "The data has no prior period to compare with. Choose later or fewer dates.",
+      extras.before && this.isUnfinished && `${readDate(dates.at(-1)!)} isn't complete, but it's compared with a full month.`,
       extras.isCrossed && "Where a minimum is above its maximum, there's no target to meet.",
-      extras.isPaused && "The target is for the total without these filters, so it's hidden.",
-      extras.gaps.length > 0 && `Some of the numbers behind the ${extras.gaps.join(" and the ")} are missing.`,
+      extras.isPaused && "The target is for the unfiltered total, so it's hidden.",
+      extras.gaps.length > 0 && `Some numbers behind the ${extras.gaps.join(" and the ")} are missing.`,
       also.some(a => a.status.includes(STATUS.mixed)) && "Ranges can't be added up, so they're hidden where several rows are combined.",
     ];
   }
@@ -383,7 +383,9 @@ export class View {
   get spoken() { return this.kind.isOne ? `${this.meaning.label}: ${readValue(this.shown.answer, 0, this.meaning.format, true)}` : ""; }
 
   private labelOf(name: string) { return specOf(this.source, name).label; }
-  private get period() { return readPeriod(this.shown.answer, c => this.labelOf(c)); }
+  private get period() { const said = readPeriod(this.shown.answer, c => this.labelOf(c)); return this.isMoment(this.shown.answer) ? `As of ${said}` : said; }
+  /** True for a number at one moment, such as how many people there are, however many dates are chosen. */
+  private isMoment({ covers }: Answer) { return covers.every(({ column, from, to }) => from === to && partsOf(this.source, column)!.every(p => (this.source.columns[p] as NumberSpec).overTime === "last")); }
 
   /** True when the last month showing adds up only the days so far. */
   private get isUnfinished() {
@@ -429,7 +431,7 @@ export class View {
     settle(this.element.getRootNode() as ShadowRoot);
     const notes = this.notes(!this.tableBox.hidden), text = (name: string) => `${name}: ${notes.find(([n]) => n === name)![1]}`;
     const foot = html("p", { class: "soft" }, `${text("Filters")}. ${text("Source")}`);
-    const showing = this.tableBox.hidden ? [this.chart.element] : [this.table], rows = this.rowCount;
+    const showing = this.tableBox.hidden ? [this.chart.element, ...this.chart.key ? [this.chart.key] : []] : [this.table], rows = this.rowCount;
     if (!this.tableBox.hidden && this.showing < rows) foot.prepend(`First ${this.showing} of ${rows} rows. `);
     this.element.append(foot); // Laid out with the chart for an instant, and never seen.
     try {

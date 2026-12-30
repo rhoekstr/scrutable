@@ -37,7 +37,7 @@ export const someHidden = (answer: Answer) => statuses(answer).some(s => s.inclu
 export const isHidden = (answer: Answer, at: number) => statuses(answer).some(s => s[at] === STATUS.hidden);
 /** Such as "Hidden: any number from fewer than 5 employees, and any that would give one away." */
 export const sayHidden = ({ hide, columns }: TableSpec) => hide ? `Hidden: any number from fewer than ${hide.below} ${hide.count ? lower(columns[hide.count]!.label) : "rows"}, and any that would give one away.` : "";
-export const readSource = ({ source, asOf }: TableSpec) => `${source.replace(/\.$/, "")}. Data as of ${readDate(asOf)}.`;
+export const readSource = ({ source, asOf }: TableSpec) => `${source.replace(/\.$/, "")}. As of ${readDate(asOf)}.`;
 
 export const readRange = (from: string, to: string, day = readDate) => from === to ? day(from) : `${day(from)} to ${day(to)}`;
 
@@ -47,4 +47,5 @@ export function readPeriod({ covers }: Answer, labelOf: (column: string) => stri
   return new Set(ranges).size === 1 ? ranges[0]! : covers.map(({ column }, i) => `${labelOf(column)}: ${ranges[i]}`).join(". ");
 }
 /** What a number is compared with. An earlier period comes with its dates. */
-export const nameBefore = (compare: { label: string }, before?: { label: string; from: string; to: string }) => compare === before ? `${before.label} (${readRange(before.from, before.to)})` : compare.label;
+export const nameBefore = (compare: { label: string }, before?: { label: string; from: string; to: string; isMoment: boolean }) => compare !== before ? compare.label
+  : `${before.label} (${before.isMoment ? `as of ${readDate(before.to)}` : [...new Set([before.from, before.to])].map(readDate).join(" – ")})`;

@@ -23,11 +23,11 @@ export function endsOf(numbers: number[], { from = 0, to }: Scale, format: Forma
 
 export function gauge({ scale = {} }: { scale?: Scale }): Chart {
   const picture = svg("svg", { "aria-hidden": "true" }), { element: words, draw: write } = figure(), key = keyList();
-  const element = html("div", { class: "dial gauge" }, picture, words, key.list), amount = words.firstElementChild!, change = words.lastElementChild!;
+  const element = html("div", { class: "dial gauge" }, picture, words), amount = words.firstElementChild!, change = words.lastElementChild!;
   /** What the ring shows now, to move from. `read` finds the number in a shape that's on its way. */
   let now: { value: number; ring?: Element; read(d: string): number } | undefined;
   return {
-    element,
+    element, key: key.list,
     fitsWidth: true,
     pointed: { find: findMark },
     draw(shown, moves) {

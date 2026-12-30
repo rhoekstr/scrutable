@@ -26,11 +26,11 @@ export function level({ reach }: { reach?: number }): Chart {
     const far = distance(answer.values[0]!, extras, 0);
     return far === undefined ? "" : far ? format.gap(far) : "Level";
   });
-  const element = html("div", { class: "dial level" }, words, picture, key.list);
+  const element = html("div", { class: "dial level" }, words, picture);
   /** Where the bubble is now, to move from. */
   let now: { bubble: Element; x: number } | undefined;
   return {
-    element,
+    element, key: key.list,
     fitsWidth: true,
     pointed: { find: findMark },
     draw(shown, moves) {

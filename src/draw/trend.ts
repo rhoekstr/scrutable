@@ -1,6 +1,6 @@
 import { isOthers, STATUS, type Answer } from "../data/answer.ts";
 import { readDate, type Format } from "../data/format.ts";
-import { arrange, choice, html, remOf, svg, tick } from "./dom.ts";
+import { arrange, choice, html, remOf, svg, tick, writePair } from "./dom.ts";
 import type { Extras } from "./extras.ts";
 import { partsThatMove } from "./motion.ts";
 import { textured } from "./texture.ts";
@@ -176,10 +176,10 @@ export function namesBeside(lines: Element) {
     for (const key of labels.keys()) if (!items.some(item => keyOf(item) === key)) labels.delete(key);
     arrange(lines, items.map((item, k) => {
       const others = isOthers(item), key = keyOf(item);
-      const label = labels.get(key) ?? html("li", {}, choice("line-name", pick && !others ? () => pick(key) : undefined, tick(), svg("svg"), html("span", { class: "text" })));
+      const label = labels.get(key) ?? html("li", {}, choice("line-name", pick && !others ? () => pick(key) : undefined, tick(), svg("svg"), html("span", { class: "text" }), html("strong")));
       labels.set(key, label);
       label.querySelector("svg")!.replaceWith(sampleOf(look[k]!));
-      label.querySelector(".text")!.textContent = `${nameItem(item)}: ${read(k)}`;
+      writePair(label.querySelector(".text")!, label.querySelector("strong")!, nameItem(item), read(k));
       if (pick && !others) label.firstElementChild!.setAttribute("aria-pressed", String(kept.has(key)));
       return label;
     }));
@@ -264,22 +264,22 @@ function explain(answer: Answer, { min, max, compare, ranges }: Extras, format: 
   const { values, projected, dates } = answer;
   if (!min && !max && !compare && projected === dates.length) return [];
   const latest = (projected - 1) * (values.length / dates.length), box = "M0 0H28V12H0Z";
-  const entry = (text: string, ...shapes: SVGElement[]) => html("li", { class: "line-name key" }, svg("svg", { "aria-hidden": "true" }, ...shapes), html("span", {}, text));
-  const fill = (kind: string) => shade(kind, box);
+  const entry = (name: string, value: string, ...shapes: SVGElement[]) => { const text = html("span"), amount = html("strong"); writePair(text, amount, name, value); return html("li", { class: "line-name key" }, svg("svg", { "aria-hidden": "true" }, ...shapes), text, value && amount); };
+  const fill = (kind: string) => shade(kind, box), named = !compare ? "" : compare.said ? compare.label : lower(compare.label);
   const say = (limit: (at: number) => number) => Number.isNaN(limit(latest)) && isHidden(answer, latest) ? "Hidden" : format.short(limit(latest));
   const line = (inside: string) => piece({ color: "var(--series-1)", inside }, "path only");
   const target = [
-    ...(min ? [entry(`Minimum: ${say(min)}`, ...piece(GOAL, "goal"))] : []),
-    ...(max ? [entry(`Maximum: ${say(max)}`, ...piece(GOAL, "goal"))] : []),
-    ...(min || max ? [entry("On target", fill("good"))] : []),
+    ...(min ? [entry("Minimum", say(min), ...piece(GOAL, "goal"))] : []),
+    ...(max ? [entry("Maximum", say(max), ...piece(GOAL, "goal"))] : []),
+    ...(min || max ? [entry("On target", "", fill("good"))] : []),
   ];
   if (!isAlone) return target;
   return [
-    entry(`${label}: ${readValue(answer, latest, format)}`, ...line("")),
-    ...(compare ? [entry(`${compare.label}: ${say(compare.at)}`, ...piece(GOAL, "goal")), entry(`Above ${lower(compare.label)}`, fill("over")), entry(`Below ${lower(compare.label)}`, ...striped(box))] : []),
+    entry(label, readValue(answer, latest, format), ...line("")),
+    ...(compare ? [entry(compare.label, say(compare.at), ...piece(GOAL, "goal")), entry(`Above ${named}`, "", fill("over")), entry(`Below ${named}`, "", ...striped(box))] : []),
     ...target,
-    ...(projected < dates.length ? [entry(`Projected: ${readValue(answer, values.length - 1, format)}`, ...line(AHEAD))] : []),
-    ...ranges.flatMap(range => isKnown(range, answer) ? [entry(`${range.level}% range`, fill(rangeClass(range.isInner)))] : []),
+    ...(projected < dates.length ? [entry("Projected", readValue(answer, values.length - 1, format), ...line(AHEAD))] : []),
+    ...ranges.flatMap(range => isKnown(range, answer) ? [entry(`${range.level}% range`, "", fill(rangeClass(range.isInner)))] : []),
   ];
 }
 

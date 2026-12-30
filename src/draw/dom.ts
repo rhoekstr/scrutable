@@ -27,6 +27,11 @@ export const tableParts = (caption: string, [head, ...body]: string[][]) => [
 export const choice = (name: string, act: (() => void) | undefined, ...children: Child[]) =>
   act ? button(act, { class: name, "aria-pressed": "false" }, ...children) : html("div", { class: name }, ...children);
 
+/** A name on the left and its number on the right. The colon is only for screen readers and copies, because the space between them already says it. */
+export function writePair(text: Element, amount: Element, name: string, value: string) {
+  text.replaceChildren(name, ...value ? [html("span", { class: "said" }, ": ")] : []);
+  amount.textContent = value;
+}
 /** The check mark on a chosen name. It's real text, so pictures have it too. Screen readers already hear "pressed". */
 export const tick = () => html("span", { class: "tick", "aria-hidden": "true" }, "✓ ");
 

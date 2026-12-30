@@ -194,7 +194,7 @@ test("a total over many dates names all of them in its table", async () => {
   await page.evaluate(`(async () => { window.board = await scrutable.dashboard(document.getElementById("charts"), { title: "T", table: scrutable.table(${hires}), views: [{ kind: "number", title: "Hires", value: "n" }] }); })()`);
   await page.evaluate(() => { window.board.check(); });
   assert.deepEqual(await texts(page, "table tr"), ["DatesHires", "Jan 2026 to Apr 2026152"]);
-  assert.match((await texts(page, ".active"))[0]!, /^Showing everything\.$/, "there's no name to choose");
+  assert.match((await texts(page, ".active"))[0]!, /^Showing all\.$/, "there's no name to choose");
   await page.close();
 });
 

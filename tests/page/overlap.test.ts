@@ -84,14 +84,16 @@ test("the keyboard reaches every piece, and focus stays where it was", async () 
 test("every number is outside its piece except the middle's, and a key says what the pieces without names are", async () => {
   const { page } = await browser.open("/try", { viewport: { width: 1100, height: 900 } });
   const key = () => page.locator("#charts .view").first().locator(".marks li").allTextContents();
-  for (const [n, says] of [[[42, 30, 18, 16, 9, 12, 7], ["In all three", "In both groups beside it"]], [[900, 8, 6, 5, 2, 4, 5], ["In all three", "In both groups beside it"]], [[4200, 3000, 1800, 0, 0, 0, 0], []]] as const) {
+  for (const [n, says] of [[[42, 30, 18, 16, 9, 12, 7], ["All three", "Two groups"]], [[900, 8, 6, 5, 2, 4, 5], ["All three", "Two groups"]], [[4200, 3000, 1800, 0, 0, 0, 0], []]] as const) {
     await show(page, { groups: THREE, n: [...n] });
     const covered = await page.locator("#charts .overlap > svg").evaluate(e => { const root = e.getRootNode() as ShadowRoot; return [...e.querySelectorAll("text")].filter(t => { const b = t.getBoundingClientRect(); return root.elementsFromPoint(b.x + b.width / 2, b.y + b.height / 2).some(x => x.matches(".piece")); }).map(t => t.textContent); });
     assert.deepEqual(covered, n[6] ? [String(n[6])] : []);
     assert.deepEqual(await key(), says);
   }
   await show(page, { groups: TWO, n: [45, 30, 25] });
-  assert.deepEqual(await key(), ["In both"]);
+  assert.deepEqual(await key(), ["Both"]);
+  await show(page, { groups: [...TWO, []], n: [45, 30, 25, 12538] });
+  assert.deepEqual(await key(), ["Both", "None: 12,538"]);
   await page.close();
 });
 
@@ -113,11 +115,11 @@ test("with a list, a piece and its button do the same thing, and keep exactly th
 // Verdana is about as wide as the fonts on Linux. At this width the list is below the ring, so every label has room.
 for (const font of [undefined, "Verdana"]) test(`the summary, the labels and the picture agree, whatever is missing, zero or below zero, ${font ?? "in the usual font"}`, async () => {
   const { page } = await browser.open("/try", { viewport: { width: 540, height: 900 } }), svg = page.locator("#charts .overlap > svg");
-  const some = "Some of the numbers behind this are missing.";
+  const some = "Some numbers are missing.";
   for (const { n, groups = [...TWO, []].slice(0, n.length), says, drawn = true, labels = [] } of [
-    { n: [45, 30, 25, 9], says: "Largest: Safety only, with 45 of 100. 25 is in both. Another 9 is in none of them, so it isn't drawn." },
-    { n: [45, 30, 25, -9], says: "Largest: Safety only, with 45 of 100. 25 is in both. Minus 9 is in none of them, so it isn't drawn." },
-    { n: [45, -30, 25], says: "Some of these are below zero, so they can't be drawn as pieces. The table has them all.", drawn: false },
+    { n: [45, 30, 25, 9], says: "Largest: Safety only, with 45 of 100. 25 is in both. 9 is in none, so it isn't drawn." },
+    { n: [45, 30, 25, -9], says: "Largest: Safety only, with 45 of 100. 25 is in both. Minus 9 is in none, so it isn't drawn." },
+    { n: [45, -30, 25], says: "Some are below zero, so they can't be drawn. The table has them all.", drawn: false },
     { n: [0, 0, 0], says: "Everything here is zero.", drawn: false },
     { n: [0, 0, 0, 9], says: "9 is in none of them, so there's nothing to draw.", drawn: false },
     { n: [0, 0, null], says: `There's nothing to draw. ${some}`, drawn: false },
@@ -154,7 +156,7 @@ for (const font of [undefined, "Verdana"]) test(`names fit where there's room, a
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByText("Download picture (SVG)").first().click()]);
   const chunks: Buffer[] = []; for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
   const text = Buffer.concat(chunks).toString("utf8"), words = text.replace(/<[^>]*>/g, " ").replace(/\s+/g, " "); // Long names can wrap.
-  for (const part of ["Training", "42 alone", "In both groups beside it", "Source: "]) assert.ok(words.includes(part), part);
+  for (const part of ["Training", "42 alone", "Two groups", "Source: "]) assert.ok(words.includes(part), part);
   assert.doesNotMatch(text, /var\(|NaN|undefined/);
   await page.close();
 });

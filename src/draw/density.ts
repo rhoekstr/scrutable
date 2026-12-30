@@ -6,7 +6,7 @@ import { placeOf, rangesFrom, stepsIn, valueAt } from "../data/shape.ts";
 import { contours } from "./contour.ts";
 import { keyList } from "./dial.ts";
 import { readBetween, readRangeOf, readStep, roundStep, ticksFor } from "./distribution.ts";
-import { html, linesOf, measure, remOf, svg } from "./dom.ts";
+import { linesOf, measure, remOf, svg } from "./dom.ts";
 import type { Cell } from "./export.ts";
 import { GROW, moveFrom, REVEAL, SHIFT } from "./motion.ts";
 import { spotFor } from "./tip.ts";
@@ -35,7 +35,7 @@ export function density({ title }: { title: string }): Chart {
   let plot: { shown: Shown; x(step: number): number; y(step: number): number; dots: { x: number; y: number }[]; look: LineLook[]; wide: number; top: number; bottom: number } | undefined, slot: SVGElement | undefined;
 
   return {
-    element: html("div", {}, element, key.list),
+    element, key: key.list,
     fitsWidth: true,
     pointed: {
       slider,
@@ -117,9 +117,9 @@ export function density({ title }: { title: string }): Chart {
       const icon = (...shapes: SVGElement[]) => svg("svg", { "aria-hidden": "true", viewBox: "-7 -7 14 14" }, ...shapes), isDrawn = shapes.length > 0;
       const tint = isAlone ? look[0]!.color : "var(--others)", inked = (shape: SVGElement, property: "fill" | "stroke") => { shape.style[property] = tint; return shape; };
       key.draw(!isDrawn ? [] : [
-        ...(field.isEven ? [] : [{ words: isAlone ? "Middle" : "The middle of each", icon: icon(inked(svg("line", { class: "path only", x1: -7, x2: 7, y1: 0, y2: 0 }), "stroke")) }]),
+        ...(field.isEven ? [] : [{ words: "Middle", icon: icon(inked(svg("line", { class: "path only", x1: -7, x2: 7, y1: 0, y2: 0 }), "stroke")) }]),
         { words: "Half are inside", icon: icon(inked(svg("circle", { class: "outline", cx: 0, cy: 0, r: 5.5 }), "stroke")) },
-        ...(dots.length ? [{ words: "Farthest from the rest", icon: icon(inked(svg("path", { class: "far", d: MARKS[isAlone ? 0 : 1]! }), "fill")) }] : [])]);
+        ...(dots.length ? [{ words: "Outliers", icon: icon(inked(svg("path", { class: "far", d: MARKS[isAlone ? 0 : 1]! }), "fill")) }] : [])]);
 
       if (moves) moves.add(() => () => moveFrom(all, wasDrawn ? { opacity: 0 } : REVEAL, wasDrawn ? SHIFT : GROW));
     },
@@ -147,7 +147,7 @@ export function density({ title }: { title: string }): Chart {
         const number = (n: number, f: Format): Cell => isFile ? Number(n.toPrecision(12)) : f.short(n), named = (k: number, what: string) => isAlone ? what : `${nameItem(items[k]!)}: ${lower(what)}`;
         const hidden = (k: number) => status[k] === STATUS.hidden, parts = ([["Middle", 1], ["Middle half, from", 0], ["Middle half, to", 2]] as const).slice(0, isEven ? 1 : 3);
         const middle = (at: number, part: number): Cell => { const { y, middles } = answer.field!, step = middles[at * 3 + part]!; return Number.isNaN(step) ? "" : isFile && !isEven ? roundStep(y, step, format) : sayMiddle(answer.field!, at, format, false, part); };
-        return [[along!.label, ...items.flatMap((_, k) => [named(k, counted!.label), ...parts.map(([name]) => named(k, name))]), "Farthest from the rest"],
+        return [[along!.label, ...items.flatMap((_, k) => [named(k, counted!.label), ...parts.map(([name]) => named(k, name))]), "Outliers"],
           ...rangesAcross(answer, along!.format.short).slice(0, most).map((range, i): Cell[] => [range, ...items.flatMap((_, k): Cell[] => { const at = k * ranges + i; return hidden(k) ? Array<Cell>(1 + parts.length).fill("Hidden") : [number(counts[at]!, counted!.format), ...parts.map(([, part]) => middle(at, part))]; }), ""]),
           ...far.slice(0, most === undefined ? undefined : Math.max(0, most - ranges)).map((dot): Cell[] => [number(dot.x, along!.format), ...items.flatMap((_, k): Cell[] => k === dot.k ? [number(dot.count, counted!.format), number(dot.y, format), ...Array<Cell>(parts.length - 1).fill("")] : Array<Cell>(1 + parts.length).fill("")), "Yes"])];
       },

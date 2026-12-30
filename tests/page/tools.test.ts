@@ -23,10 +23,10 @@ test("Info says where the number comes from, and keeps up with the filters", asy
   const { page, complaints } = await browser.open();
   const chart = await open(page, "Average pay by department", "Info"), facts = async () => Object.fromEntries(await chart.locator("dl > div").evaluateAll(all => all.map(d => [d.children[0]!.textContent, d.children[1]!.textContent])));
   const first = await facts();
-  assert.match(first.Source!, /^.+\. Data as of \w+ \d+, 2026\.$/);
+  assert.match(first.Source!, /^.+\. As of \w+ \d+, 2026\.$/);
   assert.match(first["How it's made"]!, /divided by .+\. Each is added up first\. Things counted at a moment use only the latest date\.$/);
   assert.equal(first["Filters in use"], "None.");
-  assert.equal(first.Dates, "Dec 2026.");
+  assert.equal(first.Dates, "As of Dec 2026.");
   await page.evaluate(() => window.board.filter("department", ["Parks"]));
   await page.evaluate(() => window.board.filter("job", ["Field"]));
   assert.equal((await facts())["Filters in use"], "Department: Parks; Kind of job: Field. This chart ignores its own Department filter, so you can compare your choices with the rest.");
@@ -78,8 +78,8 @@ test("a CSV has full numbers, and its notes come after the table", async () => {
   assert.equal(name, "money-by-kind-2026-02-28.csv");
   assert.deepEqual(body.toString("utf8").split("\r\n"), [
     "\ufeffKind,Money", "A,4234567.89", `"'=HYPERLINK(""x"")",0.3`, "'-C,-5", "B,", "",
-    "Title,Money: by kind", 'Shows,"Money, in millions of dollars. Feb 2026"', "Filters,None",
-    `Summary,"Highest: A, with 4.2 million dollars. Lowest: -C, with between 0 and minus 0.1 million dollars. Some of the numbers behind this are missing."`, `Source,"Test, Inc. Data as of Feb 28, 2026."`, "",
+    "Title,Money: by kind", 'Shows,"Money, in millions of dollars. As of Feb 2026"', "Filters,None",
+    `Summary,"Highest: A, with 4.2 million dollars. Lowest: -C, with between 0 and minus 0.1 million dollars. Some numbers are missing."`, `Source,"Test, Inc. As of Feb 28, 2026."`, "",
   ]);
   await page.close();
 });
@@ -91,7 +91,7 @@ test("pictures are made under strict rules, and carry the title, filters and sou
     const picture = await save(page, title, "Download picture (SVG)"), text = picture.body.toString("utf8");
     assert.match(picture.name, /\.svg$/);
     const words = [...text.matchAll(/<text[^>]*>([^<]*)/g)].map(m => m[1]).join(" ");
-    for (const part of [title, "Filters: Kind of job: Field.", "Source: ", "Data as of"]) assert.ok(words.includes(part), `${title} has "${part}": ${words}`);
+    for (const part of [title, "Filters: Kind of job: Field.", "Source: ", "As of"]) assert.ok(words.includes(part), `${title} has "${part}": ${words}`);
     assert.doesNotMatch(text, /var\(|NaN|undefined/);
 
     const png = await save(page, title, "Download picture (PNG)");

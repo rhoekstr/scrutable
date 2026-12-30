@@ -74,10 +74,11 @@ Can it be fast enough on a slower computer, and can linked charts be clear and u
 | 5 million, nothing adds up, with targets, comparisons, and a projection with 2 ranges | 100 ms | 0.5 s |
 | 5 million, nothing adds up, with 4 distributions and 2 density fields | 70 ms | 0.6 s |
 | The same with 100,000 | 18 ms | 0.1 s |
-| 5 million, nothing adds up, with 4 Sankey charts | 92 ms | 0.4 s |
+| 5 million, nothing adds up, with 4 Sankey charts | 90 ms | 0.4 s |
+| The same, with small counts hidden | 92 ms | 0.5 s |
 | The same with 100,000 | 31 ms | Under 0.1 s |
 
-Those 8 bar charts split by 5 columns, so some share their totals. With 8 different columns and small counts hidden, it would probably miss 150 ms.
+Those 8 bar charts split by 5 columns, so some share their totals. With 8 different columns and small counts hidden, it would probably miss 150 ms. So would Sankey charts of columns with hundreds of names: 4 of them, with 4 columns of 250 to 400 names each, took about 305 ms.
 
 Not measured: a real laptop, Safari or Firefox. If a real laptop misses 300 ms, splitting the dates across several workers cut the counting to about a quarter in a trial, but it adds a lot of code.
 
@@ -199,11 +200,11 @@ Robert's list from December 30, in the order to build it. Each stage ends with s
 - **Robert's requests along the way:**
   - The donut has no list beside it unless an app asks. Its numbers are always in the same places.
   - Sentences are in Info, and not on the chart. Only a warning stays, such as hidden or missing numbers.
-  - Targets and other marks have a key under the chart, and pointing at one says what it is.
+  - Targets and other marks have a key at the bottom left of the card, the same place in every chart. Pointing at a mark says what it is.
   - Numbers too long for a chart are shortened as little as it takes.
   - A distribution stops about 3 standard deviations out, with a little room, so a few extreme numbers don't squeeze the rest. One bar past the end says how many there are and how far they go. A plain 3 deviations gets stretched by the extreme numbers themselves, so the farthest 1% at each end are set aside first.
   - A box plot can go over a distribution, to show percentiles.
-  - One number can have a plan and the year before together. The year before is a small triangle on a gauge and a level, and a line on bars, where many triangles would crowd it.
+  - One number can have a plan and the prior year together. The prior year is a small triangle on a gauge and a level, and a line on bars, where many triangles would crowd it.
 
 ### Built: D. Flows
 - **A Sankey chart,** from one category to the next, for two to four columns. Each column shows up to 6 names, and the smallest are grouped as "All others". Names in the columns between the first and last are in a box of their color.

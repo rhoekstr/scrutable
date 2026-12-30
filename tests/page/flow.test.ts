@@ -78,7 +78,7 @@ test("choosing a name keeps focus, and follows its people all the way across", a
   assert.equal(total.length, 2);
   assert.ok(Math.abs(total[0]! - total[1]!) < 0.5, `as tall in both steps: ${total}`);
   await page.keyboard.press("Enter");
-  await page.locator("#charts [role=status]", { hasText: "Showing everything" }).waitFor();
+  await page.locator("#charts [role=status]", { hasText: "Showing all" }).waitFor();
   assert.equal(await chart.locator(".flow.part").count(), 0);
   await page.close();
 });
@@ -201,7 +201,7 @@ test("what can't be drawn is refused, or said in words", async () => {
   assert.match(await show(page, [{ kind: "bars", title: "Bars", value: "people", by: "step", stages: ["source", "step"] }]), /can't have stages\. Use sankey/);
   assert.equal(await show(page, [TWO], { negative: true, rows: 3 }), "");
   assert.equal(await page.locator("#charts .flow").count(), 0);
-  assert.match((await page.locator("#charts [data-summary]").textContent())!, /below zero, so they can't be drawn as bands/);
+  assert.match((await page.locator("#charts [data-summary]").textContent())!, /below zero, so they can't be drawn/);
   await page.locator("#charts .sankey .slide").focus();
   assert.ok(await page.locator("#charts .tip").isVisible(), "the slider still shows what it says");
   await page.evaluate(() => window.board.filter("source", []));

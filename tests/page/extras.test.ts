@@ -55,7 +55,7 @@ test("one fixed number is put away when filters change what a total covers, and 
   await show(page, [{ ...one, value: "n", target: { min: 70 } }]);
   assert.equal(await says(page), "Meets the minimum of 70."); // 24 and 48.
   await north(page);
-  assert.equal(await says(page), "The target is for the total without these filters, so it's hidden.");
+  assert.equal(await says(page), "The target is for the unfiltered total, so it's hidden.");
   await show(page, [{ ...one, value: "n", target: { min: "plan" } }]);
   assert.equal(await says(page), "Meets the minimum of 60.");
   await north(page);
@@ -158,10 +158,10 @@ test("the narrower range is never mixed up with the wider one, whatever order th
 test("a plan with missing parts says so", async () => {
   const { page } = await browser.open("/try"), rows: Row[] = [["2026-03", "N", 20, 22], ["2026-03", "S", 40, null]];
   await draw(page, rows, [{ ...one, value: "n", compare: "plan" }]);
-  assert.match((await says(page))!, /Some of the numbers behind the comparison with plan are missing\.$/);
+  assert.match((await says(page))!, /Some numbers behind the comparison with plan are missing\.$/);
   assert.deepEqual((await cells(page))[1]!.slice(1), ["60", "22 (some missing)", "+38"]);
   await draw(page, rows, [{ ...one, value: "n", target: { min: "plan" } }]);
-  assert.match((await says(page))!, /Some of the numbers behind the target are missing\.$/);
+  assert.match((await says(page))!, /Some numbers behind the target are missing\.$/);
   await page.close();
 });
 
@@ -189,7 +189,7 @@ test("a target with one fixed number is put away whole, and a date filter can do
   const { page } = await browser.open("/try");
   await show(page, [{ ...one, value: "n", target: { min: 30, max: "of" } }]);
   await north(page);
-  assert.equal(await says(page), "The target is for the total without these filters, so it's hidden.");
+  assert.equal(await says(page), "The target is for the unfiltered total, so it's hidden.");
   await page.evaluate(() => window.board.filter("area", []));
   // Only the latest date counts here, so earlier dates going away changes nothing.
   await page.evaluate(() => window.board.dates("2026-03", "2026-04"));
@@ -326,7 +326,7 @@ test("a number says how it changed from the same dates a year earlier", async ()
   assert.equal(await says(page), "Meets the minimum of 20.0 percent. Up 0.8 points from 25.2 percent for Jan 2025 to Mar 2025.");
   // Two years can't be compared with the two before them, so there's no number that looks like a comparison.
   await years(page, [{ ...one, ...early }], null);
-  assert.match((await says(page))!, /doesn't go back far enough/);
+  assert.match((await says(page))!, /has no prior period/);
   assert.equal(await page.locator("#charts .change").isVisible(), false);
   await page.close();
 });
@@ -343,7 +343,7 @@ test("bars and a line show the year before, and pass both checkers", async () =>
   }
   const { page } = await browser.open("/try");
   await years(page, [{ ...bars, ...early }], undefined, { below: 5, count: "n" });
-  assert.deepEqual(await cells(page), [["Area", "Hires", "The year before", "Difference", "Change (%)"], ["North", "330", "300", "+30", "+10.0%"], ["East", "Hidden", "Hidden", "Hidden", ""], ["South", "Hidden", "Hidden", "Hidden", ""]]);
+  assert.deepEqual(await cells(page), [["Area", "Hires", "Prior Year", "Difference", "Change (%)"], ["North", "330", "300", "+30", "+10.0%"], ["East", "Hidden", "Hidden", "Hidden", ""], ["South", "Hidden", "Hidden", "Hidden", ""]]);
   await page.close();
 });
 
@@ -376,7 +376,7 @@ test("sentences are in Info and for screen readers, and only caveats are in sigh
   assert.match((await page.locator("#charts [data-view=number] .panel").first().textContent())!, /In shortMeets the minimum of 70\./);
   assert.deepEqual(await page.locator("#charts [data-view=number] .marks li").allTextContents(), ["Minimum: 70"]);
   await north(page);
-  assert.deepEqual(await seen(), ["", "The target is for the total without these filters, so it's hidden."]);
+  assert.deepEqual(await seen(), ["", "The target is for the unfiltered total, so it's hidden."]);
   await page.close();
 });
 
@@ -418,17 +418,17 @@ test("one number can be held up against a plan and the year before together", as
   const tip = page.locator("#charts .tip:not([hidden])");
   for (const kind of ["level", "gauge", "number"]) {
     assert.equal(await years(page, [{ kind, title: "Both", value: "n", compare: "of", earlier: true }]), "");
-    assert.deepEqual(await page.locator("#charts .marks li").allTextContents(), ["Applications: 1,800", "The year before: 453"]);
+    assert.deepEqual(await page.locator("#charts .marks li").allTextContents(), ["Applications: 1,800", "Prior Year: 453"]);
     assert.match((await page.locator("#charts .view [data-summary]").last().textContent())!, /1,332 below applications\. Up 3\.3% from 453 for Jan 2025 to Mar 2025\./);
     if (kind !== "number") {
     // The triangle is always the year before, and a line is always the plan.
     assert.deepEqual([await page.locator("#charts [data-mark=before] .before").count(), await page.locator("#charts [data-mark=compare] .before").count()], [1, 0]);
     const box = (await page.locator("#charts [data-mark=before] .hit").boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    assert.match((await tip.textContent())!, /The year before \(Jan 2025 to Mar 2025\)453.*Change\+15Change \(%\)\+3\.3%$/);
+    assert.match((await tip.textContent())!, /Prior Year \(Jan 2025 – Mar 2025\)453.*Change\+15Change \(%\)\+3\.3%$/);
     await page.mouse.move(0, 0);
     }
-    assert.deepEqual(await cells(page), [["Dates", "Hires", "Applications", "Difference", "The year before", "Change", "Change (%)"], ["Jan 2026 to Mar 2026", "468", "1,800", "−1,332", "453", "+15", "+3.3%"]]);
+    assert.deepEqual(await cells(page), [["Dates", "Hires", "Applications", "Difference", "Prior Year", "Change", "Change (%)"], ["Jan 2026 to Mar 2026", "468", "1,800", "−1,332", "453", "+15", "+3.3%"]]);
   }
   assert.match(await years(page, [{ ...bars, value: "n", by: "area", compare: "of", earlier: true }]), /not both\. Use number, gauge or level/);
   assert.deepEqual([await page.evaluate(() => window.board.check().filter(r => r.result === "failed")), complaints], [[], []]);
@@ -450,7 +450,7 @@ test("pointing at a mark says what it is and its number, and the keyboard hears 
   }
   await years(page, [{ ...bars, value: "n", by: "area", earlier: true }], undefined);
   await page.locator("#charts .goal[data-mark=compare]:not([hidden])").first().hover();
-  assert.match((await words())[1]!, /^The year before \(Jan 2025 to Mar 2025\)$/);
+  assert.match((await words())[1]!, /^Prior Year \(Jan 2025 – Mar 2025\)$/);
   for (const kind of ["gauge", "level"]) {
     await show(page, [{ kind, title: "Dial", value: "n", compare: "plan" }]);
     const box = (await page.locator("#charts .hit").first().boundingBox())!; // A line has no width of its own.

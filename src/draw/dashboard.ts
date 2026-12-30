@@ -347,7 +347,7 @@ class Board {
     const hadFocus = this.active.contains(this.root.activeElement);
     const buttons = this.filtersOn.map(({ words, off }) => button(() => this.quietly(off()), { "aria-label": `Remove filter: ${words}` }, `${words} ✕`));
     if (buttons.length > 1) buttons.push(button(() => this.quietly(this.clear()), { class: "plain" }, "Clear all"));
-    this.active.replaceChildren(...(buttons.length ? buttons : [html("span", { class: "soft" }, `Showing everything.${this.spec.views.some(v => columnsOf(v).length) ? " Choose a name in a chart to filter by it." : ""}`)]));
+    this.active.replaceChildren(...(buttons.length ? buttons : [html("span", { class: "soft" }, `Showing all.${this.spec.views.some(v => columnsOf(v).length) ? " Choose a name in a chart to filter." : ""}`)]));
     if (hadFocus) (buttons[0] ?? this.from).focus();
   }
 
@@ -355,6 +355,6 @@ class Board {
   private say() {
     const on = [...[...this.chosen.values()].map(s => [...s].join(", ")), this.rangeText].filter(Boolean);
     const numbers = [...new Set(this.views.map(v => v.spoken).filter(Boolean))].slice(0, 2);
-    this.status.textContent = `${on.length ? `Filtered to ${on.join("; ")}` : "Showing everything"}. ${numbers.length ? numbers.join(". ") : `${this.views.length} chart${this.views.length === 1 ? "" : "s"} updated`}.`;
+    this.status.textContent = `${on.length ? `Filtered to ${on.join("; ")}` : "Showing all"}. ${numbers.length ? numbers.join(". ") : `${this.views.length} chart${this.views.length === 1 ? "" : "s"} updated`}.`;
   }
 }

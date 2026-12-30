@@ -64,8 +64,8 @@ function spreadOf(values: number[]) {
 }
 /** Which way numbers lean. It's 0 when both sides look alike. */
 function lean(values: number[]) {
-  const mean = values.reduce((a, b) => a + b, 0) / values.length, power = (p: number) => values.reduce((sum, v) => sum + (v - mean) ** p, 0) / values.length;
-  return power(3) / (power(2) ** 1.5 || 1);
+  const { mean, deviation } = spreadOf(values);
+  return values.reduce((sum, v) => sum + (v - mean) ** 3, 0) / values.length / (deviation ** 3 || 1);
 }
 /** Without the noise from multiplying decimals. */
 const tidy = (n: number) => Number(n.toPrecision(15));

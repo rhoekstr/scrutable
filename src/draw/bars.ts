@@ -43,7 +43,7 @@ export function bars({ upright: wantsUpright }: { upright?: boolean } = {}): Cha
     return [false, true].some(isWhole => { view.classList.toggle("whole", isWhole); return fits(); }) || (view.classList.remove("whole"), false);
   };
   return {
-    element: html("div", {}, element, key.list),
+    element, key: key.list,
     ...(wantsUpright && { fitsWidth: true as const }),
     pointed: {
       find(target, place) {

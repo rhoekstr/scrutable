@@ -38,7 +38,7 @@ test("filter, combine, remove and read the table by keyboard alone", async () =>
   await page.locator("#charts select").first().focus();
   await tabTo(page, /^Remove filter: Department: Parks, Water/);
   await page.keyboard.press("Enter");
-  await settle(page, /^Showing everything\./);
+  await settle(page, /^Showing all\./);
   assert.equal(await page.locator("#charts .number").first().textContent(), all);
   assert.equal((await focused(page)).inCharts, true, "focus isn't lost when the button goes away");
 

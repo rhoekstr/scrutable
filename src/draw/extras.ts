@@ -24,9 +24,9 @@ type At = (at: number) => number;
 /** The same things, ready to read at any place in the answer's `values`. */
 export type Extras = {
   min?: At; max?: At;
-  compare?: { label: string; at: At };
+  compare?: { label: string; said?: string; at: At };
   /** The same dates earlier. It's the comparison too, unless there's a target or another one. */
-  before?: { label: string; at: At; from: string; to: string };
+  before?: { label: string; /** Its name inside a sentence. */ said: string; at: At; from: string; to: string; /** It's a number at the end of those dates, and not one for all of them. */ isMoment: boolean };
   /** True when an earlier period was asked for, and the data doesn't have it. */
   isTooEarly: boolean;
   /** Widest first. */
@@ -84,7 +84,7 @@ export function askFor({ kind, title, by, target, compare, projection, earlier }
 const widestFirst = (ranges: NonNullable<Projection["ranges"]>) => [...ranges].sort((a, b) => b.level - a.level);
 
 /** `isPaused` is true when filters are on that would make one fixed number the wrong target. Then the whole target is put away, because half of a range would be a different target. */
-export function readExtras(spec: Spec, answer: Answer, labelOf: (value: string) => string, isPaused: boolean): Extras {
+export function readExtras(spec: Spec, answer: Answer, labelOf: (value: string) => string, isPaused: boolean, isMoment: boolean): Extras {
   const { target, compare, projection } = spec, { also } = askFor(spec), { projected, items, dates, earlier } = answer, hasEnded = projected === dates.length;
   const numbers = (name: string, alone = false) => answer.also[also!.findIndex(a => a.value === name && !!a.alone === alone)]!;
   const column = (name: string, alone?: boolean): At => { const { values } = numbers(name, alone); return at => values[at]!; };
@@ -96,13 +96,13 @@ export function readExtras(spec: Spec, answer: Answer, labelOf: (value: string) 
     return typeof name === "string" ? numbers(name).status : from === "before" || from === "compare" && !target ? earlier?.status : undefined;
   };
   const hasGap = (from: MarkName) => !!statusOf(from)?.subarray(0, projected * items.length).some(s => s === STATUS.partial || s === STATUS.missing);
-  const before = earlier ? { label: earlier.years === 1 ? "The year before" : `${earlier.years} years before`, at: (at: number) => earlier.values[at]!, from: earlier.from, to: earlier.to } : undefined;
+  const before = earlier ? { label: earlier.years === 1 ? "Prior Year" : `${earlier.years} Years Prior`, said: earlier.years === 1 ? "the prior year" : `the same dates ${earlier.years} years earlier`, isMoment, at: (at: number) => earlier.values[at]!, from: earlier.from, to: earlier.to } : undefined;
   const min = limit(target?.min), max = limit(target?.max);
   return {
     isPaused, min, max, isCrossed: !!min && !!max && answer.values.some((_, at) => min(at) > max(at)), before, isTooEarly: earlier === null,
     compare: compare !== undefined ? { label: labelOf(compare), at: column(compare) } : target ? undefined : before,
     isPartial: (from, at) => statusOf(from)?.[at] === STATUS.partial,
-    gaps: [...(!isPaused && (hasGap("min") || hasGap("max")) ? ["target"] : []), ...(compare !== undefined && hasGap("compare") ? [`comparison with ${lower(labelOf(compare))}`] : []), ...(before && hasGap("before") ? [`comparison with ${lower(before.label)}`] : [])],
+    gaps: [...(!isPaused && (hasGap("min") || hasGap("max")) ? ["target"] : []), ...(compare !== undefined && hasGap("compare") ? [`comparison with ${lower(labelOf(compare))}`] : []), ...(before && hasGap("before") ? [`comparison with ${before.said}`] : [])],
     // Without projected dates showing, there's nothing for a range to say.
     ranges: hasEnded ? [] : widestFirst(projection?.ranges ?? []).map(({ level, low, high }, i, { length }) => {
       const { status } = numbers(low, true);
@@ -111,6 +111,8 @@ export function readExtras(spec: Spec, answer: Answer, labelOf: (value: string) 
   };
 }
 
+/** What a number is compared with, inside a sentence. */
+const nameIn = (other: { label: string; said?: string }) => other.said ?? lower(other.label);
 type Verdict = "met" | "below" | "above";
 /** How far one number is from another. Adding up decimals leaves tiny errors, and those aren't a difference. */
 function gap(value: number, other: number) {
@@ -145,7 +147,7 @@ function readTarget(extras: Extras, at: number, say: (v: number) => string) {
 export function sayNow(value: number, at: number, extras: Extras, format: Format, when = "", isExact = false): string {
   const verdict = judge(value, extras, at), { max, compare } = extras;
   if (!verdict) return "";
-  if (compare) return `${verdict === "met" ? "The same as" : `${upper(format.gap(value - compare.at(at), true))} ${verdict}`} ${lower(compare.label)}${when}.`;
+  if (compare) return `${verdict === "met" ? "The same as" : `${upper(format.gap(value - compare.at(at), true))} ${verdict}`} ${nameIn(compare)}${when}.`;
   const far = distance(value, extras, at), target = `${readTarget(extras, at, format.spoken)}${when}`;
   if (verdict !== "met" && (isExact || isTooClose(value, verdict, extras, at, format.spoken))) return `${upper(format.gap(far!, true))} ${verdict} ${target}.`;
   return `${{ met: max ? "Within" : "Meets", below: "Below", above: "Above" }[verdict]} ${target}${isExact && far ? `, with ${format.gap(far, true)} to spare` : ""}.`;
@@ -176,14 +178,14 @@ function tally({ values }: Answer, extras: Extras, places: number[], what: strin
 /** On how many dates one line was where it should be. */
 export function sayDates(answer: Answer, extras: Extras): string {
   const { found } = tally(answer, extras, [...answer.dates.keys()].slice(0, answer.projected), "date");
-  return found && `${extras.compare ? `Above ${lower(extras.compare.label)}` : "The target was met"} on ${found}.`;
+  return found && `${extras.compare ? `Above ${nameIn(extras.compare)}` : "The target was met"} on ${found}.`;
 }
 
 /** How many names are where they should be on the latest date. "All others" isn't one name, so it doesn't count. */
 export function sayCount(answer: Answer, extras: Extras, what: string, format: Format): string {
   const { items, projected } = answer, { min, max, compare } = extras, latest = (projected - 1) * items.length;
   const places = items.flatMap((item, k) => isOthers(item) ? [] : [latest + k]), { found, isOne } = tally(answer, extras, places, what);
-  if (!found || compare) return found && `${found} ${isOne ? "is" : "are"} above ${lower(compare!.label)}.`;
+  if (!found || compare) return found && `${found} ${isOne ? "is" : "are"} above ${nameIn(compare!)}.`;
   const isFixed = [min, max].every(limit => !limit || places.every(at => limit(at) === limit(places[0]!)));
   return `${found} ${max ? isOne ? "is within" : "are within" : isOne ? "meets" : "meet"} ${isFixed ? readTarget(extras, places[0]!, format.spoken) : `${isOne ? "its" : "their"} ${nameTarget(extras)}`}.`;
 }

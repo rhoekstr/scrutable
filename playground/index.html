@@ -87,7 +87,7 @@
     <fieldset>
       <legend>Add a chart</legend>
       <div class="row">
-        <label class="field">Kind <select id="kind"><option value="bars">Bars</option><option value="upright">Upright bars</option><option value="trend">Trend</option><option value="distribution">Distribution</option><option value="density">Density field</option><option value="overlap">Overlap donut</option><option value="sankey">Sankey</option><option value="number">One number</option><option value="gauge">Gauge</option><option value="level">Level, against the year before</option></select></label>
+        <label class="field">Kind <select id="kind"><option value="bars">Bars</option><option value="upright">Upright bars</option><option value="trend">Trend</option><option value="distribution">Distribution</option><option value="density">Density field</option><option value="overlap">Overlap donut</option><option value="sankey">Sankey</option><option value="number">One number</option><option value="gauge">Gauge</option><option value="level">Level, against the prior year</option></select></label>
         <label class="field">Showing <select id="value"></select></label>
         <label class="field" id="across" hidden>Against <select id="along"></select></label>
         <label class="field" id="split">Split by <select id="by"></select></label>
@@ -118,6 +118,7 @@
       <li><time datetime="2026-12-30">December 30, 2026</time>:
         <ul>
           <li>In a Sankey chart, the names in the middle columns are in boxes of their own color.</li>
+          <li>Wording is shorter, and what a chart's marks mean is always at the bottom left of its card. A donut says there how many are in none of its groups. Beside a trend, names line up on the left and numbers on the right.</li>
           <li>A Sankey chart follows people from where they came from, through their department, to the hours they work. Choose a name to see its share all the way across. It's in City jobs, and you can add one to any sample with two columns to split by.</li>
           <li>Lines are solid now, with a pattern inside in place of dashes and dots. A break in a line always means a missing or hidden number.</li>
           <li>Two new charts show how things are spread out. A distribution is a smooth curve, and a density field shows how two numbers go together, with dots for the ones far from the rest. Both are in City jobs.</li>
@@ -126,7 +127,7 @@
           <li>Charts are simpler. Their sentences moved to Info, marks have a key at the bottom, and pointing at a mark says what it is.</li>
           <li>A number that's too long for a chart is shortened, such as $1,235M for $1,234,567,890. The table and the CSV file have it in full.</li>
           <li>The overlap donut puts every number in the same place, and its pieces are buttons. The list beside it is now optional.</li>
-          <li>A gauge and a builder's level show one number against its target, a plan or the year before. The year before is a small triangle, and it can go along with a target or a plan.</li>
+          <li>A gauge and a builder's level show one number against its target, a plan or the prior year. The prior year is a small triangle, and it can go along with a target or a plan.</li>
           <li>Point at a chart, tap it or use the keyboard to read its numbers and notes. Library visits has notes, and bars that stand up.</li>
           <li>Charts can compare with the same dates a year earlier, and City jobs does. They can also show a target, a plan, or a projection with confidence ranges, as in Bus service.</li>
           <li>Charts grow when they load and shift when you filter. You can turn that off, or download it as a moving picture.</li>

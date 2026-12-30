@@ -157,7 +157,7 @@ export function sankey({ title, tooltip }: { title: string; tooltip?: "one" | "a
         return mine ? [`Largest flow${flow.stages.length > 2 ? ` from "${splits[stage]!.label}" to "${splits[stage + 1]!.label}"` : ""}: ${between(flow, mine)}, with ${say(mine.value)} of ${say(answer.values[0]!)}.`] : [];
       }).join(" ");
     },
-    caveat({ answer }) { return isNegative(answer.flow!) ? "Some of these are below zero, so they can't be drawn as bands. The table has them all." : answer.values[0] === 0 ? "Everything here is zero." : ""; },
+    caveat({ answer }) { return isNegative(answer.flow!) ? "Some are below zero, so they can't be drawn. The table has them all." : answer.values[0] === 0 ? "Everything here is zero." : ""; },
     own: {
       about(now) {
         const { splits, answer } = now, others = answer.flow!.stages.flatMap(({ items }, i) => { const rest = items.find(isOthers); return rest ? [`${rest.others} in ${lower(splits[i]!.label)}`] : []; });
