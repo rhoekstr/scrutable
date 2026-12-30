@@ -7,6 +7,7 @@ import { INSIDES } from "../look/theme.ts";
 import { isUsable, type NumberSpec, type Table, type TableSpec } from "../data/table.ts";
 import type { Scale } from "../data/shape.ts";
 import { bars } from "./bars.ts";
+import { change } from "./change.ts";
 import { Card, HEIGHTS, type Shell } from "./card.ts";
 import { density } from "./density.ts";
 import { distribution } from "./distribution.ts";
@@ -45,6 +46,8 @@ export type ViewSpec = { title: string } & SizeSpec & (
   | { value: string } & (
   | { kind: "trend"; by?: string } & ExtraSpec & WordSpec & SaidSpec
   | { kind: "bars"; by: string; /** Bars that stand up. They lie down when there isn't room for their names. */ upright?: boolean } & Omit<ExtraSpec, "projection"> & WordSpec & SaidSpec
+  /** Before and after: a dot for each name's number, a hollow one for where it was, and a line between them. It compares with the same dates a year earlier, unless `compare` names another column. */
+  | { kind: "change"; by: string } & Pick<ExtraSpec, "compare" | "earlier"> & WordSpec & SaidSpec
   /** `by` is a groups column with two or three groups. */
   | { kind: "overlap"; by: string; /** A list of every piece beside the donut, with those in none of the groups. */ list?: boolean } & WordSpec
   /** A curve that shows how a number is spread out, a row at a time. */
@@ -69,6 +72,7 @@ export type ViewSpec = { title: string } & SizeSpec & (
 export type SmallSpec = { title?: string; value: string } & (
   | { kind: "trend" } & ExtraSpec & SaidSpec
   | { kind: "bars" } & Omit<ExtraSpec, "projection">
+  | { kind: "change" } & Pick<ExtraSpec, "compare" | "earlier">
   | { kind: "number" } & Omit<ExtraSpec, "projection"> & SaidSpec
   | { kind: "gauge" } & Omit<ExtraSpec, "projection"> & SaidSpec & Pick<OneSpec, "scale">
   | { kind: "level" } & Omit<ExtraSpec, "projection"> & SaidSpec & Pick<OneSpec, "reach">
@@ -174,15 +178,17 @@ export type Chart = {
   };
 };
 
-const MAKE: Record<Exclude<ViewSpec["kind"], "table" | "multiples">, (spec: AnyView & { groups: string[] }) => Chart> = { trend, bars, overlap, number, gauge, level, distribution, density, sankey, survey, lines: trend, dual: trend };
+const MAKE: Record<Exclude<ViewSpec["kind"], "table" | "multiples">, (spec: AnyView & { groups: string[] }) => Chart> = { trend, bars, change, overlap, number, gauge, level, distribution, density, sankey, survey, lines: trend, dual: trend };
 
 /** A view as the rest of Scrutable reads it. With several numbers, the first is its value. */
 export function readView(view: ViewSpec, table: TableSpec): AnyView {
   const any = view as AnyView, small = any?.kind === "multiples" ? any.chart && [any.chart] : any?.kind === "table" ? any.columns : undefined;
   if (any?.kind === "multiples" && any.columns !== undefined) fail(`"${any.title}" ${refuse("multiples", "columns")}`);
-  if (Array.isArray(small)) return { ...any, columns: small.map(column => ({ ...column, title: column?.title ?? (partsOf(table, column?.value) ? specOf(table, column.value).label : column?.value) })), value: small[0]?.value ?? "" };
-  return Array.isArray(any?.values) ? { ...any, value: any.value ?? any.values[0]! } : any;
+  if (Array.isArray(small)) return { ...any, columns: small.map(column => ({ ...withEarlier(column), title: column?.title ?? (partsOf(table, column?.value) ? specOf(table, column.value).label : column?.value) })), value: small[0]?.value ?? "" };
+  return Array.isArray(any?.values) ? { ...any, value: any.value ?? any.values[0]! } : withEarlier(any);
 }
+/** A before and after chart always has something to compare with. */
+const withEarlier = (view: AnyView): AnyView => view?.kind === "change" && view.compare === undefined && view.earlier === undefined ? { ...view, earlier: true } : view;
 
 /** The most small charts across a table. */
 const MOST_COLUMNS = 6;
@@ -242,7 +248,7 @@ export function questionsFor(view: AnyView, table: Table): Question[] {
   return columns.map(column => {
     const name = column.title, small = { ...column, title: `${title}: ${name}`, by: KINDS[column.kind].by === "always" ? by : undefined };
     for (const setting of ["by", "width", "height", "tooltip", "description", "upright", "questions"] as const) if (column[setting] !== undefined) fail(`"${title}" has ${setting} for "${name}". ${setting === "by" ? `Every small chart is split by the ${kind}'s own by, so leave it out` : "Small charts can't have that, so leave it out"}.`);
-    if (["bars", "distribution"].includes(column.kind) && (column.sentence ?? false) !== false) fail(`"${title}" has a sentence for "${name}", and ${KINDS[column.kind].name} can't have one when it's small. Leave it out, or use trend, gauge${kind === "table" ? ", level or number" : " or level"}.`);
+    if (["bars", "change", "distribution"].includes(column.kind) && (column.sentence ?? false) !== false) fail(`"${title}" has a sentence for "${name}", and ${KINDS[column.kind].name} can't have one when it's small. Leave it out, or use trend, gauge${kind === "table" ? ", level or number" : " or level"}.`);
     return { ...questionFor(small, table), by, most: undefined };
   });
 }
@@ -304,6 +310,7 @@ function checkSettings({ kind, title, value, along, upright, list, boxplot, tool
   if (along !== undefined && along === value) fail(`"${title}" has "${value}" both ways. Use two different numbers, or a distribution for one.`);
   if (count !== undefined && typeof count !== "string") fail(`"${title}" has count: "${count}". Name the column that says how many each row stands for.`);
   if (reach !== undefined && !(isUsable(reach) && reach > 0)) fail(`"${title}" has the reach "${reach}". Use a number above zero.`);
+  if (kind === "change" && compare === undefined && !earlier) fail(`"${title}" is a before and after chart, so it needs something to compare with. Leave out earlier: false, or use compare.`);
   if (kind === "level" && !target && compare === undefined && !earlier) fail(`"${title}" is a level, so it needs something to be level with. Add a target, compare or earlier.`);
 }
 

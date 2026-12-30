@@ -2,6 +2,14 @@
 
 Something new raises the middle number, and a fix raises the last one.
 
+## 1.5.0, December 30, 2026
+
+- **Before and after** (`change`): a row for each name, with a hollow dot where it was, a solid dot where it is, and a line between them. It compares with the prior year, or with another column such as a plan.
+- **It works as a small chart too,** in a table or once for each name.
+- **Your own sentence can name the largest rise and fall** there, with `{name.rise}`, `{change.rise}` and the same for `fall`.
+- **Labels with two capitals keep them.** A key said "prior Year" before.
+- **Dots at the end of small trends follow a device's forced colors.** They kept their own color before.
+
 ## 1.4.0, December 30, 2026
 
 - **Survey answers, two ways:** a small bar for every answer, or bars on both sides of a line, with neutral across the middle. "Not applicable" and "No response" are counted apart, and percents leave them out.

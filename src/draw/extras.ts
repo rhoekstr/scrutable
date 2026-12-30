@@ -115,7 +115,7 @@ export function readExtras(spec: Spec, answer: Answer, labelOf: (value: string) 
 const nameIn = (other: { label: string; said?: string }) => other.said ?? lower(other.label);
 type Verdict = "met" | "below" | "above";
 /** How far one number is from another. Adding up decimals leaves tiny errors, and those aren't a difference. */
-function gap(value: number, other: number) {
+export function gap(value: number, other: number) {
   const difference = value - other;
   return Math.abs(difference) <= 1e-12 * Math.max(Math.abs(value), Math.abs(other)) ? 0 : difference;
 }
@@ -163,8 +163,10 @@ export function sayChange(value: number, at: number, { before }: Extras, format:
   return `${difference > 0 ? "Up" : "Down"} ${Number.isNaN(share) ? format.gap(difference, true) : readGrowth(share)} from ${format.spoken(then)} ${when}.`;
 }
 /** The same thing in a glance, such as "▲ 5.2%". */
-export function showChange(value: number, { before }: Extras, format: Format, isRate: boolean): string {
-  const then = before?.at(0) ?? NaN, difference = gap(value, then), share = isRate ? NaN : growth(value, then);
+export const showChange = (value: number, { before }: Extras, format: Format, isRate: boolean) => showGap(value, before?.at(0) ?? NaN, format, isRate);
+/** `isAmount` leaves out the percent. A rate changes by points, and a plan isn't where a number started. */
+export function showGap(value: number, then: number, format: Format, isAmount: boolean): string {
+  const difference = gap(value, then), share = isAmount ? NaN : growth(value, then);
   if (Number.isNaN(difference)) return "";
   return difference ? `${difference > 0 ? "▲" : "▼"} ${Number.isNaN(share) ? format.gap(Math.abs(difference)).replace(/^(\+|Above by )/, "") : readGrowth(share)}` : "No change";
 }

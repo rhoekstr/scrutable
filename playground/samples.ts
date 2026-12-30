@@ -113,6 +113,7 @@ export const SAMPLES: Sample[] = [
       { kind: "sankey", title: "Where people came from, and the hours they work", value: "employees", stages: ["before", "department", "hours"] },
       { kind: "distribution", title: "How long people have worked here", value: "years", count: "employees", boxplot: true },
       { kind: "density", title: "Pay and years worked, team by team", value: "averagePay", along: "years", by: "department" },
+      { kind: "change", title: "Jobs filled, before and after", value: "filled", by: "department", width: "full" },
       { kind: "table", title: "Every department at a glance", by: "department", width: "full", columns: [
         { kind: "trend", value: "employees" }, { kind: "bars", title: "Pay and budget", value: "pay", compare: "budget" },
         { kind: "gauge", value: "filled", target: { min: 0.9 } }, { kind: "distribution", value: "years", count: "employees" }, { kind: "number", value: "averagePay", earlier: true },

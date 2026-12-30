@@ -5,6 +5,7 @@ import type { TableSpec } from "../data/table.ts";
 import { Card, type Contents, type Shell } from "./card.ts";
 import { arrange, button, choice, html, measure, remOf, svg, tick } from "./dom.ts";
 import { wordsOf } from "./bars.ts";
+import { dotIcon } from "./change.ts";
 import { keyList, markIcon } from "./dial.ts";
 import type { Cell } from "./export.ts";
 import { distance } from "./extras.ts";
@@ -129,7 +130,7 @@ export class Grid extends Card {
     if (isTable) columns.forEach((column, c) => { this.heads[c]!.lastElementChild!.textContent = `${this.aboutColumn(column)}${hasHeads && separate.includes(column) ? ". Each row has its own scale" : ""}`; });
     const scales = !separate.length || hasHeads ? "" : `Each ${columns.length > 1 ? "row" : "chart"} has its own scale${separate.length < columns.length ? `: ${listAll(separate.map(c => c.title))}` : ""}`;
     // Every mark on a small chart is a target or something it's compared with.
-    this.marks.draw([...columns.flatMap(({ title, reading: { shown, short, spec } }) => SMALL[spec.kind] ? wordsOf({ ...shown, format: short }).map(words => ({ words: columns.length > 1 ? `${title}: ${lower(words)}` : words, icon: markIcon(false, spec.kind === "trend") })) : []), ...(scales ? [{ words: scales }] : [])]);
+    this.marks.draw([...columns.flatMap(({ title, reading: { shown, short, spec } }) => SMALL[spec.kind] ? wordsOf({ ...shown, format: short }).map(words => ({ words: columns.length > 1 ? `${title}: ${lower(words)}` : words, icon: spec.kind === "change" ? dotIcon(true) : markIcon(false, spec.kind === "trend") })) : []), ...(scales ? [{ words: scales }] : [])]);
   }
   /** One scale for every name, when the app asks for it or all of them can be read on it. Names that aren't showing yet count too, so showing more never changes it. */
   private share({ reading: { spec, shown: { format } }, shared }: Column, own: Ends[]): Ends | undefined {

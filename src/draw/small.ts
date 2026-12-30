@@ -3,6 +3,7 @@ import { STATUS } from "../data/answer.ts";
 import type { Format } from "../data/format.ts";
 import { stepsIn } from "../data/shape.ts";
 import { endsWith, smooth, widthFor } from "../data/smooth.ts";
+import { lookOf, pairOf } from "./change.ts";
 import { marksOf, px, roundUp } from "./dial.ts";
 import { leastWidth, middleStep } from "./distribution.ts";
 import { svg } from "./dom.ts";
@@ -32,7 +33,7 @@ type Small = {
 };
 
 /** The space around the marks, in pixels, and how tall a bar is in rem. */
-const EDGE = 5, BAR = 0.875;
+const EDGE = 5, BAR = 0.875, DOT = 4;
 const limitsIn = (extras: Extras) => [extras.min, extras.max, ...othersIn(extras).map(o => o.at)].filter(at => at !== undefined);
 /** Everything one name's number gets to, while one date shows at a time. */
 const rangeOf = ({ answer: { items, extent } }: Settled, k: number) => extent?.each?.get(nameItem(items[k]!));
@@ -76,6 +77,15 @@ const DRAWN: Record<Exclude<SmallSpec["kind"], "number">, Small> = {
       return [svg("path", { class: "rail", d: round(EDGE, y, wide - 2 * EDGE, tall), "data-decoration": true }),
         ...(Number.isNaN(value) || !value ? [] : filled(spot, round(Math.min(from, to), y, Math.max(3, Math.abs(to - from)), tall))),
         ...marksOf(shown, k).flatMap(({ at }) => tickAt(`M${px(x(at))} ${px(y - 3)}V${px(y + tall + 3)}`))];
+    },
+  },
+  change: {
+    ends: (shown, k) => { const all = [...numbersOf(shown, k)]; return all.length ? [Math.min(...all), Math.max(...all)] : [0, 0]; },
+    draw({ shown, k, wide, high, ends: [low, top], ink, named }) {
+      const look = lookOf(shown, k, ink), { now, was } = pairOf(shown, k), y = px(high / 2), x = (v: number) => px(top > low ? EDGE + (v - low) / (top - low) * (wide - 2 * EDGE) : wide / 2);
+      const dot = (name: string, at: number) => Number.isNaN(at) ? [] : [named(name, svg("circle", { class: name, cx: x(at), cy: y, r: DOT }))], parts = [...Number.isNaN(now + was) ? [] : [named("way", svg("path", { class: "way", d: `M${x(was)} ${y}H${x(now)}` }))], ...dot("open", was), ...dot("full", now)];
+      for (const part of parts) { part.style.stroke = `var(--${look.color})`; if (part.matches(".full")) part.style.fill = `var(--${look.color})`; }
+      return parts;
     },
   },
   gauge: {

@@ -2,16 +2,17 @@
 import { isOthers, STATUS, type Answer } from "../data/answer.ts";
 import { fail } from "../data/error.ts";
 import { readDate } from "../data/format.ts";
+import { extremes, pairOf } from "./change.ts";
 import { KINDS, listOf } from "./kinds.ts";
 import type { AnyView, Settled } from "./view.ts";
 import { nameItem, readPeriod } from "./words.ts";
 
-const IN_BRACES = /\{([^{}]*)\}/g, ENDS = ["earliest", "latest"], EXTREMES = ["highest", "lowest"];
+const IN_BRACES = /\{([^{}]*)\}/g, ENDS = ["earliest", "latest"], EXTREMES = ["highest", "lowest"], /** The largest changes, for before and after. */ WAYS = ["rise", "fall"];
 
 /** The names a view's sentence can have in braces. */
 function namesFor({ kind, target, compare, earlier }: AnyView): string[] {
   const { isOne, eachDate } = KINDS[kind], both = (whats: string[], which: string[]) => whats.flatMap(what => which.map(w => `${what}.${w}`));
-  if (!isOne && !eachDate) return [...both(["name", "value"], EXTREMES), "dates"];
+  if (!isOne && !eachDate) return [...both(["name", "value"], EXTREMES), ...(kind === "change" ? both(["name", "value", "change"], WAYS) : []), "dates"];
   return [...(eachDate ? both(["value", "date"], [...ENDS, ...EXTREMES]) : ["value"]), "name", "dates",
     ...[target?.min !== undefined && "target.min", target?.max !== undefined && "target.max", compare !== undefined && "compare", earlier && "earlier"].filter(name => !!name) as string[]];
 }
@@ -49,6 +50,11 @@ export function fill(sentence: string, k: number, isTrend: boolean, { shown, lab
     if (what === "earlier") return say(extras.before?.at(last));
     if (what === "name" && !which) return about || nameItem(items[k]!) || label;
     if (!which) return say(answer.values[k]);
+    if (WAYS.includes(which)) {
+      const at = most(shown, which), { difference = NaN } = at === undefined ? {} : pairOf(shown, at);
+      if (what === "change") { if (Number.isNaN(difference)) isKnown = false; return format.gap(difference, true); }
+      return at === undefined ? say() : what === "name" ? nameItem(items[at]!) : say(answer.values[at]);
+    }
     const at = isTrend ? placeOnLine(answer, k, which) : placeInBars(answer, which);
     // Two bars that tie have one highest number, and no highest name.
     if (what === "name" && items.some((_, i) => i !== at && answer.values[i] === answer.values[at!])) return say();
@@ -81,6 +87,11 @@ function placeInBars({ items, values, status, largerInOthers, leftOut }: Answer,
   const all = items.map((_, k) => k).filter(k => !isOthers(items[k]!));
   if (leftOut || status.includes(STATUS.hidden) || (which === "highest" ? largerInOthers : all.length < items.length)) return;
   return extreme(values, all, which);
+}
+/** The place of the largest rise or fall. It's nothing when none went that way, two tie, or one that's hidden or left out could be larger. */
+function most(shown: Settled, which: string) {
+  const { known, isUnsure } = extremes(shown), [first, next] = which === "rise" ? known : known.toReversed(), size = (k?: number) => k === undefined ? NaN : pairOf(shown, k).difference;
+  return !isUnsure && (which === "rise" ? size(first) > 0 : size(first) < 0) && size(first) !== size(next) ? first : undefined;
 }
 /** Of one bar, there's no highest or lowest. */
 function extreme(values: ArrayLike<number>, places: number[], which: string) {

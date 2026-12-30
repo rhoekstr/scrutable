@@ -37,7 +37,7 @@
 <a class="skip" href="#charts">Skip to the charts</a>
 <header>
   <div class="brand"><h1>Scrutable playground</h1> <a class="home" href="https://awrylabs.com/">by <em>awry</em><strong>Labs</strong></a></div>
-  <p>Scrutable is a JavaScript library for accessible charts that filter each other. It draws line, dual-axis and bar charts, gauges, survey charts, Sankey diagrams, density plots and box plots. They work without a mouse, and check themselves against part of WCAG 2.2 AA. There are five samples to try: city jobs, a staff survey, library visits, trail repairs and bus service. The data is made up. Scrutable doesn't collect anything, but GitHub hosts this page and records visitors' IP addresses.</p>
+  <p>Scrutable is a JavaScript library for accessible charts that filter each other. It draws line, dual-axis and bar charts, before and after charts, gauges, survey charts, Sankey diagrams, density plots and box plots. They work without a mouse, and check themselves against part of WCAG 2.2 AA. There are five samples to try: city jobs, a staff survey, library visits, trail repairs and bus service. The data is made up. Scrutable doesn't collect anything, but GitHub hosts this page and records visitors' IP addresses.</p>
 </header>
 <main>
   <div class="top">
@@ -89,7 +89,7 @@
     <fieldset>
       <legend>Add a chart</legend>
       <div class="row">
-        <label class="field">Kind <select id="kind"><option value="bars">Bars</option><option value="upright">Upright bars</option><option value="trend">Trend</option><option value="dual">Two numbers, two scales</option><option value="lines">Two numbers, one scale</option><option value="distribution">Distribution</option><option value="density">Density field</option><option value="overlap">Overlap donut</option><option value="sankey">Sankey</option><option value="multiples">Small multiples</option><option value="number">One number</option><option value="gauge">Gauge</option><option value="level">Level, against the prior year</option></select></label>
+        <label class="field">Kind <select id="kind"><option value="bars">Bars</option><option value="upright">Upright bars</option><option value="change">Before and after</option><option value="trend">Trend</option><option value="dual">Two numbers, two scales</option><option value="lines">Two numbers, one scale</option><option value="distribution">Distribution</option><option value="density">Density field</option><option value="overlap">Overlap donut</option><option value="sankey">Sankey</option><option value="multiples">Small multiples</option><option value="number">One number</option><option value="gauge">Gauge</option><option value="level">Level, against the prior year</option></select></label>
         <label class="field">Showing <select id="value"></select></label>
         <label class="field" id="across" hidden><span id="joined">Against</span> <select id="along"></select></label>
         <label class="field" id="split">Split by <select id="by"></select></label>
@@ -117,10 +117,11 @@
 
   <section aria-labelledby="new">
     <h2 id="new">What's new</h2>
-    <p>This is version 1.4.0. More is on the way.</p>
+    <p>This is version 1.5.0. More is on the way.</p>
     <ul>
       <li><time datetime="2026-12-30">December 30, 2026</time>:
         <ul>
+          <li>Before and after: two dots for each name, with a line from where it was to where it is now. Jobs filled, before and after is in City jobs, and you can add one of your own.</li>
           <li>Survey answers, two ways: a small bar for each answer, or bars on both sides of a line. Pick Staff survey above to try both.</li>
           <li>An app can put a chart's main points in its own words, and the numbers in them stay right when people filter. Info on Jobs funded and filled has one.</li>
           <li>Small charts, side by side. A table has a row for each name, with a small trend, bar, gauge or curve in each column. Small multiples show the same chart once for each name. Click one to open all of it. Both are at the end of City jobs.</li>

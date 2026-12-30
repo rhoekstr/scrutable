@@ -67,6 +67,24 @@ test("when a filter changes, bars and lines shift from where they were", async (
   await page.close();
 });
 
+test("before and after goes from the old number to the new one, and then shifts", async () => {
+  // It's in the first sample, which is already moving when the page opens. So this goes away and comes back.
+  const { page } = await open("Staff survey"), dots = () => page.locator("#charts .pairs .asked > li").evaluateAll(all => Object.fromEntries(all.map(li => { const [was, now, link] = [".was", ".dot:not(.was)", ".link"].map(name => li.querySelector(name)!.getBoundingClientRect()) as [DOMRect, DOMRect, DOMRect]; return [li.querySelector(".ask")!.textContent!, [was.left, now.left, link.width].map(Math.round) as [number, number, number]]; })));
+  await page.getByRole("radio", { name: "City jobs" }).check();
+  await page.waitForFunction(() => { const root = document.querySelector("#charts")!.shadowRoot!; return root.querySelector(".pairs .dot") && root.getAnimations().length; });
+  await stopAt(page, 0);
+  assert.ok(Object.values(await dots()).every(([was, now, link]) => was === now && link === 0), "both dots start where it was");
+  await finish(page);
+  const first = await dots();
+  assert.ok(Object.values(first).every(([was, now, link]) => now > was && Math.abs(now - was - link) <= 1), "the line joins them");
+  await act(page, `window.board.filter("area", ["North"])`);
+  await stopAt(page, 0);
+  assert.ok(Object.entries(await dots()).every(([name, row]) => row.every((n, j) => Math.abs(n - first[name]![j]!) <= 1)), "each one starts where it was");
+  await finish(page);
+  assert.notDeepEqual(await dots(), first);
+  await page.close();
+});
+
 test("a survey's bars grow, and then shift from where they were, both ways", async () => {
   const { page } = await open("Staff survey"), bars = () => page.locator("#charts .survey .fill:not([hidden])").evaluateAll(all => all.map(b => { const { x, y, width, height } = b.getBoundingClientRect(); return [x, y, width, height].map(Math.round); })), sizes = async () => (await bars()).map(([, , width, height]) => Math.min(width!, height!));
   await stopAt(page, 0);

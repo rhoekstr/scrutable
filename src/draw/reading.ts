@@ -145,7 +145,7 @@ export class Reading {
   private sayExtras() {
     const { answer, extras, format, isRate } = this.shown, { items, values, projected, dates } = answer, last = projected - 1, { eachDate: isTrend, isOne, saysDistance } = this.kind;
     return [
-      ...(!isTrend && !isOne || items.length > 1 ? [sayCount(answer, extras, isTrend ? "line" : "bar", format)]
+      ...(!isTrend && !isOne || items.length > 1 ? [sayCount(answer, extras, isTrend ? "line" : this.spec.kind === "change" ? "row" : "bar", format)]
         : [(!extras.before || extras.compare !== extras.before) && sayNow(values[last]!, last, extras, format, isTrend ? ` in ${readDate(dates[last]!)}` : "", saysDistance), sayChange(values[last]!, last, this.oneDate, format, isRate), last > 0 && sayDates(answer, extras)]),
       sayAhead(answer, extras, format),
     ];

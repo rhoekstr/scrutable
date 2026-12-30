@@ -35,6 +35,7 @@ export const KINDS: Kinds = {
   lines: { ...MANY_NUMBERS, name: "a chart of several numbers" },
   dual: { ...MANY_NUMBERS, name: "a chart with two scales" },
   bars: { ...SPLIT, name: "a bar chart", isSmall: true, most: 12, takes: ["target", "compare", "earlier", "upright", "sentence", ...POINTED] },
+  change: { ...SPLIT, name: "a before and after chart", isSmall: true, most: 12, takes: ["compare", "earlier", "sentence", ...POINTED] },
   overlap: { ...SPLIT, name: "a donut", most: undefined, tellsApart: true, takes: ["list", ...POINTED] },
   distribution: { ...SPLIT, name: "a distribution", isSmall: true, most: INSIDES.length, by: "maybe", tellsApart: true, takes: ["count", "scale", "boxplot", "tooltip"] },
   density: { ...SPLIT, name: "a density field", most: 3, by: "maybe", tellsApart: true, takes: ["along", "count", "scale", "alongScale", "tooltip"] },

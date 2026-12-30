@@ -16,8 +16,8 @@ export const full = (value: number) => Number.isNaN(value) ? "" : Number(value.t
 /** Such as "Riders, trips and hours", with only the first one's capital. */
 export const listAll = (names: string[]) => { const all = names.map((n, i) => i ? lower(n) : n); return all.length < 2 ? all.join() : `${all.slice(0, -1).join(", ")} and ${all.at(-1)}`; };
 export const upper = (text: string) => text.slice(0, 1).toUpperCase() + text.slice(1);
-/** A label in the middle of a sentence. One like "FTE plan" keeps its capitals. */
-export const lower = (text: string) => /^\p{Lu}\p{Ll}/u.test(text) ? text[0]!.toLowerCase() + text.slice(1) : text;
+/** A label in the middle of a sentence. One like "FTE plan" or "Prior Year" keeps its capitals. */
+export const lower = (text: string) => /^\p{Lu}\p{Ll}/u.test(text) && !/^\S+ \p{Lu}\p{Ll}/u.test(text) ? text[0]!.toLowerCase() + text.slice(1) : text;
 
 /** Why a chart has nothing to show, or nothing at all when it does. */
 export function whyEmpty({ values, status, spread, field }: Answer, filtered: boolean) {

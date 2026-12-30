@@ -252,10 +252,17 @@ In version 1.4.0, two ways, as Robert picked on December 30:
 - **An answer the app didn't list is refused,** because leaving it out would change every percent.
 - **It has a small size,** for tables and small multiples.
 
+### Built: before and after
+In version 1.5.0. Robert picked it from a drawing on December 30:
+- **Two dots for each name, with a line between them.** Hollow is before, and solid is now.
+- **Both numbers and the change are always in the same columns.** The arrows and the hollow dots say which way it went, so it never depends on color.
+- **Its scale doesn't have to start at zero,** because a dot's place says how much and nothing's length does. The scale is written under it.
+- **"Others" isn't drawn.** It adds up many names, so it would stretch the scale for the rest. A note has its number.
+- **It has a small size,** for tables and small multiples.
+
 ### Then: more ways to compare
-Robert picked these on December 30 too:
+Robert picked this on December 30 too:
 - **A heat table:** a real table with shaded cells.
-- **Before and after:** two dots for each name, with a line between them.
 - **On hold: a waterfall.** Robert finds the usual drawing hard to read, and wants to think about it more.
 
 ### E. Maps

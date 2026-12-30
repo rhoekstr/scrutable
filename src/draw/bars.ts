@@ -3,13 +3,14 @@ import { fitted, type Format } from "../data/format.ts";
 import { keyList, markIcon } from "./dial.ts";
 import { arrange, choice, html, measure, remOf, tick } from "./dom.ts";
 import { GROW, moveFrom, SHIFT } from "./motion.ts";
+import { trader } from "./rows.ts";
 import { RIM } from "./texture.ts";
 import { spotFor, type MarkName } from "./tip.ts";
 import type { Chart, Settled } from "./view.ts";
 import { keyOf, nameBefore, nameItem, readValue } from "./words.ts";
 
-/** `end` is where its bar stops now, and `place` is where the whole of it was last seen. */
-type Row = { end?: Keyframe; place?: { x: number; y: number; wide: number }; item: HTMLElement; body: HTMLElement; name: HTMLElement; amount: HTMLElement; bar: HTMLElement; goals: HTMLElement[] };
+/** `end` is where its bar stops now. */
+type Row = { end?: Keyframe; item: HTMLElement; body: HTMLElement; name: HTMLElement; amount: HTMLElement; bar: HTMLElement; goals: HTMLElement[] };
 
 /** Sizes of an upright bar, in rem: the space between two, the space around its words, and the letters in its name. */
 const GAP = 0.5, PAD = 0.5, SMALL = 0.875;
@@ -32,7 +33,7 @@ export function wordsOf({ answer: { items }, extras: { min, max, compare, before
 
 /** `wantsUpright` asks for bars that stand up. They take the whole row when their names or numbers need it, and lie down when even that isn't enough. */
 export function bars({ upright: wantsUpright, width }: { upright?: boolean; width?: string } = {}): Chart {
-  const element = html("ul", { class: "bars" }), key = keyList(), rows = new Map<string, Row>();
+  const element = html("ul", { class: "bars" }), key = keyList(), rows = new Map<string, Row>(), trade = trader(element);
   let wasUpright = false;
   /** Whether every name and number has room under its own upright bar. */
   const hasRoom = (names: string[], amounts: string[], pen: ReturnType<typeof measure>, rem: number) => {
@@ -76,7 +77,7 @@ export function bars({ upright: wantsUpright, width }: { upright?: boolean; widt
       if (element.classList.toggle("upright", upright) !== wasUpright) {
         // All the asking comes before any change, or the browser would lay out the page again for each bar.
         for (const a of [...rows.values()].flatMap(row => row.bar.getAnimations())) a.cancel();
-        for (const row of rows.values()) { row.end = row.place = undefined; row.bar.removeAttribute("style"); for (const goal of row.goals) goal.removeAttribute("style"); }
+        for (const row of rows.values()) { row.end = undefined; trade(row.item); row.bar.removeAttribute("style"); for (const goal of row.goals) goal.removeAttribute("style"); }
       }
       wasUpright = upright;
       element.style.setProperty("--room", `${Math.max(...[...amounts, ...longest(format)].map(a => width(a.replace(/\d/g, "0"), 16, 600) / 16)).toFixed(2)}rem`);
@@ -98,12 +99,7 @@ export function bars({ upright: wantsUpright, width }: { upright?: boolean; widt
         Object.assign(bar.style, goal);
         row.end = value ? goal : none;
         if (value && sides.some(side => end?.[side] !== goal[side])) moves?.add(() => () => moveFrom(bar, from, end ? SHIFT : GROW));
-        if (!moves) row.place = undefined; // It may be somewhere else by the next time it moves.
-        moves?.add(() => {
-          const now = { x: whole.offsetLeft - element.offsetLeft, y: whole.offsetTop - element.offsetTop, wide: element.offsetWidth }, was = row.place;
-          row.place = now;
-          if (was?.wide === now.wide && (was.x !== now.x || was.y !== now.y)) return () => moveFrom(whole, { transform: `translate(${was.x - now.x}px, ${was.y - now.y}px)` }, SHIFT);
-        });
+        trade(whole, moves);
         // "Others" adds up many names, so one name's target isn't right for it.
         row.goals.forEach((goal, i) => {
           const at = others ? NaN : marks[i]?.(k) ?? NaN;

@@ -395,10 +395,11 @@ function inStep(scales: number[][]) {
 }
 
 /** Round numbers that include zero, and never closer together than the format can show. */
-export function scale(values: Float64Array, { step: finest }: Format): number[] {
-  let low = 0, high = 0;
+/** Round steps that every number fits on. Without zero, it starts near the lowest one. */
+export function scale(values: Float64Array, { step: finest }: Format, hasZero = true): number[] {
+  let [low, high] = hasZero || !values.length ? [0, 0] : [Infinity, -Infinity];
   for (const v of values) { if (v < low) low = v; if (v > high) high = v; }
-  if (low === high) return [0, finest];
+  if (low === high) return low ? [low - finest, low, low + finest] : [0, finest];
   const rough = Math.max((high - low) / 4, finest), power = 10 ** Math.floor(Math.log10(rough) + 1e-9);
   const shows = (step: number) => Math.abs(step / finest - Math.round(step / finest)) < 1e-6;
   const step = [1, 2, 2.5, 5, 10].map(s => s * power).find(s => s >= rough * (1 - 1e-9) && shows(s))!;

@@ -62,6 +62,7 @@ const results = board.check(); // What passed, what was fixed, what failed, and 
 - **How numbers are spread out:** density plots with box plots over them, and 2D density plots that keep the outliers as dots.
 - **How things flow:** Sankey diagrams.
 - **Likert charts for survey answers:** a small bar for each answer, or bars on both sides of a line (a diverging stacked bar chart). "Not applicable" is counted apart.
+- **Before and after:** a dumbbell chart (or connected dot plot), with two dots for each name and a line between them.
 - **A table with sparklines** or other small charts, where every small chart also has its value as text. Clicking one opens all of it.
 - **Small multiples** (also called a trellis chart, or faceted or panel charts): the same small chart, once for each name.
 - **Linked filters:** choosing a name in one chart filters the others.

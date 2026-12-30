@@ -3,11 +3,12 @@ import { STATUS, type Survey } from "../data/answer.ts";
 import { format as formatOf } from "../data/format.ts";
 import { keyList } from "./dial.ts";
 import { WHOLE } from "./distribution.ts";
-import { arrange, choice, html, measure, remOf, svg, tick, write, writePair } from "./dom.ts";
+import { arrange, choice, html, remOf, svg, tick, write, writePair } from "./dom.ts";
 import type { Cell } from "./export.ts";
 import { MAIN, OTHERS, type Ink } from "./inks.ts";
-import { GROW, MOST_MOVING, moveFrom, SHIFT, type Moves } from "./motion.ts";
+import { MOST_MOVING } from "./motion.ts";
 import { cornersOf } from "./place.ts";
+import { columnsBeside, headBeside, mover, piece, ROOM, sum, widthsFor, type Piece } from "./rows.ts";
 import { inInk, isPale, RIM, type Texture } from "./texture.ts";
 import { spotFor, type Words } from "./tip.ts";
 import type { AnyView, Chart, Settled } from "./view.ts";
@@ -18,8 +19,6 @@ const PERCENT = formatOf(".0%");
 const STEPS = [["series"], ["series", "pale"], ["series", "mid", "pale"]] as const;
 /** With more answers than this, a side would run out of shades. */
 export const MOST_ANSWERS = 2 * STEPS.length + 1;
-/** Sizes in rem: the least room for a question and for its bars, the space between columns, and the letters over them. */
-const ROOM = { name: 9, track: 9, gap: 0.75, small: 0.875 };
 
 /** A part of the people who answered, such as 47%. One that isn't zero never reads "0%". */
 function percent(share: number) { return Number.isNaN(share) ? "–" : share > 0 && share < 0.005 ? "<1%" : PERCENT.short(share); }
@@ -90,21 +89,12 @@ export function headline(shown: Settled, k: number, { sides }: AnyView) {
   return sidesOf(many).all.some(row.isGone) ? "Hidden" : percent(top === undefined ? NaN : row.share(top));
 }
 
-type Piece = { element: HTMLElement; what: HTMLElement; amount: HTMLElement };
 type Row = { item: HTMLElement; name: HTMLElement; text: HTMLElement; line?: HTMLElement; bars: HTMLElement[]; pieces: Piece[] };
-const piece = (...children: Node[]): Piece => { const what = html("span", { class: "what" }), amount = html("strong"); return { element: html("div", { class: "part" }, what, ...children, amount), what, amount }; };
 
 export function survey({ title, sides }: AnyView): Chart {
   const heads = html("div", { class: "heads" }), list = html("ul", { class: "asked" }), slider = html("input", { type: "range", class: "slide", min: 0, value: 0, "aria-label": `Answers: ${title}` });
-  const element = html("div", { class: `survey ${sides ? "two" : "each"}` }, heads, list, slider), key = keyList(), rows = new Map<string, Row>(), choices = new Map<string, HTMLElement>();
-  /** Where each bar is, so it can move from there. */
-  const ends = new WeakMap<Element, Record<string, string>>();
+  const element = html("div", { class: `rowed survey ${sides ? "two" : "each"}` }, heads, list, slider), key = keyList(), rows = new Map<string, Row>(), choices = new Map<string, HTMLElement>(), { move, forget } = mover();
   let shown: Settled | undefined, scale: [number, number] = [0, 0], wasStacked: boolean | undefined;
-  const move = (bar: HTMLElement, goal: Record<string, string>, none: Record<string, string>, moves?: Moves) => {
-    const was = ends.get(bar), from = was ? Object.fromEntries(Object.entries(was).map(([side, at]) => [side, moves?.midway(bar, side) || at])) : none;
-    Object.assign(bar.style, goal); ends.set(bar, goal);
-    if (!was || Object.entries(goal).some(([side, at]) => was[side] !== at)) moves?.add(() => () => moveFrom(bar, from, was ? SHIFT : GROW));
-  };
   const build = (names: string[], many: number, act?: () => void): Row => {
     const text = html("span"), name = choice("ask", act, tick(), text), bars = names.slice(0, many).map(() => html("span", { class: "fill" }));
     if (!sides) {
@@ -117,11 +107,10 @@ export function survey({ title, sides }: AnyView): Chart {
   };
   /** Whether each answer's column has room for its words, and how wide every column is. */
   const columnsFor = (heads: string[], amounts: string[][], many: number) => {
-    const rem = remOf(), wide = element.clientWidth, pen = measure(element), least = heads.map((head, i) => 1 + Math.ceil(Math.max(...head.split(" ").map(word => pen(word, ROOM.small * rem, 600)), ...amounts.map(a => pen(a[i]!.replace(/\d/g, "0"), rem, 600)))));
-    const gaps = (heads.length + (sides ? 1 : 0)) * ROOM.gap * rem, sum = (all: number[]) => all.reduce((a, b) => a + b, 0), name = Math.max(ROOM.name * rem, wide * 0.24), px = (n: number) => `${n.toFixed(1)}px`;
-    if (sides) return { isStacked: wide < sum(least) + gaps + (ROOM.name + ROOM.track) * rem, columns: `minmax(0, 1fr) ${px(least[0]!)} minmax(0, 1.75fr) ${least.slice(1).map(px).join(" ")}` };
+    if (sides) return columnsBeside(element, heads, amounts);
+    const rem = remOf(), wide = element.clientWidth, least = widthsFor(element, heads, amounts), name = Math.max(ROOM.name * rem, wide * 0.24), px = (n: number) => `${n.toFixed(1)}px`;
     const each = Math.max(...least.slice(0, many), 2.5 * rem), apart = least.slice(many);
-    return { isStacked: wide < name + many * each + sum(apart) + gaps, columns: `${px(name)} repeat(${many}, minmax(0, 1fr)) ${apart.map(px).join(" ")}` };
+    return { isStacked: wide < name + many * each + sum(apart) + heads.length * ROOM.gap * rem, columns: `${px(name)} repeat(${many}, minmax(0, 1fr)) ${apart.map(px).join(" ")}` };
   };
 
   return {
@@ -152,7 +141,7 @@ export function survey({ title, sides }: AnyView): Chart {
       const { isStacked, columns } = columnsFor(titles, amounts, many);
       element.classList.toggle("stacked", isStacked); element.style.setProperty("--columns", columns);
       // Bars that lie down and ones that stand up can't turn into each other.
-      if (wasStacked !== isStacked) for (const { bars } of rows.values()) for (const bar of bars) { for (const a of bar.getAnimations()) a.cancel(); bar.removeAttribute("style"); ends.delete(bar); }
+      if (wasStacked !== isStacked) for (const { bars } of rows.values()) for (const bar of bars) forget(bar);
       wasStacked = isStacked;
 
       // Choosing an answer is the same in every size: its name is a button.
@@ -168,8 +157,7 @@ export function survey({ title, sides }: AnyView): Chart {
       label.setAttribute("role", sides ? "list" : "group"); label.setAttribute("aria-label", split.label);
       if (sides) {
         key.draw(buttons.map(button => button.parentElement as HTMLLIElement ?? html("li", {}, button)));
-        heads.setAttribute("aria-hidden", "true");
-        heads.replaceChildren(html("span"), html("span", {}, titles[0]), html("span"), ...titles.slice(1).map(text => html("span", {}, text)));
+        headBeside(heads, titles);
       } else arrange(heads, buttons);
 
       const spans = read.map(row => spansOf(row, many, sides)), tops = read.map(row => row.top());
