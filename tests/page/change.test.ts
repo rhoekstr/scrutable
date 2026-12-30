@@ -1,6 +1,7 @@
 // Before and after: two dots for each name, their numbers, and what they say.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
 import type { DashboardSpec } from "../../src/index.ts";
 import { axe, failed, SCREENS, start, view } from "./open.ts";
@@ -112,6 +113,15 @@ test("an app's own sentence can name the largest rise and fall", async () => {
   assert.equal(await summary(page), "North grew by 50 to 150, and South lost 30.");
   await show(page, [{ ...CHANGE, sentence }], { areas: { North: [100, 150], South: [80, 90] } });
   assert.match((await summary(page))!, /^Largest rise: North/, "nothing fell, so the built-in sentence is back");
+  const rise = [{ ...CHANGE, sentence: "{name.rise} rose the most." }];
+  await show(page, rise, { areas: { North: [10, 20], South: [30, 40], East: [5, 5] } });
+  assert.match((await summary(page))!, /^Largest rise: South and North, up 10 each\./, "two that tie are both named");
+  await show(page, rise, { areas: { ...areas, West: [null, 60] } });
+  assert.equal(await summary(page), "North rose the most.", "there's nothing to know about one that's new");
+  await show(page, rise, { areas: { ...areas, West: [3, 90] }, hide: 10 });
+  assert.match((await summary(page))!, /^Largest rise shown: /, "a hidden one could be larger");
+  await show(page, rise, { areas: Object.fromEntries(Array.from({ length: 14 }, (_, i) => [`Area ${i}`, [50, 60 + i]])) });
+  assert.match((await summary(page))!, /^Largest rise shown: /, "so could one in Others");
   await page.close();
 });
 
@@ -120,9 +130,65 @@ test("small ones work in a table, and open as the whole chart", async () => {
   assert.equal(await show(page, [SMALL]), "");
   const cell = view(page, "Small").locator("button.cell").first();
   assert.match((await cell.textContent())!, /North, people: 150\. .*Up 50\.0% from 100 in Dec 2025\./);
-  assert.deepEqual(await cell.locator("svg [class]").evaluateAll(all => all.map(e => e.getAttribute("class"))), ["way", "open", "full"]);
+  assert.deepEqual(await cell.locator("svg [class]").evaluateAll(all => all.map(e => e.getAttribute("class"))), ["dot-way", "dot-was", "dot-now"]);
+  const [was, now] = await cell.locator("circle").evaluateAll(all => all.map(e => Number(e.getAttribute("cx"))));
+  assert.ok(now! > was!, "it goes to the right when it rises");
   await cell.click();
   assert.equal((await page.locator("#charts [data-view=change] .asked > li").count()), 4);
+  await page.close();
+});
+
+test("up and down have their own colors, and no change has neither", async () => {
+  const { page } = await browser.open("/try");
+  await show(page, [CHANGE]);
+  assert.deepEqual(await view(page, "Changes").locator(".pairs li .track").evaluateAll(all => all.map(e => (e as HTMLElement).style.getPropertyValue("--color"))), ["var(--series-1)", "var(--series-2)", "var(--others)", "var(--others)"]);
+  assert.deepEqual(await view(page, "Changes").locator(".marks line").evaluateAll(all => all.map(e => (e as SVGElement).style.stroke)), ["var(--series-1)", "var(--series-2)"]);
+  await page.close();
+});
+
+test("going from date to date, the scale only gets longer, until the filters change", async () => {
+  const { page } = await browser.open("/try"), months = ["2025-10", "2025-11", "2025-12", "2026-10", "2026-11", "2026-12"];
+  await page.evaluate(async ({ months }) => {
+    const { table, dashboard } = window.scrutable, rows = months.flatMap((month, m) => ["Big", "Small"].flatMap((job, j) => Array.from({ length: 14 }, (_, i) => ({ month, job, area: `Area ${i}`, n: (1000 + i * 10 + m * 100) / (j ? 100 : 1) })))), read = (name: "month" | "job" | "area" | "n") => rows.map(r => r[name]);
+    window.board = await dashboard(document.getElementById("charts")!, { title: "Sums", look: { motion: "reduced" }, filters: ["job"], views: [{ kind: "change", title: "Changes", value: "n", by: "area" }, { kind: "trend", title: "Trend", value: "n" }],
+      table: table({ source: "Test", asOf: "2026-12-31", date: "month", columns: { month: { type: "date", label: "Month" }, job: { type: "category", label: "Job" }, area: { type: "category", label: "Area" }, n: { type: "number", label: "People", format: ",.0f", across: "sum", overTime: "sum" } } }, { month: read("month"), job: read("job"), area: read("area"), n: read("n") }) } as unknown as DashboardSpec);
+    await window.board.dates("2026-10", "2026-12");
+  }, { months });
+  const ends = () => view(page, "Changes").locator(".axis .track > span").evaluateAll(all => [all[0], all.at(-1)].map(e => Number(e!.textContent!.replace(/,/g, "")))), step = async () => { await page.getByRole("button", { name: /^(Go through the dates|Next date): Trend/ }).click(); };
+  assert.ok((await ends())[1]! > 3000, "three months together");
+  await step(); await page.waitForFunction(() => /Oct 2026/.test(document.querySelector("#charts")!.shadowRoot!.querySelector(".pairs")!.closest(".view")!.textContent!));
+  const first = await ends();
+  assert.ok(first[1]! < 2000, `one month isn't on the scale of all three: ${first}`);
+  await step(); await page.waitForFunction(() => /Nov 2026/.test(document.querySelector("#charts")!.shadowRoot!.querySelector(".pairs")!.closest(".view")!.textContent!));
+  const second = await ends();
+  assert.ok(second[0]! <= first[0]! && second[1]! >= first[1]!);
+  await page.evaluate(() => window.board.filter("job", ["Small"]));
+  assert.ok((await ends())[1]! < 100, "the old filter's scale is gone");
+  await page.close();
+});
+
+test("numbers that only differ by a rounding error share a place, and long words aren't cut", async () => {
+  const { page } = await browser.open("/try");
+  await page.evaluate(async () => {
+    const { table, dashboard } = window.scrutable;
+    await dashboard(document.getElementById("charts")!, { title: "Close", look: { motion: "reduced" }, views: [{ kind: "change", title: "Changes", value: "n", by: "area" }], table: table({ source: "Test", asOf: "2026-12-31", date: "month", columns: { month: { type: "date", label: "Month" }, area: { type: "category", label: "Area" }, n: { type: "number", label: "Hours", format: ",.2f", across: "sum", overTime: "last" } } },
+      { month: ["2025-12", "2026-12", "2026-12"], area: ["Transportation", "Transportation", "Transportation"], n: [6.06, 3.34, 2.72] }) });
+  });
+  const place = await view(page, "Changes").locator(".pairs .dot").evaluateAll(all => all.map(e => (e as HTMLElement).style.insetInlineStart));
+  assert.deepEqual(place, ["50%", "50%"]);
+  const name = view(page, "Changes").locator(".ask");
+  assert.ok((await name.boundingBox())!.height < 40, "it's on one line");
+  await page.close();
+});
+
+test("a picture has each number once, with nothing on top of it", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 1200, height: 900 } });
+  await show(page, [{ ...CHANGE, width: "full" }]);
+  assert.equal(await view(page, "Changes").locator(".pairs.stacked").count(), 0);
+  await view(page, "Changes").getByRole("button", { name: /^Menu/ }).click();
+  const [file] = await Promise.all([page.waitForEvent("download"), view(page, "Changes").getByRole("button", { name: "Download picture (SVG)" }).click()]), text = await readFile(await file.path(), "utf8");
+  const words = [...text.matchAll(/<text[^>]*>([^<]*)</g)].map(m => m[1]);
+  assert.deepEqual(["Prior Year", "People", "Change"].map(word => words.filter(w => w === word).length), [1, 1, 1], words.join(" | "));
   await page.close();
 });
 
@@ -130,7 +196,7 @@ test("settings it can't use are refused", async () => {
   const { page } = await browser.open("/try");
   for (const [spec, why] of [
     [{ ...CHANGE, earlier: false }, /needs something to compare with/], [{ ...CHANGE, target: { min: 5 } }, /is a before and after chart, which can't have a target/], [{ ...PLAN, earlier: true }, /and not both/],
-    [{ ...CHANGE, by: undefined }, /needs by/], [{ ...CHANGE, sentence: "{name.jump}" }, /Use .*\{name\.rise\}/], [{ ...PLAN, value: "rate" }, /one is a rate/],
+    [{ ...CHANGE, by: undefined }, /needs by/], [{ ...CHANGE, sentence: "{name.jump}" }, /Use .*\{name\.rise\}/], [{ ...PLAN, value: "rate" }, /one is a rate/], [{ ...CHANGE, kind: ["change"] }, /isn't a kind of chart/],
   ] as const) assert.match(await show(page, [spec]), why);
   await page.close();
 });

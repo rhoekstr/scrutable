@@ -83,8 +83,8 @@ const DRAWN: Record<Exclude<SmallSpec["kind"], "number">, Small> = {
     ends: (shown, k) => { const all = [...numbersOf(shown, k)]; return all.length ? [Math.min(...all), Math.max(...all)] : [0, 0]; },
     draw({ shown, k, wide, high, ends: [low, top], ink, named }) {
       const look = lookOf(shown, k, ink), { now, was } = pairOf(shown, k), y = px(high / 2), x = (v: number) => px(top > low ? EDGE + (v - low) / (top - low) * (wide - 2 * EDGE) : wide / 2);
-      const dot = (name: string, at: number) => Number.isNaN(at) ? [] : [named(name, svg("circle", { class: name, cx: x(at), cy: y, r: DOT }))], parts = [...Number.isNaN(now + was) ? [] : [named("way", svg("path", { class: "way", d: `M${x(was)} ${y}H${x(now)}` }))], ...dot("open", was), ...dot("full", now)];
-      for (const part of parts) { part.style.stroke = `var(--${look.color})`; if (part.matches(".full")) part.style.fill = `var(--${look.color})`; }
+      const dot = (name: string, at: number) => Number.isNaN(at) ? [] : [named(name, svg("circle", { class: name, cx: x(at), cy: y, r: DOT }))], parts = [...Number.isNaN(now + was) ? [] : [named("way", svg("path", { class: "dot-way", d: `M${x(was)} ${y}H${x(now)}` }))], ...dot("dot-was", was), ...dot("dot-now", now)];
+      for (const part of parts) { part.style.stroke = `var(--${look.color})`; if (part.matches(".dot-now")) part.style.fill = `var(--${look.color})`; }
       return parts;
     },
   },

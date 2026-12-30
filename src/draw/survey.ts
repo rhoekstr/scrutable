@@ -8,7 +8,7 @@ import type { Cell } from "./export.ts";
 import { MAIN, OTHERS, type Ink } from "./inks.ts";
 import { MOST_MOVING } from "./motion.ts";
 import { cornersOf } from "./place.ts";
-import { columnsBeside, headBeside, mover, piece, ROOM, sum, widthsFor, type Piece } from "./rows.ts";
+import { columnsBeside, headBeside, mover, piece, ROOM, steadier, sum, widthsFor, type Piece } from "./rows.ts";
 import { inInk, isPale, RIM, type Texture } from "./texture.ts";
 import { spotFor, type Words } from "./tip.ts";
 import type { AnyView, Chart, Settled } from "./view.ts";
@@ -93,7 +93,7 @@ type Row = { item: HTMLElement; name: HTMLElement; text: HTMLElement; line?: HTM
 
 export function survey({ title, sides }: AnyView): Chart {
   const heads = html("div", { class: "heads" }), list = html("ul", { class: "asked" }), slider = html("input", { type: "range", class: "slide", min: 0, value: 0, "aria-label": `Answers: ${title}` });
-  const element = html("div", { class: `rowed survey ${sides ? "two" : "each"}` }, heads, list, slider), key = keyList(), rows = new Map<string, Row>(), choices = new Map<string, HTMLElement>(), { move, forget } = mover();
+  const element = html("div", { class: `rowed survey ${sides ? "two" : "each"}` }, heads, list, slider), key = keyList(), rows = new Map<string, Row>(), choices = new Map<string, HTMLElement>(), { move, forget } = mover(), isSteady = steadier();
   let shown: Settled | undefined, scale: [number, number] = [0, 0], wasStacked: boolean | undefined;
   const build = (names: string[], many: number, act?: () => void): Row => {
     const text = html("span"), name = choice("ask", act, tick(), text), bars = names.slice(0, many).map(() => html("span", { class: "fill" }));
@@ -106,8 +106,8 @@ export function survey({ title, sides }: AnyView): Chart {
     return { item: html("li", {}, name, track, ...pieces.map(p => p.element)), name, text, line, bars, pieces };
   };
   /** Whether each answer's column has room for its words, and how wide every column is. */
-  const columnsFor = (heads: string[], amounts: string[][], many: number) => {
-    if (sides) return columnsBeside(element, heads, amounts);
+  const columnsFor = (names: string[], heads: string[], amounts: string[][], many: number) => {
+    if (sides) return columnsBeside(element, names, heads, amounts);
     const rem = remOf(), wide = element.clientWidth, least = widthsFor(element, heads, amounts), name = Math.max(ROOM.name * rem, wide * 0.24), px = (n: number) => `${n.toFixed(1)}px`;
     const each = Math.max(...least.slice(0, many), 2.5 * rem), apart = least.slice(many);
     return { isStacked: wide < name + many * each + sum(apart) + heads.length * ROOM.gap * rem, columns: `${px(name)} repeat(${many}, minmax(0, 1fr)) ${apart.map(px).join(" ")}` };
@@ -135,13 +135,13 @@ export function survey({ title, sides }: AnyView): Chart {
     },
     draw(now, allMoves) {
       shown = now;
-      const { answer, kept, pick, splits, most = Infinity, moment } = now, { names, many } = answer.survey!, items = answer.items.slice(0, most), read = items.map((_, k) => rowOf(now, k)), looks = looksOf(now), split = splits.at(-1)!, { all, low, middle, high } = sidesOf(many), apart = names.slice(many);
+      const { answer, kept, pick, splits, most = Infinity } = now, { names, many } = answer.survey!, items = answer.items.slice(0, most), read = items.map((_, k) => rowOf(now, k)), looks = looksOf(now), split = splits.at(-1)!, { all, low, middle, high } = sidesOf(many), apart = names.slice(many);
       const moves = items.length > MOST_MOVING ? undefined : allMoves, titles = sides ? [...sideNames(answer.survey!, sides), ...middle.map(a => names[a]!), ...apart] : names;
       const amounts = read.map(row => [...sides ? [row.say(low), row.say(high), ...middle.map(a => row.say([a]))] : all.map(a => row.say([a])), ...apart.map((_, i) => row.count(many + i))]);
-      const { isStacked, columns } = columnsFor(titles, amounts, many);
+      const { isStacked, columns } = columnsFor(items.map(nameItem), titles, amounts, many);
       element.classList.toggle("stacked", isStacked); element.style.setProperty("--columns", columns);
       // Bars that lie down and ones that stand up can't turn into each other.
-      if (wasStacked !== isStacked) for (const { bars } of rows.values()) for (const bar of bars) forget(bar);
+      if (wasStacked !== isStacked) forget([...rows.values()].flatMap(row => row.bars));
       wasStacked = isStacked;
 
       // Choosing an answer is the same in every size: its name is a button.
@@ -163,7 +163,7 @@ export function survey({ title, sides }: AnyView): Chart {
       const spans = read.map(row => spansOf(row, many, sides)), tops = read.map(row => row.top());
       const reaches = read.map(row => reachOf(row, many, sides)), far = [Math.max(0, ...reaches.map(r => -r[0])), Math.max(0, ...reaches.map(r => r[1]))] as const;
       // From date to date, the scale only gets longer, so bars can be followed.
-      scale = moment && scale[1] ? [Math.max(scale[0], far[0]), Math.max(scale[1], far[1])] : [...far];
+      scale = isSteady(now) && scale[1] ? [Math.max(scale[0], far[0]), Math.max(scale[1], far[1])] : [...far];
       const size = scale[0] + scale[1] || 1, part = (share: number) => `${(share * 100).toFixed(2)}%`, long = (share: number) => `max(${2 * RIM}px, ${part(share / size)})`;
       for (const key of rows.keys()) if (!items.some(item => keyOf(item) === key)) rows.delete(key);
       arrange(list, items.map((item, k) => {
@@ -171,7 +171,7 @@ export function survey({ title, sides }: AnyView): Chart {
         rows.set(key, row);
         write(row.text, nameItem(item));
         if (pick) row.name.setAttribute("aria-pressed", String(kept.has(key)));
-        row.pieces.forEach(({ what, amount }, i) => { if (!what.firstChild) writePair(what, amount, titles[i]!, amounts[k]![i]!); write(amount, amounts[k]![i]!); });
+        row.pieces.forEach(({ what, amount }, i) => writePair(what, amount, titles[i]!, amounts[k]![i]!));
         if (row.line) row.line.style.insetInlineStart = part(scale[0] / size);
         row.bars.forEach((bar, a) => {
           const { color, texture, isReused } = sides ? looks[a]! : inkAt(now, looks, tops[k]!, a), [from, to] = spans[k]![a]!;
@@ -204,7 +204,7 @@ export function survey({ title, sides }: AnyView): Chart {
     },
     caveat(now) {
       const { answer: { items, survey } } = now, { names, many, values } = survey!, bad = items.filter((_, k) => values.subarray(k * names.length, k * names.length + many).some(v => v < 0)), none = items.filter((_, k) => rowOf(now, k).isNobody);
-      return [bad.length && `Some numbers are below zero, so these can't be drawn: ${listAll(bad.map(nameItem))}.`, none.length && `Nobody answered: ${listAll(none.map(nameItem))}.`].filter(Boolean).join(" ");
+      return [bad.length && `Some numbers are below zero, so these can't be drawn: ${listAll(bad.map(nameItem), true)}.`, none.length && `Nobody answered: ${listAll(none.map(nameItem), true)}.`].filter(Boolean).join(" ");
     },
     own: {
       about(now) {

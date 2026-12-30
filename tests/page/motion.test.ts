@@ -11,7 +11,8 @@ after(() => browser.stop());
 
 const MOVING = { reducedMotion: "no-preference" } as const;
 const TRAILS = { sample: "Trail repairs", act: `window.board.filter("reasons", ["Safety"])` }, LIBRARIES = { sample: "Library visits", act: `window.board.filter("time", ["Evening"])` };
-const open = async (sample: string) => { const opened = await browser.open("/playground/", MOVING); await opened.page.getByRole("radio", { name: sample }).check(); await opened.page.waitForFunction(() => { const root = document.querySelector("#charts")!.shadowRoot!; return root.querySelector(".title")!.textContent !== "Who works for the city" && root.getAnimations().length; }); return opened; };
+/** The first sample is already moving when the page opens, so it goes away and comes back. */
+const open = async (sample: string) => { const opened = await browser.open("/playground/", MOVING); if (sample === "City jobs") { await opened.page.getByRole("radio", { name: "Staff survey" }).check(); await opened.page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelector("[data-view=survey]")); } await opened.page.getByRole("radio", { name: sample }).check(); await opened.page.waitForFunction(sample => { const root = document.querySelector("#charts")!.shadowRoot!; return root.querySelector(".title")!.textContent !== (sample === "City jobs" ? "" : "Who works for the city") && (sample !== "City jobs" || root.querySelector("[data-view=change]")) && root.getAnimations().length; }, sample); return opened; };
 /** Stops everything part of the way along. */
 const stopAt = (page: Page, share: number) => page.evaluate(share => { for (const a of document.querySelector("#charts")!.shadowRoot!.getAnimations()) { a.pause(); a.currentTime = share * Number(a.effect!.getTiming().duration); } }, share);
 const finish = (page: Page) => page.evaluate(() => document.querySelector("#charts")!.shadowRoot!.getAnimations().forEach(a => a.finish()));
@@ -68,10 +69,7 @@ test("when a filter changes, bars and lines shift from where they were", async (
 });
 
 test("before and after goes from the old number to the new one, and then shifts", async () => {
-  // It's in the first sample, which is already moving when the page opens. So this goes away and comes back.
-  const { page } = await open("Staff survey"), dots = () => page.locator("#charts .pairs .asked > li").evaluateAll(all => Object.fromEntries(all.map(li => { const [was, now, link] = [".was", ".dot:not(.was)", ".link"].map(name => li.querySelector(name)!.getBoundingClientRect()) as [DOMRect, DOMRect, DOMRect]; return [li.querySelector(".ask")!.textContent!, [was.left, now.left, link.width].map(Math.round) as [number, number, number]]; })));
-  await page.getByRole("radio", { name: "City jobs" }).check();
-  await page.waitForFunction(() => { const root = document.querySelector("#charts")!.shadowRoot!; return root.querySelector(".pairs .dot") && root.getAnimations().length; });
+  const { page } = await open("City jobs"), dots = () => page.locator("#charts .pairs .asked > li").evaluateAll(all => Object.fromEntries(all.map(li => { const [was, now, link] = [".was", ".dot:not(.was)", ".link"].map(name => li.querySelector(name)!.getBoundingClientRect()) as [DOMRect, DOMRect, DOMRect]; return [li.querySelector(".ask")!.textContent!, [was.left, now.left, link.width].map(Math.round) as [number, number, number]]; })));
   await stopAt(page, 0);
   assert.ok(Object.values(await dots()).every(([was, now, link]) => was === now && link === 0), "both dots start where it was");
   await finish(page);
@@ -215,7 +213,7 @@ test("moving pictures are offered only for charts that move, while motion is on"
   await page.close();
 });
 
-for (const [sample, view] of [["Library visits", "trend"], ["Library visits", "bars"], ["Trail repairs", "overlap"], ["Bus service", "gauge"], ["Bus service", "level"], ["Staff survey", "survey"]] as const) test(`a moving picture of a ${view} chart grows once, and ends as the finished chart`, async () => {
+for (const [sample, view] of [["Library visits", "trend"], ["Library visits", "bars"], ["Trail repairs", "overlap"], ["Bus service", "gauge"], ["Bus service", "level"], ["Staff survey", "survey"], ["City jobs", "change"]] as const) test(`a moving picture of a ${view} chart grows once, and ends as the finished chart`, async () => {
   const { page, complaints } = await open(sample);
   const chart = page.locator(`#charts [data-view=${view}]`).first();
   const save = async (name: string) => {

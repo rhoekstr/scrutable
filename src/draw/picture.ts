@@ -38,7 +38,7 @@ export function copyPicture(blocks: Element[], background: string, title: string
 }
 
 function copy(element: Element, x: number, y: number, scale: number): Mark[] {
-  if (element.matches("caption, .said")) return []; // Only for screen readers.
+  if (element.closest("caption, .said, .rowed:not(.stacked) .what")) return []; // Only for screen readers.
   const style = getComputedStyle(element), { fontSize: size, fontWeight: weight, fontFamily: family } = style;
   const name = element.getAttribute("data-texture") as Texture | null, texture = name ? { name, color: (style.getPropertyValue("--texture") || style.getPropertyValue("--background")).trim() } : undefined;
   if (element instanceof SVGGraphicsElement) {

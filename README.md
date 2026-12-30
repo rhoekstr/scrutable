@@ -17,7 +17,7 @@ Every chart can say where its numbers came from, and can be saved as a picture o
 - **How things flow:** a Sankey chart (also called a Sankey diagram or flow diagram, and close to an alluvial diagram) follows a total from the names in one column to the names in the next. Choosing a name shows its share of every band, all the way across.
 - **Likert charts for survey answers:** a small bar for each answer, or bars on both sides of a line (a diverging stacked bar chart), with neutral across the middle and "Not applicable" counted apart.
 - **Before and after:** a dumbbell chart (also called a dumbbell plot or a connected dot plot), with two dots for each name, a line between them and every number beside it.
-- **A table with sparklines,** or with small bars, gauges, levels, distributions or surveys, where every small chart also has its value as text. Clicking one opens all of it, as large as the window.
+- **A table with sparklines,** or with small bars, before and after charts, gauges, levels, distributions or surveys, where every small chart also has its value as text. Clicking one opens all of it, as large as the window.
 - **Small multiples** (also called a trellis chart, or faceted or panel charts): the same small chart, once for each name.
 - **Your layout:** each chart can be a third, half or all of a row wide, and short, medium or tall. People can make any chart as large as the window.
 - **Linked filters:** choosing a name in one chart filters the others.

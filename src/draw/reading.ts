@@ -62,7 +62,7 @@ export class Reading {
     // A target of 100,000 people is wrong for one department. A rate's target is right for everyone.
     const isPaused = column?.type === "number" && (names || dates && !eachDate && column.overTime === "sum");
     const extras = readExtras(spec, answer, this.labelOf, isPaused, this.isMoment(answer)), [first] = look.splits;
-    this.shown = { answer, moment, ...this.meaning, kept: first?.kept ?? new Set(), pick: first?.pick, extras, ...look };
+    this.shown = { answer, moment, within: words.join("; "), ...this.meaning, kept: first?.kept ?? new Set(), pick: first?.pick, extras, ...look };
     this.filters = words;
     this.shorten();
     const join = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(" ");

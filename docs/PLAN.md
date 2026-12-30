@@ -256,7 +256,7 @@ In version 1.4.0, two ways, as Robert picked on December 30:
 In version 1.5.0. Robert picked it from a drawing on December 30:
 - **Two dots for each name, with a line between them.** Hollow is before, and solid is now.
 - **Both numbers and the change are always in the same columns.** The arrows and the hollow dots say which way it went, so it never depends on color.
-- **Its scale doesn't have to start at zero,** because a dot's place says how much and nothing's length does. The scale is written under it.
+- **Its scale doesn't have to start at zero,** because people read where a dot is, and not how long a bar is. The scale is written under it.
 - **"Others" isn't drawn.** It adds up many names, so it would stretch the scale for the rest. A note has its number.
 - **It has a small size,** for tables and small multiples.
 

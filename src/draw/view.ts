@@ -46,7 +46,7 @@ export type ViewSpec = { title: string } & SizeSpec & (
   | { value: string } & (
   | { kind: "trend"; by?: string } & ExtraSpec & WordSpec & SaidSpec
   | { kind: "bars"; by: string; /** Bars that stand up. They lie down when there isn't room for their names. */ upright?: boolean } & Omit<ExtraSpec, "projection"> & WordSpec & SaidSpec
-  /** Before and after: a dot for each name's number, a hollow one for where it was, and a line between them. It compares with the same dates a year earlier, unless `compare` names another column. */
+  /** Before and after: a dot for each name's number, a hollow one for where it was, and a line between them. It compares with the same dates a year earlier, unless `compare` names another column or rate. */
   | { kind: "change"; by: string } & Pick<ExtraSpec, "compare" | "earlier"> & WordSpec & SaidSpec
   /** `by` is a groups column with two or three groups. */
   | { kind: "overlap"; by: string; /** A list of every piece beside the donut, with those in none of the groups. */ list?: boolean } & WordSpec
@@ -107,7 +107,7 @@ type WordSpec = {
 /** A view with every setting any kind can have, to check or read one without knowing its kind. */
 export type AnyView = SizeSpec & { kind: ViewSpec["kind"]; title: string; value: string; values?: string[]; by?: string; stages?: string[]; answers?: AnswerSpec; sides?: SurveySpec["sides"]; questions?: string[]; upright?: boolean; list?: boolean; boxplot?: boolean; columns?: AnyView[]; chart?: AnyView; scales?: ScalesSpec["scales"] } & ExtraSpec & WordSpec & SaidSpec & Omit<OneSpec, "scale"> & { scale?: Scale; count?: string; along?: string; alongScale?: Scale };
 
-/** A column a chart is split by: which of its names the filters keep, how each looks, and what choosing one does. `isColored` is only about Sankey charts and surveys. */
+/** A column a chart is split by: which of its names the filters keep, how each looks, and what choosing one does. `isColored` is only about Sankey charts, surveys, and before and after charts. */
 export type Split = { label: string; kept: ReadonlySet<string>; isColored(): boolean; ink(item: Item): Ink; pick?(name: string): void };
 export type Shown = {
   answer: Answer;
@@ -115,6 +115,8 @@ export type Shown = {
   at?: number | undefined;
   /** The one date that's showing, when people go from date to date. */
   moment?: string | undefined;
+  /** The filters it follows, in words. */
+  within: string;
   label: string;
   format: Format;
   /** One for each line, when the lines are different numbers. Their names are the numbers' labels. */
@@ -198,7 +200,7 @@ function checkSmall({ kind, title, columns, chart, scales }: AnyView) {
   if (scales !== undefined && !["shared", "separate"].includes(scales)) fail(`"${title}" has scales: "${scales}". Use shared or separate.`);
   const one: AnyView[] = isTable ? columns! : [chart!];
   for (const column of one) {
-    if (typeof column !== "object" || !column || !Object.hasOwn(KINDS, column.kind)) fail(`"${title}" has a small chart of the kind "${column?.kind}". Use ${kindsThat(k => k.isSmall)}.`);
+    if (typeof column !== "object" || !column || typeof column.kind !== "string" || !Object.hasOwn(KINDS, column.kind)) fail(`"${title}" has a small chart of the kind "${column?.kind}". Use ${kindsThat(k => k.isSmall)}.`);
     if (!KINDS[column.kind].isSmall || !isTable && column.kind === "number") fail(`"${title}" can't use ${KINDS[column.kind].name} as a small chart, because it ${column.kind === "number" ? "has nothing to draw" : "can't be read at that size"}. Use ${listOf(Object.entries(KINDS).filter(([name, k]) => k.isSmall && (isTable || name !== "number")).map(([name]) => name))}.`);
     if (column.title !== undefined && (typeof column.title !== "string" || !column.title.trim())) fail(`A small chart in "${title}" has the title "${column.title}". Use words, or leave it out.`);
   }
@@ -256,7 +258,7 @@ export function questionsFor(view: AnyView, table: Table): Question[] {
 /** Checks a view, and says what it needs to know. */
 export function questionFor(view: AnyView, table: Table): Question {
   const { spec, coded } = table;
-  if (!Object.hasOwn(KINDS, view?.kind)) fail(`"${view?.kind}" isn't a kind of chart. Use ${kindsThat(() => true)}.`);
+  if (typeof view?.kind !== "string" || !Object.hasOwn(KINDS, view.kind)) fail(`"${view?.kind}" isn't a kind of chart. Use ${kindsThat(() => true)}.`);
   const { eachDate, most, by, takes }: Kind = KINDS[view.kind];
   if (typeof view.title !== "string" || !view.title.trim()) fail(`Every chart needs a title. Add one to the ${view.kind} of "${view.value}".`);
   if (by === "never" && view.by) fail(`"${view.title}" is ${KINDS[view.kind].name}, so it can't be split by "${view.by}". Use bars instead.`);

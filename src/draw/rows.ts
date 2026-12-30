@@ -1,27 +1,34 @@
 // What charts with a row for each name share: numbers on both sides of the marks, in columns that line up, or one under the other when there's no room.
-import { html, measure, remOf } from "./dom.ts";
+import { html, measure, remOf, write } from "./dom.ts";
+import type { Settled } from "./view.ts";
 import { GROW, moveFrom, SHIFT, type Moves } from "./motion.ts";
 
 /** Sizes in rem: the least room for a name and for its marks, the space between columns, and the letters over them. */
 export const ROOM = { name: 9, track: 9, gap: 0.75, small: 0.875 };
 
-/** One number in a row, with what it is. Over 34rem or so, that's only for screen readers, because it's the heading of the column. */
+/** One number in a row, with what it is. In columns, that's only for screen readers, because it's the heading of the column. */
 export type Piece = { element: HTMLElement; what: HTMLElement; amount: HTMLElement };
 export const piece = (...children: Node[]): Piece => { const what = html("span", { class: "what" }), amount = html("strong"); return { element: html("div", { class: "part" }, what, ...children, amount), what, amount }; };
 
 /** The least width of each column, in pixels, for its heading and its longest number. */
 export function widthsFor(element: Element, heads: string[], amounts: string[][]) {
   const rem = remOf(), pen = measure(element);
-  return heads.map((head, i) => 1 + Math.ceil(Math.max(...head.split(" ").map(word => pen(word, ROOM.small * rem, 600)), ...amounts.map(a => pen(a[i]!.replace(/\d/g, "0"), rem, 600)))));
+  return heads.map((head, i) => 1 + Math.ceil(Math.max(longest(head, word => pen(word, ROOM.small * rem, 600)), ...amounts.map(a => pen(a[i]!.replace(/\d/g, "0"), rem, 600)))));
 }
+/** How wide the longest word is. */
+const longest = (text: string, wide: (word: string) => number) => text.split(" ").reduce((most, word) => Math.max(most, wide(word)), 0);
 export const sum = (all: number[]) => all.reduce((a, b) => a + b, 0);
-/** The first number goes before the marks, and the others after. `isStacked` says there isn't room for that, with `room` for the name and the marks. */
-export function columnsBeside(element: Element, heads: string[], amounts: string[][], room = ROOM.name + ROOM.track) {
-  const rem = remOf(), least = widthsFor(element, heads, amounts), px = (n: number) => `${n}px`;
-  return { isStacked: element.clientWidth < sum(least) + ((heads.length + 1) * ROOM.gap + room) * rem, columns: `minmax(0, 1fr) ${px(least[0]!)} minmax(0, 1.75fr) ${least.slice(1).map(px).join(" ")}` };
+/** The first number goes before the marks, and the others after. `isStacked` says there isn't room for that. `shortest` is the least room for a name, in rem, and a name with a long word gets more. */
+export function columnsBeside(element: Element, names: string[], heads: string[], amounts: string[][], shortest = ROOM.name) {
+  const rem = remOf(), pen = measure(element), least = widthsFor(element, heads, amounts), px = (n: number) => `${n}px`;
+  // The words have padding on both sides.
+  const name = Math.ceil(Math.max(shortest * rem, Math.min(ROOM.name * rem, longest(names.join(" "), word => pen(word, rem, 500)) + rem)));
+  const wide = element.clientWidth, rest = wide - sum(least) - (heads.length + 1) * ROOM.gap * rem, isStacked = rest < name + ROOM.track * rem;
+  return { isStacked, /** How wide the marks' column is. */ marks: isStacked ? wide : Math.min(rest * 1.75 / 2.75, rest - name), columns: `minmax(${px(name)}, 1fr) ${px(least[0]!)} minmax(0, 1.75fr) ${least.slice(1).map(px).join(" ")}` };
 }
 /** Every row says what its numbers are, so these are only to look at. */
 export function headBeside(heads: Element, [first, ...rest]: string[]) {
+  if (heads.children.length === rest.length + 3) { [first, ...rest].forEach((text, i) => write(heads.children[i ? i + 2 : 1]!, text!)); return; }
   heads.setAttribute("aria-hidden", "true");
   heads.replaceChildren(html("span"), html("span", {}, first), html("span"), ...rest.map(text => html("span", {}, text)));
 }
@@ -29,14 +36,21 @@ export function headBeside(heads: Element, [first, ...rest]: string[]) {
 /** Rows that trade places slide to their new ones. */
 export function trader(within: HTMLElement) {
   const places = new WeakMap<HTMLElement, { x: number; y: number; wide: number }>();
-  return (item: HTMLElement, moves?: Moves) => {
-    if (!moves) { places.delete(item); return; } // It may be somewhere else by the next time it moves.
-    moves.add(() => {
+  /** It may be somewhere else by the next time it moves. */
+  const forget = (item: HTMLElement) => { places.delete(item); };
+  return { forget, trade(item: HTMLElement, moves?: Moves) {
+    if (moves) moves.add(() => {
       const now = { x: item.offsetLeft - within.offsetLeft, y: item.offsetTop - within.offsetTop, wide: within.offsetWidth }, was = places.get(item);
       places.set(item, now);
       if (was?.wide === now.wide && (was.x !== now.x || was.y !== now.y)) return () => moveFrom(item, { transform: `translate(${was.x - now.x}px, ${was.y - now.y}px)` }, SHIFT);
     });
-  };
+    else forget(item);
+  } };
+}
+/** Says whether a scale has to stay as it was, or only get longer. That's while people go from date to date with the same filters, so they can follow the marks. */
+export function steadier() {
+  let was: string | undefined;
+  return ({ moment, within }: Pick<Settled, "moment" | "within">) => { const now = moment === undefined ? undefined : within, isSame = now !== undefined && now === was; was = now; return isSame; };
 }
 type Place = Record<string, string>;
 /** Moves parts from where they were. New ones start from `none`. */
@@ -48,7 +62,10 @@ export function mover() {
       Object.assign(part.style, goal); ends.set(part, goal);
       if (!was || Object.entries(goal).some(([side, at]) => was[side] !== at)) moves?.add(() => () => moveFrom(part, from, was ? SHIFT : GROW));
     },
-    /** For parts that can't get to their new shape from the old one. */
-    forget(part: HTMLElement) { for (const a of part.getAnimations()) a.cancel(); part.removeAttribute("style"); ends.delete(part); },
+    /** For parts that can't get to their new shape from the old one. All the asking comes before any change, or the browser would lay out the page again for each part. */
+    forget(parts: HTMLElement[]) {
+      for (const a of parts.flatMap(part => part.getAnimations())) a.cancel();
+      for (const part of parts) { part.removeAttribute("style"); ends.delete(part); }
+    },
   };
 }

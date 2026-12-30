@@ -51,9 +51,9 @@ export function fill(sentence: string, k: number, isTrend: boolean, { shown, lab
     if (what === "name" && !which) return about || nameItem(items[k]!) || label;
     if (!which) return say(answer.values[k]);
     if (WAYS.includes(which)) {
-      const at = most(shown, which), { difference = NaN } = at === undefined ? {} : pairOf(shown, at);
-      if (what === "change") { if (Number.isNaN(difference)) isKnown = false; return format.gap(difference, true); }
-      return at === undefined ? say() : what === "name" ? nameItem(items[at]!) : say(answer.values[at]);
+      const at = most(shown, which);
+      if (at === undefined) return say();
+      return what === "name" ? nameItem(items[at]!) : what === "value" ? say(answer.values[at]) : format.gap(pairOf(shown, at).difference, true);
     }
     const at = isTrend ? placeOnLine(answer, k, which) : placeInBars(answer, which);
     // Two bars that tie have one highest number, and no highest name.
@@ -90,8 +90,8 @@ function placeInBars({ items, values, status, largerInOthers, leftOut }: Answer,
 }
 /** The place of the largest rise or fall. It's nothing when none went that way, two tie, or one that's hidden or left out could be larger. */
 function most(shown: Settled, which: string) {
-  const { known, isUnsure } = extremes(shown), [first, next] = which === "rise" ? known : known.toReversed(), size = (k?: number) => k === undefined ? NaN : pairOf(shown, k).difference;
-  return !isUnsure && (which === "rise" ? size(first) > 0 : size(first) < 0) && size(first) !== size(next) ? first : undefined;
+  const { rises, falls, couldBeLarger } = extremes(shown), most = which === "rise" ? rises : falls;
+  return !couldBeLarger && most.length === 1 ? most[0] : undefined;
 }
 /** Of one bar, there's no highest or lowest. */
 function extreme(values: ArrayLike<number>, places: number[], which: string) {

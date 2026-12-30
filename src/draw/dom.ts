@@ -29,8 +29,8 @@ export const choice = (name: string, act: (() => void) | undefined, ...children:
 
 /** A name on the left and its number on the right. The colon is only for screen readers and copies, because the space between them already says it. */
 export function writePair(text: Element, amount: Element, name: string, value: string) {
-  text.replaceChildren(name, ...value ? [html("span", { class: "said" }, ": ")] : []);
-  amount.textContent = value;
+  if (text.textContent !== name + (value && ": ")) text.replaceChildren(name, ...value ? [html("span", { class: "said" }, ": ")] : []);
+  write(amount, value);
 }
 /** Changes words only when they differ, because a browser lays out the page again even for the same ones. */
 export const write = (element: Element, text: string) => { if (element.textContent !== text) element.textContent = text; };

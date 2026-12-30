@@ -96,7 +96,7 @@ export function readExtras(spec: Spec, answer: Answer, labelOf: (value: string) 
     return typeof name === "string" ? numbers(name).status : from === "before" || from === "compare" && !target ? earlier?.status : undefined;
   };
   const hasGap = (from: MarkName) => !!statusOf(from)?.subarray(0, projected * items.length).some(s => s === STATUS.partial || s === STATUS.missing);
-  const before = earlier ? { label: earlier.years === 1 ? "Prior Year" : `${earlier.years} Years Prior`, said: earlier.years === 1 ? "the prior year" : `the same dates ${earlier.years} years earlier`, isMoment, at: (at: number) => earlier.values[at]!, from: earlier.from, to: earlier.to } : undefined;
+  const before = earlier ? { label: earlier.years === 1 ? PRIOR : `${earlier.years} Years Prior`, said: earlier.years === 1 ? "the prior year" : `the same dates ${earlier.years} years earlier`, isMoment, at: (at: number) => earlier.values[at]!, from: earlier.from, to: earlier.to } : undefined;
   const min = limit(target?.min), max = limit(target?.max);
   return {
     isPaused, min, max, isCrossed: !!min && !!max && answer.values.some((_, at) => min(at) > max(at)), before, isTooEarly: earlier === null,
@@ -112,7 +112,10 @@ export function readExtras(spec: Spec, answer: Answer, labelOf: (value: string) 
 }
 
 /** What a number is compared with, inside a sentence. */
-const nameIn = (other: { label: string; said?: string }) => other.said ?? lower(other.label);
+/** What the earlier period is called when it's one year before. */
+export const PRIOR = "Prior Year";
+/** What it's called in the middle of a sentence. */
+export const nameIn = (other: { label: string; said?: string }) => other.said ?? lower(other.label);
 type Verdict = "met" | "below" | "above";
 /** How far one number is from another. Adding up decimals leaves tiny errors, and those aren't a difference. */
 export function gap(value: number, other: number) {

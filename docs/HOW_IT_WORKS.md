@@ -100,7 +100,7 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 | `lines` | `title`, and `values`, two to five numbers in the same unit. See "Show different numbers together" | A line for each number, on one scale |
 | `dual` | `title`, and `values`, two numbers | Two lines. The first has its scale on the left, and the second on the right |
 | `bars` | `title`, `value`, `by`. `upright: true` stands them up. Without a `width`, they take the whole row when their names need it. With one, they stay that wide. They lie down when there isn't enough room | Up to 12 bars. With more names than that, the 11 largest and "Others" |
-| `change` | `title`, `value`, `by`, and `compare` to use another column instead of the prior year. See "Show before and after" | Two dots for each name, with a line between them. Up to 12 names. With more than that, the 11 largest, and a note with the total of the others |
+| `change` | `title`, `value`, `by`, and `compare` to use another column or rate instead of the prior year. See "Show before and after" | Two dots for each name, with a line between them. Up to 12 names. With more than that, the 11 largest, and a note with the number for all of the others together |
 | `overlap` | `title`, `value`, and `by`, a groups column with 2 or 3 groups. `value` can't be a rate, because the pieces of a rate don't add up. `list: true` adds a list beside it, with every combination in words | A donut with a piece for each group alone and each overlap. Every number is just outside its piece, apart from the middle's. The pieces are buttons. Rows in no group aren't drawn, and a line under the donut says how many there are. If any number is below zero, there's no donut, only a line that says so, the table, and the list if you asked for one |
 | `distribution` | `title`, `value`, and `by` for a curve for each name. See "Show how numbers are spread out" | A smooth curve, highest where most of the numbers are, with a line at the middle. Up to 5 curves. With more names than that, the 4 largest and "Others" |
 | `density` | `title`, `value`, `along`, a number to go across, and `by` for a color for each name | Shading that gets stronger where there are more rows, and dots for the ones farthest away. Up to 3 colors. With more names than that, the 2 largest and "Others" |
@@ -152,7 +152,7 @@ A `trend` splits one number by a category. To see different numbers over the sam
 
 **In both, a small chart opens at full size** with a click or Enter.
 
-A small chart has only its marks and one number: the latest for a trend, the middle for a distribution, the distance to the target for a level, and one share for a survey. Clicking it, or pressing Enter on it, opens the whole chart as large as the window, with its scale, key, tooltip, table, Info, Menu and 508 check. Closing that goes back to the small chart. A `number` column is only words, so it doesn't open.
+A small chart has only its marks and one number: the latest for a trend, the middle for a distribution, the number now for `change`, the distance to the target for a level, and one share for a survey. Clicking it, or pressing Enter on it, opens the whole chart as large as the window, with its scale, key, tooltip, table, Info, Menu and 508 check. Closing that goes back to the small chart. A `number` column is only words, so it doesn't open.
 
 ```js
 { kind: "table", title: "Every department at a glance", by: "department", columns: [
@@ -181,12 +181,14 @@ Two dots for each name, with a line between them. It's often called a dumbbell c
 ```
 
 - **Choose it** when what matters is how far each name moved. To compare how large the names are, use `bars`. For what happened in between, use a `trend`.
-- **The hollow dot is before, and the solid one is now.** It compares with the same dates a year earlier. `compare: "budget"` uses another column or rate instead, such as a plan, and then nothing calls the difference a change.
-- **Both numbers are always beside the dots,** with the difference after them: a percent for an amount over time, points for a rate, and the amount itself for a plan.
-- **The scale is written under the dots, and it doesn't have to start at zero.** A bar's length has to, but a dot is read by its place.
-- **Without colors of their own in another chart,** names that went up have one color, and names that went down have another. The key says which. The dots and the arrows say it too.
-- **Its summary names the largest rise and the largest fall,** by amount. "Shown" is added when one that's hidden, missing or in "Others" could be larger.
-- **A name needs numbers in the dates showing.** One that had them only in the earlier dates isn't there, the same as in bars.
+- **The hollow dot is before, and the solid one is now.** It compares with the same dates a year earlier. `compare` uses another column or rate instead, such as `value: "pay", compare: "budget"`. Then the chart says "Difference", "Above" and "Below", and nothing calls it a change. An amount needs another amount, and a rate needs another rate.
+- **For a total that adds up every date, choose dates first.** Every date is showing when a dashboard loads, so there's nothing earlier, and the chart says so. See "Compare with a target, a plan or last year".
+- **Both numbers always show,** beside the dots, or under them on a phone. The difference comes after them. For an amount over time, it's a percent, or the plain amount when there's no percent to give. For a rate, it's points for a percentage, and the plain amount for anything else, such as $518. For a plan, it's how far off the number is.
+- **The scale is written under the dots, and it doesn't have to start at zero.** A bar has to start at zero, because people read its length. A dot is read by its place.
+- **Without colors of their own in another chart,** names that went up have one color, names that went down have another, and the rest are gray. The key says which. The dots and the arrows say it too.
+- **Its summary names the largest rise and the largest fall,** by amount, with every name that ties for one. "Shown" is added when one that's hidden, missing or in "Others" could be larger. With `compare`, it names the ones farthest above and below.
+- **Names are in order of their numbers now,** largest first, and not by how much they changed. With more than 12 names, one that changed a lot can be in "Others".
+- **A name needs rows in the dates showing.** One that had them only in the earlier dates isn't there, the same as in bars. One with a missing number is there, with "No data" and only the dot it has.
 - **By keyboard,** Tab goes from name to name. Each one's tooltip has every number, and Space or Enter filters by it.
 - It can't have a target.
 
@@ -322,12 +324,12 @@ table({
 | `tooltip` | What it shows |
 | --- | --- |
 | `"one"` | One thing: its name, date and number, with its target or difference. On a trend, it's the nearest line. This is what you get without the setting |
-| `"all"` | Every line's number on that date, changing together as people slide along. On a distribution or a density field, it's every name's number for that range. On a Sankey chart, a name lists every band that touches it. On a survey, it's every answer to that question. Bars and donuts have one number at each point, so there it's the same as `"one"` |
+| `"all"` | Every line's number on that date, changing together as people slide along. On a distribution or a density field, it's every name's number for that range. On a Sankey chart, a name lists every band that touches it. On a survey, it's every answer to that question. Bars, `change` and donuts have nothing more to list at each point, so there it's the same as `"one"` |
 | `"none"` | Nothing. A chart with a keyboard slider, such as a trend or a survey, loses that too, so people read its numbers in the table |
 
 What it says about a trend is true of `lines` and `dual` too, but they can't have a `description`.
 
-`description: "note"` adds words from a `text` or `category` column. **They show only when every row behind a mark has the same ones,** because there's no honest way to pick. For bars and donuts, that means every row with that name. For a trend, it's every row with that name on that date. Filters don't change it. A hidden number has no description. The table and the CSV have the words too.
+`description: "note"` adds words from a `text` or `category` column. **They show only when every row behind a mark has the same ones,** because there's no honest way to pick. For bars, `change` and donuts, that means every row with that name. For a trend, it's every row with that name on that date. Filters don't change it. A hidden number has no description. The table and the CSV have the words too.
 
 - **By keyboard,** Tab to a bar or a name and its tooltip opens. Unless the tooltip is `"none"`, a trend with more than one date also has a slider over its lines, which is invisible until it has focus. The arrow keys move it a date at a time, Home and End go to the first and last, and it says every line's number.
 - **By touch,** tap or slide sideways. Tapping somewhere else closes it. A tap on a bar or a name filters by it too.
@@ -349,7 +351,7 @@ Scrutable writes a sentence or two about each chart's main points. Screen reader
 | `value.highest`, `value.lowest` | Charts over time, bars and `change` | The highest and lowest numbers: of all the dates on a line, or of all the bars |
 | `date.earliest`, `date.latest`, `date.highest`, `date.lowest` | Charts over time | When each of those was |
 | `name.highest`, `name.lowest` | Bars and `change` | Which name is highest or lowest |
-| `name.rise`, `change.rise`, `value.rise` | `change` | The name that rose the most, by how much, and its number now. For the largest fall, use `fall` |
+| `name.rise`, `change.rise`, `value.rise` | `change` | The name that rose the most, by how much, and its number now. For the largest fall, use `fall`. With `compare`, they're the names farthest above and farthest below it |
 | `value` | `number`, `gauge` and `level` | The number |
 | `name` | Charts over time, `number`, `gauge` and `level` | The name it's about, or the number's label when there's none |
 | `target.min`, `target.max`, `compare`, `earlier` | `trend`, `number`, `gauge` and `level`, when the chart has that setting | The target, what the number is compared with, and the same dates earlier. On a trend, they're for the latest date |
@@ -359,7 +361,7 @@ Scrutable writes a sentence or two about each chart's main points. Screen reader
 - **Yours replaces all of it,** including whether a target is met, how a number compares, and what's projected. Put in what people need.
 - **Numbers come with their units in words,** such as "94.2 percent", so don't add % or $.
 - **Don't say which way the numbers go.** "Goes from" stays true after any filter, and "rises from" doesn't.
-- **When a number in it can't be said, Scrutable's own sentence comes back.** That's when it's missing or hidden, when the highest or lowest may be one that isn't showing, when two bars tie for a name, or when a filter puts a target away. With several lines, one like that brings it back for all of them. The highest and lowest leave out missing numbers, and a warning says some are missing.
+- **When a number in it can't be said, Scrutable's own sentence comes back.** That's when it's missing or hidden, when the highest, the lowest or the largest change may be one that isn't showing, when two names tie, when nothing rose or fell, or when a filter puts a target away. With several lines, one like that brings it back for all of them. The highest and lowest leave out missing numbers, and a warning says some are missing.
 - **In a small chart,** it works on `trend`, `number`, `gauge` and `level`. Screen readers get yours, and so does the chart it opens. The Info and files for the whole table keep Scrutable's. So does a small trend while the play button holds an earlier date.
 - **Warnings stay,** such as hidden or missing numbers. Your sentence can't take those away.
 - **A name that isn't in the table above is refused,** and so is a sentence with nothing in braces, because it would stay the same after a filter.
@@ -370,7 +372,7 @@ Charts over time (`trend`, `lines` and `dual`, and small charts with a `trend` i
 
 - **A bar goes through the dates** on every chart over time together, with a dot on each line. The numbers beside the lines are for that date.
 - **Every other chart shows that date alone,** and says so under its title. Something counted at a moment, such as employees, is as of that date. Something added up over time, such as hires, is for that date only, and not a running total.
-- **Names, their order, and the scales of bars, gauges and levels stay the same** from date to date, so a longer bar always means a larger number. A distribution, a density field, a donut and a Sankey chart always fill their space, so read the numbers to compare their totals. With more than 2 million dates times names, such as 3,650 days of 600 names, finding one scale would take too long, so each date gets its own.
+- **Names, their order, and the scales of bars, `change`, gauges and levels stay the same** from date to date, so a longer bar always means a larger number. With more than 12 names, the scale of a `change` chart can get longer as it plays, but never shorter. A distribution, a density field, a donut and a Sankey chart always fill their space, so read the numbers to compare their totals. With more than 2 million dates times names, such as 3,650 days of 600 names, finding one scale would take too long, so each date gets its own.
 - **Pause holds a date,** and filters still work there. The date is beside the play button, and not in the list of filters. The ✕ shows all of the dates again, and so does reaching the end or choosing dates that leave that one out.
 - **An earlier period is that one date a year before.** Dates in the first year of the data have nothing to compare with, and the charts say so.
 - **A target for the whole range is hidden** while one date shows, just as it is with a filter on dates.
@@ -410,7 +412,7 @@ The table and the CSV have all the numbers, and the summary has the main ones in
 
 **Long numbers are shortened to fit.** When one would be longer than 10 characters, the chart leaves out decimals first. Upright bars go down to 6 characters, but only when they would have to lie down otherwise. If that isn't enough, it uses thousands, millions, billions or trillions, with up to 2 decimals. Every number in a chart uses the same unit, and the line under the title names it. In a `dual` chart, each number has its own. The table and the tooltip have the numbers in the format you chose, and the CSV has them in full. A picture of the chart has the short ones. Percents are never shortened, and neither is a chart's only number when a far larger target would leave little of it. On a distribution or a density field, only the scales and the middles are shortened, and only when that loses nothing.
 
-**Marks say what they are.** What a chart's marks mean is always in the same place, at the bottom left of its card. A target, a plan or an earlier period is named there, or beside a trend. So is how many are in none of a donut's groups, as "None: 12,538". They have no piece, so choosing those words filters to them. On bars, a gauge or a level, pointing at a mark gives its name and number, and the dates of an earlier period.
+**Marks say what they are.** What a chart's marks mean is always in the same place, at the bottom left of its card. A target, a plan or an earlier period is named there, or beside a trend. So is how many are in none of a donut's groups, as "None: 12,538". They have no piece, so choosing those words filters to them. On bars, `change`, a gauge or a level, pointing at a mark gives its name and number, and the dates of an earlier period. On `change`, the mark is the hollow dot.
 
 **Order:** largest first, by the latest number. While the play button shows one date, names keep the order they had for all of the dates. The numbers in `lines` and `dual` stay in the order you list them. Rates are ordered by the rate itself, so a very small group can come first.
 
@@ -459,7 +461,7 @@ Each chart is a rounded card on a tinted background, two across where there's ro
 - **Each color gets darker or lighter until it can be seen,** in light, dark and high contrast. For your own colors, the 508 checker's report says what changed.
 - In `navy` and `gray`, some colors look much alike, and in high contrast some are the same. Each line still has its own marks inside, and its name beside it.
 - **With more names than colors,** two names can share a color. The second one always shows a pattern, even with patterns off. Only a Sankey chart, which can have 6 names in a column, does this inside one chart.
-- **A name looks the same in every chart.** When a trend, a donut, a distribution, a density field or a Sankey chart colors its names, bars split by the same column use those colors and patterns too. A name that's only part of "Others" there is gray. When no chart needs colors to tell names apart, every bar is the accent color.
+- **A name looks the same in every chart.** When a trend, a donut, a distribution, a density field or a Sankey chart colors its names, bars split by the same column use those colors and patterns too. A name that's only part of "Others" there is gray. When no chart needs colors to tell names apart, every bar is the accent color. `change` uses those colors too, but its dots have no patterns. Without them, it has one color for up and another for down.
 
 To choose the color for a name, add `colors` to the look, by column:
 
@@ -477,7 +479,7 @@ look: { colors: { department: { Fire: "#b3261e", Parks: "#2e7d32" } } }
 | --- | --- | --- | --- |
 | **High contrast:** black or white backgrounds, thicker lines, and at least 7 to 1 for text, chart lines and shapes | `contrast: "high"` | `data-contrast="high"` | "Increase contrast" or similar |
 | **Less movement** | `motion: "reduced"` | `data-motion="reduced"` | "Reduce motion" |
-| **Patterns:** tilted lines on each fill color. Lines always have their own marks inside | `textures: true` | `data-textures="on"` | No device has this |
+| **Patterns:** tilted lines on each fill color, apart from the dots of `change`. Lines always have their own marks inside | `textures: true` | `data-textures="on"` | No device has this |
 
 Any one of the three is enough, and none can turn off what another asked for. The charts change as soon as an attribute or the device does, and keep their filters.
 
@@ -487,7 +489,7 @@ The page has the finished numbers, words and table from the start, so motion nev
 
 Patterns are in downloaded pictures too. The middle of a donut stays solid, and so do the small donuts in the key or the list.
 
-A device's forced colors, such as Windows contrast themes, replace all of these colors with the reader's own. Bars, gauges and levels are solid then. In a survey, the pale bars are only outlines.
+A device's forced colors, such as Windows contrast themes, replace all of these colors with the reader's own. Bars, gauges and levels are solid then. In `change`, the solid dots stay solid and the hollow ones stay hollow. In a survey, the pale bars are only outlines.
 
 ## Table, Info and Menu
 
