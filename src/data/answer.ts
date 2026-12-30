@@ -18,7 +18,7 @@ export type Question = {
   stages?: string[];
   /** Split each name in `by` again, by what people answered. */
   answers?: AnswerSpec & { /** The names in `by` that come first, in order. */ rows?: string[] };
-  /** Split each name in `by` again, by the names in this column. */
+  /** Split each name in `by` again, by the names in this column. It needs `grid` too. */
   across?: string;
   /** Ask for every name in `by` with every name in `across`, or without that, with every date. `order` says which names to show across. `each` joins dates together. */
   grid?: { order?: string[] | undefined; each?: Each | undefined };
@@ -49,8 +49,8 @@ export type AnswerSpec = {
 /** What a column of dates stands for. */
 export const EACH = ["date", "month", "quarter", "year"] as const;
 export type Each = typeof EACH[number];
-/** The most columns that dates get before they're joined into longer ones. */
-export const MOST_ACROSS = 13;
+/** The most columns. More names than this are refused, and more dates are joined into longer ones. Someone who asks for `each` gets up to the second number. Years are never joined, so there can be more of those. */
+export const MOST_ACROSS = 13, MOST_ASKED = 2 * MOST_ACROSS;
 
 /** What's behind a value, so a chart never has to guess why a number is absent. */
 export const STATUS = {
@@ -475,7 +475,7 @@ export class Answers {
   private answerGrid(q: Question, { order, each: asked }: NonNullable<Question["grid"]>, index: number): Answer {
     const { value, across } = q, by = q.by!, { floor } = this, { names } = this.small.coded[by]!, own = partsOf(this.spec, value)!, dates = this.small.dates.slice(this.from, this.to + 1), kept = this.totals[index]!;
     const isLast = (part: string) => (this.spec.columns[part] as NumberSpec).overTime === "last", isMoment = (part: string) => part === ROWS ? own.some(isLast) : isLast(part) || !own.includes(part) && own.some(isLast);
-    const joined = across ? undefined : joinDates(dates, asked), all = across ? this.small.coded[across]!.names : joined!.columns.map(c => c.name), wide = all.length, pair = this.pairs[index]?.[0];
+    const joined = across ? undefined : joinDates(dates, asked, this.small.dates), all = across ? this.small.coded[across]!.names : joined!.columns.map(c => c.name), wide = all.length, pair = this.pairs[index]?.[0];
     /** Every date's totals, put into this many columns. Something counted at a moment uses only the last date in each. */
     const join = (part: string, wide: number, columnOf: (d: number) => number) => regroup(kept.now.get(part)!, names.length * wide, at => { const d = Math.floor(at / names.length), column = columnOf(d); return isMoment(part) && d + 1 < dates.length && columnOf(d + 1) === column ? -1 : at % names.length * wide + column; });
     const cellsOf = (part: string) => pair ? regroup(kept.pairs![0]!.get(part)!, names.length * wide, at => pair.from[at]! * wide + pair.to[at]!) : join(part, wide, d => joined!.places[d]!), wholeOf = (part: string) => pair ? this.collapse(index, 0, part) : join(part, 1, () => 0);
@@ -485,7 +485,9 @@ export class Answers {
       const inCells = cellsOf(floor), downward = (totals: Totals) => regroup(totals, wide, at => at % wide), columns = pair ? this.goneIn(q, index)[1]! : this.tooFew({ value }, [cells.map(downward)], downward(inCells), [0], wide);
       // Another chart can show the dates one by one, so a column can't have more in it than those that show there.
       const isFiner = !!joined && (joined.each === "date" || this.questions.some(o => o.eachDate && o.by === by && o !== q)), fine = isFiner ? this.tooFew(q, [own.map(part => kept.now.get(part)!)], kept.now.get(floor)!, dates.map((_, d) => d * names.length), names.length) : [], seeds = new Uint8Array(names.length * wide);
-      fine.forEach((mark: number, at: number) => { if (mark === 1) seeds[at % names.length * wide + joined!.places[Math.floor(at / names.length)]!] = 1; });
+      // For something counted at a moment, only the last date in a column is in it.
+      const isEnd = (d: number) => joined!.places[d] !== joined!.places[d + 1];
+      fine.forEach((mark: number, at: number) => { if (mark === 1 && (isEnd(Math.floor(at / names.length)) || !own.every(isLast))) seeds[at % names.length * wide + joined!.places[Math.floor(at / names.length)]!] = 1; });
       // With its rows and columns traded, a table has to hide the same ones, or two of them would give each other's away.
       const tall = names.length, turn = (at: number) => at % wide * tall + Math.floor(at / wide), turned = (totals: Totals) => regroup(totals, wide * tall, turn);
       if (across && across < by) { const other = this.thinCells([columns, gone!], cells.map(turned), turned(inCells).sum, names.map(() => false)); thin = seeds.map((_, at) => other[turn(at)]!); }
@@ -508,7 +510,7 @@ export class Answers {
   private goneIn(q: Question, index: number) {
     return columnsOf(q).map((by, stage) => { const counts = this.collapse(index, stage, this.floor!); return this.tooFew({ value: q.value, by }, [partsOf(this.spec, q.value)!.map(part => this.collapse(index, stage, part))], counts, [0], counts.sum.length); });
   }
-  /** The same for a number with two parts. Each part has to be safe by itself, because they can be missing in different places. */
+  /** Which cells to hide for a number with one or two parts. Each part has to be safe by itself, because they can be missing in different places. Hiding a cell for one can give away the other, so it goes around until nothing changes. `seeds` are cells that have to be hidden already. */
   private thinCells(isGone: Uint8Array[], parts: Totals[], counts: Float64Array, apart: boolean[], seeds?: Uint8Array) {
     let hidden = seeds ?? new Uint8Array(counts.length);
     for (let many = -1, now = 0; many !== now;) {
@@ -747,7 +749,7 @@ export class Answers {
   private tooFew(q: Question, numbers: Totals[][], counts: Totals, bases: number[], width: number): Uint8Array {
     const { below } = this.spec.hide!, hidden = new Uint8Array(bases.length * width), side = this.sidesOf(q, width);
     // When another view adds up the dates, each name's hidden dates need company too, and one alone is never enough.
-    const acrossDates = this.addsDates(q), sides = this.sidesFor(q);
+    const joins = this.joinsFor(q), acrossDates = this.addsDates(q) || joins.length > 0, sides = this.sidesFor(q);
     const count = (cell: number) => counts.sum[bases[Math.floor(cell / width)]! + cell % width]!, hasRows = (cell: number) => { const base = bases[Math.floor(cell / width)]!; return base >= 0 && numbers.some(parts => parts.some(({ marks }) => marks[base + cell % width])); };
     for (let cell = 0; cell < hidden.length; cell++) if (bases[Math.floor(cell / width)]! >= 0 && !(count(cell) >= below) && hasRows(cell)) hidden[cell] = 1;
     /** A missing number can't cover for another one, because the total leaves it out too. */
@@ -770,7 +772,7 @@ export class Answers {
     for (let isDone = false; !isDone;) {
       isDone = true;
       for (let d = 0; d < dates.length; d++) if (dates[d]) { dates[d] = 0; for (const parts of numbers) for (const only of sides) if (cover(parts, d * width, 1, (d + 1) * width, only) && (acrossDates || sides.includes(undefined) || numbers.length > 1)) isDone = false; }
-      if (acrossDates) for (let code = 0; code < width; code++) if (codes[code]) { codes[code] = 0; for (const parts of numbers) if (cover(parts, code, width, hidden.length)) isDone = false; }
+      if (acrossDates) for (let code = 0; code < width; code++) if (codes[code]) { codes[code] = 0; for (const parts of numbers) for (const [start, end] of [...joins, [0, dates.length]] as const) if (cover(parts, start * width + code, width, end * width)) isDone = false; }
     }
     // A 2 is hidden, but has no number to give away or to cover for another.
     for (let cell = 0; cell < hidden.length; cell++) if (hidden[cell] && !numbers.some(parts => hasNumber(parts, cell))) hidden[cell] = 2;
@@ -780,6 +782,17 @@ export class Answers {
   private sidesFor(q: Question) { return this.questions.some(o => stagesOf(o)?.includes(q.by!)) ? [0, 1, undefined] : [0, 1]; }
   /** For each name, 1 if someone chose it. */
   private sidesOf(q: Question, width: number) { const chosen = q.by && this.chosen.get(q.by); return Uint8Array.from(chosen ? keeps(this.small.coded[q.by!]!, chosen) : new Uint8Array(width), Number); }
+  /** The dates that a heat table adds up into one column, as places in the dates showing. A chart of each date has to hide enough of every one of these too. */
+  private joinsFor(q: Question): [start: number, end: number][] {
+    const sums = (o: Question) => [o.value, ...(o.also ?? []).map(a => a.value)].flatMap(name => partsOf(this.spec, name)!).filter(part => (this.spec.columns[part] as NumberSpec).overTime === "sum");
+    if (!q.eachDate) return [];
+    const own = sums(q), dates = this.small.dates.slice(this.from, this.to + 1);
+    return this.questions.flatMap(o => {
+      if (!o.grid || o.across || o.by === q.by || !sums(o).some(part => own.includes(part))) return [];
+      const { each, columns, places } = joinDates(dates, o.grid.each);
+      return each === "date" ? [] : columns.map((_, a): [number, number] => [places.indexOf(a), places.lastIndexOf(a) + 1]);
+    });
+  }
   /** Whether another view adds up the dates this one shows, as its own number or as a target or comparison. */
   private addsDates(q: Question) {
     const partsIn = ({ value, also = [], shape }: Question) => shape ? [shape.count ?? []].flat() : [value, ...also.map(a => a.value)].flatMap(name => partsOf(this.spec, name)!);
@@ -1028,13 +1041,25 @@ function eachRow({ spec, numbers }: Table, value: string) {
 
 /** Such as "2026-Q1", for a date in it. */
 const spanOf = (date: string, each: Each) => each === "date" ? date : each === "month" ? date.slice(0, 7) : each === "quarter" ? `${date.slice(0, 4)}-Q${Math.ceil(Number(date.slice(5, 7)) / 3)}` : date.slice(0, 4);
-/** Puts dates into columns: the shortest ones there's room for, or longer than asked when those are too many. `places` says which column each date is in. */
-export function joinDates(dates: string[], asked?: Each) {
-  const cut = (each: Each) => dates.map(date => spanOf(date, each)), first = asked ? EACH.indexOf(asked) : 0, most = asked ? 2 * MOST_ACROSS : MOST_ACROSS;
-  const each = EACH.slice(first).find(each => new Set(cut(each)).size <= most) ?? "year", spans = cut(each), names = [...new Set(spans)], months = { date: 1, month: 1, quarter: 3, year: 12 }[each];
+/** Gives the date that should come before or after another, going by how far apart these dates usually are. So quarters without a January aren't short of one. */
+function neighbors(all: string[]) {
+  const middle = (at: number[]) => at.slice(1).map((n, i) => n - at[i]!).sort((a, b) => a - b)[at.length - 1 >> 1] ?? 0;
+  const monthOf = (date: string) => Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7)) - 1, dayOf = (date: string) => Date.parse(date) / 864e5;
+  const months = middle([...new Set(all.map(monthOf))]) || 1, days = all[0]!.length > 7 ? middle(all.map(dayOf)) : 0;
+  return (date: string, way: 1 | -1) => {
+    // Weekends and holidays leave short gaps, and those aren't missing days.
+    if (days && days < 28) return new Date((dayOf(date) + way * Math.max(5, days)) * 864e5).toISOString().slice(0, 10);
+    const month = monthOf(date) + way * months;
+    return `${Math.floor(month / 12)}-${String(month % 12 + 1).padStart(2, "0")}`;
+  };
+}
+/** Puts dates into columns: the shortest ones there's room for, or longer than asked when those are too many. `places` says which column each date is in. `all` are the dates there are without a filter. */
+export function joinDates(dates: string[], asked?: Each, all = dates) {
+  const cut = (each: Each) => dates.map(date => spanOf(date, each)), first = asked ? EACH.indexOf(asked) : 0, most = asked ? MOST_ASKED : MOST_ACROSS, beside = neighbors(all);
+  const each = EACH.slice(first).find(each => new Set(cut(each)).size <= most) ?? "year", spans = cut(each), names = [...new Set(spans)];
   const columns = names.map((name): GridColumn => {
-    const from = dates[spans.indexOf(name)]!, to = dates[spans.lastIndexOf(name)]!, monthOf = (date: string) => Number(date.slice(5, 7));
-    return { name, from, to, isPart: each !== "date" && ((monthOf(from) - 1) % months > 0 || monthOf(to) % months > 0) };
+    const from = dates[spans.indexOf(name)]!, to = dates[spans.lastIndexOf(name)]!;
+    return { name, from, to, isPart: each !== "date" && [beside(from, -1), beside(to, 1)].some(date => spanOf(date, each) === name) };
   });
   return { each, columns, places: spans.map(span => names.indexOf(span)) };
 }

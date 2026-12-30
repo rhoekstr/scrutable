@@ -181,7 +181,7 @@ export abstract class Card {
     const notes = this.notes(!this.tableBox.hidden), text = (name: string) => `${name}: ${notes.find(([n]) => n === name)![1]}`;
     const foot = html("p", { class: "soft" }, `${this.marked && `${text("Date marked")}. `}${text("Filters")}. ${text("Source")}`);
     const showing = this.tableBox.hidden ? [this.drawn, ...this.key ? [this.key] : []] : [...(this.firstTable.isConnected ? [this.firstTable] : []), this.table], rows = this.contents.rowCount;
-    if (!this.tableBox.hidden && this.showing < rows) foot.prepend(`First ${this.showing} of ${rows} rows. `);
+    if (this.pages && this.showing < rows) foot.prepend(`First ${this.showing} of ${rows} rows. `);
     this.element.append(foot); // Laid out with the chart for an instant, and never seen.
     try {
       return copyPicture([this.heading, this.about, ...showing, this.summary, foot], getComputedStyle(this.element).backgroundColor, this.spec.title, notes.slice(1).map(([name]) => text(name)).join(" "));

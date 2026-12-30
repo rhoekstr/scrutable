@@ -8,14 +8,14 @@ export type Kind = {
   name: string;
   /** Shows one number, which is announced after a filter. */
   isOne: boolean;
-  /** Has a place for every date. The others add the dates up, or use the latest. */
+  /** Has a place for every date. The others add the dates up, or use the latest. A heat table does only sometimes, so ask `hasDates` too. */
   eachDate: boolean;
   /** The most names it shows, counting "Others". */
   most: number | undefined;
   by: "never" | "maybe" | "always";
   /** Color tells its names apart. The other charts then use the same colors for those names. */
   tellsApart: boolean;
-  /** Moves when it loads or changes, so there are moving pictures of it. */
+  /** Moves when it loads, so there are moving pictures of it. */
   moves: boolean;
   /** Its summary says how far the number is from its target, and not only which side it's on. */
   saysDistance: boolean;

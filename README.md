@@ -22,7 +22,7 @@ Every chart can say where its numbers came from, and can be saved as a picture o
 - **Small multiples** (also called a trellis chart, or faceted or panel charts): the same small chart, once for each name.
 - **Your layout:** each chart can be a third, half or all of a row wide, and short, medium or tall. People can make any chart as large as the window.
 - **Linked filters:** choosing a name in one chart filters the others.
-- **A play button** on charts over time (an animated line chart). A bar moves through the dates, and every other chart shows that date's numbers.
+- **A play button** on charts over time, such as line charts (an animated line chart). A bar moves through the dates, and every other chart shows that date's numbers.
 - **Comparisons:** targets, plans, the same dates a year earlier (year-over-year), and projections with confidence ranges.
 - **Tooltips** that work with a mouse, touch or the keyboard.
 - **A table for every chart,** and a summary in words, in Info and for screen readers.

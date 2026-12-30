@@ -49,8 +49,8 @@ This is often called small-number suppression, and it has limits, which are belo
 
 - `hide: { below: 5, count: "employees" }` hides every number that comes from fewer than 5 employees, including 0. That covers averages, targets and plans too, and it follows the filters. `below` is 2 or more. `count` is a number column. Without it, each row you send counts as one, so set it if your rows are already totals.
 - **Counts add up over dates too.** On a number that adds up every date, one person with a row for each month counts as 12 in a year. To count people, use a column with `overTime: "last"`.
-- **The hidden numbers on a date have to reach the floor together.** If they don't, the next smallest is hidden too, and so on. Otherwise, anyone could subtract the others from the total and see them at a glance. The names someone has chosen in a chart are treated the same way, because the other charts add up only those. A survey and a Sankey chart don't do that for every pair of names.
-- Charts split by the same column hide the same names on the same date, except while the play button shows one date. When another view adds up the dates a trend shows, even as a target or a comparison, a name with a hidden date usually has a second one hidden. "Others" is hidden when it would give away the names in it.
+- **The hidden numbers on a date have to reach the floor together.** If they don't, the next smallest is hidden too, and so on. Otherwise, anyone could subtract the others from the total and see them at a glance. The names someone has chosen in a chart are treated the same way, because the other charts add up only those. A survey, a Sankey chart and a heat table with `across` don't do that for every pair of names.
+- Charts split by the same column hide the same names on the same date, except while the play button shows one date. A heat table can hide more than the others do. When another view adds up the dates a trend shows, even as a target or a comparison, a name with a hidden date usually has a second one hidden. "Others" is hidden when it would give away the names in it.
 - A projection is hidden when the latest real number is.
 - Hidden names come after the rest, in alphabetical order, so their order doesn't say which is larger. "Others" is still last. While the play button shows one date, names keep the order they had for all of the dates.
 - A name with no rows says "No data", because nothing was counted.
@@ -62,10 +62,10 @@ This is often called small-number suppression, and it has limits, which are belo
 - charts split by different columns, such as departments and the divisions they're in
 - one date at a time, with the play button or a filter on dates, and the total for all of them. One date hides only what's small on that date, even where a trend hides more
 - a Sankey chart, a survey or a heat table with any other chart that's filtered by its names
-- two Sankey charts, two surveys or two heat tables that share a column, or two different ones of these. Two heat tables of the same number with the same two columns are fine, whichever way they're turned
-- a heat table whose dates are joined with a chart that covers other dates
+- two Sankey charts, two surveys or two heat tables that share a column, or two different ones of these. Two heat tables of the same number with the same two columns are fine, whichever way they're turned, but not two that join the same dates differently
+- a heat table that joins its dates, and another chart that covers other dates
 - the totals in a Sankey chart, when its names have only a few bands each or some numbers are missing
-- a `trend`, `lines` or `dual` chart with another chart of the same number, when the numbers in one of them have different gaps. Each chart hides dates for the numbers it shows
+- a `trend`, `lines`, `dual` or `heat` chart with another chart of the same number, when the numbers in one of them have different gaps. Each chart hides dates for the numbers it shows
 - a trend with a total of all its dates, in a few cases that can't be covered, such as a name with only one date
 - a distribution or a density field with a chart that covers other dates, counts something else, or shows how many numbers are missing
 - two columns that hold the same number
@@ -107,7 +107,7 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 | `density` | `title`, `value`, `along`, a number to go across, and `by` for a color for each name | Shading that gets stronger where there are more rows, and dots for the ones farthest away. Up to 3 colors. With more names than that, the 2 largest and "Others" |
 | `sankey` | `title`, `value`, and `stages`, two to four category or groups columns in order. `value` can't be a rate. See "Follow a total from one column to the next" | A column of names for each stage, with bands between them. Up to 6 names in each. With more names than that, the 5 largest and "Others" |
 | `survey` | `title`, `value`, `by`, the column with the questions, and `answers`. `sides` puts the bars on both sides of a line, and `questions` says which come first. `value` can't be a rate. See "Likert charts for survey answers" | A row for each question, with the share of people who gave each answer. The first 10 questions, and a button for more |
-| `heat` | `title`, `value`, `by`, and `across` for a column for each name in a second category. Without `across`, there's a column for each date. See "Show a heat table" | A real table with shaded cells. It has a row for every name, and up to 13 columns |
+| `heat` | `title`, `value`, `by`, and `across` for a column for each name in a second category. Without `across`, there's a column for each date. See "Show a heat table" | A real table with shaded cells. The first 10 names, and a button for more. Up to 13 columns, or more dates if you ask for them |
 | `number` | `title`, `value` | One number |
 | `gauge` | `title`, `value`. `scale: { from, to }` sets its ends | One number, as half a ring that fills up to it |
 | `level` | `title`, `value`, and `target`, `compare` or `earlier`. `reach` sets how far past the target its ends are | A builder's level. Its bubble shows how far one number is from where it should be |
@@ -129,7 +129,7 @@ A chart refuses settings it can't show, and says which kinds can.
 
 **Every card is laid out the same way.** The title is at the upper left, and the buttons are at the upper right. The chart fills the middle, or is centered in it, with any list of its colors on its right, or under it on a phone. Notes are at the lower left. In a `dual` chart, the two names go over their own scales instead.
 
-**Upright bars** suit a few short names. When a number wouldn't fit over its bar, it's shortened. If that isn't enough, or a name doesn't fit, the bars lie down, and they stand up again when there's room. They're in order of size either way, except while the play button shows one date. There are no bars for each date yet, so use a trend.
+**Upright bars** suit a few short names. When a number wouldn't fit over its bar, it's shortened. If that isn't enough, or a name doesn't fit, the bars lie down, and they stand up again when there's room. They're in order of size either way, except while the play button shows one date. There are no bars for each date yet, so use a `trend`, or a `heat` table for the numbers.
 
 ### Show different numbers together
 
@@ -199,20 +199,23 @@ Two dots for each name, with a line between them. It's often called a dumbbell c
 A table with a stronger shade for a larger number, often called a heat map table or a highlight table. The numbers are always there, so nobody has to tell one shade from the next:
 
 ```js
-{ kind: "heat", title: "Employees in each department", value: "employees", by: "department" },
+{ kind: "heat", title: "Employees in each department", value: "employees", by: "department", width: "full" },
 { kind: "heat", title: "Average pay, by department and area", value: "averagePay", by: "department", across: "area" }
 ```
 
 - **Choose it** to look up numbers and see where the high ones are, over time or for two categories at once. For the shape of a few lines, use a `trend`.
-- **Without `across`, each date is a column.** With more than 13 dates, they're joined into months, quarters or years, whichever is the shortest that fits. `each: "quarter"` chooses one. If that would make more than 26 columns, it uses the next one up. Filtering to fewer dates can bring the shorter ones back.
-- **A joined column adds up its dates,** or uses the last one for something counted at a moment, such as employees. One that doesn't have all of its months says so at the bottom.
+- **Without `across`, each date is a column.** With more than 13 dates, they're joined into months, quarters or years, whichever is the shortest that makes 13 columns or fewer. `each: "quarter"` chooses one, and can make up to 26 columns. With more than that, it uses the next one up. Years are never joined, so 30 years are 30 columns. Filtering to fewer dates can bring the shorter ones back.
+- **A joined column adds up its dates,** or uses the last one for something counted at a moment, such as employees. When a month, a quarter or a year starts late or ends early, a line at the bottom says which dates it has. It doesn't notice one missing from the middle.
 - **With `across`, names go in order by name.** `order: ["North", "South"]` picks which ones show, and puts them in that order. A line says how many aren't there. More than 13 is refused, because nobody could read them.
-- **Rows are in order of their totals,** largest first, and every name has one.
-- **There are 7 shades of one color.** With numbers on both sides of zero, there are two colors, and each gets stronger away from zero. Zero has no shade. When a few numbers are far larger than the rest, the strongest shade is for those and up, and the key says so. A log scale is used when the numbers are too far apart for a plain one. `scale` sets that yourself, as it does for a distribution.
+- **Rows are in order of their totals,** largest first. For something counted at a moment, that's the latest number. A name with no rows in the dates and filters showing isn't there. The first 10 show, and a button shows 50 more at a time.
+- **There are 7 shades of one color,** the palette's first or your `accent`. They start near the smallest number, and not at zero, so the palest shade can still be a large number. The key has both ends.
+- **With numbers on both sides of zero, there are two colors.** Each gets stronger away from zero, and zero has no shade.
+- **A few numbers far from the rest don't stretch the shades.** The scale stops before them, they get the last shade, and the key says "or more" or "or less". When the numbers are too far apart for that, the scale is logarithmic. That's chosen once, from the first numbers it shows, so a filter never changes it. `scale` sets its ends or `log` yourself, as it does for a distribution.
 - **The strongest shade stops where its number would get hard to read,** at a contrast of 4.5 to 1, or 7 to 1 in high contrast. The shades themselves can't all reach 3 to 1 against the page, which is why the numbers are never left out.
 - **Names filter the other charts,** in the rows and across the top. The heat table keeps all of them.
-- **On a phone,** each name has its own block of cells, and each cell says what it is.
-- It can't have a target, a comparison or a sentence of its own, and it can't be a small chart.
+- **Give it a whole row when it has more than about 6 columns,** with `width: "full"`. When the columns don't fit, such as on a phone or in half a row, each name has its own block of cells, and each cell says what it is. The names that go across are then buttons under the blocks.
+- **By keyboard,** Tab goes to each name, across the top and then down the side, and Space or Enter filters by it. A name at the side opens a tooltip with its whole row. There's no slider, because every number is already in the table.
+- It can't have a target, a comparison, a projection, a description or a sentence of its own, and it can't be a small chart.
 
 ### Show one number against its target
 
@@ -392,9 +395,9 @@ Scrutable writes a sentence or two about each chart's main points. Screen reader
 
 Charts over time (`trend`, `lines` and `dual`, a `heat` table of dates, and small charts with a `trend` in them) have a play button at the lower right when there's more than one date showing. There's nothing to set up. Without one of these charts, there's no button.
 
-- **A bar goes through the dates** on every chart over time together, with a dot on each line. In a heat table, the date's column is marked instead. The numbers beside the lines are for that date.
+- **A bar goes through the dates** on every chart over time together, with a dot on each line. In a heat table of dates, the column with that date is marked instead. If its dates are joined, it still has the numbers for all of them. The numbers beside the lines are for that date.
 - **Every other chart shows that date alone,** and says so under its title. Something counted at a moment, such as employees, is as of that date. Something added up over time, such as hires, is for that date only, and not a running total.
-- **Names, their order, and the scales of bars, `change`, gauges and levels stay the same** from date to date, so a longer bar always means a larger number. With more than 12 names, the scale of a `change` chart can get longer as it plays, but never shorter. The shades of a heat table work the same way. A distribution, a density field, a donut and a Sankey chart always fill their space, so read the numbers to compare their totals. With more than 2 million dates times names, such as 3,650 days of 600 names, finding one scale would take too long, so each date gets its own.
+- **Names, their order, and the scales of bars, `change`, gauges and levels stay the same** from date to date, so a longer bar always means a larger number. With more than 12 names, the scale of a `change` chart can get longer as it plays, but never shorter. In a heat table with `across`, the scale of the shades works the same way with any number of names, so a number can get paler as it plays, but never stronger. A distribution, a density field, a donut and a Sankey chart always fill their space, so read the numbers to compare their totals. With more than 2 million dates times names, such as 3,650 days of 600 names, finding one scale would take too long, so each date gets its own.
 - **Pause holds a date,** and filters still work there. The date is beside the play button, and not in the list of filters. The ✕ shows all of the dates again, and so does reaching the end or choosing dates that leave that one out.
 - **An earlier period is that one date a year before.** Dates in the first year of the data have nothing to compare with, and the charts say so.
 - **A target for the whole range is hidden** while one date shows, just as it is with a filter on dates.
@@ -430,13 +433,13 @@ These go on a view. A view can have one of `target`, `compare` or `earlier`. The
 
 The table and the CSV have all the numbers, and the summary has the main ones in words. The summary is in Info, and screen readers find it on the chart too. A chart shows a sentence only when something would mislead without it, such as hidden or missing numbers. Unless you write your own, the summary gives the wider one. On a trend with a line for each name, the table has the target, and the summary says how many lines meet it.
 
-**Dates:** `trend`, `lines` and `dual` show every date. Everything else uses the latest date for `"last"` columns, and adds up every date showing for `"sum"` columns. A rate can have one of each. The line under the title says which dates.
+**Dates:** `trend`, `lines` and `dual` show every date. So does a `heat` table without `across`, though it may join them. Everything else uses the latest date for `"last"` columns, and adds up every date showing for `"sum"` columns. A rate can have one of each. The line under the title says which dates.
 
 **Long numbers are shortened to fit.** When one would be longer than 10 characters, the chart leaves out decimals first. Upright bars go down to 6 characters, but only when they would have to lie down otherwise. If that isn't enough, it uses thousands, millions, billions or trillions, with up to 2 decimals. Every number in a chart uses the same unit, and the line under the title names it. In a `dual` chart, each number has its own. The table and the tooltip have the numbers in the format you chose, and the CSV has them in full. A picture of the chart has the short ones. Percents are never shortened, and neither is a chart's only number when a far larger target would leave little of it. On a distribution or a density field, only the scales and the middles are shortened, and only when that loses nothing.
 
 **Marks say what they are.** What a chart's marks mean is always in the same place, at the bottom left of its card. A target, a plan or an earlier period is named there, or beside a trend. So is how many are in none of a donut's groups, as "None: 12,538". They have no piece, so choosing those words filters to them. On bars, `change`, a gauge or a level, pointing at a mark gives its name and number, and the dates of an earlier period. On `change`, the mark is the hollow dot.
 
-**Order:** largest first, by the latest number. While the play button shows one date, names keep the order they had for all of the dates. The numbers in `lines` and `dual` stay in the order you list them. Rates are ordered by the rate itself, so a very small group can come first.
+**Order:** largest first, by the latest number. The names across a heat table are in order by name, unless you list them. While the play button shows one date, names keep the order they had for all of the dates. The numbers in `lines` and `dual` stay in the order you list them. Rates are ordered by the rate itself, so a very small group can come first.
 
 | `dashboard()` gives back | What it does |
 | --- | --- |
@@ -457,9 +460,9 @@ One dashboard can split and filter by up to 8 columns. Making a second dashboard
 
 **To use your own font,** load it on the page, such as with `@font-face`, and name it: `look: { font: "Your Font" }`. Scrutable never fetches it. Letters it doesn't have come from the reader's own font.
 
-Each chart is a rounded card on a tinted background, two across where there's room. The dashboard paints that background itself, so it looks the same on any page. A line on its own is shaded down to zero, unless it has a target, a comparison or a projection. It has a dot at each date when there are 12 or fewer, and otherwise only at the latest. Every color has to have enough contrast with everything it can appear on: the background, a card, the track behind a bar, and the tint behind anything chosen.
+Each chart is a rounded card on a tinted background, two across where there's room. The dashboard paints that background itself, so it looks the same on any page. A line on its own is shaded down to zero, unless it has a target, a comparison or a projection. It has a dot at each date when there are 12 or fewer, and otherwise only at the latest. Every color has to have enough contrast with everything it can appear on: the background, a card, the track behind a bar, and the tint behind anything chosen. The shades of a heat table are the exception, and the number is always there in each cell.
 
-**A chart over time always has its last date under it, and the first unless the screen is very narrow or the text is very large.** Dates between them, such as every year, appear only when all of them fit with space around each, so a small chart may have none. One too close to the last date is left out.
+**A chart with lines always has its last date under it, and the first unless the screen is very narrow or the text is very large.** Dates between them, such as every year, appear only when all of them fit with space around each, so a small chart may have none. One too close to the last date is left out.
 
 **Bars, gauges, levels, donuts, Sankey charts and surveys have a border** in a stronger shade of their color: darker in light mode, and lighter in dark mode.
 
@@ -499,15 +502,15 @@ look: { colors: { department: { Fire: "#b3261e", Parks: "#2e7d32" } } }
 
 | Setting | In `look` | As an attribute on the page's `<html>` | On the device |
 | --- | --- | --- | --- |
-| **High contrast:** black or white backgrounds, thicker lines, and at least 7 to 1 for text, chart lines and shapes | `contrast: "high"` | `data-contrast="high"` | "Increase contrast" or similar |
+| **High contrast:** black or white backgrounds, thicker lines, and at least 7 to 1 for text, chart lines and shapes, apart from the shades of a heat table | `contrast: "high"` | `data-contrast="high"` | "Increase contrast" or similar |
 | **Less movement** | `motion: "reduced"` | `data-motion="reduced"` | "Reduce motion" |
-| **Patterns:** tilted lines on each fill color, apart from the dots of `change`. Lines always have their own marks inside | `textures: true` | `data-textures="on"` | No device has this |
+| **Patterns:** tilted lines on each fill color, apart from the dots of `change` and the shades of a heat table. Lines always have their own marks inside | `textures: true` | `data-textures="on"` | No device has this |
 
 Any one of the three is enough, and none can turn off what another asked for. The charts change as soon as an attribute or the device does, and keep their filters.
 
 **Charts move when they load and when their numbers change.** At first, bars grow, before and after goes from the old number to the new one, distributions stand up from the floor, lines and density fields run across from left to right, a donut opens, a gauge fills, and a level's bubble slides into place. After that, each part shifts from where it was to where it's going. A density field fades to its new shape instead, and a heat table's cells fade to their new shades. A trend with more than 5,000 points changes shape at once, because moving that many would stutter. Nothing repeats, and it all stops in under a second. Only the play button goes on for longer, and people start and pause it themselves. With less movement, the finished chart is simply there, and pictures that move are left out of the Menu.
 
-The page has the finished numbers, words and table from the start, so motion never delays a screen reader, a copy or the 508 checker. Nothing moves in a `number` view. Safari can't change a shape this way, so there the lines, donuts and gauges should go straight to their new places. That hasn't been tested.
+The page has the finished numbers, words and table from the start, so motion never delays a screen reader, a copy or the 508 checker. Nothing moves in a `number` view, and a heat table doesn't move when it loads. Safari can't change a shape this way, so there the lines, donuts and gauges should go straight to their new places. That hasn't been tested.
 
 Patterns are in downloaded pictures too. The middle of a donut stays solid, and so do the small donuts in the key or the list.
 
@@ -530,7 +533,7 @@ Either one is enough, and the Menus change as soon as an attribute does. Copying
 
 **Full size** makes one chart as large as the window, and draws it again to fit. Filtering by its names, its tooltip, table, Info and Menu all still work. The same button or Escape puts it back, and focus stays on the button. If Info, the Menu or the 508 results are open, the first Escape closes those. When a chart has more than fits, such as a long table or large text, the window scrolls.
 
-**Info** starts with the summary. It also says how to read a distribution and its box plot, a density field, a Sankey chart or a survey, where the numbers come from, how they were made, whether the chart shortened them, which dates and filters are in use, and whether anything is missing.
+**Info** starts with the summary. It also says how to read a distribution and its box plot, a density field, a Sankey chart, a survey or a heat table, where the numbers come from, how they were made, whether the chart shortened them, which dates and filters are in use, and whether anything is missing.
 
 | Menu choice | What you get |
 | --- | --- |
@@ -538,7 +541,7 @@ Either one is enough, and the Menus change as soon as an attribute does. Copying
 | Copy table | A real table for documents and email |
 | Copy as Markdown | The same table as text |
 | Download picture (PNG or SVG) | The chart or table as it looks now, light or dark. A long table has only the rows that are showing, and says so |
-| Download moving picture (GIF or SVG) | The chart as it grows, once, then the finished chart. Not for a `number` view, while the table is showing, or with less movement |
+| Download moving picture (GIF or SVG) | The chart as it grows, once, then the finished chart. Not for a `number` view or a heat table, while the table is showing, or with less movement |
 | Download numbers (CSV) | Full numbers, not shortened ones, and every row. A missing number is empty. A density field's short table comes after its long one, the other way around from the page |
 | Check 508 | The checker's results for that chart |
 
@@ -551,7 +554,7 @@ Each file and copy carries the title, dates, filters and source, and the date th
 ## Filters
 
 - Two choices of the same kind widen the result. Two different kinds narrow it.
-- A chart ignores filters on what it's split by, and marks what was chosen. A Sankey chart and a survey do that for all of their columns, and a Sankey chart also shows how much of each band the filters keep. So two charts split by department both keep showing the other departments, and the other charts change.
+- A chart ignores filters on what it's split by, and marks what was chosen. A Sankey chart, a survey and a heat table do that for all of their columns, and a Sankey chart also shows how much of each band the filters keep. So two charts split by department both keep showing the other departments, and the other charts change.
 - For groups, choosing "Safety" keeps everyone in Safety. "Safety only" is people in no other group, and "Safety + Training" is people in exactly those two. On the donut, the piece for "Safety only" reads "Safety", with "alone" after its number. Choosing a name that's already kept takes it out. So if Safety is on, choosing "Safety only" leaves the people who are in Safety and another group.
 - Every active filter is listed, with a button that removes it.
 
@@ -589,6 +592,7 @@ The checker measures what the browser drew, and not a list of colors, so the two
 - Anything that's hidden, such as a closed menu, Info panel or tooltip, or a chart while its table is showing. For a closed table, it checks only the caption and headers. Show it, then run `board.check()`. "Check 508" closes the menu and Info first.
 - Whether a control works when you press a key. It only checks that the control can take focus.
 - Whether filled shapes in different colors also have labels. It asks a person to look.
+- The shades of a heat table against the page. They can't all reach 3 to 1. It does check the number on each one.
 - Valid ARIA.
 
 The browser tests run only in Chromium. They cover ARIA with axe, use the charts by keyboard, and open every playground sample at 200% and 400% zoom and with text at twice the size. Safari and Firefox haven't been tested. Charts that are hidden get one entry, which says to show them and check again.
@@ -601,7 +605,7 @@ The browser tests run only in Chromium. They cover ARIA with axe, use the charts
 - It runs under a strict content security policy, with no inline code or styles. The worker needs `worker-src 'self'`.
 - With Trusted Types, allow the policy `scrutable-worker`. If the worker can't start within 5 seconds, crashes, or comes from a different build than the page, counting moves to the page and `background` is false. A page with two copies of Scrutable can only use the policy once, so the second copy counts in the page.
 - **Anyone who opens a page can read every row sent to it.** Filter or add up private data on the server first.
-- A dashboard that would need more than 20 million totals is refused, with a message. For each chart, that's its names, times its dates if it's a trend, times the columns it adds up. A distribution counts about 480 places for each name, and a density field about 6,000. A Sankey chart or a survey counts every pair of names that some row has, twice over, and two columns next to each other can't have more than 20 million possible pairs. Group columns with thousands of names first. A rate uses two columns, and targets, comparisons and projections from columns count too. A dashboard is also refused with more than 10,000 dates, counting projected ones, or 10,000 names in a menu.
+- A dashboard that would need more than 20 million totals is refused, with a message. For each chart, that's its names, times its dates if it's a trend or a heat table of dates, times the columns it adds up. A distribution counts about 480 places for each name, and a density field about 6,000. A Sankey chart, a survey or a heat table with `across` counts every pair of names that some row has, twice over, and two columns next to each other can't have more than 20 million possible pairs. Group columns with thousands of names first. A rate uses two columns, and targets, comparisons and projections from columns count too. A dashboard is also refused with more than 10,000 dates, counting projected ones, or 10,000 names in a menu.
 
 ## The code
 

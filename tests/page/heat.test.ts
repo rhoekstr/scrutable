@@ -105,7 +105,7 @@ test("missing, hidden and empty cells say so, and have no shade", async () => {
   await page.close();
 });
 
-test("going through the dates marks a column, and a table of names changes its numbers and keeps its shades' meaning", async () => {
+test("going through the dates marks a column, and a table of names changes its numbers", async () => {
   const { page } = await browser.open("/try");
   await show(page, [{ ...DATES, value: "step" }, { ...JOBS, value: "step" }], { months: months(3) });
   assert.equal(await view(page, "Jobs").getByRole("button", { name: /Go through the dates/ }).count(), 0, "names aren't dates");
@@ -153,4 +153,121 @@ test("it passes both checkers on every screen", async () => {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name);
     await page.close();
   }
+});
+
+test("on a narrow screen, screen readers still get the name of each number's column", async () => {
+  const { page } = await browser.open("/try");
+  await page.setViewportSize({ width: 320, height: 800 });
+  await show(page, [JOBS]);
+  assert.match(await view(page, "Jobs").locator(".heat").ariaSnapshot(), /cell "Cook 40"/);
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.waitForFunction(() => !document.querySelector("#charts")!.shadowRoot!.querySelector(".heat.stacked"));
+  assert.match(await view(page, "Jobs").locator(".heat").ariaSnapshot(), /cell "40"/, "with the columns' names at the top, they aren't said twice");
+  await page.close();
+});
+
+test("it says when numbers are the same, when names are left out, and when some are past the shades", async () => {
+  const { page } = await browser.open("/try");
+  await show(page, [JOBS], { cells: { North: [10, 10, 30], South: [30, 30, 20] } });
+  assert.equal(await summary(page), "Highest: South, Cook, at 30 (and 2 more the same). Lowest: North, Cook, at 10 (and 1 more the same).");
+  await show(page, [JOBS], { cells: { North: [10, 10, 10] } });
+  assert.equal(await summary(page), "Every number is 10.");
+  await show(page, [{ ...JOBS, order: ["Nurse", "Cook"] }]);
+  assert.match(await view(page, "Jobs").locator(".caveats").innerText(), /Job: 1 more isn't shown\./);
+  assert.match(await summary(page) ?? "", /^Highest shown: South, Nurse/);
+  await show(page, [{ ...JOBS, scale: { from: 0, to: 40 } }]);
+  assert.match(await view(page, "Jobs").locator(".shades").innerText(), /or more/);
+  assert.match(await show(page, [{ ...JOBS, across: "" }]), /has an across that isn't the name of a column/);
+  await page.close();
+});
+
+test("a later date with a shorter range keeps the shades, and Info agrees with the key", async () => {
+  const { page } = await browser.open("/try");
+  await page.evaluate(async views => {
+    const { table, dashboard } = window.scrutable, days = ["2026-10", "2026-11", "2026-12"], all = [[-40, 10, 40], [20, 25, 30], [20, 25, 30]];
+    window.board = await dashboard(document.getElementById("charts")!, { title: "Heat", views: views as unknown as DashboardSpec["views"], filters: ["area"], look: { motion: "reduced" }, table: table({ source: "Test", asOf: "2026-12-31", date: "month", columns: { month: { type: "date", label: "Month" }, area: { type: "category", label: "Area" }, job: { type: "category", label: "Job" }, n: { type: "number", label: "People", format: ",.0f", across: "sum", overTime: "last" } } },
+      { month: days.flatMap(d => [d, d, d]), area: days.flatMap(() => ["A", "A", "A"]), job: days.flatMap(() => ["Cook", "Driver", "Nurse"]), n: all.flat() }) });
+  }, [{ ...JOBS }, { kind: "trend", title: "Line", value: "n" }]);
+  const key = () => view(page, "Jobs").locator(".shades").textContent(), next = view(page, "Line").getByRole("button", { name: /Go through the dates|Next date/ });
+  await next.click();
+  await page.waitForFunction(() => /-40|−40/.test(document.querySelector("#charts")!.shadowRoot!.querySelector(".shades")!.textContent!));
+  const first = await key();
+  await next.click();
+  await page.waitForFunction(() => /20/.test(document.querySelector("#charts")!.shadowRoot!.querySelector(".heat tbody strong")!.textContent!));
+  assert.equal(await key(), first);
+  await view(page, "Jobs").getByRole("button", { name: /^Info/ }).click();
+  assert.match(await view(page, "Jobs").innerText(), /farther from zero, with one color above it and another below/);
+  await page.close();
+});
+
+test("without any numbers, or with only one, it still draws and still updates", async () => {
+  const { page } = await browser.open("/try"), cells = { North: [null, 20, 30], South: [null, 50, 60] };
+  assert.equal(await show(page, [JOBS, { ...DATES, title: "Dates" }, { kind: "bars", title: "Bars", value: "n", by: "job" }], { cells }), "");
+  await view(page, "Jobs").getByRole("button", { name: "Cook" }).click();
+  assert.deepEqual((await grid(page, "Dates")).slice(1).flat().filter(t => t !== "No data").toSorted(), ["North", "South"]);
+  assert.deepEqual((await shades(page, "Dates")).flat().filter(Boolean), []);
+  assert.equal(await show(page, [JOBS], { hide: 5, cells: { North: [1, 2, 1] } }), "");
+  assert.equal(await show(page, [JOBS], { cells: { North: [40] } }), "");
+  assert.equal(await summary(page), "Only one number: North, Cook, at 40.");
+  assert.deepEqual(await failed(page), []);
+  await page.close();
+});
+
+test("focus stays on a name that moves between its column and the key", async () => {
+  const { page } = await browser.open("/try"), now = () => page.evaluate(() => document.querySelector("#charts")!.shadowRoot!.activeElement?.textContent), stacked = (isOn: boolean) => page.waitForFunction(isOn => !!document.querySelector("#charts")!.shadowRoot!.querySelector(".heat.stacked") === isOn, isOn);
+  await show(page, [JOBS]);
+  await view(page, "Jobs").getByRole("button", { name: "Driver" }).focus();
+  for (const width of [320, 1200]) { await page.setViewportSize({ width, height: 800 }); await stacked(width === 320); assert.match((await now())!, /Driver/); }
+  await page.close();
+});
+
+test("long names of columns never make the page scroll sideways, and short ones aren't cut in the middle", async () => {
+  const { page } = await browser.open("/try");
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  await page.evaluate(async views => {
+    const { table, dashboard } = window.scrutable, jobs = ["Electroencephalographic Technologists", "Law", "Administration"];
+    window.board = await dashboard(document.getElementById("charts")!, { title: "Heat", views: views as unknown as DashboardSpec["views"], filters: ["area"], table: table({ source: "Test", asOf: "2026-12-31", date: "month", columns: { month: { type: "date", label: "Month" }, area: { type: "category", label: "Area" }, job: { type: "category", label: "Job" }, n: { type: "number", label: "People", format: ",.0f", across: "sum", overTime: "last" } } },
+      { month: jobs.map(() => "2026-12"), area: jobs.map(() => "North"), job: jobs, n: [1, 2, 3] }) });
+  }, [JOBS]);
+  const spill = () => view(page, "Jobs").evaluate(card => { const { right } = card.getBoundingClientRect(); return [...card.querySelectorAll(".heat *, .marks *")].filter(e => e.getBoundingClientRect().right > right + 1).length; });
+  assert.equal(await spill(), 0);
+  await page.evaluate(() => { document.documentElement.style.fontSize = ""; });
+  for (const width of [560, 760, 1200]) {
+    await page.setViewportSize({ width, height: 800 }); await page.waitForTimeout(150);
+    assert.equal(await spill(), 0, String(width));
+    assert.equal(await view(page, "Jobs").getByRole("button", { name: "Administration" }).evaluate(b => Math.round(b.getBoundingClientRect().height / parseFloat(getComputedStyle(b).lineHeight)) < 3), true, String(width));
+  }
+  await page.close();
+});
+
+test("a number past one end of a scale you set gets its last shade, and not another color", async () => {
+  const { page } = await browser.open("/try");
+  await show(page, [{ ...JOBS, scale: { from: 0, to: 50 } }], { cells: { North: [-20, 25, 80] } });
+  assert.deepEqual((await shades(page)).flat().map(s => s!.slice(0, 7)), ["shade-1", "shade-1", "shade-1"]);
+  assert.deepEqual([(await shades(page))[0]![0], (await shades(page))[0]![2]], ["shade-1-1", "shade-1-7"]);
+  await page.close();
+});
+
+test("a picture of a long table says how much of it is there", async () => {
+  const { page } = await browser.open("/try");
+  await show(page, [JOBS], { cells: Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`Area ${i + 1}`, [i, i + 1, i + 2]])) });
+  const chart = view(page, "Jobs");
+  await chart.getByRole("button", { name: /^Menu/ }).click();
+  const [svg] = await Promise.all([page.waitForEvent("download"), chart.getByRole("button", { name: "Download picture (SVG)" }).click()]);
+  assert.match((await (await import("node:fs/promises")).readFile(await svg.path(), "utf8")).replace(/<[^>]+>/g, " ").replace(/\s+/g, " "), /First 10 of 30 rows/);
+  await page.close();
+});
+
+test("a filter never changes whether the shades are logarithmic", async () => {
+  const { page } = await browser.open("/try"), isLog = async () => { await view(page, "Jobs").getByRole("button", { name: /^Info/ }).click(); const is = /several times the ones before/.test(await view(page, "Jobs").innerText()); await view(page, "Jobs").getByRole("button", { name: /^Info/ }).click(); return is; };
+  await page.evaluate(async views => {
+    const { table, dashboard } = window.scrutable, areas = ["A", "B", "C", "D"], jobs = ["x", "y", "z"], rows = ["far", "near"].flatMap(kind => areas.flatMap((area, i) => jobs.map((job, j) => ({ kind, area, job, n: kind === "far" ? 10 ** (1 + (i * 3 + j) / 3) : 0.001 * (100 + i * 3 + j) }))));
+    window.board = await dashboard(document.getElementById("charts")!, { title: "Heat", views: views as unknown as DashboardSpec["views"], filters: ["kind"], table: table({ source: "Test", asOf: "2026-12-31", date: "month", columns: { month: { type: "date", label: "Month" }, kind: { type: "category", label: "Kind" }, area: { type: "category", label: "Area" }, job: { type: "category", label: "Job" }, n: { type: "number", label: "People", format: ",.2f", across: "sum", overTime: "last" } } },
+      { month: rows.map(() => "2026-12"), kind: rows.map(r => r.kind), area: rows.map(r => r.area), job: rows.map(r => r.job), n: rows.map(r => r.n) }) });
+  }, [JOBS]);
+  assert.equal(await isLog(), true);
+  await page.locator("#charts").getByLabel("Kind").selectOption("near");
+  assert.equal(await isLog(), true);
+  await page.close();
 });

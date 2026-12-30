@@ -60,7 +60,7 @@ export type ViewSpec = { title: string } & SizeSpec & (
   /** What people answered, with a row for each name in `by`, such as each question. `value` is how many people each row of the table stands for. */
   | { kind: "survey"; by: string; /** Which names in `by` come first, in order. Without it, they're in order by name. */ questions?: string[] } & SurveySpec & Pick<WordSpec, "tooltip">
   /** A real table with shaded cells. It has a row for each name in `by`. */
-  | { kind: "heat"; by: string; scale?: Scale } & HeatSpec & Pick<WordSpec, "tooltip">
+  | { kind: "heat"; by: string; /** Where the shades start and end, and whether each step multiplies. Without it, the numbers decide. */ scale?: Scale } & HeatSpec & Pick<WordSpec, "tooltip">
   | ({ by?: undefined } & Omit<ExtraSpec, "projection"> & SaidSpec & (
     | { kind: "number" }
     /** Half a ring that fills up to the number. */
@@ -87,11 +87,11 @@ type SurveySpec = {
   sides?: boolean | [first: string, second: string];
 };
 type HeatSpec = {
-  /** A category column, with a column in the table for each of its names. Without it, there's a column for each date. */
+  /** A category or groups column, with a column in the table for each of its names. Without it, there's a column for each date. */
   across?: string;
-  /** Which names go across, in order. Without it, all of them do, in order by name. */
+  /** Which names go across, in order, 13 at most. Without it, all of them do, in order by name. */
   order?: string[];
-  /** How dates are joined: `month`, `quarter` or `year`, or `date` to keep each one. Without it, they're joined only as much as it takes to fit. */
+  /** How dates are joined: `month`, `quarter` or `year`, or `date` to keep each one. More than 26 columns are joined further. Without it, they're joined only when there are more than 13. */
   each?: Each;
 };
 type ScalesSpec = {
@@ -109,7 +109,7 @@ type SaidSpec = {
   sentence?: string;
 };
 type WordSpec = {
-  /** What opens when someone points at the chart. `one` is about one thing, and `all` has every name's number on that date, or in that range, or every answer to that question. Without this, it's `one`. */
+  /** What opens when someone points at the chart. `one` is about one thing, and `all` has every name's number on that date, or in that range, every answer to that question, or a heat table's whole row. Without this, it's `one`. */
   tooltip?: "one" | "all" | "none";
   /** A text or category column with words to show beside each number. */
   description?: string;
@@ -256,6 +256,7 @@ function checkAnswers({ title, by, answers, sides, questions }: AnyView, { coded
 
 function checkHeat({ title, by, across, order, each }: AnyView, { coded, spec }: Table) {
   if (each !== undefined && (across !== undefined || !EACH.includes(each))) fail(`"${title}" has each: "${each}". ${across !== undefined ? "That's for dates, and its columns are names, so leave it out" : `Use ${listOf([...EACH])}`}.`);
+  if (across !== undefined && (typeof across !== "string" || !across)) fail(`"${title}" has an across that isn't the name of a column. Name a category column, or leave it out, and there's a column for each date.`);
   if (across === undefined) { if (order !== undefined) fail(`"${title}" has an order, and its columns are dates, which are always in order. Leave it out, or name a column with across.`); return; }
   if (across === spec.date) fail(`"${title}" has across: "${across}", which is the dates. Leave it out, and there's a column for each date.`);
   if (across === by) fail(`"${title}" uses "${by}" both ways. Use two different columns.`);
@@ -264,7 +265,7 @@ function checkHeat({ title, by, across, order, each }: AnyView, { coded, spec }:
   if (!names) return; // It's refused later, with the ones to choose from.
   const lost = order?.filter(name => !names.includes(name)) ?? [], many = (order ?? names).length;
   if (lost.length) fail(`"${title}" lists names that aren't in "${across}": ${list(lost)}. Check how they're written.`);
-  if (many > MOST_ACROSS) fail(`"${title}" would have ${many} columns, and there's room for ${MOST_ACROSS}. ${order ? "List fewer" : `Use order to say which ones, or split it by "${across}" and put "${by}" across`}.`);
+  if (many > MOST_ACROSS) fail(`"${title}" would have ${many} columns, and there's room for ${MOST_ACROSS}. ${order ? "List fewer" : `Use order to say which ones${(coded[by!]?.names.length ?? 0) > MOST_ACROSS ? "" : `, or split it by "${across}" and put "${by}" across`}`}.`);
 }
 
 /** Every question a view asks. Small charts ask one for each column. */

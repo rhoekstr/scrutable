@@ -199,7 +199,7 @@ export class Reading {
     const others = answer.items.find(isOthers), shown = answer.items.length - (others ? 1 : 0), own = splits.filter(s => s.kept.size).map(s => s.label);
     const making = (parts: string[], label: string) => parts.length > 1 ? `${this.labelOf(parts[0]!)} divided by ${this.labelOf(parts[1]!)}. Each is added up first.` : `${label}, added up from the rows that match.`;
     const made = spec.values?.map(v => { const parts = partsOf(source, v)!; return parts.length > 1 ? `${this.labelOf(v)} is ${lower(making(parts, ""))}` : making(parts, this.labelOf(v)); }).join(" ") ?? making(parts, label);
-    const each = answer.grid?.each, when = each ? ` There's one for each ${each}${isLast && each !== "date" ? ", from the last date in it" : ""}.` : KINDS[spec.kind].eachDate ? " There's one for each date." : isLast ? " Things counted at a moment use only the latest date." : " Every date showing is included.";
+    const each = answer.grid?.each, when = each ? ` There's one for each ${each}.${isLast && each !== "date" ? " Things counted at a moment use only the last date in it." : ""}` : KINDS[spec.kind].eachDate ? " There's one for each date." : isLast ? " Things counted at a moment use only the latest date." : " Every date showing is included.";
     const { points } = this;
     return [
       ...(points ? [["In short", points] as [string, string]] : []),
