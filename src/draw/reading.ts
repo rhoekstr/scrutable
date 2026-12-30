@@ -75,10 +75,10 @@ export class Reading {
 
   /** The usual format, or a shorter one when the chart's numbers are long. A chart about shape shortens its own, because its values are counts. */
   shorten() {
-    const { format, formats } = this.meaning, { answer: { values, spread, field } } = this.shown;
+    const { format, formats } = this.meaning, { answer: { values, spread, field, survey } } = this.shown;
     // Lines on one scale all have to fit it. With two scales, each has its own.
     this.shorts = formats?.map((f, k) => fitted(f, this.spec.kind === "dual" ? values.filter((_, at) => at % formats.length === k) : values));
-    if (this.shorts || spread || field) { this.short = this.shorts?.[0] ?? format; return; }
+    if (this.shorts || spread || field || survey) { this.short = this.shorts?.[0] ?? format; return; }
     const short = fitted(format, this.drawnNumbers()), main = Math.abs(values[0]!);
     // One large target can't leave a chart's only number with nothing to say.
     this.short = this.kind.isOne && main && main < 10 * short.step ? format : short;
@@ -95,6 +95,7 @@ export class Reading {
   shows(isExact: boolean) {
     const { unit } = isExact ? this.meaning.format : this.short;
     const { label, along, formats } = this.meaning, units = formats && (isExact ? formats : this.shorts!).map(f => f.unit);
+    if (this.shown.answer.survey) return `Share of ${lower(label)}. ${this.period}`;
     // Each number says its own unit, unless they share one.
     if (units && new Set(units).size > 1) return `${listAll(this.labels!.map((name, k) => name + (units[k] && ` in ${units[k]}`)))}. ${this.period}`;
     return `${label}${unit && `, in ${unit}`}${along ? `${unit && ","} by ${lower(along.label)}${along.format.unit && `, in ${along.format.unit}`}` : ""}. ${this.period}${this.explain()}`;
@@ -194,7 +195,7 @@ export class Reading {
   info(): [string, string][] {
     const { answer, label, kept, splits } = this.shown, { spec, source } = this;
     const parts = partsOf(source, spec.value)!, counted = [...parts, ...(spec.along ? partsOf(source, spec.along)! : []), ...(spec.count ? [spec.count] : [])], isLast = counted.some(p => (source.columns[p] as NumberSpec).overTime === "last");
-    const others = answer.items.find(isOthers), shown = answer.items.length - (others ? 1 : 0);
+    const others = answer.items.find(isOthers), shown = answer.items.length - (others ? 1 : 0), own = splits.filter(s => s.kept.size).map(s => s.label);
     const making = (parts: string[], label: string) => parts.length > 1 ? `${this.labelOf(parts[0]!)} divided by ${this.labelOf(parts[1]!)}. Each is added up first.` : `${label}, added up from the rows that match.`;
     const made = spec.values?.map(v => { const parts = partsOf(source, v)!; return parts.length > 1 ? `${this.labelOf(v)} is ${lower(making(parts, ""))}` : making(parts, this.labelOf(v)); }).join(" ") ?? making(parts, label);
     const when = KINDS[spec.kind].eachDate ? " There's one for each date." : isLast ? " Things counted at a moment use only the latest date." : " Every date showing is included.";
@@ -208,7 +209,7 @@ export class Reading {
       ["Dates", `${this.period}.`],
       ...(spec.projection ? [["Projections", `Dates after ${readDate(this.lastReal)} are projected. They come with the data, from "${this.labelOf(spec.projection.value)}". Scrutable doesn't work them out.`] as [string, string]] : []),
       ...(this.shown.extras.before ? [["Compared with", `The same dates ${answer.earlier!.years === 1 ? "a year" : `${answer.earlier!.years} years`} earlier: ${readRange(answer.earlier!.from, answer.earlier!.to)}.`] as [string, string]] : []),
-      ["Filters in use", (this.filters.join("; ") || "None") + (!splits.some(s => s.kept.size) ? "." : answer.flow ? ". This chart shows everything the filters on its own columns leave out, too, so you can compare your choices with the rest." : `. This chart ignores its own ${splits[0]!.label} filter, so you can compare your choices with the rest.`)],
+      ["Filters in use", (this.filters.join("; ") || "None") + (!own.length ? "." : answer.flow ? ". This chart shows everything the filters on its own columns leave out, too, so you can compare your choices with the rest." : `. This chart ignores its own ${listAll(own)} filter${own.length > 1 ? "s" : ""}, so you can compare your choices with the rest.`)],
       ...(others ? [["Not shown", `${kept.size ? `Your choices and the next largest are shown, ${shown} in all` : `The ${shown} largest are shown`}. The other ${others.others} are added up as "Others".`] as [string, string]] : []),
       ...(source.hide ? [["Small counts", `${sayHidden(source)} When only one is small, the next smallest is hidden too. This is for presentation, and it doesn't protect the data.`] as [string, string]] : []),
       ["Missing numbers", [someMissing(answer) && "Some are missing. They're left out, and never counted as zero.", this.hasBreaks && "Some dates have no rows in the data, so the line breaks there."].filter(Boolean).join(" ") || "None."],

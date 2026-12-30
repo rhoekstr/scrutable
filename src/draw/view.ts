@@ -1,6 +1,6 @@
 // What a view can ask for, and a card with one chart in it.
-import { columnsOf, partsOf, specOf, type Answer, type Question, type Item } from "../data/answer.ts";
-import { fail, onlyThese } from "../data/error.ts";
+import { columnsOf, partsOf, specOf, type Answer, type AnswerSpec, type Question, type Item } from "../data/answer.ts";
+import { fail, list, onlyThese } from "../data/error.ts";
 import { format, readDate, type Format } from "../data/format.ts";
 import { groupsIn } from "../data/filter.ts";
 import { INSIDES } from "../look/theme.ts";
@@ -24,6 +24,7 @@ import { Reading, type Filtered } from "./reading.ts";
 import { sankey } from "./sankey.ts";
 import { checkSentence } from "./sentence.ts";
 import type { Pointed, Spot, Words } from "./tip.ts";
+import { MOST_ANSWERS, survey } from "./survey.ts";
 import { trend } from "./trend.ts";
 
 /** How much room a chart takes. Every kind has these. */
@@ -52,6 +53,8 @@ export type ViewSpec = { title: string } & SizeSpec & (
   | { kind: "density"; along: string; by?: string; count?: string; scale?: Scale; /** The same as `scale`, for `along`. */ alongScale?: Scale } & Pick<WordSpec, "tooltip">
   /** How a total goes from the names in one column to the names in the next. `stages` is two to four category or groups columns, in order. */
   | { kind: "sankey"; by?: undefined; stages: string[] } & Pick<WordSpec, "tooltip">
+  /** What people answered, with a row for each name in `by`, such as each question. `value` is how many people each row of the table stands for. */
+  | { kind: "survey"; by: string; /** Which names in `by` come first, in order. Without it, they're in order by name. */ questions?: string[] } & SurveySpec & Pick<WordSpec, "tooltip">
   | ({ by?: undefined } & Omit<ExtraSpec, "projection"> & SaidSpec & (
     | { kind: "number" }
     /** Half a ring that fills up to the number. */
@@ -69,7 +72,13 @@ export type SmallSpec = { title?: string; value: string } & (
   | { kind: "number" } & Omit<ExtraSpec, "projection"> & SaidSpec
   | { kind: "gauge" } & Omit<ExtraSpec, "projection"> & SaidSpec & Pick<OneSpec, "scale">
   | { kind: "level" } & Omit<ExtraSpec, "projection"> & SaidSpec & Pick<OneSpec, "reach">
-  | { kind: "distribution"; count?: string; scale?: Scale; boxplot?: boolean });
+  | { kind: "distribution"; count?: string; scale?: Scale; boxplot?: boolean }
+  | { kind: "survey" } & SurveySpec);
+type SurveySpec = {
+  answers: AnswerSpec;
+  /** Bars on both sides of a line, with a neutral answer across it. Without this, every answer has a bar of its own, and they all start from the same line. Each side is named for the words its answers share, such as "Agree". For other names, use a pair: the first half of the answers, then the second. */
+  sides?: boolean | [first: string, second: string];
+};
 type ScalesSpec = {
   /** `shared` puts every name on one scale, and `separate` gives each its own. Without this, they share one when all of them can still be read on it. */
   scales?: "shared" | "separate";
@@ -85,16 +94,16 @@ type SaidSpec = {
   sentence?: string;
 };
 type WordSpec = {
-  /** What opens when someone points at the chart. `one` is about one thing, and `all` has every name's number on that date, or in that range. Without this, it's `one`. */
+  /** What opens when someone points at the chart. `one` is about one thing, and `all` has every name's number on that date, or in that range, or every answer to that question. Without this, it's `one`. */
   tooltip?: "one" | "all" | "none";
   /** A text or category column with words to show beside each number. */
   description?: string;
 };
 
 /** A view with every setting any kind can have, to check or read one without knowing its kind. */
-export type AnyView = SizeSpec & { kind: ViewSpec["kind"]; title: string; value: string; values?: string[]; by?: string; stages?: string[]; upright?: boolean; list?: boolean; boxplot?: boolean; columns?: AnyView[]; chart?: AnyView; scales?: ScalesSpec["scales"] } & ExtraSpec & WordSpec & SaidSpec & Omit<OneSpec, "scale"> & { scale?: Scale; count?: string; along?: string; alongScale?: Scale };
+export type AnyView = SizeSpec & { kind: ViewSpec["kind"]; title: string; value: string; values?: string[]; by?: string; stages?: string[]; answers?: AnswerSpec; sides?: SurveySpec["sides"]; questions?: string[]; upright?: boolean; list?: boolean; boxplot?: boolean; columns?: AnyView[]; chart?: AnyView; scales?: ScalesSpec["scales"] } & ExtraSpec & WordSpec & SaidSpec & Omit<OneSpec, "scale"> & { scale?: Scale; count?: string; along?: string; alongScale?: Scale };
 
-/** A column a chart is split by: which of its names the filters keep, how each looks, and what choosing one does. `isColored` is only about Sankey charts. */
+/** A column a chart is split by: which of its names the filters keep, how each looks, and what choosing one does. `isColored` is only about Sankey charts and surveys. */
 export type Split = { label: string; kept: ReadonlySet<string>; isColored(): boolean; ink(item: Item): Ink; pick?(name: string): void };
 export type Shown = {
   answer: Answer;
@@ -116,6 +125,8 @@ export type Shown = {
   extras: Extras;
   /** How a name looks, the same in every chart. */
   ink(item: Item): Ink;
+  /** The most rows to show, for a chart that has pages of them. */
+  most?: number;
   /** How tall to draw it, next to its usual height. 2 is twice as tall. */
   tall: number;
   /** Every column it's split by. `kept`, `ink` and `pick` are about the first one. */
@@ -144,6 +155,8 @@ export type Chart = {
   caveat?(shown: Settled): string;
   /** True when it has to be drawn again at a new width. */
   fitsWidth?: true;
+  /** True when it shows only as many rows as it's told, so a long one gets a button for more. */
+  hasPages?: true;
   /** How people point at its parts. */
   pointed?: Pointed;
   /** Its own words and tables, for a chart that shows something other than a number for each name or date. */
@@ -161,7 +174,7 @@ export type Chart = {
   };
 };
 
-const MAKE: Record<Exclude<ViewSpec["kind"], "table" | "multiples">, (spec: AnyView & { groups: string[] }) => Chart> = { trend, bars, overlap, number, gauge, level, distribution, density, sankey, lines: trend, dual: trend };
+const MAKE: Record<Exclude<ViewSpec["kind"], "table" | "multiples">, (spec: AnyView & { groups: string[] }) => Chart> = { trend, bars, overlap, number, gauge, level, distribution, density, sankey, survey, lines: trend, dual: trend };
 
 /** A view as the rest of Scrutable reads it. With several numbers, the first is its value. */
 export function readView(view: ViewSpec, table: TableSpec): AnyView {
@@ -201,13 +214,34 @@ function checkValues({ kind, title, value, values = [] }: AnyView, spec: TableSp
   if (!isDual && other > 0) fail(`"${title}" can't show "${values[other]}" on the same scale as "${values[0]}", because they're in different units. Use dual for two numbers, or a chart for each.`);
 }
 
+/** The most answers on a scale, and apart from it. */
+const MOST_NONE = 2;
+function checkAnswers({ title, by, answers, sides, questions }: AnyView, { coded, spec }: Table) {
+  const isList = (names: unknown, least: number, most: number) => Array.isArray(names) && names.length >= least && names.length <= most && names.every(n => typeof n === "string" && n.trim()) && new Set(names).size === names.length;
+  if (typeof answers !== "object" || !answers || typeof answers.column !== "string") return fail(`"${title}" needs answers: { column: "...", order: ["...", "..."] }, the column with the answers, and every answer in order.`);
+  const { column, order, none = [] } = answers;
+  onlyThese(answers, ["column", "order", "none"], `The answers of "${title}"`);
+  if (!isList(order, 2, MOST_ANSWERS)) fail(`The answers of "${title}" need order: ["...", "..."], two to ${MOST_ANSWERS} different answers from one end to the other.`);
+  if (!isList(none, 0, MOST_NONE) || none.some(n => order.includes(n))) fail(`The answers of "${title}" can have none: ["..."], one or two answers that aren't in order.`);
+  if (column === by) fail(`"${title}" uses "${column}" for the questions and the answers. Use two different columns.`);
+  if (sides !== undefined && typeof sides !== "boolean" && !(isList(sides, 2, 2))) fail(`"${title}" has sides: ${JSON.stringify(sides)}. Use true or false, or two different names, such as ["Disagree", "Agree"].`);
+  if (Object.hasOwn(spec.columns, column) && spec.columns[column]!.type !== "category") fail(`"${title}" can't use "${column}" for its answers, because it isn't a category column.`);
+  // Columns that aren't there are refused later, with the ones to choose from.
+  const namesIn = (name: string) => Object.hasOwn(coded, name) ? coded[name]!.names : undefined, extra = namesIn(column)?.filter(name => !order.includes(name) && !none.includes(name)) ?? [];
+  if (extra.length) fail(`"${title}" doesn't say where these answers go: ${list(extra)}. Add them to order, or to none if they aren't on the scale.`);
+  if (questions === undefined) return;
+  if (!isList(questions, 1, Infinity)) fail(`"${title}" has questions that aren't a list of different names. Use questions: ["...", "..."].`);
+  const asked = namesIn(by!), lost = asked ? questions.filter(q => !asked.includes(q)) : [];
+  if (lost.length) fail(`"${title}" lists questions that aren't in "${by}": ${list(lost)}. Check how they're written.`);
+}
+
 /** Every question a view asks. Small charts ask one for each column. */
 export function questionsFor(view: AnyView, table: Table): Question[] {
   const { columns, title, kind, by } = view, question = questionFor(kind === "multiples" ? { ...view, columns: undefined } : view, table);
   if (!columns) return [question];
   return columns.map(column => {
     const name = column.title, small = { ...column, title: `${title}: ${name}`, by: KINDS[column.kind].by === "always" ? by : undefined };
-    for (const setting of ["by", "width", "height", "tooltip", "description", "upright"] as const) if (column[setting] !== undefined) fail(`"${title}" has ${setting} for "${name}". ${setting === "by" ? `Every small chart is split by the ${kind}'s own by, so leave it out` : "Small charts can't have that, so leave it out"}.`);
+    for (const setting of ["by", "width", "height", "tooltip", "description", "upright", "questions"] as const) if (column[setting] !== undefined) fail(`"${title}" has ${setting} for "${name}". ${setting === "by" ? `Every small chart is split by the ${kind}'s own by, so leave it out` : "Small charts can't have that, so leave it out"}.`);
     if (["bars", "distribution"].includes(column.kind) && (column.sentence ?? false) !== false) fail(`"${title}" has a sentence for "${name}", and ${KINDS[column.kind].name} can't have one when it's small. Leave it out, or use trend, gauge${kind === "table" ? ", level or number" : " or level"}.`);
     return { ...questionFor(small, table), by, most: undefined };
   });
@@ -239,7 +273,9 @@ export function questionFor(view: AnyView, table: Table): Question {
     if (!Array.isArray(stages) || stages.length < 2 || stages.length > 4 || stages.some(s => typeof s !== "string")) fail(`"${view.title}" needs stages: ["...", "..."], two to four category columns in order.`);
     if (new Set(stages as string[]).size < (stages as string[]).length) fail(`"${view.title}" has the same column twice in its stages. Use each one once.`);
   }
-  if (["overlap", "sankey"].includes(view.kind) && partsOf(spec, view.value)?.length === 2) fail(`"${view.title}" can't show "${view.value}", because a rate can't be split into ${view.kind === "sankey" ? "flows" : "pieces"} that add up. Use bars instead.`);
+  if (view.kind === "survey") checkAnswers(view, table);
+  const pieces = { overlap: "pieces", sankey: "flows", survey: "answers" }[view.kind as string];
+  if (pieces && partsOf(spec, view.value)?.length === 2) fail(`"${view.title}" can't show "${view.value}", because a rate can't be split into ${pieces} that add up. Use bars instead.`);
   // Names that aren't there are refused later, with the ones to choose from.
   const inUse = (name: string) => partsOf(spec, name)?.map(part => spec.columns[part] as NumberSpec), main = inUse(view.value);
   for (const name of [view.target?.min, view.target?.max, view.compare, view.projection?.value]) {
@@ -248,7 +284,7 @@ export function questionFor(view: AnyView, table: Table): Question {
     if (main.length !== other.length) fail(`"${view.title}" can't use "${name}" with "${view.value}", because one is a rate and the other is an amount.`);
     if (!eachDate && main.some((part, i) => part.overTime !== other[i]!.overTime)) fail(`"${view.title}" can't use "${name}" with "${view.value}", because one uses only the latest date and the other adds up every date. Give them the same overTime, or use a trend.`);
   }
-  return { value: view.value, by: view.by, ...(view.stages && { stages: view.stages }), eachDate, most: columnsOf(view).length ? most : undefined, ...askFor(view), ...(view.values && { also: view.values.slice(1).map(value => ({ value, isDrawn: true })) }), ...(takes.includes("count") && { shape: { count: view.count, scale: view.scale, ...(view.along !== undefined && { along: { value: view.along, scale: view.alongScale } }) } }) };
+  return { value: view.value, by: view.by, ...(view.stages && { stages: view.stages }), ...(view.answers && { answers: { ...view.answers, rows: view.questions } }), eachDate, most: columnsOf(view).length ? most : undefined, ...askFor(view), ...(view.values && { also: view.values.slice(1).map(value => ({ value, isDrawn: true })) }), ...(takes.includes("count") && { shape: { count: view.count, scale: view.scale, ...(view.along !== undefined && { along: { value: view.along, scale: view.alongScale } }) } }) };
 }
 
 function checkSettings({ kind, title, value, along, upright, list, boxplot, tooltip, count, scale: anyScale, alongScale, reach, target, compare, earlier }: AnyView) {
@@ -323,9 +359,10 @@ export class View extends Card {
   /** Only the chart shortens long numbers. The table, the tooltip, the files and the sentences have them as they were asked for. */
   protected draw(moves?: Moves) {
     const { shown, short, shorts } = this.contents;
-    this.contents.short = this.chart.draw({ ...shown, tall: this.tall, at: this.momentPlace, format: short, ...(shorts && { formats: shorts }) }, moves) ?? short;
+    this.contents.short = this.chart.draw({ ...shown, tall: this.tall, most: this.showing, at: this.momentPlace, format: short, ...(shorts && { formats: shorts }) }, moves) ?? short;
   }
 
   override get spoken() { return this.contents.spoken; }
+  protected override get pages() { return super.pages || !!this.chart.hasPages; }
   override resize() { if (this.chart.fitsWidth) this.redraw(); else this.tip?.update(); }
 }

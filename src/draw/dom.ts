@@ -32,6 +32,8 @@ export function writePair(text: Element, amount: Element, name: string, value: s
   text.replaceChildren(name, ...value ? [html("span", { class: "said" }, ": ")] : []);
   amount.textContent = value;
 }
+/** Changes words only when they differ, because a browser lays out the page again even for the same ones. */
+export const write = (element: Element, text: string) => { if (element.textContent !== text) element.textContent = text; };
 /** The check mark on a chosen name. It's real text, so pictures have it too. Screen readers already hear "pressed". */
 export const tick = () => html("span", { class: "tick", "aria-hidden": "true" }, "✓ ");
 

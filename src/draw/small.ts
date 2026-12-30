@@ -12,6 +12,7 @@ import type { Ink } from "./inks.ts";
 import { nameItem } from "./words.ts";
 import type { KINDS } from "./kinds.ts";
 import { bubbleAt, pastFor, targetOf } from "./level.ts";
+import { inkAt, looksOf, reachOf, rowOf, sidesOf, spansOf } from "./survey.ts";
 import { inInk } from "./texture.ts";
 import { AHEAD, across, band, GOAL, inColor, lineOf, placesFor, scale, shade, trace } from "./trend.ts";
 import type { AnyView, Settled, SmallSpec } from "./view.ts";
@@ -19,7 +20,7 @@ import type { AnyView, Settled, SmallSpec } from "./view.ts";
 /** Where a scale starts and ends. A level's has how far its ends are from its target instead. */
 export type Ends = [low: number, high: number];
 /** One small chart: which name's it is, how large, and what makes it look like that name everywhere. */
-type Spot = { shown: Settled; k: number; wide: number; high: number; /** The page's text size. Asking for it again for every chart is slow. */ rem: number; ends: Ends; ink: Ink; /** The place of the date it shows. */ at: number; named<E extends SVGElement>(name: string, part: E): E };
+type Spot = { shown: Settled; k: number; wide: number; high: number; /** The page's text size. Asking for it again for every chart is slow. */ rem: number; ends: Ends; ink: Ink; /** The place of the date it shows. */ at: number; sides?: AnyView["sides"]; named<E extends SVGElement>(name: string, part: E): E };
 type Small = {
   /** The scale that suits one name, or these numbers. Without this, every name is on the same one already. */
   ends?(shown: Settled, k: number, spec: AnyView): Ends;
@@ -96,6 +97,23 @@ const DRAWN: Record<Exclude<SmallSpec["kind"], "number">, Small> = {
       return [svg("path", { class: "inside", d: tube, "data-decoration": true }), svg("path", { class: "tube", d: tube }),
         ...filled(spot, `M${px(x - r)} ${px(high / 2)}a${px(r)} ${px(r)} 0 1 1 ${px(2 * r)} 0a${px(r)} ${px(r)} 0 1 1 ${px(-2 * r)} 0Z`),
         ...[min || !max ? place(least) - gap : undefined, max || !min ? place(most) + gap : undefined].flatMap(side => side === undefined ? [] : tickAt(`M${px(side)} ${px(y)}V${px(y + tall)}`))];
+    },
+  },
+  survey: {
+    ends(shown, k, { sides }) {
+      return reachOf(rowOf(shown, k), shown.answer.survey!.many, sides);
+    },
+    least: 0, // Shares are always on one scale.
+    draw({ shown, k, wide, high, rem, ends: [low, top], sides, named }) {
+      const { many } = shown.answer.survey!, row = rowOf(shown, k), looks = looksOf(shown), filled = (a: number, ink: Ink, d: string) => inInk(ink, d).map((part, i) => named(`${a} ${i}`, part)), size = top - low;
+      if (!row.isWhole || !size) return [];
+      if (sides) {
+        const tall = Math.min(BAR * rem, high - 2 * EDGE), y = (high - tall) / 2, x = (v: number) => EDGE + (v - low) / size * (wide - 2 * EDGE), middle = `M${px(x(0))} ${px(y - 3)}V${px(y + tall + 3)}`;
+        return [...spansOf(row, many, sides).flatMap(([from, to], a) => to > from ? filled(a, looks[a]!, round(x(from), y, Math.max(3, x(to) - x(from)), tall, 1)) : []), svg("path", { class: "limit thin", d: middle })];
+      }
+      const step = (wide - 2 * EDGE) / many, bar = Math.min(step * 0.7, 1.5 * rem), floor = high - EDGE, tops = row.top();
+      return [...sidesOf(many).all.flatMap(a => { const tall = row.share(a) / size * (floor - EDGE); return tall > 0 ? filled(a, inkAt(shown, looks, tops, a), round(EDGE + step * a + (step - bar) / 2, floor - Math.max(3, tall), bar, Math.max(3, tall), 1)) : []; }),
+        svg("path", { class: "base", d: `M${EDGE} ${floor}H${wide - EDGE}`, "data-decoration": true })];
     },
   },
   distribution: {

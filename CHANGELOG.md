@@ -2,6 +2,16 @@
 
 Something new raises the middle number, and a fix raises the last one.
 
+## 1.4.0, December 30, 2026
+
+- **Survey answers, two ways:** a small bar for every answer, or bars on both sides of a line, with neutral across the middle. "Not applicable" and "No response" are counted apart, and percents leave them out.
+- **Surveys work as small charts too,** in a table or once for each name.
+- **The 508 checker counts a bar's border.** A pale bar with a strong border passes, the same way a shape with a strong outline already did.
+- **A table of small charts says in the column's heading when each row has its own scale.** It was only in a note at the bottom.
+- **The keyboard slider says all that the tooltip does.** It left out the second line, such as the date or the answer, on charts that have one.
+- **Downloaded pictures of bars have patterns only when the chart does.** They always had them before.
+- **Info names every filter a chart ignores,** when it ignores more than one.
+
 ## 1.3.0, December 30, 2026
 
 - **Your own sentences:** `sentence` puts a chart's main points in your words, such as "Riders go from {value.earliest} to {value.latest}." The numbers are filled in from what's showing, so they stay right when people filter. Without it, or when a number can't be said, Scrutable writes its own.

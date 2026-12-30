@@ -49,7 +49,7 @@ This is often called small-number suppression, and it has limits, which are belo
 
 - `hide: { below: 5, count: "employees" }` hides every number that comes from fewer than 5 employees, including 0. That covers averages, targets and plans too, and it follows the filters. `below` is 2 or more. `count` is a number column. Without it, each row you send counts as one, so set it if your rows are already totals.
 - **Counts add up over dates too.** On a number that adds up every date, one person with a row for each month counts as 12 in a year. To count people, use a column with `overTime: "last"`.
-- **The hidden numbers on a date have to reach the floor together.** If they don't, the next smallest is hidden too, and so on. Otherwise, anyone could subtract the others from the total and see them at a glance. The names someone has chosen in a chart are treated the same way, because the other charts add up only those.
+- **The hidden numbers on a date have to reach the floor together.** If they don't, the next smallest is hidden too, and so on. Otherwise, anyone could subtract the others from the total and see them at a glance. The names someone has chosen in a chart are treated the same way, because the other charts add up only those. A survey and a Sankey chart don't do that for every pair of names.
 - Charts split by the same column hide the same names on the same date, except while the play button shows one date. When another view adds up the dates a trend shows, even as a target or a comparison, a name with a hidden date usually has a second one hidden. "Others" is hidden when it would give away the names in it.
 - A projection is hidden when the latest real number is.
 - Hidden names come after the rest, in alphabetical order, so their order doesn't say which is larger. "Others" is still last. While the play button shows one date, names keep the order they had for all of the dates.
@@ -61,8 +61,8 @@ This is often called small-number suppression, and it has limits, which are belo
 - two sets of filters, or a chart before and after choosing a name that was in "Others"
 - charts split by different columns, such as departments and the divisions they're in
 - one date at a time, with the play button or a filter on dates, and the total for all of them. One date hides only what's small on that date, even where a trend hides more
-- a Sankey chart with any other chart that's filtered by its names
-- two Sankey charts that share columns
+- a Sankey chart or a survey with any other chart that's filtered by its names
+- two Sankey charts, or two surveys, that share columns
 - the totals in a Sankey chart, when its names have only a few bands each or some numbers are missing
 - a `trend`, `lines` or `dual` chart with another chart of the same number, when the numbers in one of them have different gaps. Each chart hides dates for the numbers it shows
 - a trend with a total of all its dates, in a few cases that can't be covered, such as a name with only one date
@@ -104,6 +104,7 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 | `distribution` | `title`, `value`, and `by` for a curve for each name. See "Show how numbers are spread out" | A smooth curve, highest where most of the numbers are, with a line at the middle. Up to 5 curves. With more names than that, the 4 largest and "Others" |
 | `density` | `title`, `value`, `along`, a number to go across, and `by` for a color for each name | Shading that gets stronger where there are more rows, and dots for the ones farthest away. Up to 3 colors. With more names than that, the 2 largest and "Others" |
 | `sankey` | `title`, `value`, and `stages`, two to four category or groups columns in order. `value` can't be a rate. See "Follow a total from one column to the next" | A column of names for each stage, with bands between them. Up to 6 names in each. With more names than that, the 5 largest and "Others" |
+| `survey` | `title`, `value`, `by`, the column with the questions, and `answers`. `sides` puts the bars on both sides of a line, and `questions` says which come first. `value` can't be a rate. See "Likert charts for survey answers" | A row for each question, with the share of people who gave each answer. The first 10 questions, and a button for more |
 | `number` | `title`, `value` | One number |
 | `gauge` | `title`, `value`. `scale: { from, to }` sets its ends | One number, as half a ring that fills up to it |
 | `level` | `title`, `value`, and `target`, `compare` or `earlier`. `reach` sets how far past the target its ends are | A builder's level. Its bubble shows how far one number is from where it should be |
@@ -144,9 +145,13 @@ A `trend` splits one number by a category. To see different numbers over the sam
 
 ### Put small charts side by side
 
-Use these for a table with sparklines, or for small multiples (also called a trellis chart, or faceted or panel charts).
+**Table with sparklines.** A table with sparklines has a row for each name and a small chart in each column, with its value beside it as text.
 
-A small chart has only its marks and one number: the latest for a trend, the middle for a distribution, and the distance to the target for a level. Clicking it, or pressing Enter on it, opens the whole chart as large as the window, with its scale, key, tooltip, table, Info, Menu and 508 check. Closing that goes back to the small chart. A `number` column is only words, so it doesn't open.
+**Small multiples.** Small multiples draw the same small chart once for each name, so you can compare them side by side. They're also called trellis or faceted charts.
+
+**In both, a small chart opens at full size** with a click or Enter.
+
+A small chart has only its marks and one number: the latest for a trend, the middle for a distribution, the distance to the target for a level, and one share for a survey. Clicking it, or pressing Enter on it, opens the whole chart as large as the window, with its scale, key, tooltip, table, Info, Menu and 508 check. Closing that goes back to the small chart. A `number` column is only words, so it doesn't open.
 
 ```js
 { kind: "table", title: "Every department at a glance", by: "department", columns: [
@@ -158,11 +163,11 @@ A small chart has only its marks and one number: the latest for a trend, the mid
 ```
 
 - **Choose `table`** to see several things about each name. **Choose `multiples`** to compare the shape of one chart across names. In both, every small chart also has its value as text.
-- **Kinds that work small:** `trend`, `bars`, `gauge`, `level` and `distribution`, and `number` in a table. Each one takes its usual settings, such as `target` or `compare`, but not `by`, a size, `upright`, a tooltip or a description. A `sentence` works on all but bars and distributions. The others can't be read at that size, so they're refused.
+- **Kinds that work small:** `trend`, `bars`, `gauge`, `level`, `distribution` and `survey`, and `number` in a table. Each one takes its usual settings, such as `target`, `compare` or `answers`, but not `by`, a size, `upright`, `questions`, a tooltip or a description. A `sentence` works on all but bars, distributions and surveys. The others can't be read at that size, so they're refused.
 - **A column's `title`** is its number's label unless you give it another. Two columns can't have the same title.
-- **The charts in a column share a scale when all of them can be read on it.** Otherwise each has its own, and a note at the lower left says so. Names that aren't showing yet count too. Bars with no target or comparison always share, because a bar alone on its own scale is always full. `scales: "shared"` or `scales: "separate"` on the view decides for every column, apart from distributions, which always share.
+- **The charts in a column share a scale when all of them can be read on it.** Otherwise each has its own, and the column's heading says so. Without headings, such as on a phone, a note at the lower left does. Names that aren't showing yet count too. Bars with no target or comparison always share, because a bar alone on its own scale is always full. Surveys share too, unless you ask for separate scales. `scales: "shared"` or `scales: "separate"` on the view decides for every column, apart from distributions, which always share.
 - **Every name gets a row,** and none are added up as "Others". The first 10 show, and a button shows 50 more at a time. The first column puts them in order.
-- **A name is a button that filters the other charts.** A small chart is a button that opens it, apart from a plain `number`. Bars open with all of the names on this page of the table, because one bar has nothing to be compared with. Every other kind opens with the one name.
+- **A name is a button that filters the other charts.** A small chart is a button that opens it, apart from a plain `number`. Bars and surveys open with all of the names on this page of the table, so they can be compared. Every other kind opens with the one name.
 - **On a phone,** or in a narrow card, each row becomes a short list with the name of each column beside its chart.
 - **The table view and the CSV** have every column's numbers. A trend has its first and last. The whole chart's own table has all of its dates.
 
@@ -241,6 +246,56 @@ A Sankey chart shows how a total splits up, and how the parts mix again. It's al
 - If any number is below zero, or part of a band turns out larger than all of it because some rows are, there are no bands, only the names, the table and a line that says why.
 - It can't have a target, a comparison or a description.
 
+### Likert charts for survey answers
+
+These show answers on a scale, such as strongly disagree to strongly agree:
+
+```js
+{ kind: "survey", title: "What people said", value: "people", by: "question", sides: true,
+  answers: { column: "answer", order: ["Strongly disagree", "Disagree", "Neutral", "Agree", "Strongly agree"], none: ["Not applicable"] } }
+```
+
+- **There are two ways to draw it.** Without `sides`, each answer has a small bar of its own, and they all start from the same line. That's best for comparing one answer across questions, or for seeing the most common one. With `sides: true`, bars go to both sides of a line (a diverging stacked bar chart), which is best for seeing which way people lean. Neutral goes across the line there, so it can look like half agreement. It always has its own number, and the number for each side leaves it out.
+- **The data has a row for each answer to each question.** `by` is the column with the questions, `answers.column` has the answers, and `value` is how many people the row stands for. If your file has a row for each person and a column for each question, first turn it into a row for each person's answer to each question, with a column of 1s for `value`. `by` can be any other category, too, such as the office people work in.
+
+```js
+table({
+  source: "Staff survey", asOf: "2026-10-31", date: "month",
+  columns: {
+    month: { type: "date", label: "Month" },
+    question: { type: "category", label: "Question" },
+    answer: { type: "category", label: "Answer" },
+    people: { type: "number", label: "People", format: ",.0f", across: "sum", overTime: "last" },
+  },
+}, {
+  month: ["2026-10", "2026-10", "2026-10", "2026-10", "2026-10"],
+  question: ["I have the tools I need", "I have the tools I need", "I have the tools I need", "My pay is fair", "My pay is fair"],
+  answer: ["Disagree", "Agree", "Not applicable", "Strongly disagree", "Agree"],
+  people: [12, 40, 3, 25, 28],
+})
+```
+
+- **Every row needs a date,** even when people were asked only once. With `overTime: "last"`, the chart shows the latest survey. With `"sum"`, it adds up every survey that's showing.
+- **An answer can't be blank.** Send something like "No response", and list it in `none`. An answer that nobody gave can be left out, and it shows as 0%. When small counts are hidden, one that's sent as 0 is hidden, and one that's left out still says 0%.
+- **`order` lists every answer,** two to seven of them, from one end to the other. With an odd number, the one in the middle is neutral, and it goes across the line, half on each side.
+- **`none` lists one or two answers that aren't on the scale,** such as "Not applicable" or "No response". They have their own number, which is a count, and percents leave them out. An answer in the data that isn't in `order` or `none` is refused, so nothing is left out without anyone knowing.
+- **Each side is named for the words its answers share,** such as "Agree". When they share none, it lists them. For other names, use a pair: `sides: ["Unhappy", "Happy"]`. The first is for the first half of `order`.
+- **Questions are in order by name,** with "Q2" before "Q10". To put some first, use `questions: ["...", "..."]`.
+- **Choosing a question or an answer filters the other charts.** This one ignores both choices, so people can compare. It still follows every other filter.
+- **With `sides`, each side has its own color,** and it gets paler toward the middle. Without `sides`, the most common answer has the strongest color, and the others are pale gray. If the answers have colors in another chart, or in the look's `colors`, they keep those here. When only some do, the rest are gray, as they are there.
+- **By keyboard,** Tab goes to each question and each answer, and Space or Enter chooses it. Tab also goes to a slider, where the arrow keys move through every answer to every question and say how many people gave it. `tooltip: "none"` turns off the tooltip and the slider.
+- **It works as a small chart,** in a `table` or `multiples`. There, it adds up the answers to every question, so leave out `by` and `questions`. The number beside it is the share on the second side, or for the most common answer.
+
+```js
+{ kind: "table", title: "Each office", by: "office", columns: [
+  { kind: "survey", title: "All questions", value: "people", sides: true, answers: { column: "answer", order: ["Disagree", "Neutral", "Agree"] } },
+] }
+```
+
+- **With small counts hidden,** a small number of answers is "Hidden", and so are others that would give it away. No answer is called the most common then, because a hidden one could be. A hidden number in `none` hides the question's total too, because the total minus everyone in the percents would be that number. A chart of the same total, split by question, still shows it. When one side has a hidden number, that side isn't drawn, because the rest of it would be in the wrong place.
+- If any of a question's numbers is below zero, or nobody answered it, it isn't drawn, and a line says so.
+- It can't have a target, a comparison, a description or a sentence of its own.
+
 ### Add tooltips and descriptions
 
 `tooltip` goes on every kind except `number`, `gauge`, `level`, `table` and `multiples`, and says what opens when someone points at it. Small charts always have the `"one"` kind:
@@ -248,8 +303,8 @@ A Sankey chart shows how a total splits up, and how the parts mix again. It's al
 | `tooltip` | What it shows |
 | --- | --- |
 | `"one"` | One thing: its name, date and number, with its target or difference. On a trend, it's the nearest line. This is what you get without the setting |
-| `"all"` | Every line's number on that date, changing together as people slide along. On a distribution or a density field, it's every name's number for that range. On a Sankey chart, a name lists every band that touches it. Bars and donuts have one number at each point, so there it's the same as `"one"` |
-| `"none"` | Nothing. A trend loses its keyboard slider too, so people read its numbers in the table |
+| `"all"` | Every line's number on that date, changing together as people slide along. On a distribution or a density field, it's every name's number for that range. On a Sankey chart, a name lists every band that touches it. On a survey, it's every answer to that question. Bars and donuts have one number at each point, so there it's the same as `"one"` |
+| `"none"` | Nothing. A chart with a keyboard slider, such as a trend or a survey, loses that too, so people read its numbers in the table |
 
 What it says about a trend is true of `lines` and `dual` too, but they can't have a `description`.
 
@@ -362,7 +417,7 @@ Each chart is a rounded card on a tinted background, two across where there's ro
 
 **A chart over time always has its last date under it, and the first unless the screen is very narrow or the text is very large.** Dates between them, such as every year, appear only when all of them fit with space around each, so a small chart may have none. One too close to the last date is left out.
 
-**Bars, gauges, levels, donuts and Sankey charts have a border** in a stronger shade of their color: darker in light mode, and lighter in dark mode.
+**Bars, gauges, levels, donuts, Sankey charts and surveys have a border** in a stronger shade of their color: darker in light mode, and lighter in dark mode.
 
 **Lines are always solid, so a break means a missing or hidden number.** What tells them apart, besides color, is marks along the inside: dashes, dots, or a hollow line. A projection of one line is hollow too.
 
@@ -412,7 +467,7 @@ The page has the finished numbers, words and table from the start, so motion nev
 
 Patterns are in downloaded pictures too. The middle of a donut stays solid, and so do the small donuts in the key or the list.
 
-A device's forced colors, such as Windows contrast themes, replace all of these colors with the reader's own. Bars, gauges and levels are solid then.
+A device's forced colors, such as Windows contrast themes, replace all of these colors with the reader's own. Bars, gauges and levels are solid then. In a survey, the pale bars are only outlines.
 
 ## Table, Info and Menu
 
@@ -431,7 +486,7 @@ Either one is enough, and the Menus change as soon as an attribute does. Copying
 
 **Full size** makes one chart as large as the window, and draws it again to fit. Filtering by its names, its tooltip, table, Info and Menu all still work. The same button or Escape puts it back, and focus stays on the button. If Info, the Menu or the 508 results are open, the first Escape closes those. When a chart has more than fits, such as a long table or large text, the window scrolls.
 
-**Info** starts with the summary. It also says how to read a distribution and its box plot, a density field or a Sankey chart, where the numbers come from, how they were made, whether the chart shortened them, which dates and filters are in use, and whether anything is missing.
+**Info** starts with the summary. It also says how to read a distribution and its box plot, a density field, a Sankey chart or a survey, where the numbers come from, how they were made, whether the chart shortened them, which dates and filters are in use, and whether anything is missing.
 
 | Menu choice | What you get |
 | --- | --- |
@@ -452,7 +507,7 @@ Each file and copy carries the title, dates, filters and source, and the date th
 ## Filters
 
 - Two choices of the same kind widen the result. Two different kinds narrow it.
-- A chart ignores filters on what it's split by, and marks what was chosen. A Sankey chart does that for all of its columns, and also shows how much of each band the filters keep. So two charts split by department both keep showing the other departments, and the other charts change.
+- A chart ignores filters on what it's split by, and marks what was chosen. A Sankey chart and a survey do that for all of their columns, and a Sankey chart also shows how much of each band the filters keep. So two charts split by department both keep showing the other departments, and the other charts change.
 - For groups, choosing "Safety" keeps everyone in Safety. "Safety only" is people in no other group, and "Safety + Training" is people in exactly those two. On the donut, the piece for "Safety only" reads "Safety", with "alone" after its number. Choosing a name that's already kept takes it out. So if Safety is on, choosing "Safety only" leaves the people who are in Safety and another group.
 - Every active filter is listed, with a button that removes it.
 
@@ -502,7 +557,7 @@ The browser tests run only in Chromium. They cover ARIA with axe, use the charts
 - It runs under a strict content security policy, with no inline code or styles. The worker needs `worker-src 'self'`.
 - With Trusted Types, allow the policy `scrutable-worker`. If the worker can't start within 5 seconds, crashes, or comes from a different build than the page, counting moves to the page and `background` is false. A page with two copies of Scrutable can only use the policy once, so the second copy counts in the page.
 - **Anyone who opens a page can read every row sent to it.** Filter or add up private data on the server first.
-- A dashboard that would need more than 20 million totals is refused, with a message. For each chart, that's its names, times its dates if it's a trend, times the columns it adds up. A distribution counts about 480 places for each name, and a density field about 6,000. A Sankey chart counts every pair of names that some row has, twice over, and two columns next to each other can't have more than 20 million possible pairs. Group columns with thousands of names first. A rate uses two columns, and targets, comparisons and projections from columns count too. A dashboard is also refused with more than 10,000 dates, counting projected ones, or 10,000 names in a menu.
+- A dashboard that would need more than 20 million totals is refused, with a message. For each chart, that's its names, times its dates if it's a trend, times the columns it adds up. A distribution counts about 480 places for each name, and a density field about 6,000. A Sankey chart or a survey counts every pair of names that some row has, twice over, and two columns next to each other can't have more than 20 million possible pairs. Group columns with thousands of names first. A rate uses two columns, and targets, comparisons and projections from columns count too. A dashboard is also refused with more than 10,000 dates, counting projected ones, or 10,000 names in a menu.
 
 ## The code
 

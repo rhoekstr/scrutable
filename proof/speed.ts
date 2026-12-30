@@ -20,19 +20,19 @@ const spec: TableSpec = {
 /** "spread" gives every row its own mix, so nothing can be added up. "typical" repeats mixes, as real records do. "missing" is spread, with 1 number in 10 left out. */
 type Kind = "spread" | "typical" | "missing";
 /** "bars" is eight bar charts with a target from a column, and "hidden" also hides small counts. "extras" has targets, a gauge, a comparison, and projections with two ranges for the last 12 months. "shapes" has distributions and density fields of every row. "flows" has four Sankey charts, and "hiddenFlows" also hides small counts. */
-type Charts = "linked" | "bars" | "hidden" | "extras" | "shapes" | "flows" | "hiddenFlows";
+type Charts = "linked" | "bars" | "hidden" | "extras" | "shapes" | "flows" | "hiddenFlows" | "surveys";
 function make(rows: number, kind: Kind, charts: Charts) {
   const next = random(11), dates = 250, column = <T>(make: () => T, into: { [i: number]: T }) => { for (let i = 0; i < rows; i++) into[i] = make(); };
   const pick = (n: number) => () => Math.floor(next() * n), few = kind === "typical";
   const month = new Uint8Array(rows), department = new Uint8Array(rows), job = new Uint16Array(rows), place = new Uint8Array(rows), age = new Uint8Array(rows), courses = new Uint8Array(rows);
-  column(pick(dates), month); column(pick(DEPARTMENTS.length), department); column(pick(few ? 12 : 400), job); column(pick(few ? 4 : 56), place); column(pick(few ? 5 : 10), age); column(pick(few ? 3 : 8), courses);
+  column(pick(dates), month); column(pick(DEPARTMENTS.length), department); column(pick(few ? 12 : 400), job); column(pick(few ? 4 : 56), place); column(pick(agesIn(kind, charts).length), age); column(pick(few ? 3 : 8), courses);
   const people = new Float64Array(rows), hires = new Float64Array(rows), pay = new Float64Array(rows);
   for (let i = 0; i < rows; i++) { people[i] = 1 + Math.floor(next() * 50); hires[i] = Math.floor(next() * 3); pay[i] = people[i]! * 90000; }
   if (kind === "missing") for (const numbers of [people, hires, pay]) for (let i = 0; i < rows; i++) if (next() < 0.1) numbers[i] = NaN;
   const more: Record<string, Float64Array> = {}, blank = () => new Float64Array(rows);
   for (const name of Object.keys(spec.columns).slice(9)) more[name] = blank();
   if (charts === "shapes") for (let i = 0; i < rows; i++) { const years = more.years![i] = (next() + next() + next()) * 10; more.wage![i] = 40 + years * 2 + (next() + next()) * 20; }
-  else if (charts !== "linked" && !charts.endsWith("lows")) for (let i = 0; i < rows; i++) {
+  else if (!["linked", "surveys"].includes(charts) && !charts.endsWith("lows")) for (let i = 0; i < rows; i++) {
     const isAhead = charts === "extras" && month[i]! >= dates - 12;
     more.goal![i] = isAhead ? NaN : 1;
     for (const [name, part] of [["guess", 1], ["low80", 0.9], ["high80", 1.1], ["low95", 0.8], ["high95", 1.2]] as const) more[name]![i] = isAhead ? people[i]! * part : NaN;
@@ -40,13 +40,16 @@ function make(rows: number, kind: Kind, charts: Charts) {
   }
   return table(charts === "extras" ? { ...spec, asOf: `${months(dates)[dates - 13]}-28` } : charts.startsWith("hidden") ? { ...spec, hide: { below: 5 } } : spec, {
     month: { codes: month, names: months(dates) }, department: { codes: department, names: DEPARTMENTS }, job: { codes: job, names: JOBS }, place: { codes: place, names: STATES },
-    age: { codes: age, names: AGES }, courses: { codes: courses, names: COURSES }, people, hires, pay, ...more,
+    age: { codes: age, names: agesIn(kind, charts) }, courses: { codes: courses, names: COURSES }, people, hires, pay, ...more,
   });
 }
 
 const at = (list: number[], share: number) => list.toSorted((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * share))]!;
 
 const bar = (value: string, by: string) => ({ kind: "bars" as const, title: `${value} by ${by}`, value, by, target: { min: "goal" } });
+/** Ages stand in for answers, with one that's off the scale. */
+const answers = { column: "age", order: AGES.slice(0, 5), none: AGES.slice(5, 6) };
+const agesIn = (kind: Kind, charts: Charts) => AGES.slice(0, charts === "surveys" ? 6 : kind === "typical" ? 5 : 10);
 const VIEWS: Record<Charts, DashboardSpec["views"]> = {
   linked: [
     { kind: "trend", title: "People over time", value: "people", by: "department" }, { kind: "trend", title: "Pay over time", value: "average" },
@@ -65,6 +68,10 @@ const VIEWS: Record<Charts, DashboardSpec["views"]> = {
     { kind: "trend", title: "People over time", value: "people", by: "department" }, ...["place", "job"].map(by => ({ kind: "bars" as const, title: `Hires by ${by}`, value: "hires", by })), { kind: "number", title: "People", value: "people" },
   ],
   hiddenFlows: [],
+  surveys: [
+    ...["department", "place", "job"].flatMap(by => [false, true].map(sides => ({ kind: "survey" as const, title: `${sides ? "Sides" : "Answers"} by ${by}`, value: "hires", by, answers, sides }))),
+    { kind: "bars", title: "Hires by courses", value: "hires", by: "courses" }, { kind: "table", title: "Small", by: "place", columns: [{ kind: "survey", title: "Answers", value: "hires", answers }] },
+  ],
   shapes: [
     { kind: "distribution", title: "Years", value: "years" }, { kind: "distribution", title: "Wages by department", value: "wage", by: "department" }, { kind: "distribution", title: "Years by age", value: "years", by: "age" }, { kind: "distribution", title: "Years by place", value: "years", by: "place" },
     { kind: "density", title: "Wages and years", value: "wage", along: "years" }, { kind: "density", title: "Wages and years by department", value: "wage", along: "years", by: "department" },
@@ -75,7 +82,7 @@ const VIEWS: Record<Charts, DashboardSpec["views"]> = {
 VIEWS.hidden = VIEWS.bars; VIEWS.hiddenFlows = VIEWS.flows;
 
 async function measure(rows: number, kind: Kind, charts: Charts) {
-  const few = kind === "typical", jobs = JOBS.slice(0, few ? 12 : 400), ages = AGES.slice(0, few ? 5 : 10);
+  const few = kind === "typical", jobs = JOBS.slice(0, few ? 12 : 400), ages = agesIn(kind, charts);
   const made = make(rows, kind, charts), started = performance.now();
   const board = await dashboard(document.getElementById("charts")!, {
     title: "Speed", table: made, worker: "/scrutable-worker.js",
@@ -100,7 +107,7 @@ async function measure(rows: number, kind: Kind, charts: Charts) {
   return { rows, kind, charts, kept: board.rows.kept, load, middle: at(ms, 0.5), most: at(ms, 0.95), best: Math.max(...steps.map(([w]) => Math.min(...times.filter(t => t.what === w).map(t => t.ms)))), slowest };
 }
 
-export async function run(tests: [number, Kind, Charts?][] = [[1e5, "spread"], [1e6, "spread"], [5e6, "typical"], [5e6, "spread"], [5e6, "missing"], [5e6, "spread", "bars"], [5e6, "spread", "hidden"], [5e6, "spread", "extras"], [5e6, "spread", "shapes"], [5e6, "spread", "flows"], [5e6, "spread", "hiddenFlows"]]) {
+export async function run(tests: [number, Kind, Charts?][] = [[1e5, "spread"], [1e5, "spread", "surveys"], [1e6, "spread"], [5e6, "typical"], [5e6, "spread"], [5e6, "missing"], [5e6, "spread", "bars"], [5e6, "spread", "hidden"], [5e6, "spread", "extras"], [5e6, "spread", "shapes"], [5e6, "spread", "surveys"], [5e6, "spread", "flows"], [5e6, "spread", "hiddenFlows"]]) {
   const results = [];
   for (const [rows, kind, charts = "linked"] of tests) {
     const r = await measure(rows, kind, charts); results.push(r);

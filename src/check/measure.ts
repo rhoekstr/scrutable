@@ -25,7 +25,11 @@ export const shapePaints = (all: Element[]): Paint[][] => all.filter(e => e.matc
   } else if (item instanceof SVGGeometryElement) {
     if (style.stroke !== "none" && parseFloat(style.strokeWidth) > 0) paints.push("stroke");
     if (style.fill !== "none") paints.push("fill");
-  } else if (item instanceof HTMLElement && !item.childElementCount && !hasWords(item) && readColor(style.backgroundColor)?.alpha !== 0) paints.push("backgroundColor");
+  } else if (item instanceof HTMLElement && !item.childElementCount && !hasWords(item) && readColor(style.backgroundColor)?.alpha !== 0) {
+    paints.push("backgroundColor");
+    // Like the line around a shape, a border can be what makes a pale bar stand out.
+    if (parseFloat(style.borderTopWidth) > 0 && readColor(style.borderTopColor)?.alpha !== 0) paints.push("borderTopColor");
+  }
   return paints.length ? [paints.map(property => ({ item, property, least: SHAPE }))] : [];
 });
 

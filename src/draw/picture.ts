@@ -57,7 +57,8 @@ function copy(element: Element, x: number, y: number, scale: number): Mark[] {
     const r = Math.max(0, Math.min(round.endsWith("%") ? Infinity : parseFloat(round) - half, wide / 2, high / 2));
     const fill: Mark = { matrix: at(box.left, box.top), path: roundBox(half, half, Math.max(0, wide), Math.max(0, high), r), fill: style.backgroundColor, solid: 1, stroke: "none", width: 0, dash: "none" };
     marks.push(fill);
-    if (texture && getComputedStyle(element, "::after").backgroundImage !== "none") marks.push({ ...fill, fill: "none", texture });
+    // Without the setting, the pattern is there and doesn't show.
+    if (texture && !["none", "normal"].includes(getComputedStyle(element, "::after").content)) marks.push({ ...fill, fill: "none", texture });
     if (edge) marks.push({ ...fill, fill: "none", stroke: style.borderTopColor, width: edge });
   }
   if (element.matches("th, td") && parseFloat(style.borderBottomWidth))

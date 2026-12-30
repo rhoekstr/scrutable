@@ -173,6 +173,7 @@ test("a picture is the same however large the page is drawn", async () => {
   const { page } = await browser.open();
   const picture = async () => {
     const text = (await save(page, "Largest departments", "Download picture (SVG)")).body.toString("utf8");
+    assert.doesNotMatch(text, /<pattern/, "patterns are off");
     return [Number(/width="(\d+)"/.exec(text)![1]), ...[...text.matchAll(/matrix\(([^)]+)\)/g)].slice(0, 12).flatMap(m => m[1]!.split(" ").map(Number))];
   };
   const usual = await picture();

@@ -3,6 +3,8 @@
 
 /** Milliseconds for a chart to grow when it first shows, and to shift when its numbers change. WCAG asks for a way to pause anything that moves for more than 5 seconds. */
 export const GROW = 700, SHIFT = 450;
+/** With more rows or small charts than this, they don't move, because the movement would stutter. */
+export const MOST_MOVING = 120;
 /** Growing picks up speed and then slows down. Shifting starts right away, because someone just asked for it. */
 const GROWING = "cubic-bezier(.45, .05, .25, 1)", SHIFTING = "cubic-bezier(.2, .7, .2, 1)";
 /** Marks what Scrutable moves, apart from anything a page adds. */

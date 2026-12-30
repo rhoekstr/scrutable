@@ -159,7 +159,7 @@ When only some of the numbers behind a point are missing, the line is drawn thro
 
 ## Online: a playground at scrutable.awrylabs.com
 
-Robert asked for it on December 29, and had it put online the same day. It has four made-up samples that anyone can filter, add charts to, recolor and check. It uses the real build, not pictures of it, and follows light and dark mode.
+Robert asked for it on December 29, and had it put online the same day. It has five made-up samples that anyone can filter, add charts to, recolor and check. It uses the real build, not pictures of it, and follows light and dark mode.
 
 - `.github/workflows/playground.yml` runs every test on each push to `main`, then publishes `dist/playground` to GitHub Pages. If a test fails, the old page stays up.
 - Only those built files are public, and the workflow stops if there's any other file. The repository is private.
@@ -244,12 +244,18 @@ In version 1.3.0:
 - **An app can use its own wording.** Robert asked for patterns such as "Trend goes from {value.earliest} to {value.latest}, with a highest value of {value.highest}." The numbers still come from what's on screen. A name that doesn't exist is refused, and so is a sentence with nothing in braces, because it would stay the same after a filter.
 - **When one of the numbers can't be said, the built-in sentence comes back.** For example, nobody can say what the lowest number is when some are hidden.
 
+### Built: survey answers
+In version 1.4.0, two ways, as Robert picked on December 30:
+- **Small bars that all start from the same line,** or **bars on both sides of a middle line.** Neutral goes across the middle.
+- **"Not applicable" or "No response" is apart from the rest,** with its own number. Percents are of the people who answered on the scale.
+- **Numbers are always in the same columns,** and never inside a bar.
+- **An answer the app didn't list is refused,** because leaving it out would change every percent.
+- **It has a small size,** for tables and small multiples.
+
 ### Then: more ways to compare
 Robert picked these on December 30 too:
-- **Survey answers also get a small size.**
 - **A heat table:** a real table with shaded cells.
 - **Before and after:** two dots for each name, with a line between them.
-- **Survey answers, two ways:** small bars that all start from the same line, and bars on either side of a middle line. Neutral goes across the middle. "N/A or no response" is apart from the rest, with its own number.
 - **On hold: a waterfall.** Robert finds the usual drawing hard to read, and wants to think about it more.
 
 ### E. Maps

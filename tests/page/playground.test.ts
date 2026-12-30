@@ -107,7 +107,7 @@ test("a chart that's refused while another is on its way changes nothing", async
   await page.evaluate(() => {
     const pick = (id: string, value: string) => { const e = document.getElementById(id) as HTMLSelectElement; e.value = value; e.dispatchEvent(new Event("change")); };
     const add = () => (document.querySelector("#add [type=submit]") as HTMLElement).click();
-    (document.querySelectorAll("[name=sample]")[2] as HTMLElement).click();
+    [...document.querySelectorAll<HTMLElement>("#samples label")].find(l => l.textContent!.includes("Trail repairs"))!.click();
     pick("kind", "bars"); add();
     pick("kind", "overlap"); pick("by", "trail"); add(); // Refused at once, before the others are drawn.
   });

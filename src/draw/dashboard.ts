@@ -100,6 +100,8 @@ function checkLook(look: Look | undefined, { spec: { columns } }: Table) {
   for (const column of Object.keys(look?.colors ?? {})) if (!Object.hasOwn(columns, column) || !["category", "groups"].includes(columns[column]!.type)) fail(`The look has colors for "${column}", which isn't a category or groups column.`);
 }
 
+/** Every column it's split by, in its small charts too. */
+const splitBy = (view: AnyView) => [...columnsOf(view), ...(view.columns ?? []).flatMap(columnsOf)];
 /** Whether it shows dates, so it gets a play button. */
 const isOverTime = ({ kind, columns }: AnyView) => KINDS[kind].eachDate || !!columns?.some(c => KINDS[c.kind].eachDate);
 
@@ -148,8 +150,8 @@ class Board {
   constructor(element: HTMLElement, spec: Ready, counter: Counter, menus: string[], notes: (Notes | undefined)[]) {
     this.spec = spec; this.counter = counter; this.answers = this.byView(counter.first); this.range = this.allDates;
     const { columns } = spec.table.spec, level = spec.level ?? 2, { dates } = counter;
-    for (const column of [...menus, ...spec.views.flatMap(columnsOf)]) this.coded[column] = spec.table.coded[column]!;
-    for (const column of spec.views.flatMap(columnsOf)) this.inks.set(column, new Inks());
+    for (const column of [...menus, ...spec.views.flatMap(splitBy)]) this.coded[column] = spec.table.coded[column]!;
+    for (const column of spec.views.flatMap(splitBy)) this.inks.set(column, new Inks());
 
     const menu = (label: string, options: [string, string][], change: () => void) => {
       const select = html("select", {}, ...options.map(([value, text]) => html("option", { value }, text)));
@@ -169,7 +171,7 @@ class Board {
 
     this.views = spec.views.map((v, i) => {
       const shell = this.shellFor(v.title, isOverTime(v)), splits = columnsOf(v).map(column => this.splitFor(column, i));
-      if (v.columns) return new Grid(v, spec.table.spec, { ...shell, split: splits[0]!, open: (column, name) => this.open(i, column, name) });
+      if (v.columns) return new Grid(v, spec.table.spec, { ...shell, split: splits[0]!, splitOf: name => ({ ...this.splitFor(name, i), label: columns[name]!.label, kept: this.keptIn(name) }), open: (column, name) => this.open(i, column, name) });
       return new View(v, spec.table.spec, { ...shell, notes: notes[i], splits, ink: item => v.values ? this.numberInks.of(item, i) : MAIN });
     });
     this.board = html("div", { class: "board", lang: "en", dir: "ltr", tabindex: -1 },
@@ -247,10 +249,10 @@ class Board {
   private open(i: number, c: number, name: string) {
     const { spec: { table: { spec: table }, views } } = this, { by, columns } = views[i]!, column = columns![c]!, isWhole = KINDS[column.kind].by === "always", { label } = table.columns[by!]!, split = this.splitFor(by!, i);
     const spec: AnyView = { ...column, by: isWhole ? by : undefined, title: isWhole ? `${column.title} by ${lower(label)}` : `${name}: ${column.title}` };
-    const view = new View(spec, table, { ...this.shellFor(spec.title, isOverTime(spec)), about: isWhole ? undefined : name, splits: isWhole ? [split] : [], ink: () => split.ink({ name }) });
+    const own = columnsOf(spec), view = new View(spec, table, { ...this.shellFor(spec.title, isOverTime(spec)), about: isWhole ? undefined : name, splits: own.map(column => this.splitFor(column, i)), ink: () => split.ink({ name }) });
     const show = (moves?: Moves) => {
       const answer = this.answers[i]![c]!, grid = this.views[i] as Grid, others = this.filtersOn.filter(f => f.column !== by).map(f => f.words);
-      view.show([only(answer, isWhole ? grid.shownNames : [name], !isWhole)], isWhole ? [this.keptIn(by!)] : [], this.filtered([by!], isWhole ? this.filtersOn.map(f => f.words) : [`${label}: ${name}`, ...others]), moves);
+      view.show([only(answer, isWhole ? grid.shownNames : [name], !isWhole)], own.map(column => this.keptIn(column)), this.filtered(isWhole ? own : [by!], isWhole ? this.filtersOn.map(f => f.words) : [`${label}: ${name}`, ...others]), moves);
       if (KINDS[spec.kind].eachDate) view.follow(this.moment, moves);
     };
     this.views[i]!.leave();
@@ -399,7 +401,7 @@ class Board {
     }
     this.repairSoon();
   }
-  /** The columns whose names need colors in a Sankey chart: the ones that have them in another kind of chart, or that the look gives colors. Without either, it's one stage, and the same one in as many Sankey charts as possible. Colors in every stage would look like the same names. */
+  /** The columns whose names need colors in a Sankey chart or a survey: the ones that have them in another kind of chart, or that the look gives colors. Without either, a Sankey chart gets them for one stage, and the same one in as many Sankey charts as possible. Colors in every stage would look like the same names. */
   private get colored() {
     const { views } = this.spec, flows = views.flatMap(({ stages }) => stages ? [stages] : []), many = (stage: string) => flows.filter(s => s.includes(stage)).length;
     const colored = new Set([...views.flatMap(({ kind, by }) => by && KINDS[kind].tellsApart ? [by] : []), ...[...this.inks].flatMap(([column, { own }]) => Object.keys(own.colors).length ? [column] : [])]);

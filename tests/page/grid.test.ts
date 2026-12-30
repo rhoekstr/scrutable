@@ -121,7 +121,12 @@ test("charts share a scale while all of them can be read on it, and say so when 
   await show(page, [{ ...EACH, scales: "separate" }]);
   assert.equal(await key(), "Each chart has its own scale");
   await show(page, [ALL], { sizes: [1, 0.8, 0.6, 0.05] });
-  assert.match((await view(page, "All").locator(".marks").textContent())!, /Each row has its own scale: Over time/);
+  const heads = () => view(page, "All").locator("thead .soft").allTextContents().then(all => all.map(t => t.endsWith(". Each row has its own scale"))), note = () => view(page, "All").locator(".marks").textContent();
+  assert.deepEqual(await heads(), [true, false, false, false, false, false], "over the lines, not under the table");
+  assert.doesNotMatch((await note())!, /own scale/);
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelector(".stacked .cells"));
+  assert.match((await note())!, /Each row has its own scale: Over time/, "a phone has no headings");
   await page.close();
 });
 

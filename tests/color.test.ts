@@ -31,7 +31,8 @@ test("every color passes in light, dark and high contrast, and a pale accent is 
   for (const palette of palettes) for (const mode of ["light", "dark"] as const) for (const contrast of ["auto", "high"] as const) {
     const { colors } = makeTheme({ contrast, palette }, mode), isHigh = contrast === "high";
     const surfaces = ["ground", "background", "track"], chosen = [...surfaces, "wash"]; // The wash is behind anything chosen.
-    for (const [name, color] of Object.entries(colors)) if (![...chosen, "line", "tint"].includes(name)) {
+    // A pale color is always drawn with its rim, which is checked here like any other.
+    for (const [name, color] of Object.entries(colors)) if (![...chosen, "line", "tint"].includes(name) && !/^(mid|pale)-/.test(name)) {
       const isText = name.startsWith("on-") || ["ink", "soft", "accent"].includes(name);
       const under = name.startsWith("on-") ? [name.slice(3)] : /^(ink|accent|series.*)$/.test(name) ? chosen : surfaces; // Some text is drawn on top of a color.
       for (const surface of under) assert.ok(ratio(color, colors[surface]!) >= (isHigh ? HIGH : isText ? TEXT : SHAPE), `${mode} ${contrast} ${name} on ${surface}`);

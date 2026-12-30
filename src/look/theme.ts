@@ -69,6 +69,8 @@ export function makeTheme(look: Look | undefined = {}, mode: Mode, isHigh = look
   /** What goes with a fill color: the words on it, and the border around it, which is darker on a light card and lighter on a dark one. */
   const finish = (name: string) => { colors[`on-${name}`] = onTop(readHex(colors[name]!)); colors[`rim-${name}`] = mix(mode === "dark" ? "#ffffff" : "#000000", colors[name]!, 0.4); };
   for (const name of [...lines.map((_, i) => `series-${i + 1}`), "others"]) finish(name);
+  // Answers get paler toward the middle of a survey's scale: 0 is gray, and 1 and 2 are the first two colors. Their borders have the whole color, so they still stand out.
+  for (const [i, color] of [colors.others!, ...lines.slice(0, 2)].entries()) for (const [name, part] of [["mid", 0.6], ["pale", 0.3]] as const) { colors[`${name}-${i}`] = mix(color, background, part); colors[`rim-${name}-${i}`] = color; }
   colors["rim-ink"] = colors.ink!;
   const own: Record<string, Own> = {};
   Object.entries(look.colors ?? {}).forEach(([column, names], c) => {

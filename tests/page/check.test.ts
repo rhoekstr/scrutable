@@ -42,12 +42,15 @@ test("planted problems are fixed or caught", async t => {
   const plant = (act: (root: ShadowRoot) => void) => page.evaluate(`(${act})(document.querySelector("#charts").shadowRoot)`);
   await plant(root => {
     root.querySelector<HTMLElement>(".title")!.style.color = "#cccccc";
-    root.querySelector<HTMLElement>(".fill")!.style.backgroundColor = "#eeeeee";
+    const [bar, edged] = root.querySelectorAll<HTMLElement>(".fill");
+    bar!.style.backgroundColor = bar!.style.borderColor = "#eeeeee";
+    edged!.style.backgroundColor = "#eeeeee"; edged!.style.borderColor = "#333333"; // Its border is enough.
     root.querySelector<HTMLElement>(".active")!.innerHTML = "<button style='min-height:0;height:12px;padding:0'>x</button>";
   });
   const first = await check(page);
   assert.deepEqual(only(first, "fixed"), ["Text contrast", "Shape contrast", "Target size"]);
   assert.deepEqual(only(first, "failed"), []);
+  assert.deepEqual(await page.evaluate(() => [...document.querySelector("#charts")!.shadowRoot!.querySelectorAll<HTMLElement>(".fill")].slice(0, 2).map(e => e.style.backgroundColor === "rgb(238, 238, 238)")), [false, true], "only the one that can't be seen is changed");
   assert.deepEqual(only(await check(page), "fixed"), only(first, "fixed"), "the record of fixes is kept");
 
   await plant(root => {

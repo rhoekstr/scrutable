@@ -67,6 +67,29 @@ test("when a filter changes, bars and lines shift from where they were", async (
   await page.close();
 });
 
+test("a survey's bars grow, and then shift from where they were, both ways", async () => {
+  const { page } = await open("Staff survey"), bars = () => page.locator("#charts .survey .fill:not([hidden])").evaluateAll(all => all.map(b => { const { x, y, width, height } = b.getBoundingClientRect(); return [x, y, width, height].map(Math.round); })), sizes = async () => (await bars()).map(([, , width, height]) => Math.min(width!, height!));
+  await stopAt(page, 0);
+  assert.ok((await sizes()).every(size => size <= 3), "only a border");
+  await finish(page);
+  const before = await bars();
+  assert.equal(before.length, 40);
+  await act(page, `window.board.filter("office", ["Health"])`);
+  await stopAt(page, 0);
+  const start = await bars();
+  assert.ok(start.every((bar, i) => bar.every((n, j) => Math.abs(n - before[i]![j]!) <= 1)), "each one starts where it was");
+  await stopAt(page, 0.4);
+  const between = await bars();
+  await finish(page);
+  assert.notDeepEqual(await bars(), before);
+  assert.notDeepEqual(await bars(), between);
+  // A narrower card can lay them down. They go there at once, and nothing is left over from standing up.
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelectorAll(".survey.stacked").length === 2);
+  assert.ok(await page.locator("#charts .survey.each .fill").evaluateAll(all => all.every(b => !(b as HTMLElement).style.height && (b as HTMLElement).style.width)));
+  await page.close();
+});
+
 test("a distribution stands up from its floor, and a filter turns one curve into the next", async () => {
   const { page, complaints } = await browser.open("/try", MOVING);
   await page.evaluate(async () => {
@@ -174,7 +197,7 @@ test("moving pictures are offered only for charts that move, while motion is on"
   await page.close();
 });
 
-for (const [sample, view] of [["Library visits", "trend"], ["Library visits", "bars"], ["Trail repairs", "overlap"], ["Bus service", "gauge"], ["Bus service", "level"]] as const) test(`a moving picture of a ${view} chart grows once, and ends as the finished chart`, async () => {
+for (const [sample, view] of [["Library visits", "trend"], ["Library visits", "bars"], ["Trail repairs", "overlap"], ["Bus service", "gauge"], ["Bus service", "level"], ["Staff survey", "survey"]] as const) test(`a moving picture of a ${view} chart grows once, and ends as the finished chart`, async () => {
   const { page, complaints } = await open(sample);
   const chart = page.locator(`#charts [data-view=${view}]`).first();
   const save = async (name: string) => {

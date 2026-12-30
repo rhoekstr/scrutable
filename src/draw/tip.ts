@@ -137,11 +137,11 @@ export class Tip {
     this.from = { target, place };
     this.show(spot, place ? undefined : target);
   }
-  /** What the slider says is every number on its date. */
+  /** The slider says all that the tooltip does. */
   private tell() {
     const { slider } = this.at;
     if (!slider || slider.hidden) return;
-    const { title, lines, more } = this.read({ d: Number(slider.value), shape: [] });
-    slider.setAttribute("aria-valuetext", [title, ...lines.map(({ name, value, note }) => `${name}: ${value}${note ? `, ${note}` : ""}`), ...more.map(([name, value]) => `${name}: ${value}`)].join(". "));
+    const { title, about, lines, more } = this.read({ d: Number(slider.value), shape: [] });
+    slider.setAttribute("aria-valuetext", [title, ...(about ? [about] : []), ...lines.map(({ name, value, note }) => `${name}: ${value}${note ? `, ${note}` : ""}`), ...more.map(([name, value]) => `${name}: ${value}`)].join(". "));
   }
 }

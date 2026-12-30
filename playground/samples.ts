@@ -76,6 +76,20 @@ function jobs(): Input {
     years: employees.map((n, i) => { const usual = (pay[i]! / n - 44_000) / 2600 + (department.codes[i] ? 5 : 13), far = next() < 0.01 ? 8 + next() * 8 : 0; return Math.max(0.5, Math.round((usual + (next() + next() + next() - 1.5) * 4 + far) * 10) / 10); }) };
 }
 
+const OFFICES = ["City Hall", "Fire", "Health", "Libraries", "Parks"], ASKED = ["I know what is expected of me", "My manager gives useful feedback", "I have the tools that I need", "I would recommend working here"], ANSWERS = ["Strongly disagree", "Disagree", "Neutral", "Agree", "Strongly agree"], NONE = "Not applicable";
+/** The share of 100 for each answer, and how many points each office is above or below that. */
+const SAID = [[3, 6, 11, 47, 33], [9, 17, 22, 34, 18], [14, 25, 19, 29, 13], [6, 10, 24, 38, 22]], MOOD = [0, 6, -5, 9, -8];
+function staff(): Input {
+  const dates = ["2022-10", "2023-10", "2024-10", "2025-10", "2026-10"], next = random(17), rows = [...every(dates, OFFICES, ASKED, [...ANSWERS, NONE])];
+  const people = rows.map(([d, office, asked, answer]) => {
+    const all = [90, 210, 160, 120, 70][office!]!, lift = (MOOD[office!]! + (d - 4) * [1, 2.5, -1.5, 1][asked!]!) / 2;
+    return Math.max(0, Math.round((answer === 5 ? all * [0.01, 0.06, 0.02, 0.03][asked!]! : all / 100 * (SAID[asked!]![answer!]! + lift * [-0.8, -1.2, 0, 1.2, 0.8][answer!]!)) * (0.9 + next() * 0.2)));
+  });
+  return { year: rows.map(r => dates[r[0]]!), office: rows.map(r => OFFICES[r[1]!]!), question: rows.map(r => ASKED[r[2]!]!), answer: rows.map(r => ANSWERS[r[3]!] ?? NONE), people,
+    agreed: people.map((n, i) => rows[i]![3]! > 2 && rows[i]![3]! < 5 ? n : 0), answered: people.map((n, i) => rows[i]![3] === 5 ? 0 : n) };
+}
+
+const answers = { column: "answer", order: ANSWERS, none: [NONE] };
 const month = { type: "date", label: "Month" } as const, sums = { type: "number", across: "sum", overTime: "sum" } as const;
 export const SAMPLES: Sample[] = [
   {
@@ -85,7 +99,7 @@ export const SAMPLES: Sample[] = [
       columns: { ...city.columns, before: { type: "category", label: "Came from" }, hours: { type: "category", label: "Hours" }, funded: { type: "number", across: "sum", overTime: "last", label: "Funded jobs", format: ",.0f" }, budget: { type: "number", across: "sum", overTime: "last", label: "Pay budget", format: "$,.1f millions" }, years: { type: "number", across: "none", overTime: "last", label: "Years worked", format: ",.1f" } },
       rates: { ...city.rates, filled: { label: "Jobs filled", format: ".1%", divide: ["employees", "funded"] } },
     },
-    // One of each kind, so everything can be seen at once.
+    // One of each kind except a survey, which has its own sample.
     views: [
       { kind: "number", title: "Average pay now", value: "averagePay", earlier: true },
       { kind: "level", title: "Pay, against the budget", value: "pay", compare: "budget", earlier: true },
@@ -111,6 +125,22 @@ export const SAMPLES: Sample[] = [
       "Press Play under a chart over time, and watch the other charts follow. Press it again to stop on a date.",
       "Click a small chart in Every department at a glance to open all of it. Escape goes back.",
       "Open Info, the i beside Average pay now, to see how it was worked out, and what it's compared with."],
+  },
+  {
+    name: "Staff survey", title: "What people who work for the city said", data: staff, filters: ["office"],
+    spec: {
+      source: "Made-up staff survey", asOf: "2026-10-31", date: "year",
+      columns: { year: { type: "date", label: "Survey" }, office: { type: "category", label: "Office" }, question: { type: "category", label: "Question" }, answer: { type: "category", label: "Answer" }, people: { type: "number", across: "sum", overTime: "last", label: "People", format: ",.0f" }, agreed: { type: "number", across: "sum", overTime: "last", label: "Agreed", format: ",.0f" }, answered: { type: "number", across: "sum", overTime: "last", label: "Answered", format: ",.0f" } },
+      rates: { agree: { label: "Agree or strongly agree", format: ".0%", divide: ["agreed", "answered"] } },
+    },
+    views: [
+      { kind: "survey", title: "What people said, on both sides", value: "people", by: "question", questions: ASKED, answers, sides: true, width: "full" },
+      { kind: "survey", title: "What people said, answer by answer", value: "people", by: "question", questions: ASKED, answers, width: "full" },
+      { kind: "trend", title: "Who agrees, survey by survey", value: "agree", by: "question" },
+      { kind: "table", title: "Each office", by: "office", columns: [{ kind: "survey", title: "All questions", value: "people", answers, sides: true }, { kind: "trend", title: "Agree", value: "agree" }] },
+    ],
+    ideas: ["Point at part of a bar to see how many people gave that answer. With the keyboard, Tab to the chart and use the arrow keys.", "Choose a question, and see which office agrees with it most.", "Pick one office from the Office menu. Both survey charts change to what people said there.",
+      "Press Play under Who agrees, and watch the answers move from one survey to the next.", "Click a small chart in Each office to open all of it."],
   },
   {
     name: "Library visits", title: "How the libraries are used", data: libraries, filters: ["time"],

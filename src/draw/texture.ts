@@ -26,9 +26,12 @@ export function rim(color: string, d: string) {
   line.style.stroke = `var(--rim-${color})`;
   return line;
 }
+/** Whether it's a pale shade from the theme, which can only be seen with its border. */
+export const isPale = (color: string) => /^(pale|mid)-/.test(color);
 /** A filled shape in someone's color, with their pattern and border. */
 export function inInk({ color, texture, isReused }: { color: string; texture: Texture; isReused?: boolean }, d: string) {
-  const shape = svg("path", { class: "value", d });
+  // A pale one is seen by its border, which is what gets checked.
+  const shape = svg("path", { class: isPale(color) ? "value pale" : "value", d, "data-decoration": isPale(color) });
   shape.style.fill = `var(--${color})`;
   return [shape, textured(texture, d, false, isReused), rim(color, d)];
 }
