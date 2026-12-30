@@ -1,10 +1,11 @@
 // Shows one chart at a time as large as the window. It moves into a dialog, which keeps focus inside and closes with Escape.
 import { html, remOf } from "./dom.ts";
-import type { View } from "./view.ts";
+import type { Card } from "./card.ts";
 
 export class Full {
   readonly dialog = html("dialog", { class: "full" });
-  private now?: { view: View; place: HTMLElement };
+  /** `place` keeps its place on the page. A card that only shows here has `done` instead, which is called when it closes. Another card can be `under` it. */
+  private now?: { view: Card; place?: HTMLElement; done?(): void; under?: Full["now"] };
   /** Stays in sight, because people hear and read what a filter did there. */
   private status: HTMLElement;
   /** The window and text size it was last drawn for. The observer also calls once as it starts, when nothing has changed. */
@@ -17,38 +18,48 @@ export class Full {
     this.status = status;
     // Escape puts the chart back before the dialog closes, so focus is never lost on the way.
     this.dialog.addEventListener("cancel", event => { event.preventDefault(); this.close(); });
-    this.dialog.addEventListener("close", () => this.close());
+    // The browser says so a moment later, when another chart may already be open.
+    this.dialog.addEventListener("close", () => { if (!this.dialog.open) this.close(); });
   }
 
-  toggle(view: View) { if (this.now) this.close(); else this.open(view); }
+  toggle(view: Card) { if (this.now) this.close(); else this.open(view); }
 
-  private open(view: View) {
+  private open(view: Card) {
     const { element } = view, { offsetHeight } = element, place = html("div", { class: "view" });
     // Something the same size keeps its place, so the page doesn't jump.
     for (const name of ["data-width", "class"]) if (element.hasAttribute(name)) place.setAttribute(name, element.getAttribute(name)!);
     place.style.height = `${offsetHeight}px`; place.style.visibility = "hidden";
     this.now = { view, place };
     element.replaceWith(place);
+    this.fill();
+  }
+  /** Shows a card that isn't on the page, over whatever is here. */
+  visit(view: Card, done: () => void) { this.now = { view, done, under: this.now }; this.fill(); }
+  /** Puts the newest card in the dialog, and opens it. */
+  private fill() {
+    const { view } = this.now!;
     this.dialog.setAttribute("aria-label", view.title);
-    this.dialog.replaceChildren(element, this.status);
-    this.dialog.showModal();
+    this.dialog.replaceChildren(view.element, this.status);
+    if (!this.dialog.open) { this.dialog.showModal(); this.sizes.observe(this.dialog); document.addEventListener("keydown", this.onKey); }
     this.fit();
     view.setFull(true);
-    this.sizes.observe(this.dialog); document.addEventListener("keydown", this.onKey);
   }
 
   /** Puts everything back where it was. */
   close() {
     if (!this.now) return;
-    const { view, place } = this.now;
-    this.now = undefined;
+    const { view, place, done, under } = this.now;
+    this.now = under;
+    if (under) { this.fill(); done?.(); return; }
     this.sizes.disconnect(); document.removeEventListener("keydown", this.onKey);
-    place.replaceWith(view.element);
+    place?.replaceWith(view.element);
     this.dialog.before(this.status);
     this.dialog.close();
+    if (done) { done(); return; }
     view.fit();
     view.setFull(false);
   }
+  closeAll() { while (this.now) this.close(); }
 
   private hasRoom = () => this.dialog.scrollHeight <= this.dialog.clientHeight;
   private sizeNow = () => `${this.dialog.offsetWidth} ${this.dialog.offsetHeight} ${remOf()}`;

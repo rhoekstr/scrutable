@@ -6,7 +6,7 @@ An app hands over one plain table. Scrutable draws the charts and links their fi
 
 Every chart can say where its numbers came from, and can be saved as a picture or a spreadsheet file.
 
-**Version 1.1.1.** [What changed in each version](CHANGELOG.md). The code is private for now, and the playground is public. The goal is a chart you can read in five seconds, and that hasn't been tested with people. Nobody who uses a screen reader every day has tested it either. [The plan](docs/PLAN.md) says what comes next.
+**Version 1.2.0.** [What changed in each version](CHANGELOG.md). The code is private for now, and the playground is public. The goal is a chart you can read in five seconds, and that hasn't been tested with people. Nobody who uses a screen reader every day has tested it either. [The plan](docs/PLAN.md) says what comes next.
 
 ![Two linked charts about made-up city jobs: a gauge that shows 94.2% of jobs filled, past a target of 90%, and a line chart of employees over time by department.](playground/share.png)
 
@@ -15,6 +15,8 @@ Every chart can say where its numbers came from, and can be saved as a picture o
 - **Charts:** a trend (line chart), several numbers on one scale (multi-line chart), two numbers with a scale each (dual-axis chart), bars across or upright (column chart), single numbers, a gauge chart (or KPI gauge), a level, and an overlap donut, which works like a Venn diagram with numbers. The level shows how far one number is from its target, like the bubble in a builder's level. It can do some of the work of a bullet chart.
 - **How numbers are spread out:** a distribution (a density plot), instead of a histogram, with a box plot (box-and-whisker plot) over it if you like, and a density field, which is a 2D density plot that keeps the outliers as dots. It's for when a scatter plot would have too many points to read (overplotting). A density field also describes its shape in words and in a table.
 - **How things flow:** a Sankey chart (also called a Sankey diagram or flow diagram, and close to an alluvial diagram) follows a total from the names in one column to the names in the next. Choosing a name shows its share of every band, all the way across.
+- **A table with sparklines,** or with small bars, gauges, levels or distributions, where every small chart also has its value as text. Clicking one opens all of it, as large as the window.
+- **Small multiples** (also called a trellis chart, or faceted or panel charts): the same small chart, once for each name.
 - **Your layout:** each chart can be a third, half or all of a row wide, and short, medium or tall. People can make any chart as large as the window.
 - **Linked filters:** choosing a name in one chart filters the others.
 - **A play button** on charts over time (an animated line chart). A bar moves through the dates, and every other chart shows that date's numbers.
@@ -25,11 +27,12 @@ Every chart can say where its numbers came from, and can be saved as a picture o
 - **Exports** as PNG, SVG, animated GIF or CSV, with the filters and source in the file.
 - **The reader's own settings:** light and dark, high contrast, patterns on colors, forced colors, and less movement (`prefers-reduced-motion`).
 - **Seven color palettes,** or your own colors, adjusted to a contrast of at least 3 to 1. A category has the same color in every chart, and you can choose it.
+- **Your own font,** in place of the built-in Inter. Load it on your page, and name it with `look: { font: "Your Font" }`.
 - **Hidden small counts,** when the data asks for it. This is for presentation, and it [doesn't protect the data](docs/HOW_IT_WORKS.md#hide-small-counts).
 
 **When to use it:** you have one table, and people need to explore it by keyboard, mouse or touch, with a table and a summary for screen readers. It's been timed with up to 5 million rows, on one fast Mac.
 
-**When not to:** you need a map, or a scatter plot with every dot, or you need to be sure it works in Safari or Firefox. So far it's been tested only in Chromium, which Chrome and Edge are built on. There's no license or npm package yet.
+**When not to:** you need a map, or a scatter plot with every dot, or you need to be sure it works in Safari or Firefox. So far it's been tested only in Chromium, which Chrome and Edge are built on. There's no npm package yet.
 
 ## Try it
 
@@ -49,7 +52,7 @@ Then open http://127.0.0.1:8010 for an example, or http://127.0.0.1:8010/playgro
 
 **Send only data you're willing to show.** Anyone who can open the page can get the data behind its charts, whatever the charts show or hide. Choosing what's safe to share is up to whoever provides the data.
 
-Scrutable isn't on npm yet. Run `npm run build`, then copy `dist/scrutable.js`, `dist/scrutable-worker.js` and `dist/inter-license.txt` into your site. The last one is the license for the built-in font. The page needs an empty `<div id="charts"></div>`, and this in a module script:
+Scrutable isn't on npm yet. Run `npm run build`, then copy `dist/scrutable.js`, `dist/scrutable-worker.js`, `dist/inter-license.txt` and `LICENSE` into your site. The last two are the licenses for the built-in font and for Scrutable. The page needs an empty `<div id="charts"></div>`, and this in a module script:
 
 ```js
 import { dashboard, table } from "./scrutable.js";
@@ -92,3 +95,7 @@ const results = board.check(); // What passed, what was fixed, what failed, and 
 ```
 
 How it works, and every setting: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
+
+## License
+
+[MIT](LICENSE). The built-in Inter font has its own license.

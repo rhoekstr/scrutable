@@ -8,7 +8,8 @@ export type Notes = { label: string; at(name: string, date: string): string };
 const NONE = -1, MIXED = -2, MOST = 20_000_000;
 
 /** Reads a text column for a view. Words count only when every row behind a mark has the same ones, because there's no honest way to pick. Filters can't break that, so it's read once. */
-export function readNotes({ spec, coded, rows }: Table, column: string, by: string | undefined, eachDate: boolean): Notes {
+export function readNotes(table: Table, column: string, by: string | undefined, eachDate: boolean): Notes {
+  const { spec, coded, rows } = table;
   const { type, label } = Object.hasOwn(spec.columns, column) ? spec.columns[column]! : fail(`"${column}" isn't a column, so it can't be a description.`);
   if (type !== "text" && type !== "category") fail(`"${column}" can't be a description. Use a text or category column.`);
   const { codes, names } = coded[column]!, split = by ? coded[by]! : undefined, dates = eachDate ? coded[spec.date]! : undefined;

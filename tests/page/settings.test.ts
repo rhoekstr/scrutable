@@ -198,3 +198,23 @@ test("an app can give names their own colors, and the console says what changed"
   assert.match(await page.evaluate(() => { try { window.board.look({ colors: { employees: { Fire: "#000000" } } }); return ""; } catch (e) { return String(e); } }), /isn't a category or groups column/);
   await page.close();
 });
+
+test("the page's own font is used, even when it has a number in its name or arrives late", async t => {
+  const own = await start("default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'");
+  t.after(() => own.stop());
+  const { page, complaints } = await own.open("/try");
+  await page.route("**/late.woff2", async route => { await new Promise(done => setTimeout(done, 400)); await route.fulfill({ contentType: "font/woff2", body: await readFile(new URL("../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-italic.woff2", import.meta.url)) }); });
+  await page.evaluate(async () => {
+    const { table, dashboard } = window.scrutable;
+    document.fonts.add(new FontFace("Late Sans 3", "url(/late.woff2)"));
+    window.board = await dashboard(document.getElementById("charts")!, { title: "Fonts", look: { font: "Late Sans 3", motion: "reduced" }, views: [{ kind: "overlap", title: "Overlap", value: "n", by: "groups" }],
+      table: table({ source: "Test", asOf: "2026-12-31", date: "day", columns: { day: { type: "date", label: "Day" }, groups: { type: "groups", label: "Groups" }, n: { type: "number", label: "People", format: ",.0f", across: "sum", overTime: "last" } } }, { day: ["2026-12-31", "2026-12-31", "2026-12-31"], groups: [["Bus department"], ["Rail department"], ["Bus department", "Rail department"]], n: [42, 30, 18] }) });
+  });
+  const drawn = () => page.locator("#charts .overlap > svg").innerHTML(), before = await drawn();
+  assert.match(await board(page).evaluate(e => getComputedStyle(e).fontFamily), /^"Late Sans 3", system-ui/);
+  assert.equal(await page.evaluate(() => document.fonts.check('16px "Late Sans 3"')), false, "it hasn't arrived yet");
+  await page.waitForFunction(old => document.querySelector("#charts")!.shadowRoot!.querySelector(".overlap > svg")!.innerHTML !== old, before);
+  assert.equal(await page.evaluate(() => document.fonts.check('16px "Late Sans 3"')), true);
+  assert.deepEqual([await failed(page), complaints], [[], []]);
+  await page.close();
+});

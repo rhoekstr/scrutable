@@ -43,11 +43,15 @@ export type CodedColumn = {
   /** For groups only: which groups each name stands for. */
   members?: string[][];
 };
+/** The names in each column, as numbers. */
+export type CodedColumns = Record<string, CodedColumn>;
 export type Table = {
   spec: TableSpec;
   rows: number;
-  coded: Record<string, CodedColumn>;
-  /** NaN means missing. */
+  /** @internal */
+  coded: CodedColumns;
+  /** NaN means missing.
+   * @internal */
   numbers: Record<string, Float32Array | Float64Array>;
 };
 

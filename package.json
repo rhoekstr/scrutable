@@ -1,19 +1,21 @@
 {
   "name": "scrutable",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "private": true,
-  "description": "Accessible charts that filter each other, each with keyboard use and a real data table.",
+  "description": "Accessible JavaScript charts that filter each other. Every chart works from the keyboard and has a real data table. No dependencies.",
   "homepage": "https://scrutable.awrylabs.com",
   "repository": { "type": "git", "url": "git+https://github.com/rhoekstr/scrutable.git" },
   "bugs": "https://github.com/rhoekstr/scrutable/issues",
   "author": "Robert Hoekstra (https://awrylabs.com)",
-  "keywords": ["accessibility", "a11y", "charts", "data-visualization", "javascript", "typescript", "wcag", "section-508", "cross-filtering", "dashboard", "keyboard-navigation"],
+  "license": "MIT",
+  "keywords": ["accessibility", "a11y", "accessible-charts", "chart", "charts", "dataviz", "data-visualization", "dashboard", "sparkline", "small-multiples", "sankey", "wcag", "section-508", "cross-filtering", "crossfilter", "keyboard-navigation", "typescript"],
   "type": "module",
   "engines": {
     "node": ">=22.18"
   },
   "scripts": {
     "build": "node proof/build.mjs",
+    "package": "npm run build && tsc -p npm && node npm/package.mjs && tsc -p npm/try",
     "types": "tsc --noEmit",
     "test": "node --test tests/*.test.ts",
     "test:page": "npm run build && node --test tests/page/*.test.ts",

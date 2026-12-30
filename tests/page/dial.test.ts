@@ -146,7 +146,7 @@ for (const [name, screen] of SCREENS) test(`both checkers pass a gauge and a lev
   for (const setting of ["", "contrast", "textures"]) {
     await page.evaluate(setting => { delete document.documentElement.dataset.textures; if (setting) document.documentElement.dataset[setting] = setting === "contrast" ? "high" : "on"; }, setting);
     assert.equal(await show(page, [...both, { ...gauge, value: "money", title: "Gauge 2", target: { min: 3e7, max: 4e7 } }, { ...level, value: "money", title: "Level 2", target: { min: 3e7, max: 4e7 } }, { ...gauge, value: "net", title: "Gauge 3", earlier: true }, { ...level, value: "n", title: "Level 3", compare: "of" }]), "");
-    assert.deepEqual(await page.evaluate(() => window.board.check().filter(r => r.result === "failed" || r.rule === "More than color").map(r => [r.result, r.detail])), [["passed", "Every line has its own pattern as well as its own color."]]);
+    assert.deepEqual(await page.evaluate(() => window.board.check().filter(r => r.result === "failed" || r.rule === "More than color").map(r => [r.result, r.detail])), [["passed", "Lines in the same chart have their own patterns as well as their own colors."]]);
     assert.deepEqual(await axe(page), []);
   }
   assert.deepEqual(complaints, []);

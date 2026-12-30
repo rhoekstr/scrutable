@@ -37,6 +37,9 @@ export class Player {
     return all;
   }
 
+  /** For a chart that's gone. */
+  forget(card: Element) { this.sets = this.sets.filter(s => !card.contains(s.all)); }
+
   /** Puts every button in step with what's showing. */
   update() {
     const { isPlaying } = this, dates = this.needs.dates(), now = this.needs.now(), isStill = this.needs.isStill(), isLast = now === dates.at(-1);

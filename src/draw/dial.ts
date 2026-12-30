@@ -19,9 +19,9 @@ export type Mark = { name: string; from: MarkName; at: number; isBefore: boolean
 /** A mark people can point at. They're thin, so what they can hit is wider. */
 export const marked = (from: MarkName, shapes: SVGElement[]) => { const hit = shapes.at(-1)!.cloneNode() as SVGElement; hit.setAttribute("class", "hit"); hit.setAttribute("data-decoration", "true"); return svg("g", { "data-mark": from }, ...shapes, hit); };
 /** Everything the number is held up against, apart from what has no number. */
-export function marksOf({ answer, extras }: Pick<Shown, "answer" | "extras">): Mark[] {
+export function marksOf({ answer, extras }: Pick<Shown, "answer" | "extras">, k = 0): Mark[] {
   const all = [{ from: "min" as const, label: "Minimum", at: extras.min, isBefore: false }, { from: "max" as const, label: "Maximum", at: extras.max, isBefore: false }, ...othersIn(extras)];
-  return answer.values.length ? all.flatMap(({ from, label: name, at, isBefore }) => at && !Number.isNaN(at(0)) ? [{ name, from, at: at(0), isBefore }] : []) : [];
+  return answer.values.length ? all.flatMap(({ from, label: name, at, isBefore }) => at && !Number.isNaN(at(k)) ? [{ name, from, at: at(k), isBefore }] : []) : [];
 }
 
 /** Points down at 0, 0, from just past where a target's line ends. It's hollow, and a target is a line, so the two never depend on color. */

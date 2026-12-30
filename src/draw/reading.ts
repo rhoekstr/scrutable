@@ -1,0 +1,241 @@
+// What a chart's numbers say: in its tooltip, its table, its sentences, its Info panel and its files.
+import { isOthers, partsOf, specOf, STATUS, type Answer } from "../data/answer.ts";
+import { fitted, format, readDate, type Format } from "../data/format.ts";
+import type { Notes } from "../data/notes.ts";
+import type { NumberSpec, TableSpec } from "../data/table.ts";
+import type { Cell } from "./export.ts";
+import { extraColumns, othersIn, readExtras, sayAhead, sayChange, sayCount, sayDates, sayNow, type Column } from "./extras.ts";
+import { KINDS, type Kind } from "./kinds.ts";
+import { WHOLE } from "./distribution.ts";
+import type { MarkName, Spot, Words } from "./tip.ts";
+import { sayLine } from "./trend.ts";
+import type { AnyView, Chart, Settled, Shown } from "./view.ts";
+import { full, isHidden, keyOf, listAll, lower, nameBefore, nameItem, readPeriod, readRange, readSource, readValue, sayHidden, someEmpty, someHidden, someMissing, upper, whyEmpty } from "./words.ts";
+
+/** The filters that are on, in words. `names` and `dates` say whether other columns or the dates are filtered. */
+export type Filtered = { words: string[]; names: boolean; dates: boolean; /** The one date that's showing. */ moment?: string | undefined };
+
+export class Reading {
+  readonly spec: AnyView;
+  /** What the sentences and tables are about. */
+  shown!: Settled;
+  /** How the chart writes numbers, which can be shorter than it was asked. */
+  short!: Format;
+  /** The main points, which only screen readers and Info get, and what would mislead people without it. */
+  points = ""; caveats = "";
+  /** The caveats, one sentence at a time. */
+  notes: string[] = [];
+  /** Why there's nothing to show. */
+  empty = "";
+  private source: TableSpec;
+  private chart: Pick<Chart, "own" | "summary" | "caveat">;
+  private noted: Notes | undefined;
+  /** The last date with real numbers. Projections come after it. */
+  private lastReal: string;
+  /** The labels of several numbers. */
+  private labels?: string[];
+  /** With several numbers, the format each one has on the chart. */
+  shorts?: Format[];
+  private meaning: Pick<Shown, "label" | "format" | "formats" | "step" | "isRate" | "counted" | "along">;
+  filters: string[] = [];
+
+  constructor(spec: AnyView, table: TableSpec, chart: Pick<Chart, "own" | "summary" | "caveat">, notes: Notes | undefined, lastReal: string) {
+    this.spec = spec; this.source = table; this.chart = chart; this.noted = notes; this.lastReal = lastReal;
+    const { label, format: code } = specOf(table, spec.value);
+    const usual = format(code);
+    this.meaning = { label, format: usual, step: usual.step, isRate: Object.hasOwn(table.rates ?? {}, spec.value) };
+    if (spec.values) {
+      const all = spec.values.map(v => specOf(table, v));
+      this.labels = all.map(a => a.label);
+      this.meaning.label = listAll(this.labels); this.meaning.formats = all.map(a => format(a.format));
+    }
+    if (KINDS[spec.kind].takes.includes("count")) { const { label, format: code } = spec.count ? specOf(table, spec.count) : { label: "How many", format: ",.0f" }; this.meaning.counted = { label, format: format(code), isNamed: !!spec.count }; }
+    if (spec.along !== undefined) { const { label, format: code } = specOf(table, spec.along); this.meaning.along = { label, format: format(code) }; }
+  }
+
+  take(answer: Answer, { words, names, dates, moment }: Filtered, look: Pick<Settled, "splits" | "ink">) {
+    if (this.labels) answer = asLines(answer, this.labels);
+    const { spec, source } = this, column = source.columns[spec.value], { eachDate } = this.kind;
+    // A target of 100,000 people is wrong for one department. A rate's target is right for everyone.
+    const isPaused = column?.type === "number" && (names || dates && !eachDate && column.overTime === "sum");
+    const extras = readExtras(spec, answer, name => this.labelOf(name), isPaused, this.isMoment(answer)), [first] = look.splits;
+    this.shown = { answer, moment, ...this.meaning, kept: first?.kept ?? new Set(), pick: first?.pick, extras, ...look };
+    this.filters = words;
+    this.shorten();
+    const join = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(" ");
+    this.empty = whyEmpty(answer, words.length > 0);
+    this.points = this.empty ? "" : join(this.chart.summary?.(this.shown), ...this.sayExtras());
+    this.notes = (this.empty ? [this.empty, someHidden(answer) && sayHidden(source)] : [this.chart.caveat?.(this.shown), ...this.sayCaveats(), someMissing(answer) && "Some numbers are missing.", this.hasBreaks && "Some dates have no data.", someHidden(answer) && sayHidden(source)]).filter(note => !!note) as string[];
+    this.caveats = this.notes.join(" ");
+  }
+
+  /** The usual format, or a shorter one when the chart's numbers are long. A chart about shape shortens its own, because its values are counts. */
+  shorten() {
+    const { format, formats } = this.meaning, { answer: { values, spread, field } } = this.shown;
+    // Lines on one scale all have to fit it. With two scales, each has its own.
+    this.shorts = formats?.map((f, k) => fitted(f, this.spec.kind === "dual" ? values.filter((_, at) => at % formats.length === k) : values));
+    if (this.shorts || spread || field) { this.short = this.shorts?.[0] ?? format; return; }
+    const short = fitted(format, this.drawnNumbers()), main = Math.abs(values[0]!);
+    // One large target can't leave a chart's only number with nothing to say.
+    this.short = this.kind.isOne && main && main < 10 * short.step ? format : short;
+  }
+  /** Every number the chart has room for, so they can all be written the same way. */
+  *drawnNumbers() {
+    const { answer: { values, flow, extent }, extras: { min, max, compare, before, ranges } } = this.shown, besides = [min, max, compare?.at, before?.at, ...ranges.flatMap(r => [r.low, r.high])].filter(at => at !== undefined);
+    yield* values;
+    if (extent) yield* [extent.low, extent.high];
+    for (const stage of flow?.stages ?? []) yield* stage.values;
+    for (const at of besides) for (let i = 0; i < values.length; i++) { yield at(i); if (this.kind.isOne) yield values[i]! - at(i); }
+  }
+  /** What the chart or its table shows, and in what unit. */
+  shows(isExact: boolean) {
+    const { unit } = isExact ? this.meaning.format : this.short;
+    const { label, along, formats } = this.meaning, units = formats && (isExact ? formats : this.shorts!).map(f => f.unit);
+    // Each number says its own unit, unless they share one.
+    if (units && new Set(units).size > 1) return `${listAll(this.labels!.map((name, k) => name + (units[k] && ` in ${units[k]}`)))}. ${this.period}`;
+    return `${label}${unit && `, in ${unit}`}${along ? `${unit && ","} by ${lower(along.label)}${along.format.unit && `, in ${along.format.unit}`}` : ""}. ${this.period}${this.explain()}`;
+  }
+
+  /** What the tooltip says. It reads like the table, so the two always agree. */
+  describe(spot: Spot): Words {
+    if (this.chart.own) return this.chart.own.read(this.shown, spot);
+    const { d, k } = spot;
+    const { answer, label } = this.shown, { items, dates, projected } = answer, width = items.length, isAll = k === undefined;
+    const when = this.kind.eachDate ? `${readDate(dates[d]!)}${d >= projected ? " (projected)" : ""}` : "", name = isAll ? "" : nameItem(items[k]!), at = d * width + (k ?? 0);
+    const lines = (isAll ? items.map((_, i) => i) : [k]).map(i => ({ k: i, name: isAll && nameItem(items[i]!) || label, value: this.readCell(d * width + i), note: this.noteAt(d * width + i) }));
+    if (this.labels) return { title: when, lines: lines.map(line => ({ ...line, name: this.labels![line.k]! })), more: [] };
+    if (spot.mark) return this.describeMark(spot.mark, at, name);
+    const more = !isAll && isOthers(items[k]!) ? [] : this.columns(isAll && width > 1).map((c): [string, string] => [c.label, String(this.readColumn(c, at, false))]).filter(([, value]) => value);
+    return { title: name || when || label, ...(name && when && { about: when }), lines, more };
+  }
+  /** A target or a comparison, how this number sits beside it, and the number itself. */
+  describeMark(mark: MarkName, at: number, name: string): Words {
+    const { extras, label } = this.shown, other = othersIn(extras).find(o => o.from === mark), columns = this.columns(false), column = columns.find(c => c.from === mark)!;
+    const beside = columns.filter(c => !other ? c.label === "Target" : c.label === (mark === "before" ? "Change" : "Difference") || other.isBefore && c.label === "Change (%)");
+    return { title: name || label, lines: [{ k: 0, name: other ? nameBefore(other.isBefore ? extras.before! : other, extras.before) : column.label, value: String(this.readColumn(column, at, false)) }],
+      more: [[label, this.readCell(at)], ...beside.map((c): [string, string] => [c.label, String(this.readColumn(c, at, false))]).filter(([, value]) => value)] };
+  }
+  noteAt(at: number) {
+    const { answer } = this.shown, { items, dates, status } = answer, width = items.length;
+    return status[at] === STATUS.hidden ? "" : this.noted?.at(keyOf(items[at % width]!), dates[Math.floor(at / width)]!) ?? "";
+  }
+  cell(at: number, isFile: boolean): Cell { const { values, status } = this.shown.answer; return isFile && status[at] !== STATUS.hidden ? full(values[at]!) : this.readCell(at); }
+  readCell(at: number) { const { answer, format, formats } = this.shown; return readValue(answer, at, formats?.[at % formats.length] ?? format) + (answer.status[at] === STATUS.partial ? " (some missing)" : ""); }
+  /** What goes beside each number. With many lines, there's no room for whether each one meets the target. */
+  columns(isShared: boolean) {
+    const { answer: { values, items, projected }, extras, format, isRate } = this.shown;
+    return extraColumns(at => values[at]!, extras, format, at => at >= projected * items.length, isRate).filter(c => !isShared || c.label !== "Target");
+  }
+  readColumn({ cell, from, write = this.shown.format.short }: Column, at: number, isFile: boolean): Cell {
+    const { answer, extras } = this.shown, value = cell(at);
+    return typeof value === "string" ? value : Number.isNaN(value) && isHidden(answer, at) ? "Hidden" : isFile ? full(value) : write(value) + (from && extras.isPartial(from, at) ? " (some missing)" : "");
+  }
+
+  /** What a line is compared with, and where projections end. Marks on bars have a key. */
+  private explain() {
+    const { answer: { projected, dates }, extras: { before } } = this.shown;
+    if (!this.kind.eachDate) return "";
+    return before ? `. Compared with ${readRange(before.from, before.to)}` : projected < dates.length ? `. Projected to ${readDate(dates.at(-1)!)}` : "";
+  }
+  private sayExtras() {
+    const { answer, extras, format, isRate } = this.shown, { items, values, projected, dates } = answer, last = projected - 1, { eachDate: isTrend, isOne, saysDistance } = this.kind;
+    return [
+      ...(!isTrend && !isOne || items.length > 1 ? [sayCount(answer, extras, isTrend ? "line" : "bar", format)]
+        : [(!extras.before || extras.compare !== extras.before) && sayNow(values[last]!, last, extras, format, isTrend ? ` in ${readDate(dates[last]!)}` : "", saysDistance), sayChange(values[last]!, last, this.oneDate, format, isRate), last > 0 && sayDates(answer, extras)]),
+      sayAhead(answer, extras, format),
+    ];
+  }
+  /** What a trend's latest number is compared with is one date, and not the whole range. */
+  private get oneDate() { const { extras } = this.shown; return this.kind.eachDate && extras.before ? { ...extras, before: { ...extras.before, from: extras.before.to } } : extras; }
+  private sayCaveats() {
+    const { answer: { dates, items, also, leftOut }, extras } = this.shown;
+    return [
+      !!leftOut && `${items.length} of ${items.length + leftOut} are shown.`,
+      extras.isTooEarly && "The data has no prior period to compare with. Choose later or fewer dates.",
+      extras.before && this.isUnfinished && `${readDate(dates.at(-1)!)} isn't complete, but it's compared with a full month.`,
+      extras.isCrossed && "Where a minimum is above its maximum, there's no target to meet.",
+      extras.isPaused && "The target is for the unfiltered total, so it's hidden.",
+      extras.gaps.length > 0 && `Some numbers behind the ${extras.gaps.join(" and the ")} are missing.`,
+      also.some(a => a.status.includes(STATUS.mixed)) && "Ranges can't be added up, so they're hidden where several rows are combined.",
+    ];
+  }
+
+  get kind(): Kind { return KINDS[this.spec.kind]; }
+  /** The one number this view shows, in words. Empty when it shows more. */
+  get spoken() { return this.kind.isOne ? `${this.meaning.label}: ${readValue(this.shown.answer, 0, this.meaning.format, true)}` : ""; }
+
+  private labelOf(name: string) { return specOf(this.source, name).label; }
+  private get period() { const said = readPeriod(this.shown.answer, c => this.labelOf(c)); return this.isMoment(this.shown.answer) ? `As of ${said}` : said; }
+  /** True for a number at one moment, such as how many people there are, however many dates are chosen. */
+  private isMoment({ covers }: Answer) { return covers.every(({ from, to }) => from === to) && (this.spec.values ?? covers.map(c => c.column)).every(name => partsOf(this.source, name)!.every(p => (this.source.columns[p] as NumberSpec).overTime === "last")); }
+
+  /** True when the last month showing adds up only the days so far. */
+  private get isUnfinished() {
+    const { asOf, columns } = this.source, last = this.shown.answer.covers.filter(({ column }) => (columns[column] as NumberSpec | undefined)?.overTime === "sum").map(c => c.to).at(-1);
+    return last?.length === 7 && asOf.startsWith(last) && new Date(Date.parse(asOf) + 864e5).toISOString().startsWith(last);
+  }
+
+  private get hasBreaks() { return this.kind.eachDate && someEmpty(this.shown.answer); }
+
+  /** One name's numbers in a sentence, for a small chart. `d` is the place of the date it's on. */
+  say(k: number, d: number): string {
+    const { answer, extras, format, isRate } = this.shown, { values, projected, items } = answer, isLatest = !this.kind.eachDate || d === projected - 1, at = this.kind.eachDate ? d * items.length + k : k;
+    if (this.chart.own) { const { lines, more } = this.describe({ d: WHOLE, k, shape: [] }); return [...lines.map(l => [l.name, l.value]), ...more].map(([name, value]) => `${name}: ${value}.`).join(" "); }
+    return [!isLatest ? `${this.readCell(at)} in ${readDate(answer.dates[d]!)}.` : this.kind.eachDate ? upper(sayLine(answer, k, format)) : `${this.readCell(k)}.`, sayNow(values[at]!, at, extras, format, "", this.kind.saysDistance), sayChange(values[at]!, at, isLatest ? this.oneDate : extras, format, isRate)].filter(Boolean).join(" ");
+  }
+
+  /** Where the number comes from, for the Info panel. */
+  info(): [string, string][] {
+    const { answer, label, kept, splits } = this.shown, { spec, source } = this;
+    const parts = partsOf(source, spec.value)!, counted = [...parts, ...(spec.along ? partsOf(source, spec.along)! : []), ...(spec.count ? [spec.count] : [])], isLast = counted.some(p => (source.columns[p] as NumberSpec).overTime === "last");
+    const others = answer.items.find(isOthers), shown = answer.items.length - (others ? 1 : 0);
+    const making = (parts: string[], label: string) => parts.length > 1 ? `${this.labelOf(parts[0]!)} divided by ${this.labelOf(parts[1]!)}. Each is added up first.` : `${label}, added up from the rows that match.`;
+    const made = spec.values?.map(v => { const parts = partsOf(source, v)!; return parts.length > 1 ? `${this.labelOf(v)} is ${lower(making(parts, ""))}` : making(parts, this.labelOf(v)); }).join(" ") ?? making(parts, label);
+    const when = KINDS[spec.kind].eachDate ? " There's one for each date." : isLast ? " Things counted at a moment use only the latest date." : " Every date showing is included.";
+    const { points } = this;
+    return [
+      ...(points ? [["In short", points] as [string, string]] : []),
+      ...(this.chart.own ? [["How to read it", this.chart.own.about(this.shown)] as [string, string]] : []),
+      ["Source", readSource(source)],
+      ["How it's made", (this.chart.own?.made(this.shown) ?? made) + when],
+      ...(this.shorts?.some((s, k) => s !== this.meaning.formats![k]) ? [["Rounding", "The chart shortens its numbers so they fit. The table has them in full."] as [string, string]] : !this.shorts && this.short !== this.meaning.format ? [["Rounding", `The chart ${this.short.unit === this.meaning.format.unit ? "leaves out some decimals" : `counts in ${this.short.unit}`}, so its numbers fit. The table has them in full.`] as [string, string]] : []),
+      ["Dates", `${this.period}.`],
+      ...(spec.projection ? [["Projections", `Dates after ${readDate(this.lastReal)} are projected. They come with the data, from "${this.labelOf(spec.projection.value)}". Scrutable doesn't work them out.`] as [string, string]] : []),
+      ...(this.shown.extras.before ? [["Compared with", `The same dates ${answer.earlier!.years === 1 ? "a year" : `${answer.earlier!.years} years`} earlier: ${readRange(answer.earlier!.from, answer.earlier!.to)}.`] as [string, string]] : []),
+      ["Filters in use", (this.filters.join("; ") || "None") + (!splits.some(s => s.kept.size) ? "." : answer.flow ? ". This chart shows everything the filters on its own columns leave out, too, so you can compare your choices with the rest." : `. This chart ignores its own ${splits[0]!.label} filter, so you can compare your choices with the rest.`)],
+      ...(others ? [["Not shown", `${kept.size ? `Your choices and the next largest are shown, ${shown} in all` : `The ${shown} largest are shown`}. The other ${others.others} are added up as "Others".`] as [string, string]] : []),
+      ...(source.hide ? [["Small counts", `${sayHidden(source)} When only one is small, the next smallest is hidden too. This is for presentation, and it doesn't protect the data.`] as [string, string]] : []),
+      ["Missing numbers", [someMissing(answer) && "Some are missing. They're left out, and never counted as zero.", this.hasBreaks && "Some dates have no rows in the data, so the line breaks there."].filter(Boolean).join(" ") || "None."],
+    ];
+  }
+
+  first(isFile: boolean) { return this.chart.own?.first?.(this.shown, isFile); }
+  get rowCount() { const { dates, items } = this.shown.answer; return this.chart.own?.many(this.shown) ?? (this.kind.eachDate ? dates.length : items.length); }
+
+  /** The first row holds the column names, and `most` stops it early. A file gets numbers in full, and dates as they are in the data. */
+  rows(isFile: boolean, most?: number): Cell[][] {
+    if (this.chart.own) return this.chart.own.rows(this.shown, isFile, most);
+    const { answer, label } = this.shown, { dates, items, projected } = answer, { by } = this.spec, width = items.length, { eachDate } = this.kind;
+    const day = isFile ? (date: string) => date : readDate;
+    const cell = (at: number) => this.cell(at, isFile), extra = (c: Column, at: number) => this.readColumn(c, at, isFile);
+    const more = this.columns(eachDate && width > 1);
+    if (isFile && projected < dates.length) more.push({ label: "Projected", cell: at => at >= projected * width ? "Yes" : "No" });
+    // Each line that has words gets a column for them.
+    const { noted: notes } = this;
+    if (notes) items.forEach((item, k) => {
+      if (eachDate ? dates.some((_, d) => this.noteAt(d * width + k)) : !k) more.push({ label: eachDate && width > 1 ? `${nameItem(item)}: ${notes.label}` : notes.label, cell: at => this.noteAt(at + (eachDate ? k : 0)) });
+    });
+    if (eachDate) return [["Date", ...items.map(i => nameItem(i) || label), ...more.map(c => c.label)],
+      ...dates.slice(0, most).map((date, d) => [day(date) + (d >= projected && !isFile ? " (projected)" : ""), ...items.map((_, k) => cell(d * width + k)), ...more.map(c => extra(c, d * width))])];
+    // A number can include many dates, so its row says all of them.
+    return [[by ? this.labelOf(by) : "Dates", label, ...more.map(c => c.label)],
+      ...items.slice(0, most).map((item, k) => [nameItem(item) || readPeriod(answer, c => this.labelOf(c), day), cell(k), ...more.map(c => isOthers(item) ? "" : extra(c, k))])];
+  }
+}
+
+/** Several numbers for each date, laid out as if each were a name. Then the chart, its table and its tooltip treat every one as a line. */
+function asLines(answer: Answer, labels: string[]): Answer {
+  const all = [answer, ...answer.also], many = all.length, values = new Float64Array(many * answer.dates.length), status = new Uint8Array(values.length);
+  all.forEach((numbers, k) => { for (let d = 0; d < answer.dates.length; d++) { values[d * many + k] = numbers.values[d]!; status[d * many + k] = numbers.status[d]!; } });
+  return { ...answer, items: labels.map(name => ({ name })), values, status, also: [] };
+}

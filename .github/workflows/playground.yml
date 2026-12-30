@@ -27,6 +27,8 @@ jobs:
       - run: npm run types
       - run: npm test
       - run: npm run test:page
+      # The npm package has to build. Nothing is published to npm from here.
+      - run: npm run package
       # Everything in this folder becomes public, so anything unexpected stops here.
       - run: test "$(cd dist/playground && find . -type f | LC_ALL=C sort | xargs)" = "./icon.svg ./index.html ./inter-license.txt ./page.css ./playground.js ./scrutable-worker.js ./scrutable.js ./share.png"
       - run: "! grep -rn sourceMappingURL dist/playground"

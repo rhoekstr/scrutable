@@ -26,3 +26,9 @@ export function rim(color: string, d: string) {
   line.style.stroke = `var(--rim-${color})`;
   return line;
 }
+/** A filled shape in someone's color, with their pattern and border. */
+export function inInk({ color, texture, isReused }: { color: string; texture: Texture; isReused?: boolean }, d: string) {
+  const shape = svg("path", { class: "value", d });
+  shape.style.fill = `var(--${color})`;
+  return [shape, textured(texture, d, false, isReused), rim(color, d)];
+}

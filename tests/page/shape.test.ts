@@ -167,12 +167,12 @@ test("what's past an end is one bar, with how many and how far, and the table sa
   assert.match(rows[0]!, /^−288 to under/); assert.match(rows.at(-1)!, /^Over [\d,]+, up to 510/);
   assert.match((await view(page, "Split").locator(".trend > svg").textContent())!, /12.*510/);
   assert.deepEqual([await failed(page), await axe(page)], [[], []]);
-  // A filter that leaves none past the end leaves the scale where it is.
+  // A filter that leaves none past the end takes the bar away. The scale keeps its numbers, and gets the room.
   await draw(page, [curve, { ...curve, title: "Split", by: "team" }], { size, team: size.map((_, i) => i < 15 ? "Far" : "Near") }, { format: ",.0f" });
   const ticks = () => one.locator(".trend > svg .grid").evaluateAll(all => all.map(g => Number(g.getAttribute("x1")))), was = await ticks();
   await page.evaluate(() => window.board.filter("team", ["Near"]));
   const then = await ticks();
-  assert.ok(then.length === was.length && then.every((x, i) => Math.abs(x - was[i]!) < 25), `${was} became ${then}`);
+  assert.ok(then.length === was.length && then.at(-1)! - then[0]! > was.at(-1)! - was[0]!, `${was} became ${then}`);
   assert.doesNotMatch((await words()).join(), /to 510|from/);
   await page.close();
 });
@@ -230,12 +230,17 @@ test("many past the ends never squeeze the curves out, however narrow it is", as
   await page.close();
 });
 
-test("a filter leaves the scale where it was, and the slider on the same range", async () => {
+test("an end has a bar only while something is past it, and the slider stays on the same range", async () => {
   const { page } = await browser.open("/try", { viewport: { width: 390, height: 900 } }), team = Array.from({ length: 900 }, (_, i) => i < 10 ? "Low" : i < 20 ? "High" : "Most");
   await draw(page, [curve], { team, size: team.map((t, i) => t === "Low" ? -22_900 - i : t === "High" ? 32_800 + i : 400 + i % 200) }, { format: ",.0f", filters: ["team"] });
   const chart = view(page, "Curve"), slider = chart.locator(".slide"), said = () => slider.getAttribute("aria-valuetext"), base = () => chart.locator(".trend > svg .base").evaluateAll(all => all.map(b => [b.getAttribute("x1"), b.getAttribute("x2")].join()).sort().join(" "));
   const keep = (names: string[]) => page.evaluate(names => window.board.filter("team", names), names), all = await base();
-  for (const names of [["Most", "Low"], ["Most", "High"], ["Most"], []]) { await keep(names); assert.equal(await base(), all, `${names}`); }
+  const bars = async () => { const lines = (await base()).split(" ").map(b => b.split(",").map(Number)).sort((a, b) => a[0]! - b[0]!), scale = lines.findIndex(([a, b]) => b! - a! === Math.max(...lines.map(([a, b]) => b! - a!))); return [scale, lines.length - 1 - scale]; };
+  for (const [names, low, high] of [[["Most", "Low"], 1, 0], [["Most", "High"], 0, 1], [["Most"], 0, 0], [[], 1, 1]] as const) {
+    await keep([...names]);
+    assert.deepEqual(await bars(), [low, high], `${names}`);
+  }
+  assert.equal(await base(), all, "the bars come back where they were");
   await slider.focus(); await page.keyboard.press("End");
   assert.match((await said())!, /^Over .+, up to 32,819/);
   await keep(["High"]);

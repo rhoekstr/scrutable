@@ -5,7 +5,7 @@ import { html, measure, remOf, svg } from "./dom.ts";
 import { GROW, moveFrom, SHIFT } from "./motion.ts";
 import { figure } from "./number.ts";
 import { findMark } from "./tip.ts";
-import { rim, textured } from "./texture.ts";
+import { inInk } from "./texture.ts";
 import type { Scale } from "../data/shape.ts";
 import type { Chart } from "./view.ts";
 
@@ -19,6 +19,16 @@ export function endsOf(numbers: number[], { from = 0, to }: Scale, format: Forma
   const end = to ?? (format.isPercent ? 1 : 0), low = Math.min(...numbers), high = Math.max(...numbers), noise = 1e-9 * Math.max(Math.abs(low), Math.abs(high));
   const first = low >= from - noise ? from : low < 0 ? -roundUp(-low * 1.1, format) : 0, last = high <= end + noise ? end : high > 0 ? roundUp(high * 1.1, format) : 0;
   return { first, last: last > first ? last : first + roundUp(Math.abs(first) / 10, format) };
+}
+
+const pointOn = (x = 0, y = 0) => (r: number, angle: number) => `${px(x + r * Math.cos(angle))} ${px(y + r * Math.sin(angle))}`;
+/** Draws part of a ring from one angle to another, around this place. */
+export function ringPart(outer: number, hole: number, corner: number, x?: number, y?: number) {
+  const at = pointOn(x, y);
+  return (from: number, to: number, isFlat = (_end: number) => false) => {
+    const [r, s] = [from, to].map(end => isFlat(end) ? 0 : Math.min(corner, (to - from) * hole / 2)) as [number, number];
+    return `M${at(hole + r, from)}L${at(outer - r, from)}Q${at(outer, from)} ${at(outer, from + r / outer)}A${px(outer)} ${px(outer)} 0 0 1 ${at(outer, to - s / outer)}Q${at(outer, to)} ${at(outer - s, to)}L${at(hole + s, to)}Q${at(hole, to)} ${at(hole, to - s / hole)}A${px(hole)} ${px(hole)} 0 0 0 ${at(hole, from + r / hole)}Q${at(hole, from)} ${at(hole + r, from)}Z`;
+  };
 }
 
 export function gauge({ scale = {} }: { scale?: Scale }): Chart {
@@ -41,14 +51,11 @@ export function gauge({ scale = {} }: { scale?: Scale }): Chart {
       const rem = remOf(), wide = Math.min(Math.max(element.clientWidth, 160), WIDEST * shown.tall * rem), big = Math.max(Math.min(1, shown.tall), wide / WIDEST / rem), outer = wide / 2 - EDGE * rem, hole = outer - THICK * big * rem;
       words.style.setProperty("--big", String(big));
       const { first, last } = endsOf(numbers, scale, format), turn = (v: number) => Math.PI * (Math.min(Math.max((v - first) / (last - first), 0), 1) - 1), zero = Math.min(Math.max(0, first), last);
-      const at = (r: number, angle: number) => `${px(r * Math.cos(angle))} ${px(r * Math.sin(angle))}`;
+      const at = pointOn(), ring = ringPart(outer, hole, CORNER * big * rem);
       /** Part of the ring. An end is flat only where a target's line runs along it. */
-      const band = (a: number, b: number, isFlat = (_end: number) => false) => {
-        const from = turn(Math.min(a, b)), to = turn(Math.max(a, b)), [r, s] = [from, to].map(end => isFlat(end) ? 0 : Math.min(CORNER * big * rem, (to - from) * hole / 2)) as [number, number];
-        return `M${at(hole + r, from)}L${at(outer - r, from)}Q${at(outer, from)} ${at(outer, from + r / outer)}A${px(outer)} ${px(outer)} 0 0 1 ${at(outer, to - s / outer)}Q${at(outer, to)} ${at(outer - s, to)}L${at(hole + s, to)}Q${at(hole, to)} ${at(hole, to - s / hole)}A${px(hole)} ${px(hole)} 0 0 0 ${at(hole, from + r / hole)}Q${at(hole, from)} ${at(hole + r, from)}Z`;
-      };
-      const { min, max } = shown.extras, from = min?.(0) ?? first, to = max?.(0) ?? last, good = (min || max) && from <= to ? band(from, to, end => end !== turn(first) && end !== turn(last)) : "", ring = Number.isNaN(value) ? "" : band(zero, value);
-      const fill = ring ? [svg("path", { class: "value", d: ring }), textured("series-1", ring), rim("series-1", ring)] : [], pen = measure(element), { labels, more } = endLabels([format.short(first), format.short(last)], -outer, outer, 1.1 * rem, rem, pen);
+      const band = (a: number, b: number, isFlat?: (end: number) => boolean) => ring(turn(Math.min(a, b)), turn(Math.max(a, b)), isFlat);
+      const { min, max } = shown.extras, from = min?.(0) ?? first, to = max?.(0) ?? last, good = (min || max) && from <= to ? band(from, to, end => end !== turn(first) && end !== turn(last)) : "", drawn = Number.isNaN(value) ? "" : band(zero, value), ink = shown.ink(answer.items[0]!);
+      const fill = drawn ? inInk(ink, drawn) : [], pen = measure(element), { labels, more } = endLabels([format.short(first), format.short(last)], -outer, outer, 1.1 * rem, rem, pen);
       picture.setAttribute("viewBox", `${px(-wide / 2)} ${px(-wide / 2)} ${px(wide)} ${px(wide / 2 + ENDS * rem + more)}`);
       picture.style.width = `${px(wide)}px`;
       picture.replaceChildren(svg("path", { class: "rail", d: band(first, last), "data-decoration": true }), ...good ? [svg("path", { class: "good", d: good, "data-decoration": true })] : [],
@@ -64,7 +71,7 @@ export function gauge({ scale = {} }: { scale?: Scale }): Chart {
         const n = d.match(/-?[\d.]+(e-?\d+)?/g)!.map(Number), [a, b] = [[n[0], n[1]], [n[19], n[20]]].map(([x, y]) => last - (last - first) * Math.abs(Math.atan2(y!, x!)) / Math.PI);
         return Math.abs(a! - zero) > Math.abs(b! - zero) ? a! : b!;
       } };
-      if (!moves || !ring) return;
+      if (!moves || !drawn) return;
       const midway = was?.ring && moves.midway(was.ring, "d"), start = was && !Number.isNaN(was.value), begin = midway ? was.read(midway) : start ? was.value : marks.find(m => m.isBefore)?.at ?? zero;
       if (begin === value) return;
       const frames = Array.from({ length: STEPS }, (_, i) => ({ offset: i / STEPS, d: `path("${band(zero, begin + (value - begin) * i / STEPS)}")` }));

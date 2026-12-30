@@ -1,6 +1,6 @@
 # Contributing to Scrutable
 
-Scrutable draws accessible charts that filter each other, from one plain table. It has no license yet, so please open an issue before you write any code.
+Scrutable draws accessible charts that filter each other, from one plain table. It has the [MIT license](LICENSE). Please open an issue before you write a lot of code.
 
 ## What fits
 
@@ -72,3 +72,19 @@ If you test with a screen reader, say which one, and which browser.
 - Includes a picture for anything people will see, in light and dark.
 - Says what you didn't test.
 - Has no private data, passwords or real people's records, including in test data.
+
+## Publish to npm
+
+Only Robert does this. The package is `@awrylabs/scrutable`. The `package.json` at the top is marked private, so it can't be published by accident.
+
+First run all of the tests, and sign in with `npm login`. The first time, also change the two places in the README that say Scrutable isn't on npm. Then make the package, and look through `dist/npm`, because everything in it becomes public.
+
+```bash
+npm run package
+```
+
+```bash
+npm publish ./dist/npm
+```
+
+A version can't be published twice, and after 72 hours it usually can't be taken back.

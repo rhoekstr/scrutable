@@ -85,7 +85,7 @@ const widestFirst = (ranges: NonNullable<Projection["ranges"]>) => [...ranges].s
 
 /** `isPaused` is true when filters are on that would make one fixed number the wrong target. Then the whole target is put away, because half of a range would be a different target. */
 export function readExtras(spec: Spec, answer: Answer, labelOf: (value: string) => string, isPaused: boolean, isMoment: boolean): Extras {
-  const { target, compare, projection } = spec, { also } = askFor(spec), { projected, items, dates, earlier } = answer, hasEnded = projected === dates.length;
+  const { target, compare, projection } = spec, { also } = askFor({ ...spec, by: undefined }), { projected, items, dates, earlier } = answer, hasEnded = projected === dates.length;
   const numbers = (name: string, alone = false) => answer.also[also!.findIndex(a => a.value === name && !!a.alone === alone)]!;
   const column = (name: string, alone?: boolean): At => { const { values } = numbers(name, alone); return at => values[at]!; };
   isPaused &&= typeof target?.min === "number" || typeof target?.max === "number";

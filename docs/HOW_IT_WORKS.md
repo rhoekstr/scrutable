@@ -90,7 +90,8 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 | `title`, `table`, `views` | Required |
 | `filters` | Category or groups columns that get their own menu |
 | `look` | `palette`, the colors for lines, bars and pieces: see "Colors". `colors`, the color for each name. `accent`, one color such as `#185FA5`, in place of the palette's first. `font`, one already on the page, in place of Inter. `mode`: `light`, `dark` or `auto`, which follows the system. `auto` unless you say otherwise. `contrast`, `motion` and `textures` are under "Settings for the reader" |
-| `worker` | The address of `scrutable-worker.js`, which `npm run build` puts in `dist`. It has to be on the page's own site. Without it, counting runs in the page, which is fine for small tables |
+| `worker` | The address of `scrutable-worker.js`, which comes with Scrutable. It has to be on the page's own site. Without it, counting runs in the page, which is fine for small tables |
+| `menu` | What every chart's Menu leaves out, such as `{ downloads: false }`. See "Table, Info and Menu" |
 | `level` | The heading level of the title, from 1 to 5. 2 unless you say otherwise. Chart titles are one level below it |
 
 | View | Needs | Shows |
@@ -106,6 +107,8 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 | `number` | `title`, `value` | One number |
 | `gauge` | `title`, `value`. `scale: { from, to }` sets its ends | One number, as half a ring that fills up to it |
 | `level` | `title`, `value`, and `target`, `compare` or `earlier`. `reach` sets how far past the target its ends are | A builder's level. Its bubble shows how far one number is from where it should be |
+| `table` | `title`, `by`, and `columns`, one to six small charts. See "Put small charts side by side" | A row for each name, with a small chart in each column |
+| `multiples` | `title`, `by`, and `chart`, the small chart to repeat | The same small chart once for each name |
 
 A chart refuses settings it can't show, and says which kinds can.
 
@@ -138,6 +141,30 @@ A `trend` splits one number by a category. To see different numbers over the sam
 - **More than five numbers are refused.** The smallest names in a `trend` can be added up as "Others", because they're parts of one number. People and money can't be.
 - **Where the lines of a `dual` chart cross means nothing.** It depends only on the two scales, so compare how each line moves. Zero is at the same height on both, so neither line looks steeper because its scale starts higher.
 - Each number has the same color in every `lines` and `dual` chart on the dashboard, unless that would make two lines in one chart look alike. Two numbers with the same label get the same color. Filters change these charts like any other, but there are no names in them to choose, so they can't filter the rest. They don't take targets, comparisons or projections.
+
+### Put small charts side by side
+
+Use these for a table with sparklines, or for small multiples (also called a trellis chart, or faceted or panel charts).
+
+A small chart has only its marks and one number: the latest for a trend, the middle for a distribution, and the distance to the target for a level. Clicking it, or pressing Enter on it, opens the whole chart as large as the window, with its scale, key, tooltip, table, Info, Menu and 508 check. Closing that goes back to the small chart. A `number` column is only words, so it doesn't open.
+
+```js
+{ kind: "table", title: "Every department at a glance", by: "department", columns: [
+  { kind: "trend", value: "employees" },
+  { kind: "bars", title: "Pay and budget", value: "pay", compare: "budget" },
+  { kind: "gauge", value: "filled", target: { min: 0.9 } },
+] }
+{ kind: "multiples", title: "Jobs filled, in each area", by: "area", chart: { kind: "trend", value: "filled" } }
+```
+
+- **Choose `table`** to see several things about each name. **Choose `multiples`** to compare the shape of one chart across names. In both, every small chart also has its value as text.
+- **Kinds that work small:** `trend`, `bars`, `gauge`, `level` and `distribution`, and `number` in a table. Each one takes its usual settings, such as `target` or `compare`, but not `by`, a size, `upright`, a tooltip or a description. The others can't be read at that size, so they're refused.
+- **A column's `title`** is its number's label unless you give it another. Two columns can't have the same title.
+- **The charts in a column share a scale when all of them can be read on it.** Otherwise each has its own, and a note at the lower left says so. Names that aren't showing yet count too. Bars with no target or comparison always share, because a bar alone on its own scale is always full. `scales: "shared"` or `scales: "separate"` on the view decides for every column, apart from distributions, which always share.
+- **Every name gets a row,** and none are added up as "Others". The first 10 show, and a button shows 50 more at a time. The first column puts them in order.
+- **A name is a button that filters the other charts.** A small chart is a button that opens it, apart from a plain `number`. Bars open with all of the names on this page of the table, because one bar has nothing to be compared with. Every other kind opens with the one name.
+- **On a phone,** or in a narrow card, each row becomes a short list with the name of each column beside its chart.
+- **The table view and the CSV** have every column's numbers. A trend has its first and last. The whole chart's own table has all of its dates.
 
 ### Show one number against its target
 
@@ -185,7 +212,7 @@ A total or an average can hide a lot. These two charts look at each row's own nu
 - **Rows that are averages** can use a rate, such as pay divided by employees. The curve is then of the rows' averages, and not of each person's pay.
 - **The scale is picked once,** from all the data, so it doesn't jump when people filter. It's logarithmic when the numbers are all above zero and spread out by multiplying, and Info says so. `log: false` turns that off. A logarithmic scale starts at the smallest number the format can show or higher, so give small numbers enough decimals.
 - **A distribution's scale stops before numbers that are far from the rest.** It ends about 3 standard deviations from the average, plus a little room. A standard deviation is a usual distance from the average, and nearly all numbers are within 3 of them. An end is cut only when that saves at least a sixth of the scale. The farthest 1% at each end are set aside while working that out, because a few huge numbers would stretch it. Each row counts once here, whatever `count` says. On a logarithmic scale, the distances are in how many times larger or smaller a number is.
-- **What's past an end is one bar there,** with how many there are over it and the farthest one under it, such as "12" and "to 510". With more than one name, each has its own bar, and the number over them is for all of them. A bar is drawn to the same scale as the curve, so 5% of a name's numbers fill the same space in either one. A bar that would be taller than the curves is cut short, with a gap near its top, so the curves keep their height. When there isn't room, the words under a bar are left out, and the table still has them. `scale` sets the ends instead.
+- **What's past an end is one bar there,** with how many there are over it and the farthest one under it, such as "12" and "to 510". With more than one name, each has its own bar, and the number over them is for all of them. A bar is drawn to the same scale as the curve, so 5% of a name's numbers fill the same space in either one. A bar that would be taller than the curves is cut short, with a gap near its top, so the curves keep their height. When there isn't room, the words under a bar are left out, and the table still has them. An end with nothing past it has no bar, so the bars come and go as people filter. `scale` sets the ends instead.
 - **A box plot** marks percentiles. The box is the middle half (the 25th to the 75th percentile), the line in it is the middle one, and the whiskers run from the 5th to the 95th, so they hold the middle 90%. Many box plots end their whiskers somewhere else, so the key says what these mean. A whisker without a cap goes past the end of the scale.
 - **A density field's scales** leave out at most about the farthest 0.2% at each end, and only when they're far from the rest. The chart says how many. With small counts hidden, its scales stop where a distribution's do, and nothing says how many are left out.
 - **The curves are smoothed,** so use the table for exact counts. The middle and the percentiles are exact to about a 500th of the scale. A curve stops at the smallest and largest numbers, unless they're so close together that there'd be nothing to see.
@@ -216,7 +243,7 @@ A Sankey chart shows how a total splits up, and how the parts mix again. It's al
 
 ### Add tooltips and descriptions
 
-`tooltip` goes on every kind except `number`, `gauge` and `level`, and says what opens when someone points at it:
+`tooltip` goes on every kind except `number`, `gauge`, `level`, `table` and `multiples`, and says what opens when someone points at it. Small charts always have the `"one"` kind:
 
 | `tooltip` | What it shows |
 | --- | --- |
@@ -236,7 +263,7 @@ What it says about a trend is true of `lines` and `dual` too, but they can't hav
 
 ### Play through the dates
 
-Charts over time (`trend`, `lines` and `dual`) have a play button at the lower right when there's more than one date showing. There's nothing to set up. Without one of these charts, there's no button.
+Charts over time (`trend`, `lines` and `dual`, and small charts with a `trend` in them) have a play button at the lower right when there's more than one date showing. There's nothing to set up. Without one of these charts, there's no button.
 
 - **A bar goes through the dates** on every chart over time together, with a dot on each line. The numbers beside the lines are for that date.
 - **Every other chart shows that date alone,** and says so under its title. Something counted at a moment, such as employees, is as of that date. Something added up over time, such as hires, is for that date only, and not a running total.
@@ -299,7 +326,9 @@ One dashboard can split and filter by up to 8 columns. Making a second dashboard
 
 ## How it looks
 
-**The font is Inter,** and it's built in, so nothing is fetched and it works offline. It covers Latin letters. Other alphabets use the reader's own font, and so does everything if Inter can't load. It adds 64 KB to the library, or 51 KB compressed. Inter's license lets anyone include it, as long as the license goes along, so publish `dist/inter-license.txt` beside `scrutable.js`.
+**The font is Inter,** and it's built in, so nothing is fetched and it works offline. It covers Latin letters. Other alphabets use the reader's own font, and so does everything if Inter can't load. It adds 64 KB to the library, or 51 KB compressed. Inter's license lets anyone include it, as long as the license goes along. If you copy `scrutable.js` to your site, publish `inter-license.txt` and Scrutable's own `LICENSE` beside it.
+
+**To use your own font,** load it on the page, such as with `@font-face`, and name it: `look: { font: "Your Font" }`. Scrutable never fetches it. Letters it doesn't have come from the reader's own font.
 
 Each chart is a rounded card on a tinted background, two across where there's room. The dashboard paints that background itself, so it looks the same on any page. A line on its own is shaded down to zero, unless it has a target, a comparison or a projection. It has a dot at each date when there are 12 or fewer, and otherwise only at the latest. Every color has to have enough contrast with everything it can appear on: the background, a card, the track behind a bar, and the tint behind anything chosen.
 
@@ -322,7 +351,7 @@ Each chart is a rounded card on a tinted background, two across where there's ro
 | `americana` | Blue, red, gray, sky and maroon |
 
 - **Or send up to 5 of your own,** such as `palette: ["#0F6E56", "#286EA9"]`. Scrutable's own colors fill in the rest.
-- `import { PALETTES } from "./scrutable.js"` gives you every palette's colors before they're adjusted, for a menu of choices.
+- `PALETTES` gives you every palette's colors before they're adjusted, for a menu of choices. Import it from the same place as `dashboard`.
 - The first color is the accent, unless `accent` says otherwise.
 - **Each color gets darker or lighter until it can be seen,** in light, dark and high contrast. For your own colors, the 508 checker's report says what changed.
 - In `navy` and `gray`, some colors look much alike, and in high contrast some are the same. Each line still has its own marks inside, and its name beside it.
@@ -426,7 +455,7 @@ Each file and copy carries the title, dates, filters and source, and the date th
 | **Zoom and small screens** | For an instant it draws the dashboard as it would be at 200% zoom, with only the text at twice the size, at 320 pixels wide (400% zoom in a 1,280-pixel window), and with wider letter spacing. Each time, it looks for anything cut off, and for words in a picture that leave their chart or cover each other. It skips the doubled text when the dashboard is narrower than 640 pixels at the usual text size, because the 320-pixel check is already harder |
 | **Motion** | Nothing runs for longer than a second. Charts stop within that after they load or change. Playing through the dates can go on for longer, so the check pauses it first |
 
-The colors are in `src/look/theme.ts` and `src/look/palettes.ts`. The checker measures what the browser drew, so the two can't drift apart.
+The checker measures what the browser drew, and not a list of colors, so the two can't drift apart.
 
 **What it doesn't check:** real use with a screen reader, whether a summary makes sense, and the page around the charts, including how that page zooms. It lists these for a person to test. It also doesn't check:
 
@@ -452,10 +481,11 @@ The browser tests run only in Chromium. They cover ARIA with axe, use the charts
 | Folder | Job | Never touches |
 | --- | --- | --- |
 | `src/data` | The table, filters, math and formats | The page |
-| `src/look` | Colors, contrast and styles | The data |
+| `src/look` | Colors, contrast and styles. The colors are in `theme.ts` and `palettes.ts` | The data |
 | `src/check` | The 508 checker | The data |
 | `src/draw` | Charts, controls, Info and Menu, exports and announcements | The math |
 | `proof` | Pages that show it working | |
+| `npm` | What goes in the npm package, and its README | |
 | `playground` | A page for the public to try it on, with made-up data. `npm run build` puts it in `dist/playground`. Each push to `main` runs the tests, then publishes that folder at https://scrutable.awrylabs.com | The inside of Scrutable. It uses the built file |
 
 The page, speed and notebook commands need a browser. Get it once with `npx playwright install chromium`.
@@ -463,6 +493,7 @@ The page, speed and notebook commands need a browser. Get it once with `npx play
 | Command | What it does |
 | --- | --- |
 | `npm run build` | Makes the files in `dist` |
+| `npm run package` | Makes the npm package in `dist/npm`, from the files listed in `npm/package.mjs` and nothing else |
 | `npm run proof` | Builds, then serves the example at http://127.0.0.1:8010, the playground at `/playground/`, and the speed page at `/speed`. Open the address yourself |
 | `npm test` | Tests the data and colors, and compares 12 questions with DuckDB after each of 100 random filters |
 | `npm run test:page` | Tests real pages in Chromium, by keyboard and with axe |

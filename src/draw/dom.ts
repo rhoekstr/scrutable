@@ -60,6 +60,8 @@ export function measure(like: Element, isSpaced = true) {
   };
 }
 
+/** While the 508 checker moves focus through every control, nothing pops up. Hundreds of pop-ups would freeze the page. */
+export const quiet = { isOn: false };
 /** The page's text size, in pixels. */
 export const remOf = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
 

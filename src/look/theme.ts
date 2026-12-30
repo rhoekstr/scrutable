@@ -47,6 +47,7 @@ export const INSIDES = ["", "7 4", "2 3", "none", "12 3 2 3"];
 export function makeTheme(look: Look | undefined = {}, mode: Mode, isHigh = look.contrast === "high") {
   onlyThese(look, ["accent", "palette", "colors", "font", "mode", "contrast", "motion", "textures"], "The look");
   if (look.contrast && !["auto", "high"].includes(look.contrast)) fail(`The look's contrast is "${look.contrast}". Use high or auto.`);
+  if (look.font !== undefined && (typeof look.font !== "string" || /[;{}()]/.test(look.font))) fail(`The look's font is "${look.font}". Use the name of a font that's already on the page, such as "Source Sans 3".`);
   if (look.motion && !["auto", "reduced"].includes(look.motion)) fail(`The look's motion is "${look.motion}". Use reduced or auto.`);
   if (look.textures !== undefined && typeof look.textures !== "boolean") fail(`The look's textures is "${look.textures}". Use true or false.`);
   if (look.mode && !["light", "dark", "auto"].includes(look.mode)) fail(`The look's mode is "${look.mode}". Use light, dark or auto.`);
@@ -84,5 +85,6 @@ export function makeTheme(look: Look | undefined = {}, mode: Mode, isHigh = look
     });
     own[column]!.near = lines.flatMap((line, i) => chosen.some(o => distance(o.color, line) < APART) ? [i] : []);
   });
-  return { colors, fixes, own, font: `${font || `"${INTER}"`}, system-ui, sans-serif` };
+  // CSS drops a name with a word that starts with a digit, such as Source Sans 3, unless it's in quotes.
+  return { colors, fixes, own, font: `${!font ? `"${INTER}"` : /["'\\]/.test(font) ? font : font.split(",").map(name => /(^|\s)\d/.test(name.trim()) ? `"${name.trim()}"` : name.trim()).join(", ")}, system-ui, sans-serif` };
 }

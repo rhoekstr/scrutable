@@ -99,11 +99,17 @@ export const SAMPLES: Sample[] = [
       { kind: "sankey", title: "Where people came from, and the hours they work", value: "employees", stages: ["before", "department", "hours"] },
       { kind: "distribution", title: "How long people have worked here", value: "years", count: "employees", boxplot: true },
       { kind: "density", title: "Pay and years worked, team by team", value: "averagePay", along: "years", by: "department" },
+      { kind: "table", title: "Every department at a glance", by: "department", width: "full", columns: [
+        { kind: "trend", value: "employees" }, { kind: "bars", title: "Pay and budget", value: "pay", compare: "budget" },
+        { kind: "gauge", value: "filled", target: { min: 0.9 } }, { kind: "distribution", value: "years", count: "employees" }, { kind: "number", value: "averagePay", earlier: true },
+      ] },
+      { kind: "multiples", title: "Jobs filled, in each area", by: "area", width: "full", chart: { kind: "trend", value: "filled" } },
     ],
     ideas: ["Choose a department in any chart that lists them. Every other chart changes to match.", "Choose a second department to compare them, then choose it again to let it go.",
       "Choose The military in Where people came from. The darker part of each band follows those people through their departments to their hours.",
       "Point at a dot in Pay and years worked. Each one is a team far from the rest. With the keyboard, Tab to the chart and hold the right arrow key.",
       "Press Play under a chart over time, and watch the other charts follow. Press it again to stop on a date.",
+      "Click a small chart in Every department at a glance to open all of it. Escape goes back.",
       "Open Info, the i beside Average pay now, to see how it was worked out, and what it's compared with."],
   },
   {

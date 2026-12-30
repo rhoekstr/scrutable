@@ -1,0 +1,83 @@
+# Scrutable
+
+Scrutable is a JavaScript library for accessible charts that filter each other. Every chart works from the keyboard and comes with a real data table.
+
+An app hands over one plain table. Scrutable draws the charts and links their filters, which is often called cross-filtering. It also checks itself against part of WCAG 2.2 AA, and fixes what it can, such as a color that would be hard to see. No automatic check covers all of Section 508, so people still have to test it.
+
+![Two linked charts about made-up city jobs: a gauge that shows 94.2% of jobs filled, past a target of 90%, and a line chart of employees over time by department.](https://scrutable.awrylabs.com/share.png)
+
+**[Try it in the playground](https://scrutable.awrylabs.com)**, with made-up data. There's more about [what it does, with pictures](https://awrylabs.com/scrutable.html).
+
+## Install it
+
+```bash
+npm install @awrylabs/scrutable
+```
+
+It has no dependencies, and its types are included.
+
+## Use it
+
+**Send only data you're willing to show.** Anyone who can open the page can get the data behind its charts, whatever the charts show or hide.
+
+This needs a build tool that finds npm packages, such as Vite. Without one, copy `scrutable.js` from `node_modules/@awrylabs/scrutable` to your site, and import from `"./scrutable.js"` in a module script.
+
+The page needs an empty `<div id="charts"></div>`, and this:
+
+```js
+import { dashboard, table } from "@awrylabs/scrutable";
+
+const board = await dashboard(document.getElementById("charts"), {
+  title: "Who works for the city",
+  table: table({
+    source: "City payroll",
+    asOf: "2026-12-31",
+    date: "month",
+    columns: {
+      month: { type: "date", label: "Month" },
+      department: { type: "category", label: "Department" },
+      employees: { type: "number", label: "Employees", format: ",.0f", across: "sum", overTime: "last" },
+    },
+  }, {
+    month: ["2026-11", "2026-11", "2026-12", "2026-12"],
+    department: ["Parks", "Water", "Parks", "Water"],
+    employees: [40, 25, 42, null],
+  }),
+  views: [
+    { kind: "trend", title: "Employees over time", value: "employees", by: "department" },
+    { kind: "bars", title: "Largest departments", value: "employees", by: "department" },
+  ],
+});
+
+const results = board.check(); // What passed, what was fixed, what failed, and what still needs a person.
+```
+
+**For large tables,** copy `node_modules/@awrylabs/scrutable/scrutable-worker.js` to your site, and add its address: `worker: "/scrutable-worker.js"`. Counting then runs in the background, so the page doesn't freeze. Copy it again with each new version.
+
+**Every setting** is in `GUIDE.md`, which comes with the package.
+
+## What it does
+
+- **Charts:** line charts, dual-axis charts, bars across or upright, single numbers, gauges, levels, and an overlap donut, which works like a Venn diagram with numbers.
+- **How numbers are spread out:** density plots with box plots over them, and 2D density plots that keep the outliers as dots.
+- **How things flow:** Sankey diagrams.
+- **A table with sparklines** or other small charts, where every small chart also has its value as text. Clicking one opens all of it.
+- **Small multiples** (also called a trellis chart, or faceted or panel charts): the same small chart, once for each name.
+- **Linked filters:** choosing a name in one chart filters the others.
+- **A play button** on charts over time (an animated line chart), which moves every chart through the dates.
+- **Comparisons:** targets, plans, year-over-year, and projections with confidence ranges.
+- **For every chart:** a table, a summary in words, tooltips by keyboard, mouse or touch, and exports as PNG, SVG, animated GIF or CSV.
+- **Your look:** seven color palettes or your own colors, and your own font. Load the font on your page, and name it with `look: { font: "Your Font" }`.
+- **For the reader:** light and dark, high contrast, patterns on colors, and less movement.
+
+## When not to use it
+
+- You need a map, or a scatter plot with every dot.
+- You need to be sure that it works in Safari or Firefox. So far it's been tested only in Chromium, which Chrome and Edge are built on.
+- You need proof that it works with a screen reader. Nobody who uses one every day has tested it yet.
+
+## License
+
+MIT. The built-in Inter font has its own license, in `inter-license.txt`. If you copy `scrutable.js` to your site by hand, copy both licenses too.
+
+Made by [Awry Labs](https://awrylabs.com/scrutable.html).

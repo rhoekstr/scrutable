@@ -2,10 +2,11 @@ import { createHash } from "node:crypto";
 import { copyFile, readdir, readFile } from "node:fs/promises";
 import { build } from "esbuild";
 
+const { version } = JSON.parse(await readFile("package.json", "utf8"));
 // The same source always gets the same stamp.
 const stamp = createHash("sha256");
 for (const file of (await readdir("src", { recursive: true })).filter(f => f.endsWith(".ts")).sort()) stamp.update(await readFile(`src/${file}`));
-const shared = { bundle: true, format: "esm", target: "es2023", minify: true, logLevel: "warning", metafile: true, loader: { ".woff2": "base64" }, define: { SCRUTABLE_BUILD: JSON.stringify(stamp.digest("hex").slice(0, 12)) } };
+const shared = { bundle: true, format: "esm", target: "es2023", minify: true, logLevel: "warning", banner: { js: `/*! Scrutable ${version}. MIT license, copyright (c) 2026 Robert Hoekstra (Awry Labs). The Inter font has its own license. */` }, metafile: true, loader: { ".woff2": "base64" }, define: { SCRUTABLE_BUILD: JSON.stringify(stamp.digest("hex").slice(0, 12)) } };
 const made = await build({ ...shared, outdir: "dist", entryPoints: {
   scrutable: "src/index.ts", "scrutable-worker": "src/data/worker.ts", charts: "proof/charts.ts", speed: "proof/speed.ts", try: "proof/try.ts", notebook: "proof/notebook.ts",
 } });

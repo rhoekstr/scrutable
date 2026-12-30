@@ -2,6 +2,18 @@
 
 Something new raises the middle number, and a fix raises the last one.
 
+## 1.2.0, December 30, 2026
+
+- **Tables of small charts:** a row for each name, and a small trend, bar, gauge, level, distribution or plain number in each column.
+- **Small multiples:** the same small chart, once for each name.
+- **A small chart opens at full size** with a click or Enter, with its scale, key, tooltip, table, Info, Menu and 508 check.
+- **Small charts share a scale when all of them can be read on it.** Otherwise each has its own, and a note says so. An app can choose.
+- **The 508 checker compares lines within one chart,** so it doesn't mistake a table of small charts for lines that only their color sets apart.
+- **Distributions show a bar past an end of the scale only when something is there,** on the low side, the high side or both. It used to stay after a filter emptied it, and say 0.
+- **Your own font works better.** A name with a number in it, such as Source Sans 3, is used now, and charts are drawn again if the font arrives late.
+- **A copied table's title can't run as a formula** in a spreadsheet.
+- **Scrutable has the MIT license.** The built-in Inter font keeps its own.
+
 ## 1.1.1, December 30, 2026
 
 - **Pop-ups open right beside what they're about, and never cover it,** on every kind of chart and at full size. They also stay out of the way when someone slides along a trend or down a list of bars.
@@ -16,7 +28,7 @@ Something new raises the middle number, and a fix raises the last one.
 
 ## 1.0.0, December 30, 2026
 
-The first numbered version. It isn't on npm yet.
+The first numbered version. It was never on npm.
 
 - **Charts:** trends, several numbers on one scale, two scales, bars across or upright, single numbers, gauges, levels, overlap donuts, distributions with box plots, density fields and Sankey charts.
 - **Linked filters:** choosing a name in one chart filters the others.

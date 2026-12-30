@@ -26,8 +26,9 @@ export const DOT = 5;
 const REACH = 40;
 /** `inside` is the marks that run along the middle of a line, as in `INSIDES`. */
 export type LineLook = { color: string; inside: string };
+export const inColor = <E extends SVGElement>(part: E, color: string) => { part.style.fill = color; return part; };
 /** A line that hasn't happened yet is hollow. */
-const AHEAD = "none", GOAL: LineLook = { color: "var(--ink)", inside: "10 4" };
+export const AHEAD = "none", GOAL: LineLook = { color: "var(--ink)", inside: "10 4" };
 
 /** One line, a line for each name, or a line for each of several numbers. With `dual`, two numbers each have a scale of their own. */
 export function trend({ title, kind }: { title: string; kind: string }): Chart {
@@ -95,13 +96,12 @@ export function trend({ title, kind }: { title: string; kind: string }): Chart {
       const taken = (names: string[][]) => { const { left, end } = sides(names); return left + end; }, tries = (isDual ? [undefined, 5, 4, 3] : [undefined]).map(write);
       const tickNames = tries.find(names => taken(names) <= given * (1 - PLOT)) ?? tries.reduce((a, b) => taken(b) < taken(a) ? b : a);
       const { left, end } = sides(tickNames), wide = Math.max(given, left + end + 3 * rem), right = wide - end;
-      const times = dates.map(d => Date.parse(d)), span = times.at(-1)! - times[0]!;
-      const x = (d: number) => span ? left + (times[d]! - times[0]!) / span * (right - left) : (left + right) / 2;
+      const places = placesFor(dates, left, right), x = (d: number) => places[d]!;
       const y = (v: number, k = 0) => { const all = scales[k] ?? ticks, high = all.at(-1)!; return TOP + (high - v) / (high - all[0]!) * (HEIGHT - TOP - BOTTOM); };
       const final = dates.length - 1, wideOf = (d: number) => room(readDate(dates[d]!)), oldestWide = wideOf(0), newestWide = wideOf(final);
       // Without room for both under the lines, each goes under its own end, and can reach below the scale's numbers. When even that's too tight, there's only the last one. The line above the chart has both.
       const isTight = oldestWide + newestWide + rem > right - left, from = Math.max(oldestWide / 2, left), to = Math.min(wide - newestWide / 2, right);
-      const ends: [number, string, number?][] = !span ? [[0, "middle"]] : !isTight ? [[0, "start"], ...datesBetween(dates, x, wideOf, APART * rem).map((d): [number, string] => [d, "middle"]), [final, "end"]] : to - from >= (oldestWide + newestWide + rem) / 2 ? [[0, "middle", from], [final, "middle", to]] : [[final, "end"]];
+      const ends: [number, string, number?][] = places[0] === places.at(-1) ? [[0, "middle"]] : !isTight ? [[0, "start"], ...datesBetween(dates, x, wideOf, APART * rem).map((d): [number, string] => [d, "middle"]), [final, "end"]] : to - from >= (oldestWide + newestWide + rem) / 2 ? [[0, "middle", from], [final, "middle", to]] : [[final, "end"]];
       picture.setAttribute("viewBox", `0 0 ${wide} ${HEIGHT}`); picture.style.height = `${HEIGHT}px`;
       // New dates start the slider at the newest real one.
       const isNew = plot?.answer.dates.join() !== dates.join(), isMany = values.length > MANY;
@@ -136,12 +136,10 @@ export function trend({ title, kind }: { title: string; kind: string }): Chart {
             return parts.map((part, j) => named(`line ${i} ${j} ${keyOf(items[k]!)}`, part));
           });
           return [...drawn, ...[...dots, ...later.dots].map(([cx, cy], i) => {
-            const dot = named(`dot ${i} ${keyOf(items[k]!)}`, svg("circle", { cx, cy, r: 3.5 }));
-            dot.style.fill = look[k]!.color;
-            return dot;
+            return named(`dot ${i} ${keyOf(items[k]!)}`, inColor(svg("circle", { cx, cy, r: 3.5 }), look[k]!.color));
           })];
         }),
-        ...marked.map((d, i) => named(`mark ${i}`, svg("circle", { class: "mark", cx: x(d), cy: y(values[d]!), r: d === last ? 4.5 : 3 }))),
+        ...marked.map((d, i) => named(`mark ${i}`, inColor(svg("circle", { class: "mark", cx: x(d), cy: y(values[d]!), r: d === last ? 4.5 : 3 }), look[0]!.color))),
         ...goals.flatMap((parts, i) => parts.map((part, j) => named(`goal ${i} ${j}`, part))));
       picture.replaceChildren(under,
         ...ticks.flatMap((t, i) => [
@@ -198,7 +196,7 @@ export function datesBetween(dates: string[], x: (d: number) => number, room: (d
   return [];
 }
 /** The newest number on a line, and how it changed. `name` starts the sentence. */
-function sayLine({ dates, items, values, status, largerInOthers, projected }: Answer, k: number, format: Format, name = "") {
+export function sayLine({ dates, items, values, status, largerInOthers, projected }: Answer, k: number, format: Format, name = "") {
   const width = items.length, last = projected - 1, start = readDate(dates[0]!), end = readDate(dates[last]!), now = values[last * width + k]!, before = values[k]!;
   if (status[last * width + k] === STATUS.hidden) return `The number for ${end} is hidden.`;
   if (Number.isNaN(now)) return `There is no data for ${end}.`;
@@ -258,9 +256,7 @@ export function within(picture: Element, wide: number, place?: Place) {
 export const dotsAt = (look: LineLook[], only: number | undefined, cx: number | string, y: (k: number) => number) => look.flatMap(({ color }, k) => {
   const cy = y(k);
   if (Number.isNaN(cy) || only !== undefined && only !== k) return [];
-  const dot = svg("circle", { class: "spot", "data-decoration": true, cx, cy, r: DOT });
-  dot.style.fill = color;
-  return [dot];
+  return [inColor(svg("circle", { class: "spot", "data-decoration": true, cx, cy, r: DOT }), color)];
 });
 export const looksOf = ({ answer: { items }, ink }: Shown): LineLook[] => items.map(item => { const { color, inside } = ink(item); return { color: `var(--${color})`, inside }; });
 /** A short piece of a line, to go beside its name. */
@@ -283,6 +279,11 @@ export function namesBeside(lines: Element) {
     }));
   };
 }
+/** Where each date goes. One on its own is in the middle. */
+export function placesFor(dates: string[], left: number, right: number) {
+  const times = dates.map(d => Date.parse(d)), first = times[0]!, span = times.at(-1)! - first;
+  return times.map(t => span ? left + (t - first) / span * (right - left) : (left + right) / 2);
+}
 /** Which one is the least far. One that's NaN never is, unless they all are. */
 export const nearest = (many: number, far: (i: number) => number) => { let best = 0; for (let i = 1; i < many; i++) if (far(i) < far(best) || Number.isNaN(far(best))) best = i; return best; };
 
@@ -300,7 +301,7 @@ export function lineOf({ color, inside }: LineLook, d: string, kind = "path") {
 }
 
 /** The line, broken where data is missing. A number with no neighbors becomes a dot. With one date, each is a short piece of its line, so the marks inside still tell them apart. */
-function trace({ dates, items, values }: Answer, k: number, x: (d: number) => number, y: (v: number) => number, from = 0, to = dates.length) {
+export function trace({ dates, items, values }: Answer, k: number, x: (d: number) => number, y: (v: number) => number, from = 0, to = dates.length) {
   const at = (d: number) => d < from || d >= to ? NaN : values[d * items.length + k]!, dots: [number, number][] = [];
   let path = "", area = "";
   for (let d = from; d < to; d++) {
@@ -337,7 +338,7 @@ const join = (places: [number, number][], y: Up) => places.map(([x, v]) => `${x.
 /** A line along the high side. */
 export const across = (points: Point[], y: Up) => runs(points).map(run => `M${join(run.map(([x, , high]) => [x, high]), y)}`).join("");
 /** The space from the low side to the high side. */
-const band = (points: Point[], y: Up) => runs(points).map(run => `M${join([...run.map(([x, , high]): [number, number] => [x, high]), ...run.toReversed().map(([x, low]): [number, number] => [x, low])], y)}Z`).join("");
+export const band = (points: Point[], y: Up) => runs(points).map(run => `M${join([...run.map(([x, , high]): [number, number] => [x, high]), ...run.toReversed().map(([x, low]): [number, number] => [x, low])], y)}Z`).join("");
 /** Shades the space between two lines. It's solid where the second is above the first, and striped where it's below. */
 function between(points: Point[], y: Up): SVGElement[] {
   // Lines can cross between two dates, and the shading has to change right there.
@@ -394,7 +395,7 @@ function inStep(scales: number[][]) {
 }
 
 /** Round numbers that include zero, and never closer together than the format can show. */
-function scale(values: Float64Array, { step: finest }: Format): number[] {
+export function scale(values: Float64Array, { step: finest }: Format): number[] {
   let low = 0, high = 0;
   for (const v of values) { if (v < low) low = v; if (v > high) high = v; }
   if (low === high) return [0, finest];

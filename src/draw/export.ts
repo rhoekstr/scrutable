@@ -18,7 +18,7 @@ export function toCsv(rows: Cell[][], notes: [string, string][], more?: Named): 
 /** Copies a real table for documents and email, and plain text for everything else. */
 export async function copyTable(rows: string[][], notes: [string, string][], more?: Named) {
   const cells = rows.map(r => r.map(safe)), next = more?.rows.map(r => r.map(safe)) ?? [], after = notes.map(([name, text]) => safe(`${name}: ${text}`));
-  const whole = html("div", {}, html("table", {}, ...tableParts(notes[0]![1], cells)), ...(next.length ? [html("table", {}, ...tableParts(more!.name, next))] : []), ...after.slice(1).map(t => html("p", {}, t)));
+  const whole = html("div", {}, html("table", {}, ...tableParts(safe(notes[0]![1]), cells)), ...(next.length ? [html("table", {}, ...tableParts(more!.name, next))] : []), ...after.slice(1).map(t => html("p", {}, t)));
   const lines = (all: string[][]) => all.map(r => r.map(c => c.replace(/[\t\r\n]+/g, " ")).join("\t")), plain = [...lines(cells), "", ...(next.length ? [more!.name, ...lines(next), ""] : []), ...after].join("\n");
   await navigator.clipboard.write([new ClipboardItem({
     "text/html": new Blob([whole.outerHTML], { type: "text/html" }), "text/plain": new Blob([plain], { type: "text/plain" }),

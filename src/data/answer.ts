@@ -76,9 +76,12 @@ export type Answer = {
   flow?: Flow;
   /** Only while one date shows at a time, so a scale can stay the same from date to date. */
   extent?: Extent;
+  /** How many more names there are, when a chart opened from a small one shows only some of them. */
+  leftOut?: number;
 };
 /** The lowest and highest that a number, or anything it's compared with, gets on any one date. `apart` is the most there is between them on the same date. */
-export type Extent = { low: number; high: number; apart: number; /** Every status that a date without a number has. A chart says those in words, and they need room too. */ gaps: Set<number> };
+export type Extent = { low: number; high: number; apart: number; /** Every status that a date without a number has. A chart says those in words, and they need room too. */ gaps: Set<number>; /** The same for each name, when a chart shows all of them. */ each?: Map<string, Extent> };
+const noExtent = (): Extent => ({ low: Infinity, high: -Infinity, apart: 0, gaps: new Set() });
 export type Flow = {
   /** The names in each column, with one number for each. */
   stages: (Numbers & { column: string; items: Item[] })[];
@@ -292,7 +295,7 @@ export class Answers {
       if (!this.extents) {
         this.addEarly();
         const isAsked = this.questions.reduce((sum, q) => sum + (isPlain(q) ? q.by ? this.small.coded[q.by]!.names.length : 1 : 0), 0) * (to - from + 1) <= MOST_STEPS;
-        const found = this.questions.map((q): Extent | undefined => isAsked && isPlain(q) ? { low: Infinity, high: -Infinity, apart: 0, gaps: new Set() } : undefined);
+        const found = this.questions.map((q): Extent | undefined => isAsked && isPlain(q) ? { ...noExtent(), ...(q.by && !q.most && { each: new Map() }) } : undefined);
         if (isAsked) for (let date = from; date <= to; date++) {
           only(date, isPlain);
           this.questions.forEach((q, i) => { if (found[i]) widen(found[i], this.answer(q, i)); });
@@ -796,11 +799,18 @@ export class Answers {
 
 type Picked = { items: Item[]; codes: number[][] };
 
-function widen(extent: Extent, { values, status, also, earlier }: Answer) {
-  values.forEach((v, at) => { if (Number.isNaN(v)) extent.gaps.add(status[at]!); });
-  const others = [...also, ...(earlier ? [earlier] : [])].map(o => o.values);
-  for (const list of [values, ...others]) for (const v of list) { if (v < extent.low) extent.low = v; if (v > extent.high) extent.high = v; }
-  values.forEach((_, at) => { const there = [values, ...others].map(list => list[at]!).filter(v => !Number.isNaN(v)); extent.apart = Math.max(extent.apart, Math.max(...there) - Math.min(...there)); });
+function widen(extent: Extent, { items, values, status, also, earlier }: Answer) {
+  const lists = [values, ...[...also, ...(earlier ? [earlier] : [])].map(o => o.values)], { each } = extent;
+  values.forEach((v, k) => {
+    const item = items[k]!, name = isOthers(item) ? "" : item.name;
+    if (each && !each.has(name)) each.set(name, noExtent());
+    let low = Infinity, high = -Infinity;
+    for (const list of lists) { const n = list[k]!; if (n < low) low = n; if (n > high) high = n; }
+    for (const e of each ? [extent, each.get(name)!] : [extent]) {
+      if (Number.isNaN(v)) e.gaps.add(status[k]!);
+      if (low <= high) { e.low = Math.min(e.low, low); e.high = Math.max(e.high, high); e.apart = Math.max(e.apart, high - low); }
+    }
+  });
 }
 
 /** The pairs of names that some row has. `codes` is each row's pair, and `from` and `to` are the names in each. */

@@ -15,6 +15,7 @@ Updated December 30, 2026, with Robert's answers. [PRD.md](PRD.md) is where the 
 - **Every chart has a menu,** with exports and a 508 check that anyone can run on that chart.
 - **Testing with a daily screen reader user comes in a later version.** Until then, nothing may claim it was done.
 - **Version 1.0.0** is what was online on December 30, and each enhancement after that raises the number. See `CHANGELOG.md`.
+- **An npm package,** `@awrylabs/scrutable`. Robert set up the organization on December 30, 2026. It isn't published yet, and he decides when. Publishing makes the built code, the guide and the changelog public, but not the repository.
 - **Private for now.** He plans to make it public once there's a solid draft, and he decides when. The history goes with it, so nothing private goes into a commit.
 
 ## Still to discuss
@@ -26,7 +27,7 @@ Updated December 30, 2026, with Robert's answers. [PRD.md](PRD.md) is where the 
 - Rates are ranked by the rate itself, so a very small group can top the list.
 - A rate can mix periods, such as a year of hires divided by employees now. The chart shows the dates for each half.
 - The first four charts are the trend, bars, number and overlap donut.
-- There's no license yet.
+- The license is MIT. Robert chose it on December 30.
 
 ## Step 1: Prove it
 
@@ -211,7 +212,7 @@ Robert's list from December 30, in the order to build it. Each stage ends with s
   - Sentences are in Info, and not on the chart. Only a warning stays, such as hidden or missing numbers.
   - Targets and other marks have a key at the bottom left of the card, the same place in every chart. Pointing at a mark says what it is.
   - Numbers too long for a chart are shortened as little as it takes.
-  - A distribution stops about 3 standard deviations out, with a little room, so a few extreme numbers don't squeeze the rest. One bar past the end says how many there are and how far they go. A plain 3 deviations gets stretched by the extreme numbers themselves, so the farthest 1% at each end are set aside first.
+  - A distribution stops about 3 standard deviations out, with a little room, so a few extreme numbers don't squeeze the rest. One bar past an end says how many there are and how far they go, on the low side, the high side or both. An end with nothing past it has no bar, and never a 0. A plain 3 deviations gets stretched by the extreme numbers themselves, so the farthest 1% at each end are set aside first.
   - A box plot can go over a distribution, to show percentiles.
   - One number can have a plan and the prior year together. The prior year is a small triangle on a gauge and a level, and a line on bars, where many triangles would crowd it.
 
@@ -228,13 +229,18 @@ Robert asked for this, and it's in version 1.1.0:
 - **Only that date's rows are counted at each step.** With 5 million rows, a step took about 4 to 6 ms of counting on one fast Mac, and the first one took about 0.13 seconds, because it also finds the scale for every date. A filter while it's paused on a date took about 0.16 seconds, just over the target of 0.15. Without a date held, filters are as quick as before.
 - **Names keep their order while it plays.** Bars that trade places are harder to follow than bars that only grow and shrink.
 
-### Then: small charts, tables of charts, and more ways to compare
-Robert picked these on December 30, after seeing drawings of them:
-- **A small size for charts that still read well small:** trends, bars with a target, distributions, gauges, levels and survey answers. It leaves out the scale, title, key and buttons. A tooltip and the table have the full numbers. Sankey charts, donuts and density fields are refused, with the reason.
+### Built: small charts
+Robert picked these on December 30, after seeing drawings of them. They're in version 1.2.0:
+- **A small size for charts that still read well small:** trends, bars with a target, distributions, gauges and levels. It leaves out the scale, title, key and buttons. A tooltip and the table have the full numbers. Sankey charts, donuts and density fields are refused, with the reason.
 - **A small chart opens at full size.** Clicking it, or pressing Enter on it, shows the whole chart in the full-size window, with its scale, key, Info, table, Menu, downloads and 508 check. People start with a glance, and everything else is one click away.
 - **Small multiples:** the same small chart once for each name.
 - **A table of charts:** each column names a number or a kind of chart, and each row is a name.
 - **One scale or many, picked from the data.** Small charts share a scale when all of them can still be read on it. When they're too far apart, each has its own, and the chart says so. An app can choose either one.
+- **What counts as readable is a judgment.** A trend has to use at least a third of the shared scale, and other kinds an eighth. Below that, a line looks flat. Bars with nothing beside them always share, because a bar alone on its own scale is always full.
+
+### Then: more ways to compare
+Robert picked these on December 30 too:
+- **Survey answers also get a small size.**
 - **A heat table:** a real table with shaded cells.
 - **Before and after:** two dots for each name, with a line between them.
 - **Survey answers, two ways:** small bars that all start from the same line, and bars on either side of a middle line. Neutral goes across the middle. "N/A or no response" is apart from the rest, with its own number.

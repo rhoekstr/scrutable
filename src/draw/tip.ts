@@ -1,10 +1,10 @@
 // The box that opens over a chart when someone points at it, taps it or moves to it with the keyboard.
 // WCAG 1.4.13 asks for three things: Escape closes it, the pointer can move onto it, and it stays until people move on.
-import { html, newId } from "./dom.ts";
+import { quiet, html, newId } from "./dom.ts";
 import { cornersOf, GAP, middleOf, placeBeside, type Kind, type Point } from "./place.ts";
 
 /** What it points at. Without `k`, it's every name on that date. `shape` is what the box must never cover, and `at` is the pointer. */
-export type Spot = { d: number; k?: number; /** One of the marks there, such as a target. */ mark?: MarkName; shape: Point[]; at?: Point | undefined; kind?: Kind; /** Another place that's worth keeping in sight. */ clear?: Point };
+export type Spot = { d: number; k?: number; /** Which column of small charts it's in. */ c?: number; /** One of the marks there, such as a target. */ mark?: MarkName; shape: Point[]; at?: Point | undefined; kind?: Kind; /** Another place that's worth keeping in sight. */ clear?: Point };
 /** Which setting a mark comes from. An earlier period is something to compare with. */
 export type MarkName = "min" | "max" | "compare" | "before";
 /** The spot for a name, from its row in a list. The rows over and under it are other names, so the box goes to a side. */
@@ -31,7 +31,7 @@ export type Pointed = {
 /** `lines` are the numbers, and `more` is what goes with them, such as a target. */
 export type Words = { title: string; about?: string; lines: { name: string; value: string; note?: string; k: number }[]; more: [name: string, value: string][] };
 
-const keyOf = ({ d, k, mark }: Spot) => `${d} ${k} ${mark}`;
+const keyOf = ({ d, k, c, mark }: Spot) => `${d} ${k} ${c} ${mark}`;
 /** Time to move the pointer from the chart onto the box, in milliseconds. */
 const LINGER = 250;
 
@@ -64,7 +64,7 @@ export class Tip {
     chart.addEventListener("pointerleave", leave);
     this.element.addEventListener("pointerleave", leave);
     this.element.addEventListener("pointerenter", () => clearTimeout(this.closing));
-    chart.addEventListener("focusin", event => { if ((event.target as Element).matches(":focus-visible")) this.open(event.target as Element); });
+    chart.addEventListener("focusin", event => { if (!quiet.isOn && (event.target as Element).matches(":focus-visible")) this.open(event.target as Element); });
     chart.addEventListener("focusout", () => this.close());
     at.slider?.addEventListener("input", () => { this.tell(); this.open(at.slider!); });
   }

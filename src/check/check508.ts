@@ -1,5 +1,5 @@
 // The 508 checker. It fixes what it can, measures what is really on the page, and says what a person still has to test.
-import { remOf } from "../draw/dom.ts";
+import { quiet, remOf } from "../draw/dom.ts";
 import { lasts, settle } from "../draw/motion.ts";
 import { contrast, nudge, writeHex } from "../look/color.ts";
 import { SHAPE, type Fix } from "../look/theme.ts";
@@ -132,7 +132,7 @@ export class Checker {
     report("Shape contrast", faint(shapes), `${shapes.length} shapes and borders pass.`);
     const alike = charts.flatMap(sameLines), colorful = charts.filter(manyFills);
     if (!alike.length && colorful.length) add("person", "More than color", `${some(colorful.map(describe))} Shapes there have different colors. Check that each one also has a label or another difference.`);
-    else report("More than color", alike, "Every line has its own pattern as well as its own color.");
+    else report("More than color", alike, "Lines in the same chart have their own patterns as well as their own colors.");
     report("Nothing unreadable", all.filter(e => e.matches("canvas, img, video, object, embed, iframe, foreignObject, image")).map(e => `${describe(e)} can't be checked`), "Everything is drawn with real text and shapes.");
     report("In words and as a table", charts.length ? charts.flatMap(c => this.missingWords(c)) : ["There are no charts"], `${count(charts.length, "chart")} with a name, a summary and a table with headers.`);
 
@@ -185,6 +185,7 @@ export class Checker {
     while (before?.shadowRoot?.activeElement) before = before.shadowRoot.activeElement as HTMLElement; // It may be in another dashboard.
     const stuck: Element[] = [], faded: Element[] = [];
     let tested = 0;
+    quiet.isOn = true;
     for (const control of controls) {
       control.focus({ preventScroll: true, focusVisible: true } as FocusOptions);
       if (this.root.activeElement !== control) { if (!(control as HTMLButtonElement).disabled) stuck.push(control); continue; }
@@ -196,6 +197,7 @@ export class Checker {
       const around = measurer()({ item: parentOf(control)!, property: "color", least: SHAPE }).behind;
       if (outlineStyle === "none" || parseFloat(outlineWidth) < 1 || ring && contrast(ring.rgb, around) < SHAPE) faded.push(control);
     }
+    quiet.isOn = false;
     (this.root.activeElement as HTMLElement | null)?.blur();
     before?.focus({ preventScroll: true });
     return { stuck, faded, tested };
@@ -290,16 +292,17 @@ const describe = (e: Element) => {
   return e.matches(".view") && words ? `"${words}"` : `<${e.tagName.toLowerCase()}>${words ? ` "${words}"` : ""}`;
 };
 
-/** Lines in one chart that differ only by color. */
+/** Lines in one chart that differ only by color. A small chart is a chart of its own, beside the name it's about. */
 function sameLines(chart: Element) {
-  const seen = new Map<string, string>(), bad: string[] = [];
+  const all = new Map<Element, Map<string, string>>(), bad: string[] = [];
   for (const line of chart.querySelectorAll("path:not(.icon *, .texture, [data-decoration])")) {
     const { stroke, strokeDasharray, fill } = getComputedStyle(line);
     if (stroke === "none" || /z\s*$/i.test(line.getAttribute("d") ?? "") || fill !== "none" && readColor(fill)?.alpha !== 0) continue; // A filled shape isn't a line, and neither is one that closes.
     // Marks inside a line are drawn over it, right after it.
     const next = line.nextElementSibling, look = `${strokeDasharray}, ${next?.matches(".inlay") ? getComputedStyle(next).strokeDasharray : "solid"}`;
+    const own = line.closest(".cell") ?? chart, seen = all.get(own) ?? new Map<string, string>();
     if (seen.has(look) && seen.get(look) !== stroke) bad.push(`${describe(chart)} has two lines that differ only by color`);
-    seen.set(look, stroke);
+    seen.set(look, stroke); all.set(own, seen);
   }
   return bad;
 }

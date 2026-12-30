@@ -5,7 +5,7 @@ import { arrange, choice, html, measure, remOf, tick } from "./dom.ts";
 import { GROW, moveFrom, SHIFT } from "./motion.ts";
 import { RIM } from "./texture.ts";
 import { spotFor, type MarkName } from "./tip.ts";
-import type { Chart, Shown } from "./view.ts";
+import type { Chart, Settled } from "./view.ts";
 import { keyOf, nameBefore, nameItem, readValue } from "./words.ts";
 
 /** `end` is where its bar stops now, and `place` is where the whole of it was last seen. */
@@ -20,7 +20,7 @@ const SHORT = 6;
 const LINES = 3;
 
 /** What the marks on the bars are. A target that's the same for every bar comes with its number. */
-function wordsOf({ answer: { items }, extras: { min, max, compare, before }, format }: Shown) {
+export function wordsOf({ answer: { items }, extras: { min, max, compare, before }, format }: Settled) {
   const names = items.flatMap((item, k) => isOthers(item) ? [] : [k]), limits = ([["Minimum", min], ["Maximum", max]] as const).flatMap(([name, at]) => {
     const found = at ? names.map(at).filter(v => !Number.isNaN(v)) : [];
     return found.length ? [found.every(v => v === found[0]) ? `${name}: ${format.short(found[0]!)}` : name] : [];
@@ -116,13 +116,13 @@ export function bars({ upright: wantsUpright, width }: { upright?: boolean; widt
       key.draw(wordsOf({ ...shown, format }).map(words => ({ words, icon: markIcon(false, upright) })));
       return format;
     },
-    summary({ answer: { items, values, status, largerInOthers }, format }) {
+    summary({ answer: { items, values, status, largerInOthers, leftOut }, format }) {
       const known = items.map((_, k) => k).filter(k => !isOthers(items[k]!) && !Number.isNaN(values[k]!)).sort((a, b) => values[b]! - values[a]!); // They can be in another order while one date shows at a time.
       const say = (k: number) => `${nameItem(items[k]!)}, with ${format.spoken(values[k]!)}`;
       if (!known.length) return "";
-      const some = items.some(isOthers) || status.includes(STATUS.hidden);
+      const some = items.some(isOthers) || !!leftOut || status.includes(STATUS.hidden);
       if (known.length === 1) return `${some ? "Shown:" : "Only"} ${say(known[0]!)}.`;
-      return `${largerInOthers ? "Highest shown" : "Highest"}: ${say(known[0]!)}. ${some ? "Lowest shown" : "Lowest"}: ${say(known.at(-1)!)}.`;
+      return `${largerInOthers || leftOut ? "Highest shown" : "Highest"}: ${say(known[0]!)}. ${some ? "Lowest shown" : "Lowest"}: ${say(known.at(-1)!)}.`;
     },
   };
 }
