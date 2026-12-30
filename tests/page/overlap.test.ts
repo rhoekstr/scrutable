@@ -10,14 +10,14 @@ after(() => browser.stop());
 
 const THREE = [["Safety"], ["Training"], ["Wages"], ["Safety", "Training"], ["Training", "Wages"], ["Safety", "Wages"], ["Safety", "Training", "Wages"]];
 const TWO = [["Safety"], ["Training"], ["Safety", "Training"]];
-type Small = { groups: string[][]; n: (number | null)[]; value?: string; by?: string };
+type Small = { groups: string[][]; n: (number | null)[]; value?: string; by?: string; font?: string };
 
 /** Shows a donut and a number made from one row for each piece. Returns why, when it's refused. */
-const show = (page: Page, small: Small) => page.evaluate(async ({ groups, n, value = "n", by = "g" }) => {
+const show = (page: Page, small: Small) => page.evaluate(async ({ groups, n, value = "n", by = "g", font }) => {
   const { table, dashboard } = window.scrutable, count = { type: "number", label: "Cases", format: ",.0f", across: "sum", overTime: "sum" } as const;
   try {
     window.board = await dashboard(document.getElementById("charts")!, {
-      title: "Small", views: [{ kind: "overlap", title: "Overlap", value, by }, { kind: "number", title: "Total", value: "n" }],
+      title: "Small", look: { font }, views: [{ kind: "overlap", title: "Overlap", value, by }, { kind: "number", title: "Total", value: "n" }],
       table: table({ source: "Test", asOf: "2026-12-31", date: "day", columns: { day: { type: "date", label: "Day" }, g: { type: "groups", label: "Topics" }, c: { type: "category", label: "Kind" }, n: count, d: count },
         rates: { rate: { label: "Rate", format: ".0%", divide: ["n", "d"] } } }, { day: n.map(() => "2026-01-01"), g: groups, c: n.map(() => "A"), n, d: n.map(() => 1) }),
     });
@@ -72,8 +72,9 @@ test("a piece and its button do the same thing, and keep exactly those rows", as
   await page.close();
 });
 
-test("the summary, the labels and the picture agree, whatever is missing, zero or below zero", async () => {
-  const { page } = await browser.open("/try"), svg = page.locator("#charts .overlap > svg");
+// Verdana is about as wide as the fonts on Linux. At this width the list is below the ring, so every label has room.
+for (const font of [undefined, "Verdana"]) test(`the summary, the labels and the picture agree, whatever is missing, zero or below zero, ${font ?? "in the usual font"}`, async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 540, height: 900 } }), svg = page.locator("#charts .overlap > svg");
   const some = "Some of the numbers behind this are missing.";
   for (const { n, groups = [...TWO, []].slice(0, n.length), says, drawn = true, labels = [] } of [
     { n: [45, 30, 25, 9], says: "Largest: Safety only, with 45 of 100. 25 is in both. Another 9 is in none of them, so it isn't drawn." },
@@ -87,7 +88,7 @@ test("the summary, the labels and the picture agree, whatever is missing, zero o
     { n: [40, 0, 30], says: "Largest: Safety only, with 40 of 70. 30 is in both.", labels: ["none alone"] },
     { n: [null, 30, 25], groups: THREE.slice(0, 3), says: `Largest: Training only, with 30 of 55. Nothing is in more than one. ${some}`, labels: ["No data"] },
   ] as { n: (number | null)[]; groups?: string[][]; says: string; drawn?: boolean; labels?: string[] }[]) {
-    assert.equal(await show(page, { groups, n }), "");
+    assert.equal(await show(page, { groups, n, font }), "");
     assert.equal(await summary(page), says, String(n));
     assert.equal(await svg.isVisible(), drawn, String(n));
     assert.equal(await page.locator("#charts .line-name").count(), n.length, "every number has a button");
@@ -106,9 +107,9 @@ test("a donut that can't be right is refused, with the reason", async () => {
   await page.close();
 });
 
-test("names fit where there's room, and a picture carries every piece", async () => {
+for (const font of [undefined, "Verdana"]) test(`names fit where there's room, and a picture carries every piece, ${font ?? "in the usual font"}`, async () => {
   const { page } = await browser.open("/try", { acceptDownloads: true });
-  await show(page, { groups: THREE, n: [42, 30, 18, 16, 9, 12, 7] });
+  await show(page, { groups: THREE, n: [42, 30, 18, 16, 9, 12, 7], font });
   const labels = await page.locator("#charts .overlap > svg text").allTextContents();
   for (const name of ["Safety", "Training", "Wages", "42", "16", "7"]) assert.ok(labels.includes(name), `${name} in ${labels}`);
   await page.locator("#charts .view").first().getByRole("button", { name: /Menu/ }).click();
