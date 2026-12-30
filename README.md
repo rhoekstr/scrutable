@@ -17,7 +17,7 @@ Every chart can say where its numbers came from, and can be saved as a picture o
 - **How things flow:** a Sankey chart (also called a Sankey diagram or flow diagram, and close to an alluvial diagram) follows a total from the names in one column to the names in the next. Choosing a name shows its share of every band, all the way across.
 - **Likert charts for survey answers:** a small bar for each answer, or bars on both sides of a line (a diverging stacked bar chart), with neutral across the middle and "Not applicable" counted apart.
 - **Before and after:** a dumbbell chart (also called a dumbbell plot or a connected dot plot), with two dots for each name, a line between them and every number beside it.
-- **A heat table** (also called a heat map table or a highlight table): a real table with shaded cells, for names over time or two categories at once. The numbers are always there, so nothing depends on telling shades apart.
+- **A highlight table** (or heat table): a real table with its cells shaded by value, like a heat map that keeps its numbers. It's for names over time or two categories at once, and nothing depends on telling shades apart.
 - **A map of places** (a choropleth map), with a stronger shade for a larger number. The US states come with it, or bring your own shapes as GeoJSON. Every place has its name and number for a screen reader, and arrow keys go from one to the next.
 - **A table with sparklines,** or with small bars, before and after charts, gauges, levels, distributions or surveys, where every small chart also has its value as text. Clicking one opens all of it, as large as the window.
 - **Small multiples** (also called a trellis chart, or faceted or panel charts): the same small chart, once for each name.

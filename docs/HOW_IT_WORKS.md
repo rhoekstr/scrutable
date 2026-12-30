@@ -101,13 +101,13 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 | `lines` | `title`, and `values`, two to five numbers in the same unit. See "Show different numbers together" | A line for each number, on one scale |
 | `dual` | `title`, and `values`, two numbers | Two lines. The first has its scale on the left, and the second on the right |
 | `bars` | `title`, `value`, `by`. `upright: true` stands them up. Without a `width`, they take the whole row when their names need it. With one, they stay that wide. They lie down when there isn't enough room | Up to 12 bars. With more names than that, the 11 largest and "Others" |
-| `change` | `title`, `value`, `by`, and `compare` to use another column or rate instead of the prior year. See "Show before and after" | Two dots for each name, with a line between them. Up to 12 names. With more than that, the 11 largest, and a note with the number for all of the others together |
+| `change` | `title`, `value`, `by`, and `compare` to use another column or rate instead of the prior year. See "Dumbbell charts: show before and after" | Two dots for each name, with a line between them. Up to 12 names. With more than that, the 11 largest, and a note with the number for all of the others together |
 | `overlap` | `title`, `value`, and `by`, a groups column with 2 or 3 groups. `value` can't be a rate, because the pieces of a rate don't add up. `list: true` adds a list beside it, with every combination in words | A donut with a piece for each group alone and each overlap. Every number is just outside its piece, apart from the middle's. The pieces are buttons. Rows in no group aren't drawn, and a line under the donut says how many there are. If any number is below zero, there's no donut, only a line that says so, the table, and the list if you asked for one |
 | `distribution` | `title`, `value`, and `by` for a curve for each name. See "Show how numbers are spread out" | A smooth curve, highest where most of the numbers are, with a line at the middle. Up to 5 curves. With more names than that, the 4 largest and "Others" |
 | `density` | `title`, `value`, `along`, a number to go across, and `by` for a color for each name | Shading that gets stronger where there are more rows, and dots for the ones farthest away. Up to 3 colors. With more names than that, the 2 largest and "Others" |
 | `sankey` | `title`, `value`, and `stages`, two to four category or groups columns in order. `value` can't be a rate. See "Follow a total from one column to the next" | A column of names for each stage, with bands between them. Up to 6 names in each. With more names than that, the 5 largest and "Others" |
 | `survey` | `title`, `value`, `by`, the column with the questions, and `answers`. `sides` puts the bars on both sides of a line, and `questions` says which come first. `value` can't be a rate. See "Likert charts for survey answers" | A row for each question, with the share of people who gave each answer. The first 10 questions, and a button for more |
-| `heat` | `title`, `value`, `by`, and `across` for a column for each name in a second category. Without `across`, there's a column for each date. See "Show a heat table" | A real table with shaded cells. The first 10 names, and a button for more. Up to 13 columns, or more dates if you ask for them |
+| `heat` | `title`, `value`, `by`, and `across` for a column for each name in a second category. Without `across`, there's a column for each date. See "Highlight tables: a heat map with its numbers" | A real table with shaded cells. The first 10 names, and a button for more. Up to 13 columns, or more dates if you ask for them |
 | `map` | `title`, `value`, `by`, a category column with places, and `places`, their shapes. See "Show places on a map" | Places filled with a stronger shade for more, as they look from above a globe |
 | `number` | `title`, `value` | One number |
 | `gauge` | `title`, `value`. `scale: { from, to }` sets its ends | One number, as half a ring that fills up to it |
@@ -175,9 +175,9 @@ A small chart has only its marks and one number: the latest for a trend, the mid
 - **On a phone,** or in a narrow card, each row becomes a short list with the name of each column beside its chart.
 - **The table view and the CSV** have every column's numbers. A trend has its first and last. The whole chart's own table has all of its dates.
 
-### Show before and after
+### Dumbbell charts: show before and after
 
-Two dots for each name, with a line between them. It's often called a dumbbell chart, a dumbbell plot or a connected dot plot:
+A dumbbell chart shows two values for each name as dots, with a line between them, so the longest lines are the biggest changes. It's also called a dumbbell plot or a connected dot plot. The two values are the prior year and now, or two number columns or two rates, such as a plan and what happened:
 
 ```js
 { kind: "change", title: "Jobs filled, before and after", value: "filled", by: "department" }
@@ -195,9 +195,9 @@ Two dots for each name, with a line between them. It's often called a dumbbell c
 - **By keyboard,** Tab goes from name to name. Each one's tooltip has every number, and Space or Enter filters by it.
 - It can't have a target.
 
-### Show a heat table
+### Highlight tables: a heat map with its numbers
 
-A table with a stronger shade for a larger number, often called a heat map table or a highlight table. The numbers are always there, so nobody has to tell one shade from the next:
+A highlight table is a real table with its cells shaded by value, like a heat map that keeps its numbers. It's a heat table here, for short, and spreadsheets call the shading a color scale. The shades compare every cell in the table, and not only those in the same row or column:
 
 ```js
 { kind: "heat", title: "Employees in each department", value: "employees", by: "department", width: "full" },
