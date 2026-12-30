@@ -60,6 +60,11 @@ test("your own shapes keep their holes, their codes and their numbers", () => {
   refused(shapes(["A", box(0, 0, 1, 1)], ["a ", box(2, 0, 3, 1)]), {}, /More than one shape is called a/);
 });
 
+test("an entry with no shape is skipped", () => {
+  assert.deepEqual(made(shapes(["A", box(0, 0, 1, 1)], ["B", []], ["C", [[]]])).places.map(p => p.name), ["A"]);
+  assert.throws(() => made(shapes(["B", []])), /no polygons/);
+});
+
 test("a city block keeps its corners", () => {
   const [ring] = atlasOf(made(shapes(["Block", box(-83.2201, 35.3701, -83.2194, 35.3706)]))).places[0]!.rings, degrees = ring!.map(([x, y, z]) => [Math.atan2(y, x), Math.asin(z)].map(a => (a * 180 / Math.PI).toFixed(4)));
   assert.deepEqual(degrees, [["-83.2194", "35.3701"], ["-83.2194", "35.3706"], ["-83.2201", "35.3706"], ["-83.2201", "35.3701"]]);

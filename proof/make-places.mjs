@@ -26,7 +26,8 @@ const places = file.objects.states.geometries.map(({ properties: { name }, type,
   // Very small islands go, unless the place has nothing larger.
   const polygons = all.filter(({ size }, i) => !i || size > Math.min(0.02, all[0].size * 0.02)).map(p => p.polygon);
   polygons.flat(2).forEach(a => used.add(a < 0 ? ~a : a));
-  return { name: name.replace("Commonwealth of the ", "").replace("United States Virgin", "US Virgin"), code: codeOf.get(name), also: [id, ...(name.startsWith("Comm") || name.startsWith("United") ? [name] : [])], polygons };
+  const short = name.replace("Commonwealth of the ", "").replace("United States Virgin", "US Virgin");
+  return { name: short, code: codeOf.get(name), also: [id, ...(short === name ? [] : [name])], polygons };
 }).sort((a, b) => a.name.localeCompare(b.name, "en"));
 const order = [...used].sort((a, b) => a - b), placeOf = new Map(order.map((a, i) => [a, i])), renumber = a => a < 0 ? ~placeOf.get(~a) : placeOf.get(a);
 const lines = order.map(a => { let x = 0, y = 0; return simpler(degrees[a]).map(([lon, lat]) => [Math.round(lon * ROUND), Math.round(lat * ROUND)]).filter(([lon, lat], i, all) => !i || i === all.length - 1 || lon !== all[i - 1][0] || lat !== all[i - 1][1]).flatMap(([lon, lat]) => { const step = [lon - x, lat - y]; x = lon; y = lat; return step; }).join(" "); });

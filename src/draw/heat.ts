@@ -141,9 +141,9 @@ export function heat({ title, scale: asked, across }: AnyView): Chart {
       if (buttons.includes(focused as HTMLElement)) (focused as HTMLElement).focus({ preventScroll: true });
     },
     follow(at) { marked = at; mark(); },
-    summary(now) {
-      const { answer: { items, grid }, format } = now, { columns, values } = grid!, places = [...values.keys()].filter(at => !Number.isNaN(values[at]!)), isAll = places.length === values.length && !grid!.leftOut;
-      return sayEnds(grid!, places, at => `${nameItem(items[Math.floor(at / columns.length)]!)}, ${nameOf(columns[at % columns.length]!)}`, format, isAll);
+    summary({ answer: { items, grid }, format }) {
+      const { columns, leftOut } = grid!;
+      return sayEnds(grid!, format, at => `${nameItem(items[Math.floor(at / columns.length)]!)}, ${nameOf(columns[at % columns.length]!)}`, !leftOut);
     },
     caveat({ answer: { grid }, splits }) {
       const { columns, leftOut } = grid!;

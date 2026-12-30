@@ -11,13 +11,14 @@ export function readValue({ values, status }: Numbers, at: number, format: Forma
   return status[at] === STATUS.dividedByZero ? "Can't divide by 0" : status[at] === STATUS.hidden ? "Hidden" : format[isSpoken ? "spoken" : "short"](values[at]!);
 }
 
-/** The highest and the lowest of some numbers. `known` is where they are, without any that are missing. */
-export function sayEnds(numbers: Numbers, known: number[], nameAt: (at: number) => string, format: Format, isAll: boolean) {
-  if (!known.length) return "";
-  const { values } = numbers, high = known.reduce((a, b) => values[b]! > values[a]! ? b : a), low = known.reduce((a, b) => values[b]! < values[a]! ? b : a), shown = isAll ? "" : " shown";
-  const say = (at: number) => { const ties = known.filter(o => values[o] === values[at]).length - 1; return `${nameAt(at)}, at ${readValue(numbers, at, format)}${ties ? ` (and ${ties} more the same)` : ""}`; };
-  if (known.length === 1) return `Only one number${shown}: ${say(high)}.`;
-  return values[high] === values[low] ? `Every number${shown} is ${readValue(numbers, high, format)}.` : `Highest${shown}: ${say(high)}. Lowest${shown}: ${say(low)}.`;
+/** The highest and the lowest of some numbers, for a summary. `name` says whose each one is. */
+export function sayEnds(numbers: Numbers, format: Format, name: (at: number) => string, isWhole = true) {
+  const { values } = numbers, places = [...values.keys()].filter(at => !Number.isNaN(values[at]!)), shown = isWhole && places.length === values.length ? "" : " shown";
+  if (!places.length) return "";
+  const known = places.map(at => values[at]!), least = known.reduce((a, b) => Math.min(a, b)), most = known.reduce((a, b) => Math.max(a, b));
+  const say = (value: number) => { const [first, ...rest] = places.filter(at => values[at] === value) as [number, ...number[]]; return `${name(first)}, at ${readValue(numbers, first, format)}${rest.length ? ` (and ${rest.length} more the same)` : ""}`; };
+  if (places.length === 1) return `Only one number${shown}: ${say(least)}.`;
+  return least === most ? `Every number${shown} is ${readValue(numbers, places[0]!, format)}.` : `Highest${shown}: ${say(most)}. Lowest${shown}: ${say(least)}.`;
 }
 
 /** A number for a file, without the noise from adding up decimals. */
