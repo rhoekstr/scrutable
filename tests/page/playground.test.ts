@@ -1,0 +1,65 @@
+// The playground: every sample works, and the page around the charts holds up too.
+import { after, before, test } from "node:test";
+import assert from "node:assert/strict";
+import { axe, said, start } from "./open.ts";
+
+let browser: Awaited<ReturnType<typeof start>>;
+before(async () => { browser = await start(); });
+after(() => browser.stop());
+
+for (const colorScheme of ["light", "dark"] as const) test(`every sample passes both checkers, on a phone and a computer, ${colorScheme}`, async () => {
+  const { page, complaints } = await browser.open("/playground/", { colorScheme });
+  for (const width of [1200, 320]) for (const name of ["City jobs", "Library visits", "Trail repairs"]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.getByRole("radio", { name }).check();
+    await page.getByRole("radio", { name }).evaluate(async () => { await new Promise(done => setTimeout(done, 300)); });
+    assert.equal(await page.evaluate(() => window.board.background), true, "the worker runs");
+    assert.deepEqual(await page.evaluate(() => window.board.check().filter(r => r.result === "failed")), [], `${name}, ${width}`);
+    assert.deepEqual(await axe(page, "body"), [], `${name}, ${width}`);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} fits ${width}`);
+  }
+  assert.deepEqual(complaints, []);
+  await page.close();
+});
+
+test("light, dark and accent change at once, and keep the filters", async () => {
+  const { page } = await browser.open("/playground/", { colorScheme: "light" });
+  const back = () => page.evaluate(() => [getComputedStyle(document.body).backgroundColor, getComputedStyle(document.querySelector("#charts")!.shadowRoot!.querySelector(".board")!).backgroundColor]);
+  await page.locator("#charts .bar").first().click();
+  await page.locator("#charts [role=status]", { hasText: "Filtered to" }).waitFor();
+  const filtered = await said(page);
+  await page.getByRole("radio", { name: "Dark" }).check();
+  assert.deepEqual(await back(), ["rgb(20, 20, 22)", "rgb(25, 25, 25)"]);
+  await page.getByRole("radio", { name: "Same as my device" }).check();
+  assert.deepEqual(await back(), ["rgb(250, 250, 250)", "rgb(255, 255, 255)"]);
+  await page.emulateMedia({ colorScheme: "dark" });
+  // The page and the charts each hear about it in their own time.
+  await page.waitForFunction(() => getComputedStyle(document.body).backgroundColor === "rgb(20, 20, 22)" && getComputedStyle(document.querySelector("#charts")!.shadowRoot!.querySelector(".board")!).backgroundColor === "rgb(25, 25, 25)");
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.getByRole("button", { name: "Try one that's too pale" }).click();
+  assert.match((await page.locator("#said").textContent())!, /^Scrutable fixed it: #ffe680 became #/);
+  assert.equal(await said(page), filtered);
+  assert.equal(await page.locator("#charts .bar[aria-pressed=true]").count(), 1);
+  await page.close();
+});
+
+test("anyone can add a chart, check it all and start over, by keyboard", async () => {
+  const { page, complaints } = await browser.open("/playground/");
+  await page.locator("#kind").selectOption("trend");
+  await page.locator("#value").selectOption({ label: "Average pay" });
+  await page.locator("#by").selectOption({ label: "Area" });
+  await page.getByRole("button", { name: "Add it" }).focus();
+  await page.keyboard.press("Enter");
+  await page.locator("#charts h3", { hasText: "Average pay over time by area" }).waitFor();
+  assert.match((await page.locator("#code").textContent())!, /\{ kind: "trend", title: "Average pay over time by area", value: "averagePay", by: "area" \}/);
+  await page.getByRole("button", { name: "Check 508", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  assert.match((await page.locator("#results h3").allTextContents()).join(), /For a person to test \(4\)/);
+  assert.doesNotMatch((await page.locator("#results").textContent())!, /Failed/);
+  await page.getByRole("button", { name: "Start over" }).click();
+  await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelectorAll(".view").length === 4);
+  for (let i = 0; i < 6; i++) { await page.getByRole("button", { name: "Add it" }).click(); await page.waitForTimeout(100); }
+  assert.match((await page.locator("#said").textContent())!, /8 charts, which is plenty/);
+  assert.deepEqual(complaints, []);
+  await page.close();
+});

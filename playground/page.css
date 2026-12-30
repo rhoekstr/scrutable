@@ -1,0 +1,27 @@
+/* The page around the charts. Scrutable brings its own styles, and these can't get in. */
+*, *::before, *::after { box-sizing: border-box; }
+:root {
+  color-scheme: light dark;
+  --back: light-dark(#fafafa, #141416); --card: light-dark(#ffffff, #191919); --ink: light-dark(#1a1a1a, #e5e5e5);
+  --soft: light-dark(#555555, #a8a8a8); --rule: light-dark(#dcdcdc, #35353a); --edge: light-dark(#767676, #8f8f8f); --focus: light-dark(#2563a8, #6cb0f5);
+}
+:root[data-mode=light] { color-scheme: light; } :root[data-mode=dark] { color-scheme: dark; }
+body { margin: 0 auto; max-width: 76rem; padding: 1.5rem 1rem 3rem; background: var(--back); color: var(--ink); font: 1rem/1.5 system-ui, sans-serif; }
+h1 { margin: 0; font-size: 1.75rem; line-height: 1.25; } h2 { margin: 0 0 .5rem; font-size: 1.25rem; line-height: 1.3; }
+p, li { max-width: 44rem; text-wrap: pretty; } p { margin: .5rem 0; } ul { margin: 0; padding-inline-start: 1.25rem; }
+section { margin-block: 2rem; }
+.skip { position: absolute; inset: -5rem auto auto 1rem; padding: .5rem 1rem; background: var(--ink); color: var(--back); } .skip:focus { inset-block-start: 1rem; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+form { display: grid; gap: 1rem; margin-block: 1.5rem; }
+.top { display: grid; column-gap: 2.5rem; } @media (min-width: 60rem) { .top { grid-template-columns: 1fr 1fr; } .top section { margin-block: 1.5rem 0; } }
+fieldset { margin: 0; padding: .5rem 1rem 1rem; border: 1px solid var(--rule); border-radius: .5rem; min-width: 0; } legend { padding: 0 .25rem; font-weight: 600; }
+.choices, .row { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; align-items: end; } .row { gap: .75rem; } .choices + .row { margin-top: .75rem; }
+.choices label { display: flex; gap: .5rem; align-items: center; min-height: 1.75rem; } input[type=radio] { width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--focus); }
+.field { display: grid; gap: .125rem; color: var(--soft); font-size: .875rem; } .field[hidden] { display: none; }
+button, select, input[type=color] { min-height: 2.25rem; padding: .25rem .75rem; font: 1rem system-ui, sans-serif; color: var(--ink); background: var(--card); border: 1px solid var(--edge); border-radius: .375rem; }
+button { cursor: pointer; } select { max-width: 100%; } input[type=color] { width: 4rem; padding: .25rem; }
+#said:empty { display: none; }
+#charts { min-height: 40rem; background: var(--card); border: 1px solid var(--rule); border-radius: .5rem; overflow: clip; }
+#results { margin-top: 1rem; } #results h3 { margin: 1rem 0 .25rem; font-size: 1rem; } .soft { color: var(--soft); font-size: .875rem; }
+pre { margin: 0; padding: 1rem; overflow: auto; background: var(--card); border: 1px solid var(--rule); border-radius: .5rem; font: .875rem/1.5 ui-monospace, monospace; }
+footer { border-top: 1px solid var(--rule); color: var(--soft); } a { color: inherit; }

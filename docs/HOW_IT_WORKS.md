@@ -67,7 +67,7 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 
 **Order:** largest first, by the latest number. Rates are ordered by the rate itself, so a very small group can come first.
 
-`dashboard()` gives back `filter(column, names)`, `dates(from, to)`, `clear()`, `check()` and `remove()`. `rows` says how many rows were sent and kept. `background` says whether a worker is counting. `filter` refuses a column or name that isn't there. `dates` moves each end to the nearest date inside the range you ask for, and refuses a range with no data. An empty list of names turns a filter off.
+`dashboard()` gives back `filter(column, names)`, `dates(from, to)`, `clear()`, `look(look)`, `check()` and `remove()`. `look` changes the colors and keeps the filters, for a button that switches light and dark. **Call `remove()` before taking the element off the page.** Otherwise its worker keeps running. `rows` says how many rows were sent and kept. `background` says whether a worker is counting. `filter` refuses a column or name that isn't there. `dates` moves each end to the nearest date inside the range you ask for, and refuses a range with no data. An empty list of names turns a filter off.
 
 One dashboard can split and filter by up to 8 columns. Making a second dashboard in the same place replaces the first. If an older call finishes after a newer one, the older one is refused with an `AbortError`.
 
@@ -152,13 +152,14 @@ The browser tests cover ARIA with axe, use the charts by keyboard, and try text 
 | `src/check` | The 508 checker | The data |
 | `src/draw` | Charts, controls, Info and Menu, exports and announcements | The math |
 | `proof` | Pages that show it working | |
+| `playground` | A page for the public to try it on, with made-up data. `npm run build` puts it in `dist/playground`, ready to upload as it is | The inside of Scrutable. It uses the built file |
 
 The page, speed and notebook commands need a browser. Get it once with `npx playwright install chromium`.
 
 | Command | What it does |
 | --- | --- |
 | `npm run build` | Makes the files in `dist` |
-| `npm run proof` | Builds, then serves the example at http://127.0.0.1:8010 and the speed page at `/speed`. Open the address yourself |
+| `npm run proof` | Builds, then serves the example at http://127.0.0.1:8010 the playground at `/playground/`, and the speed page at `/speed`. Open the address yourself |
 | `npm test` | Tests the data and colors, and compares 12 questions with DuckDB after each of 100 random filters |
 | `npm run test:page` | Tests real pages in a browser, by keyboard and with axe |
 | `npm run speed` | Times filters on up to 5 million rows |

@@ -4,7 +4,8 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"], "types": ["node"],
     "strict": true, "noUnusedLocals": true, "noUnusedParameters": true, "noImplicitOverride": true,
     "erasableSyntaxOnly": true, "verbatimModuleSyntax": true,
-    "allowImportingTsExtensions": true, "noEmit": true, "skipLibCheck": true
+    "allowImportingTsExtensions": true, "noEmit": true, "skipLibCheck": true,
+    "paths": { "scrutable": ["./src/index.ts"] }
   },
-  "include": ["src", "tests", "proof/*.ts"]
+  "include": ["src", "tests", "proof/*.ts", "playground"]
 }

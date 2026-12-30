@@ -23,13 +23,13 @@ export async function start(rules?: string) {
 }
 const axeCode = await readFile(new URL("../../node_modules/axe-core/axe.min.js", import.meta.url), "utf8");
 /** What axe, an outside checker, says is wrong with the charts. */
-export async function axe(page: Page): Promise<string[]> {
+export async function axe(page: Page, where = "#charts"): Promise<string[]> {
   await page.evaluate(axeCode);
-  return page.evaluate(async () => {
+  return page.evaluate(async where => {
     type Axe = { run(where: string): Promise<{ violations: { id: string; nodes: { target: unknown; failureSummary?: string }[] }[] }> };
-    const { violations } = await (window as unknown as { axe: Axe }).axe.run("#charts");
+    const { violations } = await (window as unknown as { axe: Axe }).axe.run(where);
     return violations.map(v => `${v.id}: ${JSON.stringify(v.nodes[0]!.target)} ${v.nodes[0]!.failureSummary}`);
-  });
+  }, where);
 }
 /** What the announcement says once the filters have settled. */
 export const said = (page: Page) => page.locator("#charts [role=status]").first().textContent();

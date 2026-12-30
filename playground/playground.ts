@@ -1,0 +1,105 @@
+// The playground page. It uses the same built file that an app would, and nothing from inside Scrutable.
+import { dashboard, SpecError, table, type Dashboard, type DashboardSpec, type Look, type Result, type Table } from "scrutable";
+import { SAMPLES, type Sample } from "./samples.ts";
+
+const MOST_CHARTS = 8, PALE = "#ffe680";
+const get = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
+const make = <T extends keyof HTMLElementTagNameMap>(tag: T, props: { className?: string; value?: string; type?: string; name?: string } = {}, ...children: (Node | string)[]) => { const e = document.createElement(tag); Object.assign(e, props); e.append(...children); return e; };
+const form = get<HTMLFormElement>("setup"), adding = get<HTMLFormElement>("add"), accent = get<HTMLInputElement>("accent"), said = get("said"), results = get("results");
+const kind = get<HTMLSelectElement>("kind"), value = get<HTMLSelectElement>("value"), by = get<HTMLSelectElement>("by");
+
+let sample = SAMPLES[0]!, views = [...sample.views], board: Dashboard | undefined;
+const tables = new Map<Sample, Table>();
+const look = (): Look => ({ mode: new FormData(form).get("mode") as Look["mode"], accent: accent.value });
+
+function settings(): DashboardSpec {
+  if (!tables.has(sample)) tables.set(sample, table(sample.spec, sample.data()));
+  return { title: sample.title, table: tables.get(sample)!, filters: sample.filters, look: look(), worker: "scrutable-worker.js", views };
+}
+
+/** The settings as an app would write them. */
+function showCode() {
+  const write = (o: object) => `{ ${Object.entries(o).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join(", ")} }`;
+  get("code").textContent = `const board = await dashboard(document.getElementById("charts"), {
+  title: ${JSON.stringify(sample.title)},
+  table: ${sample.name.toLowerCase().replace(/ (.)/, (_, c: string) => c.toUpperCase())}, // Made with table(spec, columns)
+  filters: ${JSON.stringify(sample.filters)},
+  look: ${write(look())},
+  worker: "scrutable-worker.js",
+  views: [
+${views.map(v => `    ${write(v)},`).join("\n")}
+  ],
+});`;
+}
+
+async function draw(message = "") {
+  results.hidden = true; // They were about the old charts.
+  try { board = await dashboard(get("charts"), settings()); } catch (error) {
+    if ((error as Error).name === "AbortError") return; // Something newer is on its way.
+    said.textContent = error instanceof SpecError ? error.message : "The charts couldn't be drawn. Reload the page to try again.";
+    return;
+  }
+  Object.assign(window, { board }); // To try from the browser's console.
+  showCode();
+  said.textContent = message;
+}
+
+/** Fills the menus with what this sample has. */
+function showSample() {
+  const { columns, rates = {} } = sample.spec, option = ([name, { label }]: [string, { label: string }]) => make("option", { value: name }, label);
+  const all = Object.entries(columns);
+  value.replaceChildren(...[...all.filter(([, c]) => c.type === "number"), ...Object.entries(rates)].map(option));
+  by.replaceChildren(...all.filter(([, c]) => c.type === "category" || c.type === "groups").map(option));
+  get("ideas").replaceChildren(...[...sample.ideas, "Put the mouse away. Tab moves, Space and Enter choose, and Escape closes a menu."].map(idea => make("li", {}, idea)));
+}
+
+get("samples").append(...SAMPLES.map((s, i) => {
+  const input = make("input", { type: "radio", name: "sample", value: String(i) });
+  input.defaultChecked = i === 0;
+  input.addEventListener("change", () => { sample = s; views = [...s.views]; showSample(); void draw(`Showing ${s.name}.`); });
+  return make("label", {}, input, ` ${s.name}`);
+}));
+
+function changeLook(message = "") {
+  const { mode } = look();
+  if (mode === "auto") delete document.documentElement.dataset.mode; else document.documentElement.dataset.mode = mode;
+  board?.look(look());
+  results.hidden = true;
+  showCode();
+  said.textContent = message;
+}
+for (const radio of form.querySelectorAll("[name=mode]")) radio.addEventListener("change", () => changeLook());
+accent.addEventListener("input", () => changeLook());
+get("pale").addEventListener("click", () => {
+  accent.value = PALE;
+  changeLook();
+  const fix = board?.check().find(r => r.rule === "Accent color" && r.result === "fixed");
+  said.textContent = fix ? `Scrutable fixed it: ${fix.detail}` : `The accent is now ${PALE}, which is easy to see here, so nothing had to change.`;
+});
+
+kind.addEventListener("change", () => { get("split").hidden = kind.value === "number"; });
+adding.addEventListener("submit", event => {
+  event.preventDefault();
+  if (views.length >= MOST_CHARTS) { said.textContent = `That's ${MOST_CHARTS} charts, which is plenty for one page. Choose Start over to clear them.`; return; }
+  const name = (select: HTMLSelectElement) => select.selectedOptions[0]!.text, plain = name(value);
+  const split = { trend: `${plain} over time by ${name(by).toLowerCase()}`, bars: `${plain} by ${name(by).toLowerCase()}`, number: plain };
+  const chosen = kind.value as keyof typeof split;
+  views = [...views, { kind: chosen, title: split[chosen], value: value.value, ...(chosen === "number" ? {} : { by: by.value }) } as DashboardSpec["views"][number]];
+  void draw(`Added ${split[chosen]}, at the end. The filters are off again.`);
+});
+get("reset").addEventListener("click", () => { views = [...sample.views]; void draw("The sample is back to how it started."); });
+
+get("check").addEventListener("click", () => {
+  if (!board) return;
+  const found = board.check(), words: Record<Result["result"], string> = { failed: "Failed", person: "For a person to test", fixed: "Fixed", passed: "Passed" };
+  results.replaceChildren(...(Object.keys(words) as Result["result"][]).flatMap(kind => {
+    const some = found.filter(r => r.result === kind);
+    return some.length ? [make("h3", {}, `${words[kind]} (${some.length})`), make("ul", {}, ...some.map(r => make("li", {}, make("strong", {}, r.rule), `. ${r.detail} `, make("span", { className: "soft" }, r.standard + (r.in508 ? "" : ", beyond Section 508")))))] : [];
+  }));
+  results.hidden = false;
+  results.focus();
+});
+
+showSample();
+changeLook(); // A browser can bring back old choices after a reload.
+await draw();

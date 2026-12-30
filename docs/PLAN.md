@@ -65,10 +65,10 @@ Can it be fast enough on a slower computer, and can linked charts be clear and u
 | Rows | 95 of 100 within | Loads in |
 | --- | --- | --- |
 | 100,000 | 4 ms | Under 0.1 s |
-| 1 million | 14 ms | 0.1 s |
-| 5 million, much of it adds up | 20 ms | 0.3 s |
-| 5 million, nothing adds up | 63 ms | 0.3 s |
-| 5 million, nothing adds up, 1 number in 10 missing | 67 ms | 0.4 s |
+| 1 million | 13 ms | 0.1 s |
+| 5 million, much of it adds up | 20 ms | 0.2 s |
+| 5 million, nothing adds up | 56 ms | 0.4 s |
+| 5 million, nothing adds up, 1 number in 10 missing | 62 ms | 0.4 s |
 
 Not measured: a real laptop, Safari or Firefox. If a real laptop misses 300 ms, splitting the dates across several workers cut the counting to about a quarter in a trial, but it adds a lot of code.
 
@@ -96,9 +96,11 @@ It's the last of the first four charts. Before it's drawn:
 - An answer has to say which groups each piece belongs to, not only its name.
 - Each piece needs a label or a pattern, because color alone fails the standard.
 
-## Then: a playground at scrutable.awrylabs.com
+## Built, and not online: a playground for scrutable.awrylabs.com
 
-Robert asked for it on December 29. It's a page with a few sample dashboards that anyone can filter, change and check. It uses the real build, not pictures of it, and follows light and dark mode. He adds the DNS, and he decides when it goes online, because a public page gives away the built code.
+Robert asked for it on December 29. It has three made-up samples that anyone can filter, add charts to, recolor and check. It uses the real build, not pictures of it, and follows light and dark mode.
+
+He adds the DNS, and he decides when it goes online, because a public page gives away the built code. Where it's hosted is also still open.
 
 ## Step 2: The table
 

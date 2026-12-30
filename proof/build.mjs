@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readdir, readFile } from "node:fs/promises";
+import { copyFile, readdir, readFile } from "node:fs/promises";
 import { build } from "esbuild";
 
 // The same source always gets the same stamp.
@@ -9,4 +9,7 @@ const shared = { bundle: true, format: "esm", target: "es2023", minify: true, lo
 const made = await build({ ...shared, outdir: "dist", entryPoints: {
   scrutable: "src/index.ts", "scrutable-worker": "src/data/worker.ts", charts: "proof/charts.ts", speed: "proof/speed.ts", try: "proof/try.ts", notebook: "proof/notebook.ts",
 } });
+// The playground imports the built file, just as an app would.
+await build({ ...shared, outdir: "dist/playground", entryPoints: ["playground/playground.ts"], alias: { scrutable: "./scrutable.js" }, external: ["./scrutable.js"] });
+for (const [from, to] of [["playground/index.html", "index.html"], ["playground/page.css", "page.css"], ["dist/scrutable.js", "scrutable.js"], ["dist/scrutable-worker.js", "scrutable-worker.js"]]) await copyFile(from, `dist/playground/${to}`);
 for (const [file, { bytes }] of Object.entries(made.metafile.outputs)) console.log(`${file}  ${(bytes / 1024).toFixed(1)} KB`);

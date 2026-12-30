@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types scrutable-worker">
+<title>Scrutable playground</title>
+<meta name="description" content="Try accessible charts that filter each other, using made-up data.">
+<link rel="stylesheet" href="page.css">
+<script type="module" src="playground.js"></script>
+</head>
+<body>
+<a class="skip" href="#charts">Skip to the charts</a>
+<header>
+  <h1>Scrutable playground</h1>
+  <p>Charts that filter each other, work without a mouse, and check themselves against part of the Section 508 standard. The data is made up, and this page doesn't collect anything.</p>
+</header>
+<main>
+  <div class="top">
+  <form id="setup">
+    <fieldset>
+      <legend>Sample</legend>
+      <div id="samples" class="choices"></div>
+    </fieldset>
+    <fieldset>
+      <legend>Look</legend>
+      <div class="choices">
+        <label><input type="radio" name="mode" value="auto" checked> Same as my device</label>
+        <label><input type="radio" name="mode" value="light"> Light</label>
+        <label><input type="radio" name="mode" value="dark"> Dark</label>
+      </div>
+      <div class="row">
+        <label class="field">Accent color <input type="color" id="accent" value="#2f6fb7"></label>
+        <button type="button" id="pale">Try one that's too pale</button>
+      </div>
+    </fieldset>
+  </form>
+  <section aria-labelledby="try">
+    <h2 id="try">Things to try</h2>
+    <ul id="ideas"></ul>
+  </section>
+  </div>
+  <p id="said" role="status"></p>
+
+  <div id="charts"></div>
+
+  <form id="add">
+    <fieldset>
+      <legend>Add a chart</legend>
+      <div class="row">
+        <label class="field">Kind <select id="kind"><option value="bars">Bars</option><option value="trend">Trend</option><option value="number">One number</option></select></label>
+        <label class="field">Showing <select id="value"></select></label>
+        <label class="field" id="split">Split by <select id="by"></select></label>
+        <button type="submit">Add it</button>
+        <button type="button" id="reset">Start over</button>
+      </div>
+    </fieldset>
+  </form>
+
+  <section aria-labelledby="checker">
+    <h2 id="checker">Check all of it</h2>
+    <p>Each chart's Menu can check that chart. This checks the whole dashboard, including on a narrow screen. Passing doesn't prove that a page meets Section 508. People still have to test it, and nobody who uses a screen reader every day has tested these charts yet.</p>
+    <button type="button" id="check">Check 508</button>
+    <div id="results" tabindex="-1" role="region" aria-label="508 check results" hidden></div>
+  </section>
+
+  <section aria-labelledby="settings">
+    <h2 id="settings">What the app writes</h2>
+    <p>These settings make the dashboard above. The colors, summaries, tables, menus and keyboard use come with it.</p>
+    <pre tabindex="0" role="region" aria-label="Settings"><code id="code"></code></pre>
+  </section>
+</main>
+<footer><p>Made by <a href="https://awrylabs.com/">Awry Labs</a>.</p></footer>
+</body>
+</html>
