@@ -110,7 +110,7 @@ get("pale").addEventListener("click", () => {
 /** Kinds that show whole numbers, so there's nothing to split. */
 const WHOLE = ["number", "gauge", "level", "dual", "lines"], TWO = ["density", "dual", "lines"], PAIRS = ["sankey", "names"];
 function showFields() {
-  get("split").hidden = WHOLE.includes(kind.value); get("across").hidden = !TWO.includes(kind.value); get("next").hidden = !PAIRS.includes(kind.value);
+  get("split").hidden = [...WHOLE, "map"].includes(kind.value); get("across").hidden = !TWO.includes(kind.value); get("next").hidden = !PAIRS.includes(kind.value);
   get("beside").textContent = kind.value === "names" ? "Across" : "Then by";
   get("joined").textContent = kind.value === "density" ? "Against" : "And";
   // One scale can't hold dollars and people, so only what fits beside the first number can be chosen.

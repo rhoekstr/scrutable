@@ -18,7 +18,7 @@ import { gauge } from "./gauge.ts";
 import type { Ink } from "./inks.ts";
 import { KINDS, kindsThat, listOf, refuse, SETTINGS, type Kind } from "./kinds.ts";
 import { heat } from "./heat.ts";
-import { findPlaces, map } from "./map.ts";
+import { findPlaces, map, splitApart } from "./map.ts";
 import { atlasOf, type Places } from "../data/places.ts";
 import { level } from "./level.ts";
 import type { Moves } from "./motion.ts";
@@ -180,6 +180,8 @@ export type Chart = {
   summary?(shown: Settled): string;
   /** What would mislead people if the chart didn't say it, such as numbers it can't draw. */
   caveat?(shown: Settled): string;
+  /** How to read it, for the Info panel, when it has no words and tables of its own. */
+  about?(): string;
   /** True when it has to be drawn again at a new width. */
   fitsWidth?: true;
   /** True when it shows only as many rows as it's told, so a long one gets a button for more. */
@@ -286,10 +288,11 @@ function checkMap({ title, by, places: given, apart }: AnyView, { coded, spec }:
   const column = Object.hasOwn(coded, by!) ? coded[by!]! : undefined;
   if (!column) return; // It's refused later, with the ones to choose from.
   if (spec.columns[by!]!.type === "groups") fail(`"${title}" is split by "${by}", a groups column, and a row can be in only one ${places.what}. Use a category column.`);
-  findPlaces(title, by!, column.names, places);
-  if (apart === undefined) return;
-  const lost = Array.isArray(apart) ? apart.filter(name => !atlasOf(places).find(String(name))) : fail(`"${title}" has an apart that isn't a list of names. Use apart: ["...", "..."].`);
+  const found = findPlaces(title, by!, column.names, places);
+  if (apart !== undefined && !isList(apart, 0)) fail(`"${title}" has an apart that isn't a list of different names. Use apart: ["...", "..."].`);
+  const lost = apart?.filter(name => !atlasOf(places).find(name)) ?? [];
   if (lost.length) fail(`"${title}" puts places apart that aren't on its map: ${list(lost)}. Check how they're written.`);
+  splitApart(title, [...found.keys()], places, apart); // It refuses places that are too far apart.
 }
 
 /** Every question a view asks. Small charts ask one for each column. */

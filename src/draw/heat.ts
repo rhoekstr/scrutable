@@ -12,7 +12,7 @@ import { cornersOf } from "./place.ts";
 import { ROOM, roomFor, steadier, sum, widthsFor, type Piece } from "./rows.ts";
 import { spotFor, type Words } from "./tip.ts";
 import type { AnyView, Chart, Settled } from "./view.ts";
-import { full, keyOf, lower, nameItem, readRange, readValue } from "./words.ts";
+import { full, keyOf, lower, nameItem, readRange, readValue, sayEnds } from "./words.ts";
 
 /** What a column is called. */
 const nameOf = ({ name, from }: GridColumn) => from ? readSpan(name) : name;
@@ -22,7 +22,7 @@ function rowOf({ answer: { grid }, format }: Settled, k: number) {
   return { say, value: (a: number) => values[at(a)]!, isGone: (a: number) => status[at(a)] === STATUS.hidden, read: (a: number) => say(a) + (status[at(a)] === STATUS.partial ? " (some missing)" : "") };
 }
 
-type Shading = { low: number; high: number; isLog: boolean; isCut: [below: boolean, above: boolean] };
+export type Shading = { low: number; high: number; isLog: boolean; isCut: [below: boolean, above: boolean] };
 /** Whether there are numbers on both sides of zero. */
 const hasBoth = ({ low, high }: Pick<Shading, "low" | "high">) => low < 0 && high > 0;
 /** Where the shades start and end. It's logarithmic when one that isn't would leave nearly everything pale. With numbers on both sides of zero, each side goes as far as the other. */
@@ -51,6 +51,8 @@ export function shadeOf(value: number, shading: Shading | undefined): string {
   const share = isBoth ? Math.abs(value) / high : value <= low ? 0 : (read(value) - read(low)) / (read(high) - read(low));
   return `shade-${isUnder ? 2 : 1}-${Math.min(SHADES, Math.max(1, Math.ceil((high <= 0 ? 1 - share : share) * SHADES)))}`;
 }
+/** What the shades mean, for the Info panel. */
+export const sayShades = (shading: Shading | undefined) => !shading ? "" : (hasBoth(shading) ? "A stronger shade is farther from zero, with one color above it and another below." : shading.high <= 0 ? "A stronger shade is farther below zero." : "A stronger shade is a larger number.") + (shading.isLog ? " Each shade covers numbers that are several times the ones before, so small numbers can be told apart too." : "");
 
 type Row = { item: HTMLElement; name: HTMLElement; text: HTMLElement; cells: Piece[] };
 const cell = (): Piece => { const what = html("span", { class: "what" }), amount = html("strong"); return { element: html("td", { role: "cell", "data-decoration": true }, what, amount), what, amount }; };
@@ -141,12 +143,7 @@ export function heat({ title, scale: asked, across }: AnyView): Chart {
     follow(at) { marked = at; mark(); },
     summary(now) {
       const { answer: { items, grid }, format } = now, { columns, values } = grid!, places = [...values.keys()].filter(at => !Number.isNaN(values[at]!)), isAll = places.length === values.length && !grid!.leftOut;
-      if (!places.length) return "";
-      const known = places.map(at => values[at]!), least = known.reduce((a, b) => Math.min(a, b)), most = known.reduce((a, b) => Math.max(a, b));
-      const say = (value: number) => { const [first, ...rest] = places.filter(at => values[at] === value) as [number, ...number[]]; return `${nameItem(items[Math.floor(first / columns.length)]!)}, ${nameOf(columns[first % columns.length]!)}, at ${readValue(grid!, first, format)}${rest.length ? ` (and ${rest.length} more the same)` : ""}`; };
-      const shown = isAll ? "" : " shown";
-      if (places.length === 1) return `Only one number${shown}: ${say(least)}.`;
-      return least === most ? `Every number${shown} is ${readValue(grid!, places[0]!, format)}.` : `Highest${shown}: ${say(most)}. Lowest${shown}: ${say(least)}.`;
+      return sayEnds(grid!, places, at => `${nameItem(items[Math.floor(at / columns.length)]!)}, ${nameOf(columns[at % columns.length]!)}`, format, isAll);
     },
     caveat({ answer: { grid }, splits }) {
       const { columns, leftOut } = grid!;
@@ -155,7 +152,7 @@ export function heat({ title, scale: asked, across }: AnyView): Chart {
     own: {
       about({ answer: { grid }, splits }) {
         const { each } = grid!, what = across === undefined ? each : lower(splits.at(-1)!.label);
-        return [`Each row is one ${lower(splits[0]!.label)}, and each column is one ${what}.`, shading && (hasBoth(shading) ? "A stronger shade is farther from zero, with one color above it and another below." : shading.high <= 0 ? "A stronger shade is farther below zero." : "A stronger shade is a larger number."), shading?.isLog && "Each shade covers numbers that are several times the ones before, so small numbers can be told apart too."].filter(Boolean).join(" ");
+        return [`Each row is one ${lower(splits[0]!.label)}, and each column is one ${what}.`, sayShades(shading)].filter(Boolean).join(" ");
       },
       many: ({ answer: { items } }) => items.length,
       rows(now, isFile, most) {

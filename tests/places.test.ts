@@ -54,6 +54,22 @@ test("your own shapes keep their holes, their codes and their numbers", () => {
   refused(shapes(["A", box(500000, 4e6, 500100, 4000100)]), {}, /aren't a longitude and a latitude/);
   refused({ features: [{ geometry: { type: "Point", coordinates: [0, 0] }, properties: { name: "A" } }] }, {}, /no polygons/);
   refused(shapes(["A", box(0, 0, 1, 1)]), { source: "" }, /needs a source/);
+  refused(shapes(["A", box(0, 0, 1, 1)]), { name: undefined }, /needs a name/);
+  refused(shapes(["A", box(0, 0, 1, 1)]), { also: "code" }, /an also that isn't a list of properties/);
+  refused(shapes(["A", box(0, 0, 1, 1)]), { apart: ["B"] }, /apart that aren't in its shapes: B/);
+  refused(shapes(["A", box(0, 0, 1, 1)], ["a ", box(2, 0, 3, 1)]), {}, /More than one shape is called a/);
+});
+
+test("a city block keeps its corners", () => {
+  const [ring] = atlasOf(made(shapes(["Block", box(-83.2201, 35.3701, -83.2194, 35.3706)]))).places[0]!.rings, degrees = ring!.map(([x, y, z]) => [Math.atan2(y, x), Math.asin(z)].map(a => (a * 180 / Math.PI).toFixed(4)));
+  assert.deepEqual(degrees, [["-83.2194", "35.3701"], ["-83.2194", "35.3706"], ["-83.2201", "35.3706"], ["-83.2201", "35.3701"]]);
+});
+
+test("a name wins over another place's code, and a code that two places have finds neither", () => {
+  const { find } = atlasOf(made(shapes(["1", box(0, 0, 1, 1), { code: "2" }], ["2", box(2, 0, 3, 1), { code: "X" }], ["3", box(4, 0, 5, 1), { code: "X" }]), { also: ["code"] }));
+  assert.deepEqual([find("1")!.name, find("2")!.name, find("X")], ["1", "2", undefined]);
+  const { places: [one], find: seek } = atlasOf(made(shapes(["First", box(0, 0, 1, 1), { code: "D1", old: 7 }]), { code: "code", also: ["old"] }));
+  assert.deepEqual([one!.code, seek("d1"), seek("7")], ["D1", one, one]);
 });
 
 test("a label goes where it fits, and never outside its place", () => {

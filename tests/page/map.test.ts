@@ -111,6 +111,36 @@ test("your own shapes work, and anything it can't draw is refused with a reason"
   await page.close();
 });
 
+test("places too far apart are refused before the dashboard that's there goes away", async () => {
+  const { page } = await browser.open("/try"), square = (name: string, x: number) => ({ type: "Feature", properties: { name }, geometry: { type: "Polygon", coordinates: [[[x, 0], [x + 10, 0], [x + 10, 10], [x, 10], [x, 0]]] } });
+  const own = { type: "FeatureCollection", features: [square("Here", 0), square("There", 170)] }, cells = { Here: 1, There: 2 };
+  assert.equal(await show(page, [MAP]), "");
+  assert.match(await show(page, [MAP], { own, cells }), /more of the globe than one side can show/);
+  assert.equal(await view(page, "Grants").locator(".place").count(), 7);
+  assert.equal(await show(page, [{ ...MAP, apart: ["There"] }], { own, cells }), "");
+  assert.equal(await view(page, "Grants").locator(".frame").count(), 1);
+  await page.close();
+});
+
+test("the checker doesn't mind how small a place is, and labels are the codes", async () => {
+  const { page } = await browser.open("/try");
+  await show(page, [{ ...MAP, apart: ["Alaska"] }], { cells: { ...SOME, California: 1, Maine: 2, Washington: 3, Florida: 4 } });
+  await place(page, "District of Columbia").focus();
+  assert.deepEqual(await page.evaluate(() => window.board!.check().filter(r => r.rule === "Target size").map(r => r.result)), ["passed"]);
+  assert.ok((await view(page, "Grants").locator(".place text").allTextContents()).includes("NC"));
+  await page.close();
+});
+
+test("a view chooses its small maps, and Info says how to read the shades", async () => {
+  const { page } = await browser.open("/try"), frames = view(page, "Grants").locator(".frame");
+  await show(page, [MAP]); assert.equal(await frames.count(), 2);
+  await show(page, [{ ...MAP, apart: [] }]); assert.equal(await frames.count(), 0);
+  await show(page, [MAP], { cells: { Maryland: 1, Virginia: 10, Delaware: 100, "North Carolina": 100000, Georgia: 1000000 } });
+  await view(page, "Grants").getByRole("button", { name: /^Info/ }).click();
+  assert.match(await view(page, "Grants").innerText(), /A stronger shade is a larger number\. Each shade covers numbers that are several times the ones before/);
+  await page.close();
+});
+
 test("the picture has the map, and its table has every number", async () => {
   const { page } = await browser.open("/try");
   await show(page, [MAP]);

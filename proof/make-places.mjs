@@ -2,7 +2,7 @@
 // Run it only to change them: node proof/make-places.mjs <path to states-10m.json>
 import { readFile, writeFile } from "node:fs/promises";
 
-const KEEP = 0.012; // Corners that matter less than a tenth of this many square degrees go, unless a line would be left with too few.
+const KEEP = 0.0012; // Corners that matter less than this many square degrees go, unless a line would be left with too few.
 const CODES = "Alabama AL,Alaska AK,Arizona AZ,Arkansas AR,California CA,Colorado CO,Connecticut CT,Delaware DE,District of Columbia DC,Florida FL,Georgia GA,Hawaii HI,Idaho ID,Illinois IL,Indiana IN,Iowa IA,Kansas KS,Kentucky KY,Louisiana LA,Maine ME,Maryland MD,Massachusetts MA,Michigan MI,Minnesota MN,Mississippi MS,Missouri MO,Montana MT,Nebraska NE,Nevada NV,New Hampshire NH,New Jersey NJ,New Mexico NM,New York NY,North Carolina NC,North Dakota ND,Ohio OH,Oklahoma OK,Oregon OR,Pennsylvania PA,Rhode Island RI,South Carolina SC,South Dakota SD,Tennessee TN,Texas TX,Utah UT,Vermont VT,Virginia VA,Washington WA,West Virginia WV,Wisconsin WI,Wyoming WY,Puerto Rico PR,Guam GU,American Samoa AS,Commonwealth of the Northern Mariana Islands MP,United States Virgin Islands VI";
 const codeOf = new Map(CODES.split(",").map(pair => [pair.slice(0, -3), pair.slice(-2)]));
 const file = JSON.parse(await readFile(process.argv[2], "utf8")), { scale: [sx, sy], translate: [tx, ty] } = file.transform;
@@ -13,7 +13,7 @@ function simpler(line) {
   const isRing = line[0][0] === line.at(-1)[0] && line[0][1] === line.at(-1)[1], least = isRing ? 4 : 2, points = [...line];
   const area = ([ax, ay], [bx, by], [cx, cy]) => Math.abs((bx - ax) * (cy - ay) - (cx - ax) * (by - ay)) / 2 * Math.cos(by * Math.PI / 180);
   while (points.length > least) {
-    let at = -1, smallest = isRing && points.length <= 6 ? 0 : KEEP / 10;
+    let at = -1, smallest = isRing && points.length <= 6 ? 0 : KEEP;
     for (let i = 1; i < points.length - 1; i++) { const a = area(points[i - 1], points[i], points[i + 1]); if (a < smallest) { smallest = a; at = i; } }
     if (at < 0) break;
     points.splice(at, 1);
@@ -26,7 +26,7 @@ const places = file.objects.states.geometries.map(({ properties: { name }, type,
   // Very small islands go, unless the place has nothing larger.
   const polygons = all.filter(({ size }, i) => !i || size > Math.min(0.02, all[0].size * 0.02)).map(p => p.polygon);
   polygons.flat(2).forEach(a => used.add(a < 0 ? ~a : a));
-  return { name: name.replace("Commonwealth of the ", "").replace("United States Virgin", "US Virgin"), also: [codeOf.get(name), id, ...(name.startsWith("Comm") || name.startsWith("United") ? [name] : [])], polygons };
+  return { name: name.replace("Commonwealth of the ", "").replace("United States Virgin", "US Virgin"), code: codeOf.get(name), also: [id, ...(name.startsWith("Comm") || name.startsWith("United") ? [name] : [])], polygons };
 }).sort((a, b) => a.name.localeCompare(b.name, "en"));
 const order = [...used].sort((a, b) => a - b), placeOf = new Map(order.map((a, i) => [a, i])), renumber = a => a < 0 ? ~placeOf.get(~a) : placeOf.get(a);
 const lines = order.map(a => { let x = 0, y = 0; return simpler(degrees[a]).map(([lon, lat]) => [Math.round(lon * ROUND), Math.round(lat * ROUND)]).filter(([lon, lat], i, all) => !i || i === all.length - 1 || lon !== all[i - 1][0] || lat !== all[i - 1][1]).flatMap(([lon, lat]) => { const step = [lon - x, lat - y]; x = lon; y = lat; return step; }).join(" "); });
@@ -46,7 +46,7 @@ export const usStates: Places = {
   each: ${ROUND},
   lines: ${JSON.stringify(lines.join("|"))},
   places: [
-${places.map(({ name, also, polygons }) => `    { name: ${JSON.stringify(name)}, also: ${JSON.stringify(also)}, shapes: ${JSON.stringify(polygons.map(p => p.map(ring => ring.map(renumber))))} },`).join("\n")}
+${places.map(({ name, code, also, polygons }) => `    { name: ${JSON.stringify(name)}, code: ${JSON.stringify(code)}, also: ${JSON.stringify(also)}, shapes: ${JSON.stringify(polygons.map(p => p.map(ring => ring.map(renumber))))} },`).join("\n")}
   ],
 };
 `);

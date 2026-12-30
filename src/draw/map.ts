@@ -1,14 +1,14 @@
 // A map: places filled with a stronger shade for more, as they look from above a globe.
 import { isOthers, STATUS } from "../data/answer.ts";
 import { fail, list } from "../data/error.ts";
-import { atlasOf, cameraFor, isTooWide, type Box, type Place, type Places, type Vector } from "../data/places.ts";
+import { atlasOf, boxOf, cameraFor, isTooWide, type Box, type Camera, type Place, type Places } from "../data/places.ts";
 import { keyList, px } from "./dial.ts";
 import { arrange, html, measure, remOf, svg } from "./dom.ts";
 import { MOST_MOVING, moveFrom, SHIFT } from "./motion.ts";
-import { ramp, shadeOf, shader } from "./heat.ts";
+import { ramp, sayShades, shadeOf, shader, type Shading } from "./heat.ts";
 import { cornersOf, edgeOf } from "./place.ts";
 import type { AnyView, Chart, Settled } from "./view.ts";
-import { listAll, nameItem, readValue } from "./words.ts";
+import { listAll, nameItem, readValue, sayEnds } from "./words.ts";
 
 /** How much larger the picture is than the places in it. */
 const SPARE = 1.1;
@@ -17,8 +17,6 @@ const HEIGHT = 30, LEAST = 10, APART = 7;
 /** The size of a label, and the space between two small maps, in rem. */
 const SMALL = 0.8125, GAP = 0.5;
 
-/** One picture: a camera above some places, and the box it fills. */
-type Part = { box: Box; at(point: Vector): [x: number, y: number, isNear: boolean] };
 type Drawn = { path: string; /** Its largest ring, for its label. */ ring: [number, number][]; box: Box };
 
 /** The names that are on the map, and those that aren't. Two ways to write one place would need one color for two numbers. */
@@ -34,10 +32,18 @@ export function findPlaces(title: string, by: string, names: string[], places: P
   return found;
 }
 
-const inBox = (rings: [number, number][][]): Box => rings.flat().reduce((b, [x, y]) => ({ left: Math.min(b.left, x), right: Math.max(b.right, x), top: Math.min(b.top, y), bottom: Math.max(b.bottom, y) }), { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity });
+/** The places on the main map, and the ones that get small maps. It's refused when one side of the globe can't show the main ones. */
+export function splitApart(title: string, all: Place[], places: Places, own = places.apart ?? []) {
+  const atlas = atlasOf(places), wanted = new Set(own.map(name => atlas.find(name))), rest = all.filter(p => !wanted.has(p));
+  // When everything would be apart, nothing is.
+  const main = rest.length ? rest : all, alone = rest.length ? all.filter(p => wanted.has(p)) : [];
+  if (isTooWide(main)) fail(`"${title}" has places on more of the globe than one side can show. Keep places that are closer together, or name some to go in small maps of their own with apart: ["..."].`);
+  return { main, alone };
+}
+
 /** Where a label this wide and high fits inside a ring with the most room around it, or nowhere. The middle of a place's box can be in the sea. */
 export function roomIn(ring: [number, number][], wide: number, high: number): [x: number, y: number] | undefined {
-  const { left, right, top, bottom } = inBox([ring]);
+  const { left, right, top, bottom } = boxOf(ring);
   if (right - left < wide || bottom - top < high) return;
   // Long straight edges get points along them, so one can't pass through a label without being noticed.
   const edge = ring.flatMap(([x, y], i) => { const [u, v] = ring[(i + 1) % ring.length]!, many = Math.max(1, Math.ceil(Math.hypot(u - x, v - y) / 3)); return Array.from({ length: many }, (_, n) => [x + (u - x) * n / many, y + (v - y) * n / many] as const); });
@@ -70,20 +76,16 @@ const wideOf = (b: Box) => b.right - b.left, highOf = (b: Box) => b.bottom - b.t
 
 export function map({ title, by, places, scale: asked, names, apart: own }: AnyView & { names: string[] }): Chart {
   const atlas = atlasOf(places!), found = findPlaces(title, by!, names, places!), nameOf = (place: Place) => found.get(place);
-  const wanted = new Set((own ?? places!.apart ?? []).map(name => atlas.find(name))), all = [...found.keys()], rest = all.filter(p => !wanted.has(p));
-  // When everything would be apart, nothing is.
-  const main = rest.length ? rest : all, alone = rest.length ? all.filter(p => wanted.has(p)) : [];
-  if (isTooWide(main)) fail(`"${title}" has places on more of the globe than one side can show. Keep places that are closer together, or name some to go in small maps of their own with apart: ["..."].`);
-  const behind = atlas.places.filter(p => !found.has(p) && !(places!.apart ?? []).some(name => atlas.find(name) === p));
+  const { main, alone } = splitApart(title, [...found.keys()], places!, own), usual = new Set(places!.apart?.map(name => atlas.find(name)));
+  const behind = atlas.places.filter(p => !found.has(p) && !usual.has(p));
 
   const picture = svg("svg", { role: "group", "data-walk": true, "aria-label": `Map: ${title}. Use the arrow keys, or type the start of a name.` }), back = svg("g", { "aria-hidden": "true" }), rings = ["halo", "focus"].map(name => svg("path", { class: name, "data-decoration": true })), over = svg("g", {}, ...rings);
   const element = html("div", { class: "map" }, picture), key = keyList(), shadesFor = shader(asked);
   const parts = new Map<string, { group: SVGGElement; path: SVGPathElement; text: SVGTextElement }>();
-  const codes = new Map(places!.places.map(({ name, also }) => [name, also?.find(word => /^[A-Z]{2,3}$/.test(word))]));
-  let shown: Settled | undefined, laid = "", drawn = new Map<Place, Drawn>(), labels = new Map<Place, [x: number, y: number]>(), current: string | undefined;
+  let shown: Settled | undefined, shading: Shading | undefined, laid = "", drawn = new Map<Place, Drawn>(), labels = new Map<Place, [x: number, y: number]>(), current: string | undefined;
 
   /** Its code when it has one, because short labels fit in more places, and the same kind everywhere is easier to read. */
-  const labelFor = (place: Place) => codes.get(place.name) ?? nameOf(place)!;
+  const labelFor = (place: Place) => place.code ?? nameOf(place)!;
   /** Only one place is in the Tab order at a time, or getting past a map would take one press for each. Arrow keys go to the others. */
   const goTo = (name: string, isFocused = true) => { current = name; for (const [key, { group }] of parts) group.setAttribute("tabindex", key === name ? "0" : "-1"); if (isFocused) parts.get(name)!.group.focus(); };
   const middle = (b: Box) => [(b.left + b.right) / 2, (b.top + b.bottom) / 2] as const;
@@ -121,16 +123,16 @@ export function map({ title, by, places, scale: asked, names, apart: own }: AnyV
 
   /** Puts the places where they go. It only depends on the room there is, so a filter never moves anything. */
   function lay(wide: number, tall: number, rem: number) {
-    const fit = (some: Place[], room: { left: number; top: number; wide: number; high: number }): Part => {
+    const fit = (some: Place[], room: { left: number; top: number; wide: number; high: number }): Camera => {
       const { at, box } = cameraFor(some), scale = Math.min(room.wide / wideOf(box), room.high / highOf(box)) / SPARE, x = room.left + room.wide / 2 - scale * middle(box)[0], y = room.top + room.high / 2 - scale * middle(box)[1];
       return { at: point => { const [px, py, isNear] = at(point); return [x + px * scale, y + py * scale, isNear]; }, box: { left: room.left, right: room.left + room.wide, top: room.top, bottom: room.top + room.high } };
     };
     const { box } = cameraFor(main), most = HEIGHT * tall * rem, high = Math.max(LEAST * rem, Math.min(most, wide * highOf(box) / wideOf(box))), large = fit(main, { left: 0, top: 0, wide, high });
-    const drawPlace = (place: Place, { at, box }: Part, isCut = false): Drawn | undefined => {
+    const drawPlace = (place: Place, { at, box }: Camera, isCut = false): Drawn | undefined => {
       const rings = place.rings.map(ring => { const points = ring.map(at); return points.some(p => p[2]) ? points.map(([x, y]) => [x, y] as [number, number]) : []; }).map(ring => isCut ? cutTo(box, ring) : ring), main = rings[place.main]!;
-      return rings.some(ring => ring.length) ? { path: rings.filter(r => r.length).map(r => `M${r.map(([x, y]) => `${px(x)} ${px(y)}`).join("L")}Z`).join(""), ring: main, box: inBox([main]) } : undefined;
+      return rings.some(ring => ring.length) ? { path: rings.filter(r => r.length).map(r => `M${r.map(([x, y]) => `${px(x)} ${px(y)}`).join("L")}Z`).join(""), ring: main, box: boxOf(main) } : undefined;
     };
-    const result = new Map<Place, Drawn>(), put = (some: Place[], part: Part, isCut?: boolean) => { for (const place of some) { const made = drawPlace(place, part, isCut); if (made) result.set(place, made); } };
+    const result = new Map<Place, Drawn>(), put = (some: Place[], part: Camera, isCut?: boolean) => { for (const place of some) { const made = drawPlace(place, part, isCut); if (made) result.set(place, made); } };
     // The land around them is only there to show where they are, so it stops at the edge.
     put(behind, large, true); put(main, large);
     // Small maps go in a row at the lower left. They start as high as they can without covering the large one.
@@ -163,7 +165,7 @@ export function map({ title, by, places, scale: asked, names, apart: own }: AnyV
         picture.setAttribute("viewBox", `0 0 ${px(wide)} ${px(high)}`); picture.style.height = `${px(high)}px`;
         back.replaceChildren(...behind.flatMap(p => drawn.has(p) ? [svg("path", { class: "land", "data-decoration": true, d: drawn.get(p)!.path })] : []), ...frames.map(({ left, top, wide, high }) => svg("rect", { class: "frame", "data-decoration": true, x: px(left + 0.5), y: px(top + 0.5), width: px(wide - 1), height: px(high - 1), rx: 6 })));
       }
-      const shading = shadesFor(now, values.filter((_, k) => !isOthers(items[k]!)));
+      shading = shadesFor(now, values.filter((_, k) => !isOthers(items[k]!)));
       const isMoving = moves && !isNew && found.size <= MOST_MOVING, seen = new Set<string>(), at = new Map(items.flatMap((item, k) => isOthers(item) ? [] : [[nameItem(item), k] as const]));
       // All the asking comes before any change, or the browser would work out the styles again for each place.
       const befores = new Map(isMoving ? [...parts].map(([name, { path }]) => [name, path.dataset.shade !== shadeOf(values[at.get(name) ?? -1] ?? NaN, shading) ? getComputedStyle(path).fill : undefined] as const) : []);
@@ -197,12 +199,10 @@ export function map({ title, by, places, scale: asked, names, apart: own }: AnyV
       key.draw([...(shading ? [ramp(shading, format)] : []), ...(has("empty") || back.querySelector(".land") ? [{ words: "No data", icon: icon("empty") }] : []), ...(has("gone") ? [{ words: "Hidden", icon: icon("gone") }] : [])]);
     },
     summary(now) {
-      const { answer: { items, values }, format } = now, known = items.flatMap((item, k) => !isOthers(item) && !Number.isNaN(values[k]!) ? [k] : []), isAll = known.length === items.length;
-      if (!known.length) return "";
-      const high = known.reduce((best, k) => values[k]! > values[best]! ? k : best), low = known.reduce((best, k) => values[k]! < values[best]! ? k : best), say = (k: number) => { const ties = known.filter(o => values[o] === values[k]).length - 1; return `${nameItem(items[k]!)}, at ${readValue(now.answer, k, format)}${ties ? ` (and ${ties} more the same)` : ""}`; }, shown = isAll ? "" : " shown";
-      if (known.length === 1) return `Only one number${shown}: ${say(high)}.`;
-      return values[high] === values[low] ? `Every number${shown} is ${readValue(now.answer, high, format)}.` : `Highest${shown}: ${say(high)}. Lowest${shown}: ${say(low)}.`;
+      const { answer, format } = now, { items, values } = answer, known = items.flatMap((item, k) => !isOthers(item) && !Number.isNaN(values[k]!) ? [k] : []);
+      return sayEnds(answer, known, k => nameItem(items[k]!), format, known.length === items.length);
     },
+    about: () => sayShades(shading),
     caveat({ answer, format }) {
       const lost = answer.items.flatMap((item, k) => !isOthers(item) && !atlas.find(nameItem(item)) ? [`${nameItem(item)}: ${readValue(answer, k, format)}`] : []);
       return [alone.length && `Not to scale: ${listAll(alone.map(p => nameOf(p)!), true)}.`, lost.length && `Not on the map: ${lost.slice(0, 3).join(", ")}${lost.length > 3 ? `, and ${lost.length - 3} more` : ""}.`].filter(Boolean).join(" ");

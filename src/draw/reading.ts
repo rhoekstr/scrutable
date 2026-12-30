@@ -29,7 +29,7 @@ export class Reading {
   /** Why there's nothing to show. */
   empty = "";
   private source: TableSpec;
-  private chart: Pick<Chart, "own" | "summary" | "caveat">;
+  private chart: Pick<Chart, "own" | "summary" | "caveat" | "about">;
   private noted: Notes | undefined;
   /** The name a chart opened from a small one is about. Its answer doesn't have it. */
   private about: string | undefined;
@@ -42,7 +42,7 @@ export class Reading {
   private meaning: Pick<Shown, "label" | "format" | "formats" | "step" | "isRate" | "counted" | "along">;
   filters: string[] = [];
 
-  constructor(spec: AnyView, table: TableSpec, chart: Pick<Chart, "own" | "summary" | "caveat">, notes: Notes | undefined, lastReal: string, about?: string) {
+  constructor(spec: AnyView, table: TableSpec, chart: Pick<Chart, "own" | "summary" | "caveat" | "about">, notes: Notes | undefined, lastReal: string, about?: string) {
     this.spec = spec; this.source = table; this.chart = chart; this.noted = notes; this.lastReal = lastReal; this.about = about;
     const { label, format: code } = specOf(table, spec.value);
     const usual = format(code);
@@ -200,10 +200,10 @@ export class Reading {
     const making = (parts: string[], label: string) => parts.length > 1 ? `${this.labelOf(parts[0]!)} divided by ${this.labelOf(parts[1]!)}. Each is added up first.` : `${label}, added up from the rows that match.`;
     const made = spec.values?.map(v => { const parts = partsOf(source, v)!; return parts.length > 1 ? `${this.labelOf(v)} is ${lower(making(parts, ""))}` : making(parts, this.labelOf(v)); }).join(" ") ?? making(parts, label);
     const each = answer.grid?.each, when = each ? ` There's one for each ${each}.${isLast && each !== "date" ? " Things counted at a moment use only the last date in it." : ""}` : KINDS[spec.kind].eachDate ? " There's one for each date." : isLast ? " Things counted at a moment use only the latest date." : " Every date showing is included.";
-    const { points } = this;
+    const { points } = this, about = this.chart.own ? this.chart.own.about(this.shown) : this.chart.about?.();
     return [
       ...(points ? [["In short", points] as [string, string]] : []),
-      ...(this.chart.own ? [["How to read it", this.chart.own.about(this.shown)] as [string, string]] : []),
+      ...(about ? [["How to read it", about] as [string, string]] : []),
       ["Source", readSource(source)],
       ...(spec.places ? [["Map shapes", `${spec.places.source}.`] as [string, string]] : []),
       ["How it's made", (this.chart.own?.made?.(this.shown) ?? made) + when],

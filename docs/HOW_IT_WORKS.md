@@ -235,7 +235,7 @@ import { usStates } from "./us-states.js";
 - **Far places get a small map of their own:** Alaska, Hawaii and the territories. A line says they aren't to scale. `apart: ["Alaska"]` chooses which ones, and `apart: []` puts them all on one map. A map refuses places that are farther apart than one side of the globe.
 - **A place with no number is empty,** and the key says "No data". A hidden one is gray, and the key says "Hidden".
 - **Shades work as they do in a heat table:** 7 of them, with a second color below zero, and a key with both ends.
-- **Each place has its letters where they fit,** such as NC. A place without a code of two or three capital letters has its name, as your data writes it.
+- **Each place has its letters where they fit,** such as NC. A place without a code has its name, as your data writes it.
 - **By keyboard,** the map is one stop for Tab. The arrow keys go to the place beside this one, Page Up and Page Down go through every name in order, and Home and End go to the first and the last. Typing the start of a name goes straight to it. Space or Enter filters by it, and its tooltip says its number.
 - **A small place can be hard to press,** and Rhode Island can be a few pixels wide. It's easier with the arrow keys, at full size, or from a menu, so add `by` to the dashboard's `filters`.
 - It can't have a target, a comparison, a projection, a description or a sentence of its own, and it can't be a small chart.
@@ -245,15 +245,16 @@ import { usStates } from "./us-states.js";
 ```js
 import { placesFrom } from "./scrutable.js";
 
-const districts = placesFrom({ data: await (await fetch("districts.json")).json(), name: "DISTRICT", also: ["CODE"], source: "City of Example, 2026", what: "district" });
+const districts = placesFrom({ data: await (await fetch("districts.json")).json(), name: "DISTRICT", code: "CODE", source: "City of Example, 2026", what: "district" });
 ```
 
 Then use `places: districts` in the view.
 
-- `name` is the property with each one's name, and `also` lists others that your data might use in place of it. A shape's own `id` works too.
+- `name` is the property with each one's name. `code` is one with a short code, such as "D1", for the label on the map. `also: ["..."]` lists any others that your data might use in place of the name.
+- **A name wins over another place's code.** A code that two places share finds neither of them, and it's listed at the bottom as not on the map.
 - `source` says who made the shapes, for Info, and `what` is what one of them is called.
 - `apart` lists the ones that get small maps, unless a view says otherwise.
-- **Each place needs one entry,** in a list of shapes (a FeatureCollection). When two entries have the same name, only the last one is filled. Put a place with several parts in one entry, as a MultiPolygon.
+- **Each place needs one entry,** in a list of shapes (a FeatureCollection). Two entries with the same name are refused, so put a place with several parts in one entry, as a MultiPolygon.
 - **It fills areas only,** so points and lines are skipped. It needs longitudes and latitudes, as GeoJSON always has. Simplify very detailed shapes first, because every point is drawn.
 - **Every border is someone's choice.** Scrutable comes with the US states, from the US Census Bureau, and Info always names the source of the shapes.
 

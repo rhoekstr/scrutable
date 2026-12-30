@@ -2,7 +2,7 @@
 import { fail, list } from "./error.ts";
 
 export type Point = [lon: number, lat: number];
-/** The shapes of places, such as states. Neighbors share the line between them, so there's never a gap. */
+/** The shapes of places, such as states. Make them with `placesFrom()` and not by hand, because how they're packed can change. Neighbors share the line between them, so there's never a gap. */
 export type Places = {
   /** Who made them, for the Info panel. */
   source: string;
@@ -15,7 +15,7 @@ export type Places = {
   /** Every line, with a "|" between them. Each is steps east and north, and the first ones start from zero. */
   lines: string;
   /** `shapes` has polygons, each with an outside and maybe holes, made of the places of lines. A line that's turned around is `~at`, as in TopoJSON. */
-  places: { name: string; /** Other ways to write it, such as "NC" or "37". */ also?: string[]; shapes: number[][][] }[];
+  places: { name: string; /** A short code, such as "NC". It's the label on a map, and data can use it in place of the name. */ code?: string; /** Other ways to write it, such as "37". */ also?: string[]; shapes: number[][][] }[];
 };
 
 const RADIANS = Math.PI / 180;
@@ -27,7 +27,7 @@ const dot = (a: Vector, b: Vector) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const sized = ([x, y, z]: Vector): Vector => { const size = Math.hypot(x, y, z) || 1; return [x / size, y / size, z / size]; };
 
 /** One place, ready to draw: each ring is points on the globe. */
-export type Place = { name: string; rings: Vector[][]; /** Which ring is the largest, where its label goes. */ main: number };
+export type Place = { name: string; code?: string; rings: Vector[][]; /** Which ring is the largest, where its label goes. */ main: number };
 export type Atlas = { places: Place[]; /** The place for a name or a code, however its letters are written. */ find(name: string): Place | undefined };
 
 const made = new WeakMap<Places, Atlas>();
@@ -46,13 +46,15 @@ export function atlasOf(places: Places): Atlas {
     }
     return points.map(onGlobe);
   });
-  const all = places.places.map(({ name, shapes }): Place => {
+  const all = places.places.map(({ name, code, shapes }): Place => {
     // Lines meet at a point, and each ring has it once.
     const rings = shapes.flat().map(ring => ring.flatMap(at => (at < 0 ? lines[~at]!.toReversed() : lines[at]!).slice(1))), sizes = rings.map(areaOf);
-    return { name, rings, main: sizes.indexOf(Math.max(...sizes)) };
+    return { name, ...(code !== undefined && { code }), rings, main: sizes.indexOf(Math.max(...sizes)) };
   });
-  const byName = new Map(all.flatMap((place, i) => [place.name, ...places.places[i]!.also ?? []].map(name => [plain(name), place])));
-  const atlas = { places: all, find: (name: string) => byName.get(plain(name)) };
+  // A name always wins over another place's code. A code that two places have finds neither, because either could be wrong.
+  const names = new Map(all.map(place => [plain(place.name), place])), codes = new Map<string, Place | undefined>();
+  all.forEach((place, i) => { const { code, also = [] } = places.places[i]!; for (const word of new Set([...code === undefined ? [] : [code], ...also].map(plain))) codes.set(word, codes.has(word) ? undefined : place); });
+  const atlas = { places: all, find: (name: string) => names.get(plain(name)) ?? codes.get(plain(name)) };
   made.set(places, atlas);
   return atlas;
 }
@@ -66,7 +68,8 @@ function areaOf(ring: Vector[]) {
 /** A camera straight above the middle of what it shows. `at` gives where a point is, with 1 for the radius of the globe, and whether it's on the side that shows. */
 export type Camera = { at(point: Vector): [x: number, y: number, isNear: boolean]; box: Box };
 export type Box = { left: number; right: number; top: number; bottom: number };
-const boxOf = (points: [number, number, ...unknown[]][]): Box => points.reduce((b, [x, y]) => ({ left: Math.min(b.left, x), right: Math.max(b.right, x), top: Math.min(b.top, y), bottom: Math.max(b.bottom, y) }), { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity });
+/** The smallest box around some points. */
+export const boxOf = (points: [number, number, ...unknown[]][]): Box => points.reduce((b, [x, y]) => ({ left: Math.min(b.left, x), right: Math.max(b.right, x), top: Math.min(b.top, y), bottom: Math.max(b.bottom, y) }), { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity });
 
 /** Turns the globe until the places are in the middle. */
 export function cameraFor(places: Place[]): Camera {
@@ -100,29 +103,39 @@ function pointAt(middle: Vector, x: number, y: number): Vector {
   const [east, north] = waysFrom(middle), size = Math.min(1, Math.hypot(x, y)), depth = Math.sqrt(Math.max(0, 1 - size ** 2));
   return sized([0, 1, 2].map(i => middle[i]! * depth + east[i]! * x - north[i]! * y) as Vector);
 }
-/** Whether places are too far apart to see at once. A view from above their middle shows half of the globe. */
+/** Whether places are farther apart than one side of the globe, which is the most a view from above can show. */
 export const isTooWide = (places: Place[]) => { const { at } = cameraFor(places); return places.some(p => p.rings[p.main]!.some(point => !at(point)[2])); };
 
-type Shape = { type: string; coordinates?: unknown; geometries?: Shape[]; properties?: Record<string, unknown> | null; id?: string | number; geometry?: Shape | null };
-/** Makes places from GeoJSON, such as an app's own districts. `name` is the property with each one's name, and `also` are properties with other ways to write it. `source` says who made the shapes, for the Info panel. `what` is what one of them is called, such as "district". `apart` has the names that get a small map of their own. */
-export function placesFrom({ data, name, also = [], source, what, apart }: { data: unknown; name: string; also?: string[]; source: string; what: string; apart?: string[] }): Places {
-  const features = (data as { features?: Shape[] } | null)?.features;
+type Feature = { properties?: Record<string, unknown> | null; geometry?: { type: string; coordinates?: unknown } | null };
+/** Steps in a degree, for an app's own shapes. One is about 10 cm, so even a city block keeps its corners. */
+const FINE = 1e6;
+/** Makes places from GeoJSON, such as an app's own districts. `name` is the property with each one's name, `code` is one with a short code for its label, and `also` are properties with other ways to write it. `source` says who made the shapes, for the Info panel. `what` is what one of them is called, such as "district". `apart` has the names that get a small map of their own. */
+export function placesFrom({ data, name, code, also = [], source, what, apart }: { data: unknown; name: string; code?: string; also?: string[]; source: string; what: string; apart?: string[] }): Places {
+  const features = (data as { features?: Feature[] } | null)?.features;
   if (!features || !Array.isArray(features)) return fail("placesFrom() needs GeoJSON with a list of features, which is a FeatureCollection. For TopoJSON, change it with topojson-client first.");
   if (typeof source !== "string" || !source.trim() || typeof what !== "string" || !what.trim()) fail(`placesFrom() needs a source, which says who made the shapes, and what one of them is called, such as what: "district".`);
-  const each = 1000, lines: string[] = [], unnamed: number[] = [], add = (ring: Point[]) => {
+  if (typeof name !== "string" || !name) fail(`placesFrom() needs a name, which is the property with each shape's name, such as name: "DISTRICT".`);
+  if (code !== undefined && (typeof code !== "string" || !code)) fail(`placesFrom() has a code that isn't the name of a property. Use code: "...", or leave it out.`);
+  for (const [key, words] of Object.entries({ also, apart })) if (words !== undefined && !(Array.isArray(words) && words.every(w => typeof w === "string"))) fail(`placesFrom() has ${key === "also" ? "an also that isn't a list of properties" : "an apart that isn't a list of names"}. Use ${key}: ["...", "..."].`);
+  const each = FINE, lines: string[] = [], unnamed: number[] = [], add = (ring: Point[]) => {
     let x = 0, y = 0;
     lines.push(ring.flatMap(([lon, lat]) => { const [toX, toY] = [Math.round(lon * each), Math.round(lat * each)], step = [toX - x, toY - y]; x = toX; y = toY; return step; }).join(" "));
     return [lines.length - 1];
   };
-  const places = features.flatMap(({ geometry, properties, id }, at) => {
+  const places = features.flatMap(({ geometry, properties }, at) => {
     const own = properties?.[name], polygons = geometry?.type === "Polygon" ? [geometry.coordinates] : geometry?.type === "MultiPolygon" ? geometry.coordinates : undefined;
     if (!polygons) return []; // Points and lines have no area to fill.
     if (typeof own !== "string" && typeof own !== "number") { unnamed.push(at + 1); return []; }
     const rings = polygons as Point[][][];
     if (rings.flat(2).some(p => !Array.isArray(p) || !p.slice(0, 2).every(Number.isFinite) || Math.abs(p[0]) > 360 || Math.abs(p[1]) > 90)) fail(`The shape of "${own}" has numbers that aren't a longitude and a latitude. GeoJSON always uses degrees, so change it from another projection first.`);
-    return [{ name: String(own), also: [...also.map(key => properties![key]), id].filter(v => v !== undefined && v !== null).map(String), shapes: rings.map(polygon => polygon.map(add)) }];
+    const wordsIn = (keys: string[]) => keys.map(key => properties![key]).filter(v => v !== undefined && v !== null).map(String), [short] = code === undefined ? [] : wordsIn([code]);
+    return [{ name: String(own), ...(short && { code: short }), also: wordsIn(also), shapes: rings.map(polygon => polygon.map(add)) }];
   });
   if (unnamed.length) fail(`Some shapes have no "${name}": number ${list(unnamed.map(String))} in the list. Choose the property that has their names.`);
   if (!places.length) fail("There are no polygons in that GeoJSON, so there's nothing to fill.");
-  return { source, what, each, lines: lines.join("|"), places, ...(apart && { apart }) };
+  const twice = new Set(places.map(p => p.name).filter((own, i, all) => all.findIndex(o => plain(o) === plain(own)) < i));
+  if (twice.size) fail(`More than one shape is called ${list(twice)}. Join the parts of one place into a MultiPolygon, or choose a property that's different for each.`);
+  const made: Places = { source, what, each, lines: lines.join("|"), places, ...(apart && { apart }) }, lost = apart?.filter(own => !atlasOf(made).find(own)) ?? [];
+  if (lost.length) fail(`placesFrom() puts places apart that aren't in its shapes: ${list(lost)}. Check how they're written.`);
+  return made;
 }

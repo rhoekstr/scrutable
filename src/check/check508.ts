@@ -91,7 +91,7 @@ export class Checker {
     };
     recolor("Text contrast", textPaints(all));
     recolor("Shape contrast", shapePaints(all));
-    for (const control of all.filter(isControl) as HTMLElement[]) {
+    for (const control of all.filter(e => isControl(e) && !isPlace(e)) as HTMLElement[]) {
       const { width, height } = control.getBoundingClientRect(), detail = `${describe(control)} was ${Math.round(width)} by ${Math.round(height)} pixels, and is at least 24 by 24 now`;
       // A page can draw everything smaller. At half size, it takes 48 pixels here to be 24 on the screen.
       const enough = (size: number, before: number) => `${Math.ceil(24 * (size && before ? before / size : 1))}px`;
@@ -141,7 +141,7 @@ export class Checker {
     report("Control names", controls.filter(c => !this.nameOf(c)).map(describe), `${count(controls.length, "control")} with a name.`);
     // A long name can be cut short with "…". What's left of it still counts.
     report("Names match the words shown", controls.filter(c => c.matches("button, a, summary, [role=button]") && !c.textContent!.split("…").every(part => plain(this.nameOf(c)).includes(plain(part)))).map(describe), "What's written on a control is also in its name.");
-    report("Target size", controls.filter(c => { const { width, height } = c.getBoundingClientRect(); return width < 24 || height < 24; }).map(describe), "Every control is at least 24 by 24 pixels.");
+    report("Target size", controls.filter(c => { const { width, height } = c.getBoundingClientRect(); return !isPlace(c) && (width < 24 || height < 24); }).map(describe), `Every control is at least 24 by 24 pixels${walked.size ? ", apart from places on a map" : ""}.`);
     const looksClickable = all.filter(e => {
       if (isControl(e) || walked.has(e.closest("[role=button]")!) || e.closest("button, a, summary, label, select, [role=button][tabindex='0']")) return false;
       const twin = e.closest("[data-twin]")?.getAttribute("data-twin"); // The id of a button that does the same thing. It has to be showing, and turned on.
@@ -282,6 +282,8 @@ export class Checker {
 }
 
 const isControl = (e: Element) => e.matches("a[href], button, select, input, textarea, summary, [tabindex]:not([tabindex='-1'])");
+/** A place on a map is only as large as it is there. Page Up, Page Down and typing its name reach it at any size. */
+const isPlace = (e: Element) => !!e.closest("[data-walk]");
 const passes = ({ ratio, least }: Measured) => ratio !== undefined && ratio >= least;
 const strongest = (all: Measured[]) => all.reduce((a, b) => (b.ratio ?? 0) > (a.ratio ?? 0) ? b : a);
 /** Rounded down, so a near miss never reads like a pass. */

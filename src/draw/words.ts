@@ -11,6 +11,15 @@ export function readValue({ values, status }: Numbers, at: number, format: Forma
   return status[at] === STATUS.dividedByZero ? "Can't divide by 0" : status[at] === STATUS.hidden ? "Hidden" : format[isSpoken ? "spoken" : "short"](values[at]!);
 }
 
+/** The highest and the lowest of some numbers. `known` is where they are, without any that are missing. */
+export function sayEnds(numbers: Numbers, known: number[], nameAt: (at: number) => string, format: Format, isAll: boolean) {
+  if (!known.length) return "";
+  const { values } = numbers, high = known.reduce((a, b) => values[b]! > values[a]! ? b : a), low = known.reduce((a, b) => values[b]! < values[a]! ? b : a), shown = isAll ? "" : " shown";
+  const say = (at: number) => { const ties = known.filter(o => values[o] === values[at]).length - 1; return `${nameAt(at)}, at ${readValue(numbers, at, format)}${ties ? ` (and ${ties} more the same)` : ""}`; };
+  if (known.length === 1) return `Only one number${shown}: ${say(high)}.`;
+  return values[high] === values[low] ? `Every number${shown} is ${readValue(numbers, high, format)}.` : `Highest${shown}: ${say(high)}. Lowest${shown}: ${say(low)}.`;
+}
+
 /** A number for a file, without the noise from adding up decimals. */
 export const full = (value: number) => Number.isNaN(value) ? "" : Number(value.toPrecision(15));
 /** Such as "Riders, trips and hours", with only the first one's capital. */
