@@ -309,7 +309,8 @@ export class Answers {
   private addEarly() {
     const { starts } = this.small, first = starts[this.from]!, end = starts[this.to + 1]!;
     this.questions.forEach((q, index) => {
-      if (q.eachDate) return;
+      // A sum over the dates has every name already.
+      if (q.eachDate || !q.shape && partsOf(this.spec, q.value)!.every(part => this.firstDate(part, q) === this.from)) return;
       const heeds = this.heeds(q), { fails } = this;
       columnsOf(q).forEach((column, stage) => {
         const key = q.stages ? `${index} ${stage}` : `${index}`, { items, codes } = this.picked.get(key)!, { codes: rows, names } = this.small.coded[column]!, there = new Uint8Array(names.length);
@@ -681,8 +682,8 @@ export class Answers {
       return found.length ? { years, from: dates[found[0]!]!, to: dates[found.at(-1)!]!, places, start: found[0]!, last: found.at(-1)!, first: () => found[0]! } : null;
     }
     const isLast = (part: string) => this.firstDate(part, q) === this.to && this.from < this.to || first === this.to;
-    const last = dates.findLastIndex(date => date <= to), start = parts.every(isLast) ? last : dates.findIndex(date => date >= from);
-    if (last < start || last < 0 || parts.some(isLast) && placesOf(dates, [to])[0]! < 0 || !parts.every(isLast) && dates[0]! > from) return null;
+    const last = placeAfter(dates, to, true) - 1, start = parts.every(isLast) ? last : placeAfter(dates, from);
+    if (last < start || last < 0 || parts.some(isLast) && placesOf(dates.slice(last, last + 1), [to])[0]! < 0 || !parts.every(isLast) && dates[0]! > from) return null;
     return { years, from, to, places: [last], start, last, first: part => isLast(part) ? last : start };
   }
 
@@ -838,6 +839,12 @@ function yearsBefore(date: string, years: number) {
   const moved = `${String(Number(date.slice(0, 4)) - years).padStart(4, "0")}${date.slice(4)}`;
   return moved.endsWith("-02-29") && new Date(moved).toISOString().slice(0, 10) !== moved ? moved.replace("-29", "-28") : moved;
 }
+/** Where the first date on or after this one is, or with `isAlso`, the first one after it. The dates are in order, so it halves the list each time. */
+function placeAfter(dates: string[], date: string, isAlso = false) {
+  let low = 0, high = dates.length;
+  while (low < high) { const middle = low + high >> 1; if (dates[middle]! < date || isAlso && dates[middle] === date) low = middle + 1; else high = middle; }
+  return low;
+}
 const WEEK = 7 * 864e5;
 /** Where each of these dates is. A day that isn't there, such as a weekend, uses the last one in the week before it. Both lists are in order. */
 function placesOf(dates: string[], wanted: string[]) {
@@ -945,6 +952,7 @@ function addUp(starts: Uint32Array, fails: Uint8Array, lists: Map<number, List>,
   // Chromium copies a function into this loop when it only ever sees one, and that made eight bar charts take twice as long. So it always sees two.
   jobs.unshift({ ...jobs[0]!, first: -Infinity, last: Infinity, add: addNothing });
   for (let d = from; d <= to; d++) {
+    if (!jobs.some((j, i) => i > 0 && d >= j.first && d <= j.last)) continue; // Such as the months between a date and the one a year before.
     for (const [heeds, list] of lists) list.length = passing(fails, heeds, starts[d]!, starts[d + 1]!, list.rows);
     for (const { list, codes, values, marks, totals, step, start, first, last, add, also } of jobs)
       if (d >= first && d <= last) add(list.rows, list.length, values, (d - start) * step, totals, codes, marks, also);
