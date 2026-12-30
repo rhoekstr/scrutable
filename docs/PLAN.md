@@ -154,7 +154,7 @@ Robert asked for it on December 29, and had it put online the same day. It has f
 - GitHub sends no security headers, so the live page has only the rules in its own `<meta>` tag. The tests use stricter ones.
 - Still to do, by Robert: verify awrylabs.com in GitHub's Pages settings, so nobody else can claim the address if Pages is ever turned off.
 - It has a share picture, an icon and a dated "What's new" list, and links to its page and privacy notes on awrylabs.com. Add to the list when people can see something new.
-- It asks search engines not to list it until launch. Remove that line in `playground/index.html` then.
+- Search engines may list it, since December 30, when Robert said yes. The repository stays private.
 
 ## Step 2: The table
 
