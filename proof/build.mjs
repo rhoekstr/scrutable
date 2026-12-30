@@ -12,5 +12,5 @@ const made = await build({ ...shared, outdir: "dist", entryPoints: {
 await copyFile("node_modules/@fontsource-variable/inter/LICENSE", "dist/inter-license.txt");
 // The playground imports the built file, just as an app would.
 await build({ ...shared, outdir: "dist/playground", entryPoints: ["playground/playground.ts"], alias: { scrutable: "./scrutable.js" }, external: ["./scrutable.js"] });
-for (const [from, to] of [["playground/index.html", "index.html"], ["playground/page.css", "page.css"], ["dist/scrutable.js", "scrutable.js"], ["dist/scrutable-worker.js", "scrutable-worker.js"], ["dist/inter-license.txt", "inter-license.txt"]]) await copyFile(from, `dist/playground/${to}`);
+for (const [from, to] of [["playground/index.html", "index.html"], ["playground/page.css", "page.css"], ["playground/icon.svg", "icon.svg"], ["playground/share.png", "share.png"], ["dist/scrutable.js", "scrutable.js"], ["dist/scrutable-worker.js", "scrutable-worker.js"], ["dist/inter-license.txt", "inter-license.txt"]]) await copyFile(from, `dist/playground/${to}`);
 for (const [file, { bytes }] of Object.entries(made.metafile.outputs)) console.log(`${file}  ${(bytes / 1024).toFixed(1)} KB`);

@@ -1,6 +1,8 @@
 // The playground: every sample works, and the page around the charts holds up too.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { SAMPLES } from "../../playground/samples.ts";
 import { axe, said, start } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
@@ -119,4 +121,18 @@ test("a worker that breaks the security rules is noticed", async t => {
   await page.workers()[0]!.evaluate(() => fetch("https://example.invalid/").catch(() => {}));
   for (let i = 0; i < 40 && !strict.reports.length; i++) await page.waitForTimeout(50);
   assert.match(strict.reports.splice(0).join(), /example\.invalid/);
+});
+
+test("the page makes sense to readers that don't run scripts, and its shared picture and icon load", async t => {
+  const html = await readFile("playground/index.html", "utf8"), bare = await start("");
+  t.after(() => bare.stop());
+  const { page, complaints } = await bare.open("/playground/");
+  const shown = await page.locator("#ideas li").allTextContents(), quiet = [...html.match(/<ul id="ideas">[^]*?<\/ul>/)![0].matchAll(/<li>(.*?)<\/li>/g)].map(m => m[1]);
+  assert.deepEqual(quiet, shown, "the HTML has the first sample's ideas");
+  for (const { name } of SAMPLES) assert.ok(html.toLowerCase().includes(name.toLowerCase()), `the HTML names ${name}`);
+  assert.equal(JSON.parse(html.match(/<script type="application\/ld\+json">([^]*?)<\/script>/)![1]!)["@type"], "WebApplication");
+  const size = (file: string) => page.evaluate(file => new Promise<string>(done => { const i = new Image(); i.onload = () => done(`${i.naturalWidth} by ${i.naturalHeight}`); i.onerror = () => done("blocked"); i.src = file; }), file);
+  assert.equal(await size("share.png"), "1200 by 630");
+  assert.equal(await size("icon.svg"), "48 by 48");
+  assert.deepEqual(complaints, []);
 });

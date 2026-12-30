@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url";
 const FILES: Record<string, [file: string, type: string]> = {
   "/": ["proof/charts.html", "text/html"], "/speed": ["proof/speed.html", "text/html"], "/try": ["proof/try.html", "text/html"], "/page.css": ["proof/page.css", "text/css"],
   "/playground/": ["dist/playground/index.html", "text/html"], "/playground/page.css": ["dist/playground/page.css", "text/css"],
+  "/playground/icon.svg": ["dist/playground/icon.svg", "image/svg+xml"], "/playground/share.png": ["dist/playground/share.png", "image/png"],
   ...Object.fromEntries(["playground", "scrutable", "scrutable-worker"].map(n => [`/playground/${n}.js`, [`dist/playground/${n}.js`, "text/javascript"]])),
   ...Object.fromEntries(["scrutable-worker", "charts", "speed", "try"].map(n => [`/${n}.js`, [`dist/${n}.js`, "text/javascript"]])),
 };
@@ -20,7 +21,9 @@ export function serve(port = 0, rules = RULES): Promise<{ server: Server; addres
       if (path === "/reports") { let text = ""; for await (const part of request) text += part; reports.push(text); return response.writeHead(204).end(); }
       if (!Object.hasOwn(FILES, path)) return response.writeHead(404).end();
       const [file, type] = FILES[path]!, body = await readFile(new URL(`../${file}`, import.meta.url));
-      response.writeHead(200, { "content-type": `${type}; charset=utf-8`, "content-security-policy": rules, "x-content-type-options": "nosniff", "cache-control": "no-store" }).end(body);
+      // Only the playground has pictures. The charts must work without being allowed any.
+      const own = path === "/playground/" ? rules.replace("default-src 'none'", "default-src 'none'; img-src 'self'") : rules;
+      response.writeHead(200, { "content-type": `${type}; charset=utf-8`, "content-security-policy": own, "x-content-type-options": "nosniff", "cache-control": "no-store" }).end(body);
     } catch { response.writeHead(500).end(); }
   });
   return new Promise(done => server.listen(port, "127.0.0.1", () => done({ server, reports, address: `http://127.0.0.1:${(server.address() as AddressInfo).port}` })));

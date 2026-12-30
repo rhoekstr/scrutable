@@ -8,9 +8,11 @@ Every chart can say where its numbers came from, and can be saved as a picture o
 
 **Early.** The code is private for now, and the playground is public. So far there's a trend, bars, a number, an overlap donut, linked filters, targets, comparisons, projections, a high contrast setting, a table, Info and Menu on every chart, and the 508 checker. [The plan](docs/PLAN.md) says what comes next. The goal is a chart you can read in five seconds, and that hasn't been tested with people. Nobody who uses a screen reader every day has tested it either.
 
+![Four linked charts about made-up city jobs: employees now, average pay now, a line chart of employees over time, and a bar chart of the largest departments.](playground/share.png)
+
 ## Try it
 
-Try it online at https://scrutable.awrylabs.com, with made-up data. To run it yourself, you need Node 22.18 or later.
+Try it online at https://scrutable.awrylabs.com, with made-up data. There's more [about Scrutable](https://awrylabs.com/scrutable.html) on Awry Labs' site. To run it yourself, you need Node 22.18 or later.
 
 ```bash
 npm install

@@ -219,6 +219,7 @@ The page, speed and notebook commands need a browser. Get it once with `npx play
 | `npm run proof` | Builds, then serves the example at http://127.0.0.1:8010, the playground at `/playground/`, and the speed page at `/speed`. Open the address yourself |
 | `npm test` | Tests the data and colors, and compares 12 questions with DuckDB after each of 100 random filters |
 | `npm run test:page` | Tests real pages in Chromium, by keyboard and with axe |
+| `npm run share-picture` | Makes `playground/share.png` again, for links to the playground. Run it when the look changes |
 | `npm run speed` | Times filters on up to 5 million rows |
 | `npm run notebook` | Runs it in JupyterLab. Needs `jupyterlab`, `anywidget` and `pandas`. Set `JUPYTER` if the `jupyter` command is somewhere else |
 | `npm run types` | Checks types |

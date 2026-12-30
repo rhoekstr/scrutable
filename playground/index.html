@@ -3,11 +3,35 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types scrutable-worker">
-<title>Scrutable playground: accessible charts that filter each other</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; script-src 'self'; style-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types scrutable-worker">
+<title>Scrutable playground: accessible JavaScript charts that filter each other</title>
 <!-- Keeps the page out of search results until launch. -->
 <meta name="robots" content="noindex">
 <meta name="description" content="Try linked charts that work from the keyboard, each with a real data table. They check themselves against part of WCAG 2.2 AA. The data is made up.">
+<link rel="canonical" href="https://scrutable.awrylabs.com/">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Scrutable">
+<meta property="og:url" content="https://scrutable.awrylabs.com/">
+<meta property="og:title" content="Scrutable playground: accessible charts that filter each other">
+<meta property="og:description" content="Try linked charts that work from the keyboard, each with a real data table. The data is made up.">
+<meta property="og:image" content="https://scrutable.awrylabs.com/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Four linked charts about made-up city jobs: employees now, average pay now, a line chart of employees over time, and a bar chart of the largest departments.">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "Scrutable playground",
+  "url": "https://scrutable.awrylabs.com/",
+  "description": "Try linked charts that work from the keyboard, each with a real data table. The data is made up.",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "Any (web browser)",
+  "author": { "@type": "Person", "name": "Robert Hoekstra", "url": "https://awrylabs.com/about.html" }
+}
+</script>
 <link rel="stylesheet" href="page.css">
 <script type="module" src="playground.js"></script>
 </head>
@@ -15,7 +39,7 @@
 <a class="skip" href="#charts">Skip to the charts</a>
 <header>
   <h1>Scrutable playground</h1>
-  <p>Scrutable is a JavaScript library for accessible charts that filter each other. They work without a mouse, and check themselves against part of WCAG 2.2 AA. The data is made up. Scrutable doesn't collect anything, but GitHub hosts this page and records visitors' IP addresses.</p>
+  <p>Scrutable is a JavaScript library for accessible charts that filter each other. They work without a mouse, and check themselves against part of WCAG 2.2 AA. There are four samples to try: city jobs, library visits, trail repairs and bus service. The data is made up. Scrutable doesn't collect anything, but GitHub hosts this page and records visitors' IP addresses.</p>
 </header>
 <main>
   <div class="top">
@@ -43,7 +67,14 @@
   </form>
   <section aria-labelledby="try">
     <h2 id="try">Things to try</h2>
-    <ul id="ideas"></ul>
+    <!-- These are the first sample's, for readers that don't run scripts. The script puts in each sample's own. -->
+    <ul id="ideas">
+      <li>Choose a department in either chart. The other one marks it, and both numbers change.</li>
+      <li>Choose a second department to compare them, then choose it again to let it go.</li>
+      <li>Open Info, the i beside Average pay now, to see how it was worked out.</li>
+      <li>Choose the grid at the top of a chart to see its table, then again for the chart.</li>
+      <li>Put the mouse away. Tab moves, Space and Enter choose, and Escape closes a menu.</li>
+    </ul>
   </section>
   </div>
   <p id="said" role="status"></p>
@@ -75,7 +106,18 @@
     <p>These settings make the dashboard above. The colors, summaries, tables, menus and keyboard use come with it.</p>
     <pre tabindex="0" role="region" aria-label="Settings"><code id="code"></code></pre>
   </section>
+
+  <section aria-labelledby="new">
+    <h2 id="new">What's new</h2>
+    <p>Scrutable is early, and still changing.</p>
+    <ul>
+      <li><time datetime="2026-12-30">December 30, 2026</time>: Charts can show a target, a comparison with a plan, or a projection with confidence ranges. Bus service has all three.</li>
+      <li><time datetime="2026-12-30">December 30, 2026</time>: Added high contrast, patterns on colors, and a button on each chart that shows its table.</li>
+      <li><time datetime="2026-12-29">December 29, 2026</time>: Added the overlap donut, for things that belong to more than one group. Trail repairs has one.</li>
+      <li><time datetime="2026-12-29">December 29, 2026</time>: The playground opened, with bars, trends and single numbers.</li>
+    </ul>
+  </section>
 </main>
-<footer><p>Made by <a href="https://awrylabs.com/">Awry Labs</a>.</p></footer>
+<footer><p>Made by <a href="https://awrylabs.com/">Awry Labs</a>. <a href="https://awrylabs.com/scrutable.html">About Scrutable</a>. <a href="https://awrylabs.com/scrutable/privacy/">Privacy</a>.</p></footer>
 </body>
 </html>

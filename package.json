@@ -3,6 +3,11 @@
   "version": "0.0.0",
   "private": true,
   "description": "Accessible charts that filter each other, each with keyboard use and a real data table.",
+  "homepage": "https://scrutable.awrylabs.com",
+  "repository": { "type": "git", "url": "git+https://github.com/rhoekstr/scrutable.git" },
+  "bugs": "https://github.com/rhoekstr/scrutable/issues",
+  "author": "Robert Hoekstra (https://awrylabs.com)",
+  "keywords": ["accessibility", "a11y", "charts", "data-visualization", "javascript", "typescript", "wcag", "section-508", "cross-filtering", "dashboard", "keyboard-navigation"],
   "type": "module",
   "engines": {
     "node": ">=22.18"
@@ -13,6 +18,7 @@
     "test": "node --test tests/*.test.ts",
     "test:page": "npm run build && node --test tests/page/*.test.ts",
     "proof": "npm run build && node proof/serve.ts",
+    "share-picture": "npm run build && node proof/share-picture.mjs && npm run build",
     "speed": "npm run build && node proof/speed-run.mjs",
     "notebook": "npm run build && node proof/notebook-run.mjs"
   },
