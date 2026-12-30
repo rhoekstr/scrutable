@@ -5,6 +5,7 @@
   --back: light-dark(#eceef4, #161826); --card: light-dark(#ffffff, #232532); --ink: light-dark(#14161f, #e9e9ed);
   --soft: light-dark(#5a6074, #b2b6ca); --rule: light-dark(#d2d6e1, #3f424d); --edge: light-dark(#757b8e, #8b8fa3); --focus: light-dark(#4b3fa6, #9184d9);
 }
+:root[data-contrast=high] { --back: light-dark(#ffffff, #000000); --card: light-dark(#ffffff, #000000); --ink: light-dark(#000000, #ffffff); --soft: light-dark(#2b2f3d, #dfe2ee); --rule: light-dark(#14161f, #ffffff); --edge: var(--rule); }
 :root[data-mode=light] { color-scheme: light; } :root[data-mode=dark] { color-scheme: dark; }
 body { margin: 0 auto; max-width: 84rem; padding: 1.5rem 1rem 3rem; background: var(--back); color: var(--ink); font: 1rem/1.5 "Scrutable Inter", system-ui, sans-serif; }
 h1, h2 { font-weight: 500; letter-spacing: -.015em; } h1 { margin: 0; font-size: 1.75rem; line-height: 1.25; } h2 { margin: 0 0 .5rem; font-size: 1.125rem; line-height: 1.35; }
@@ -16,8 +17,8 @@ form { display: grid; gap: 1.5rem; margin-block: 1.5rem; } #setup { margin: 0; }
 .top { display: grid; gap: 1.5rem; margin-block: 1.5rem .5rem; } @media (min-width: 60rem) { .top { grid-template-columns: 1fr 1fr; } }
 /* A legend sits on its border unless it floats. */
 legend { float: inline-start; width: 100%; margin-bottom: .5rem; padding: 0; font-size: 1.125rem; font-weight: 500; letter-spacing: -.01em; } legend + * { clear: both; }
-.choices, .row { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; align-items: end; } .row { gap: .75rem; } .choices + .row { margin-top: .75rem; }
-.choices label { display: flex; gap: .5rem; align-items: center; min-height: 1.75rem; } input[type=radio] { width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--focus); }
+.choices, .row { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; align-items: end; } .row { gap: .75rem; } .choices + .row, .more { margin-top: .75rem; }
+.choices label { display: flex; gap: .5rem; align-items: center; min-height: 1.75rem; } input:is([type=radio], [type=checkbox]) { width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--focus); }
 .field { display: grid; gap: .125rem; color: var(--soft); font-size: .875rem; } .field[hidden] { display: none; }
 button, select, input[type=color] { min-height: 2.25rem; padding: .25rem .75rem; font: 1rem "Scrutable Inter", system-ui, sans-serif; color: var(--ink); background: var(--card); border: 1px solid var(--edge); border-radius: .5rem; }
 button { cursor: pointer; } select { max-width: 100%; } input[type=color] { width: 4rem; padding: .25rem; }

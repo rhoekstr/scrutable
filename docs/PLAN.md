@@ -113,6 +113,15 @@ Robert asked for Scrutable to look closer to a design he had already drafted. Th
 - **Inter is built in.** It roughly doubles the library, from 75 KB to 140 KB (30 to 82 KB compressed). Building it in means nothing extra to host or allow, and the charts never change font after they're drawn.
 - **A switch for the table,** beside Info. It took the place of a "Show as a table" line at the bottom of every chart.
 
+## Built: settings for the reader
+
+Robert asked for three: respect a page's own reduced motion tag, a high contrast setting, and patterns on colors.
+
+- **An app, its page or the reader's device can each turn one on,** and none can turn off what another asked for.
+- **High contrast aims for 7 to 1,** the stricter AAA level for text, and uses it for lines and shapes too. The checker still grades against AA.
+- **Patterns are off unless asked for.** They're drawn over the color, so the color still passes on its own.
+- **Reduced motion changes nothing yet,** because nothing moves. The shrink and grow animation has to follow it if it's built.
+
 ## To decide: lines through incomplete totals
 
 When only some of the numbers behind a point are missing, the line is drawn through what's there, so it can dip. The sentence and the table say that some are missing, but the line looks like a real drop. Breaking the line would be clearer for one large gap, and would shatter a line where a few numbers are always missing. Marking those points is the middle way.

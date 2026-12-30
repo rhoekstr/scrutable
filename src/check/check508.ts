@@ -251,7 +251,7 @@ const describe = (e: Element) => {
 /** Lines in one chart that differ only by color. */
 function sameDashes(chart: Element) {
   const seen = new Map<string, string>(), bad: string[] = [];
-  for (const line of chart.querySelectorAll("path:not(.tools *)")) {
+  for (const line of chart.querySelectorAll("path:not(.tools *, .texture)")) {
     const { stroke, strokeDasharray, fill } = getComputedStyle(line);
     if (stroke === "none" || fill !== "none" && readColor(fill)?.alpha !== 0) continue; // A filled shape isn't a line.
     if (seen.has(strokeDasharray) && seen.get(strokeDasharray) !== stroke) bad.push(`${describe(chart)} has two lines with the same dashes`);

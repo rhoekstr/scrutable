@@ -12,8 +12,11 @@ let sample = SAMPLES[0]!, views = [...sample.views], board: Dashboard | undefine
 const tables = new Map<Sample, Table>();
 /** Scrutable's own accent is a little lighter in dark mode, so the page only sends one that someone chose. */
 let ownAccent = false;
-const dark = matchMedia("(prefers-color-scheme: dark)");
-const look = (): Look => ({ mode: new FormData(form).get("mode") as Look["mode"], ...(ownAccent && { accent: accent.value }) });
+const dark = matchMedia("(prefers-color-scheme: dark)"), contrast = matchMedia("(prefers-contrast: more)");
+function look(): Look {
+  const chosen = new FormData(form);
+  return { mode: chosen.get("mode") as Look["mode"], ...(ownAccent && { accent: accent.value }), ...(chosen.has("contrast") && { contrast: "high" }), ...(chosen.has("textures") && { textures: true }) };
+}
 
 function settings(views: DashboardSpec["views"]): DashboardSpec {
   if (!tables.has(sample)) tables.set(sample, table(sample.spec, sample.data()));
@@ -70,16 +73,18 @@ get("samples").append(...SAMPLES.map((s, i) => {
 }));
 
 function changeLook(message = "") {
-  const { mode } = look();
+  const { mode, contrast: asked } = look();
   if (mode === "auto") delete document.documentElement.dataset.mode; else document.documentElement.dataset.mode = mode;
+  // The charts follow this tag too.
+  if (asked === "high" || contrast.matches) document.documentElement.dataset.contrast = "high"; else delete document.documentElement.dataset.contrast;
   if (!ownAccent) accent.value = mode === "dark" || mode === "auto" && dark.matches ? "#9184d9" : "#4b3fa6";
   board?.look(look());
   results.hidden = true;
   showCode();
   said.textContent = message;
 }
-for (const radio of form.querySelectorAll("[name=mode]")) radio.addEventListener("change", () => changeLook());
-dark.addEventListener("change", () => changeLook(said.textContent!));
+for (const radio of form.querySelectorAll("[name=mode], [name=contrast], [name=textures]")) radio.addEventListener("change", () => changeLook());
+for (const device of [dark, contrast]) device.addEventListener("change", () => changeLook(said.textContent!));
 accent.addEventListener("input", () => { ownAccent = true; changeLook(); });
 get("pale").addEventListener("click", () => {
   accent.value = PALE; ownAccent = true;

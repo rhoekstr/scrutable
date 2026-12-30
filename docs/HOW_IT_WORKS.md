@@ -53,7 +53,7 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 | --- | --- |
 | `title`, `table`, `views` | Required |
 | `filters` | Category or groups columns that get their own menu |
-| `look` | `accent`, a color such as `#185FA5`. Without one it's purple, a little lighter in dark mode. `font`, one already on the page, in place of Inter. `mode`: `light`, `dark` or `auto`, which follows the system. `auto` unless you say otherwise |
+| `look` | `accent`, a color such as `#185FA5`. Without one it's purple, a little lighter in dark mode. `font`, one already on the page, in place of Inter. `mode`: `light`, `dark` or `auto`, which follows the system. `auto` unless you say otherwise. `contrast`, `motion` and `textures` are under "Settings for the reader" |
 | `worker` | The address of `scrutable-worker.js`, which `npm run build` puts in `dist`. It has to be on the page's own site. Without it, counting runs in the page, which is fine for small tables |
 | `level` | The heading level of the title, from 1 to 5. 2 unless you say otherwise. Chart titles are one level below it |
 
@@ -77,6 +77,22 @@ One dashboard can split and filter by up to 8 columns. Making a second dashboard
 **The font is Inter,** and it's built in, so nothing is fetched and it works offline. It covers Latin letters. Other alphabets use the reader's own font, and so does everything if Inter can't load. It adds about 65 KB to the library, or 51 KB compressed. Inter's license lets anyone include it, as long as the license goes along, so publish `dist/inter-license.txt` beside `scrutable.js`.
 
 Each chart is a rounded card on a tinted background, two across where there's room. The dashboard paints that background itself, so it looks the same on any page. A line on its own is shaded down to zero, and has a dot at each date when there are 12 or fewer. Every color has to pass on every surface it can appear on: the background, a card, the track behind a bar, and the tint behind anything chosen.
+
+## Settings for the reader
+
+| Setting | In `look` | As a tag on the page's `<html>` | On the device |
+| --- | --- | --- | --- |
+| **High contrast:** black or white backgrounds, thicker lines, and at least 7 to 1 for text, lines and shapes | `contrast: "high"` | `data-contrast="high"` | "More contrast" |
+| **Less movement** | `motion: "reduced"` | `data-motion="reduced"` | "Reduce motion" |
+| **Patterns:** stripes or dashes on each fill color. Lines already have their own dashes | `textures: true` | `data-textures="on"` | No device has this |
+
+Any one of the three is enough, and none can turn off what another asked for. The charts change as soon as a tag or the device does, and keep their filters.
+
+Nothing in Scrutable moves yet. The setting stops any animation, transition or smooth scrolling added inside it later.
+
+Patterns are in downloaded pictures too. The middle of a donut stays solid, and so do the small donuts beside the names.
+
+A device's forced colors, such as Windows contrast themes, replace all of these colors with the reader's own. Bars are solid then.
 
 ## Table, Info and Menu
 

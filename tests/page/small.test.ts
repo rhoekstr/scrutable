@@ -158,7 +158,7 @@ test("mistakes in the dashboard are caught before the old one is touched", async
   await show(page, { data: { n: [1] }, views: [number] });
   await page.evaluate(() => { const { table } = window.scrutable; Object.assign(window, { made: table({ source: "T", asOf: "2026-01", date: "m", columns: { m: { type: "date", label: "M" }, c: { type: "category", label: "C" }, n: { type: "number", label: "N", format: ",.0f", across: "sum", overTime: "sum" } } }, { m: ["2026-01"], c: ["A"], n: [5] }) }); });
   for (const [change, says] of [
-    [{ look: { accent: "#fff" } }, /isn't a color/], [{ look: { mode: "drak" } }, /Use light, dark or auto/], [{ colour: 1 }, /"colour", which isn't a setting/], [{ title: " " }, /needs a title/],
+    [{ look: { accent: "#fff" } }, /isn't a color/], [{ look: { mode: "drak" } }, /Use light, dark or auto/], [{ look: { contrast: "low" } }, /Use high or auto/], [{ look: { motion: "full" } }, /Use reduced or auto/], [{ look: { textures: "yes" } }, /Use true or false/], [{ colour: 1 }, /"colour", which isn't a setting/], [{ title: " " }, /needs a title/],
     [{ views: [] }, /at least one view/], [{ views: [{ kind: "pie", title: "x", value: "n" }] }, /isn't a kind of chart/], [{ views: [{ kind: "bars", title: "x", value: "n" }] }, /needs by/],
     [{ views: [{ kind: "number", title: "x", value: "n", by: "c" }] }, /can't be split/], [{ worker: "https://example.com/x.js" }, /on this page's own site/], [{ worker: "data:text/javascript,1" }, /on this page's own site/],
   ] as const) {

@@ -1,12 +1,13 @@
 // Turns a chart on the page into a picture file. It copies what's really drawn, so every kind of chart works the same way.
 // Pictures are drawn straight onto a canvas, so a site doesn't have to loosen its security rules.
 import { isShown, readColor } from "../check/measure.ts";
+import { drawTexture, pattern, THICK, TILE, type Texture } from "./texture.ts";
 import { svg } from "./dom.ts";
 
 type Matrix = [number, number, number, number, number, number];
 type Mark = { matrix: Matrix } & (
-  | { text: string; color: string; size: string; weight: string; family: string; anchor: "start" | "middle" | "end" }
-  | { path: string; fill: string; stroke: string; width: number; dash: string });
+  | { text: string; color: string; size: string; weight: string; family: string; anchor: "start" | "middle" | "end"; /** How wide its outline is, when that's all there is to draw. */ halo?: number }
+  | { path: string; fill: string; stroke: string; width: number; dash: string; texture?: { name: Texture; color: string } });
 export type Picture = { width: number; height: number; background: string; title: string; words: string; marks: Mark[] };
 
 const EDGE = 16, GAP = 8;
@@ -28,15 +29,22 @@ export function copyPicture(blocks: Element[], background: string, title: string
 
 function copy(element: Element, x: number, y: number, scale: number): Mark[] {
   const style = getComputedStyle(element), { fontSize: size, fontWeight: weight, fontFamily: family } = style;
+  const name = element.getAttribute("data-texture") as Texture | null, texture = name ? { name, color: style.getPropertyValue("--background").trim() } : undefined;
   if (element instanceof SVGGraphicsElement) {
     const { a, b, c, d, e, f } = element.getScreenCTM()!, matrix = [a, b, c, d, e - x, f - y].map(v => v / scale) as Matrix;
-    if (element instanceof SVGTextElement) return [{ matrix: moved(matrix, number(element, "x"), number(element, "y")), text: element.textContent!, color: style.fill, size, weight, family, anchor: style.textAnchor as "start" }];
+    if (element instanceof SVGTextElement) {
+      const mark = { matrix: moved(matrix, number(element, "x"), number(element, "y")), text: element.textContent!, color: style.fill, size, weight, family, anchor: style.textAnchor as "start" };
+      return style.stroke === "none" ? [mark] : [{ ...mark, color: style.stroke, halo: parseFloat(style.strokeWidth) }, mark];
+    }
     const path = outline(element);
-    return path ? [{ matrix, path, fill: style.fill, stroke: style.stroke, width: parseFloat(style.strokeWidth), dash: style.strokeDasharray.replaceAll("px", "") }] : [];
+    return path ? [{ matrix, path, ...(texture ? { fill: "none", texture } : { fill: style.fill }), stroke: style.stroke, width: parseFloat(style.strokeWidth), dash: style.strokeDasharray.replaceAll("px", "") }] : [];
   }
   const marks: Mark[] = [], box = element.getBoundingClientRect(), at = (left: number, top: number): Matrix => [1, 0, 0, 1, (left - x) / scale, (top - y) / scale];
-  if ((!element.childNodes.length || element.matches("[data-decoration]")) && readColor(style.backgroundColor)?.alpha !== 0)
-    marks.push({ matrix: at(box.left, box.top), path: `M0 0H${box.width / scale}V${box.height / scale}H0Z`, fill: style.backgroundColor, stroke: "none", width: 0, dash: "none" });
+  if ((!element.childNodes.length || element.matches("[data-decoration]")) && readColor(style.backgroundColor)?.alpha !== 0) {
+    const fill: Mark = { matrix: at(box.left, box.top), path: `M0 0H${box.width / scale}V${box.height / scale}H0Z`, fill: style.backgroundColor, stroke: "none", width: 0, dash: "none" };
+    marks.push(fill);
+    if (texture && style.backgroundImage !== "none") marks.push({ ...fill, fill: "none", texture });
+  }
   for (const node of element.childNodes) if (node instanceof Text) for (const line of lines(node, `${weight} ${size} ${family}`, scale))
     // Digits can change width in a picture, so a column of numbers is placed by the edge it lines up on.
     marks.push({ matrix: at(style.textAlign === "end" ? line.right : line.x, line.y), text: line.text, color: style.color, size, weight, family, anchor: style.textAlign === "end" ? "end" : "start" });
@@ -79,13 +87,15 @@ function lines(node: Text, font: string, scale: number) {
   return found;
 }
 
+const texturesIn = (marks: Mark[]) => new Map(marks.flatMap(m => "texture" in m && m.texture ? [[m.texture.name, m.texture.color] as const] : []));
+
 export function toSvg({ width, height, background, title, words, marks }: Picture): Blob {
   const picture = svg("svg", { width, height, viewBox: `0 0 ${width} ${height}`, role: "img" },
-    svg("title", {}, title), svg("desc", {}, words), svg("rect", { width, height, fill: background }),
+    svg("title", {}, title), svg("desc", {}, words), svg("defs", {}, ...[...texturesIn(marks)].map(([name, color]) => pattern(name, name, color))), svg("rect", { width, height, fill: background }),
     ...marks.map(m => {
       const transform = `matrix(${m.matrix.map(v => +v.toFixed(3)).join(" ")})`;
-      return "text" in m ? svg("text", { transform, fill: m.color, "font-size": m.size, "font-weight": m.weight, "font-family": m.family, "text-anchor": m.anchor }, m.text)
-        : svg("path", { transform, d: m.path, fill: m.fill, stroke: m.stroke, "stroke-width": m.width, "stroke-dasharray": m.dash, "stroke-linejoin": "round" });
+      return "text" in m ? svg("text", { transform, ...(m.halo ? { fill: "none", stroke: m.color, "stroke-width": m.halo, "stroke-linejoin": "round" } : { fill: m.color }), "font-size": m.size, "font-weight": m.weight, "font-family": m.family, "text-anchor": m.anchor }, m.text)
+        : svg("path", { transform, d: m.path, fill: m.texture ? `url(#${m.texture.name})` : m.fill, stroke: m.stroke, "stroke-width": m.width, "stroke-dasharray": m.dash, "stroke-linejoin": "round" });
     }));
   // XML doesn't allow these control characters, and a file with one won't open.
   return new Blob([new XMLSerializer().serializeToString(picture).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g, "")], { type: "image/svg+xml" });
@@ -98,15 +108,24 @@ export function toPng({ width, height, background, marks }: Picture): Promise<Bl
   pen.fillStyle = background;
   pen.fillRect(0, 0, canvas.width, canvas.height);
   pen.lineJoin = "round";
+  const tiles = new Map([...texturesIn(marks)].map(([name, color]) => {
+    const tile = document.createElement("canvas"), small = tile.getContext("2d")!;
+    tile.width = tile.height = TILE * sharp;
+    small.scale(sharp, sharp); small.strokeStyle = color; small.lineWidth = THICK; small.stroke(new Path2D(drawTexture(name)));
+    const made = pen.createPattern(tile, "repeat")!;
+    made.setTransform(new DOMMatrix().scale(1 / sharp));
+    return [name, made];
+  }));
   for (const m of marks) {
     pen.setTransform(...m.matrix.map(v => v * sharp) as Matrix);
     if ("text" in m) {
       pen.font = `${m.weight} ${m.size} ${m.family}`; pen.fillStyle = m.color; pen.textAlign = m.anchor === "middle" ? "center" : m.anchor;
-      pen.fillText(m.text, 0, 0);
+      if (m.halo) { pen.strokeStyle = m.color; pen.lineWidth = m.halo; pen.setLineDash([]); pen.strokeText(m.text, 0, 0); } else pen.fillText(m.text, 0, 0);
       continue;
     }
     const path = new Path2D(m.path);
     if (m.fill !== "none") { pen.fillStyle = m.fill; pen.fill(path); }
+    if (m.texture) { pen.fillStyle = tiles.get(m.texture.name)!; pen.fill(path); }
     if (m.stroke !== "none") { pen.strokeStyle = m.stroke; pen.lineWidth = m.width; pen.setLineDash(m.dash === "none" ? [] : m.dash.split(/[\s,]+/).map(Number)); pen.stroke(path); }
   }
   return new Promise((done, failed) => canvas.toBlob(blob => blob ? done(blob) : failed(new Error("The picture couldn't be made.")), "image/png"));

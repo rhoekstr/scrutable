@@ -44,7 +44,7 @@ export function bars(): Chart {
 
 function build(others: boolean, act?: () => void): Row {
   const name = html("span"), amount = html("span", { class: "amount" });
-  const bar = html("span", { class: others ? "fill others" : "fill" });
+  const bar = html("span", { class: others ? "fill others" : "fill", "data-texture": others ? "others" : "series-1" });
   const body = choice("bar", act, html("span", { class: "label" }, tick(), name), html("span", { class: "track", "data-decoration": true }, bar), amount);
   return { item: html("li", {}, body), body, name, amount, bar };
 }

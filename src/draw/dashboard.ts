@@ -8,6 +8,7 @@ import type { CodedColumn, Table } from "../data/table.ts";
 import { Checker, type Result } from "../check/check508.ts";
 import { makeTheme, type Look, type Mode } from "../look/theme.ts";
 import { loadFont } from "../look/font.ts";
+import { patterns } from "./texture.ts";
 import { STYLE } from "../look/style.ts";
 import { button, html } from "./dom.ts";
 import { questionFor, View, type ViewSpec } from "./view.ts";
@@ -97,6 +98,7 @@ class Board {
   private spec: DashboardSpec;
   private counter: Counter;
 
+  private device = { dark: matchMedia("(prefers-color-scheme: dark)"), contrast: matchMedia("(prefers-contrast: more)"), still: matchMedia("(prefers-reduced-motion: reduce)") };
   constructor(element: HTMLElement, spec: DashboardSpec, counter: Counter, menus: string[]) {
     this.spec = spec; this.counter = counter; this.answers = [...counter.first]; this.range = this.allDates;
     const { columns } = spec.table.spec, level = spec.level ?? 2, { dates } = counter;
@@ -126,7 +128,7 @@ class Board {
       html(`h${level}` as "h2", { class: "title" }, spec.title),
       html("div", { class: "filters", role: "group", "aria-label": "Filters" }, from.label, to.label, ...others, this.active),
       html("div", { class: "views" }, ...this.views.map(v => v.element)),
-      html("p", { class: "soft foot" }, `Source: ${readSource(spec.table.spec)}`), this.status);
+      html("p", { class: "soft foot" }, `Source: ${readSource(spec.table.spec)}`), this.status, patterns());
 
     this.root = element.shadowRoot ?? element.attachShadow({ mode: "open" });
     const style = new CSSStyleSheet();
@@ -135,12 +137,15 @@ class Board {
     this.root.replaceChildren(this.board);
     this.checker = new Checker(this.root);
 
-    const dark = matchMedia("(prefers-color-scheme: dark)"), recolor = () => { this.color(dark.matches ? "dark" : "light"); this.views.forEach(v => v.redraw()); this.checker.repair(); };
-    this.color(dark.matches ? "dark" : "light");
+    const recolor = () => { this.color(); this.views.forEach(v => v.redraw()); this.checker.repair(); };
+    this.color();
     this.show();
     this.showFilters();
     this.checker.repair();
-    dark.addEventListener("change", recolor);
+    // The device and the page can both change their minds while the charts are showing.
+    const asked = Object.values(this.device), page = new MutationObserver(recolor);
+    asked.forEach(a => a.addEventListener("change", recolor));
+    page.observe(document.documentElement, { attributeFilter: ["data-contrast", "data-motion", "data-textures"] });
     let width = 0;
     const resize = new ResizeObserver(([board]) => {
       if (board!.contentRect.width === width) return; // Opening a panel only changes the height.
@@ -160,15 +165,21 @@ class Board {
       get background() { return counter.background; },
       remove: () => {
         this.removed = true;
-        clearTimeout(this.repairing); resize.disconnect(); dark.removeEventListener("change", recolor); counter.stop(); this.board.remove();
+        clearTimeout(this.repairing); resize.disconnect(); page.disconnect(); asked.forEach(a => a.removeEventListener("change", recolor)); counter.stop(); this.board.remove();
         if (boards.get(element) === this.api) boards.delete(element);
       },
     };
   }
 
-  private color(system: Mode) {
-    const look = this.spec.look ?? {}, mode = look.mode === "light" || look.mode === "dark" ? look.mode : system;
-    const { colors, fixes, font } = makeTheme(look, mode);
+  /** The device, the page's tags and the look can each ask for high contrast or less movement. None of them can turn down what another asked for. */
+  private color() {
+    const look = this.spec.look ?? {}, { device } = this, page = document.documentElement.dataset;
+    const mode: Mode = look.mode === "light" || look.mode === "dark" ? look.mode : device.dark.matches ? "dark" : "light";
+    const isHigh = look.contrast === "high" || page.contrast === "high" || device.contrast.matches;
+    const { colors, fixes, font } = makeTheme(look, mode, isHigh);
+    this.board.toggleAttribute("data-high", isHigh);
+    this.board.toggleAttribute("data-still", look.motion === "reduced" || page.motion === "reduced" || device.still.matches);
+    this.board.toggleAttribute("data-textures", !!look.textures || page.textures === "on");
     for (const [name, value] of Object.entries(colors)) this.board.style.setProperty(`--${name}`, value);
     this.board.style.setProperty("--font", font);
     this.board.style.colorScheme = mode;

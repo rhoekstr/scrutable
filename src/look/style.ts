@@ -46,6 +46,11 @@ button { cursor: pointer; text-align: start; } button:hover { background: var(--
 .trend svg text { fill: var(--soft); font: .8125rem var(--font); }
 .overlap > svg { display: block; width: 100%; overflow: visible; } .overlap > svg text { font-family: var(--font); pointer-events: none; }
 .piece { stroke: var(--background); stroke-width: 2; stroke-linejoin: round; } .piece[data-twin] { cursor: pointer; } .piece.chosen { stroke: var(--ink); stroke-width: 4; }
+.patterns { position: absolute; } .patterns path { stroke: var(--background); }
+.texture { display: none; pointer-events: none; stroke: var(--background); stroke-width: 2; stroke-linejoin: round; } .texture.chosen { stroke: var(--ink); stroke-width: 4; }
+[data-textures] .texture { display: inline; } [data-textures] .overlap text { paint-order: stroke; stroke: var(--halo, none); stroke-width: .35em; stroke-linejoin: round; }
+.board[data-textures] .fill { background-image: repeating-linear-gradient(-45deg, transparent 0 4.16px, var(--background) 4.16px 5.66px); }
+.board[data-textures] .fill.others { background-image: repeating-linear-gradient(90deg, transparent 0 6.5px, var(--background) 6.5px 8px); }
 .overlap .lines { max-width: 11.5rem; } .overlap .line-name svg { width: 1.5rem; height: 1.5rem; }
 .grid { stroke: var(--line); stroke-width: 1; } .area { fill: var(--wash); } .mark { fill: var(--series-1); stroke: var(--background); stroke-width: 1.5; } .path { fill: none; stroke-width: 2.25; stroke-linejoin: round; }
 .lines { display: grid; gap: .25rem; max-width: 13rem; } .line-name { display: flex; gap: .5rem; align-items: center; width: 100%; font-size: .875rem; min-height: max(24px, 1.875rem); padding: .125rem .5rem; }
@@ -58,7 +63,10 @@ table { width: 100%; border-collapse: collapse; font-size: .875rem; font-variant
 caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 th, td { padding: .25rem .75rem .25rem 0; border-bottom: 1px solid var(--line); text-align: end; } tr > :first-child { text-align: start; } th { font-weight: 500; } thead th { color: var(--soft); }
 .foot { margin-top: 1.25rem; }
+[data-high] .view { border-color: var(--edge); } [data-high] .path { stroke-width: 3; } [data-high] .line-name path:not(.on) { fill: var(--track) !important; stroke: var(--line) !important; } [data-high] :focus-visible { outline-width: 4px; } [data-high] [aria-pressed=true] { border-width: 2px; }
+/* Nothing moves now. This keeps it that way for people who ask, whatever is added later. */
+[data-still] *, [data-still] ::before, [data-still] ::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 @container (max-width: 34rem) { .trend, .overlap { grid-template-columns: 1fr; } .trend .lines, .overlap .lines { max-width: none; } .bar { grid-template-columns: 1fr auto; } .bar .track { grid-area: 2 / 1 / 3 / 3; } }
 @media (forced-colors: active) { .bar .fill { forced-color-adjust: none; background: CanvasText !important; } .path { stroke: CanvasText !important; } .area { fill: none; } .trend circle, .trend svg text, .overlap svg text { fill: CanvasText !important; }
-  .overlap path { fill: Canvas !important; stroke: CanvasText !important; } .overlap .line-name .on { fill: Highlight !important; } .piece.chosen { stroke: Highlight !important; stroke-width: 6; } }
+  .overlap path:not(.texture) { fill: Canvas !important; stroke: CanvasText !important; } .overlap .texture, .patterns path { stroke: CanvasText; } .overlap svg text { stroke: Canvas !important; } .overlap .line-name .on { fill: Highlight !important; } .piece.chosen { stroke: Highlight !important; stroke-width: 6; } }
 `;

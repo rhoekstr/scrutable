@@ -48,7 +48,7 @@ export function measurer() {
   /** The filled shapes in each picture. Looking for the fill first skips long lines, which are slow to measure. */
   const filled = new Map<SVGSVGElement, SVGGeometryElement[]>();
   const shapesIn = (picture: SVGSVGElement) => {
-    if (!filled.has(picture)) filled.set(picture, [...picture.querySelectorAll<SVGGeometryElement>("path, rect, circle, ellipse, polygon")].filter(s => getComputedStyle(s).fill !== "none" && isShown(s)));
+    if (!filled.has(picture)) filled.set(picture, [...picture.querySelectorAll<SVGGeometryElement>(":is(path, rect, circle, ellipse, polygon):not(.texture)")].filter(s => getComputedStyle(s).fill !== "none" && isShown(s)));
     return filled.get(picture)!;
   };
   /** What's under a piece of SVG text at three points along it, counting the filled shapes drawn before it. */

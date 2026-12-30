@@ -110,6 +110,6 @@ export class Tools {
       this.closeButton());
     this.open(this.results);
     this.results.focus({ preventScroll: true });
-    this.results.scrollIntoView({ block: "nearest" });
+    this.results.scrollIntoView({ block: "nearest", behavior: "instant" });
   }
 }

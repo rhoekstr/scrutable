@@ -9,11 +9,17 @@ export type Look = {
   /** A font already on the page, in place of Inter. */
   font?: string;
   mode?: Mode | "auto";
+  /** `high` makes every color stand out at 7 to 1 or more. A device or page that asks for it always gets it. */
+  contrast?: "auto" | "high";
+  /** `reduced` stops all movement. A device or page that asks for it always gets it. */
+  motion?: "auto" | "reduced";
+  /** Adds a pattern to each fill color. A page can ask for this too. */
+  textures?: boolean;
 };
 /** Something Scrutable changed so that it meets the standard. */
 export type Fix = { rule: string; detail: string; /** The chart it's in. Left out when it's the whole dashboard. */ view?: Element };
 
-export const TEXT = 4.5, SHAPE = 3;
+export const TEXT = 4.5, SHAPE = 3, HIGH = 7;
 /** The name Scrutable gives its own copy of Inter, so it never mixes with one the page has. */
 export const INTER = "Scrutable Inter";
 
@@ -22,22 +28,29 @@ const BASE = {
   light: { ground: "#eceef4", background: "#ffffff", track: "#e7eaf2", line: "#d2d6e1", ink: "#14161f", soft: "#5a6074", edge: "#757b8e", accent: "#4b3fa6" },
   dark: { ground: "#161826", background: "#232532", track: "#30323f", line: "#3f424d", ink: "#e9e9ed", soft: "#b2b6ca", edge: "#75798c", accent: "#9184d9" },
 };
+const STRONG: typeof BASE = {
+  light: { ground: "#ffffff", background: "#ffffff", track: "#ebedf3", line: "#757b8e", ink: "#000000", soft: "#2b2f3d", edge: "#14161f", accent: "#4b3fa6" },
+  dark: { ground: "#000000", background: "#000000", track: "#1f2129", line: "#8a8fa3", ink: "#ffffff", soft: "#dfe2ee", edge: "#ffffff", accent: "#9184d9" },
+};
 /** Colors for lines after the accent, in order. Each line also has its own dashes, so color is never the only difference. */
 const LINES = ["#c1861d", "#4d7b9f", "#6ea339", "#c05a4f"];
 export const DASHES = ["", "7 3", "2 3", "11 3 2 3", "5 5"];
 
-export function makeTheme(look: Look | undefined = {}, mode: Mode) {
-  onlyThese(look, ["accent", "font", "mode"], "The look");
+export function makeTheme(look: Look | undefined = {}, mode: Mode, isHigh = look.contrast === "high") {
+  onlyThese(look, ["accent", "font", "mode", "contrast", "motion", "textures"], "The look");
+  if (look.contrast && !["auto", "high"].includes(look.contrast)) fail(`The look's contrast is "${look.contrast}". Use high or auto.`);
+  if (look.motion && !["auto", "reduced"].includes(look.motion)) fail(`The look's motion is "${look.motion}". Use reduced or auto.`);
+  if (look.textures !== undefined && typeof look.textures !== "boolean") fail(`The look's textures is "${look.textures}". Use true or false.`);
   if (look.mode && !["light", "dark", "auto"].includes(look.mode)) fail(`The look's mode is "${look.mode}". Use light, dark or auto.`);
-  const base = BASE[mode], { accent = base.accent, font } = look, { ground, background, track, line } = base;
+  const base = (isHigh ? STRONG : BASE)[mode], text = isHigh ? HIGH : TEXT, shape = isHigh ? HIGH : SHAPE, { accent = base.accent, font } = look, { ground, background, track, line } = base;
   /** Easy to see on every surface it might be on. */
   const fit = (color: string, least: number, ...more: string[]) => [ground, background, track, ...more].reduce((c, under) => nudge(c, under, least), color);
   // The wash is behind anything chosen.
-  const wash = mix(fit(accent, SHAPE), background, 0.14), lines = [accent, ...LINES].map(color => fit(color, SHAPE, wash)), main = lines[0]!;
-  const fixes: Fix[] = main === accent.toLowerCase() ? [] : [{ rule: "Accent color", detail: `${accent} became ${main}, to reach a contrast of ${SHAPE} to 1 against the background` }];
+  const wash = mix(fit(accent, shape), background, 0.14), lines = [accent, ...LINES].map(color => fit(color, shape, wash)), main = lines[0]!;
+  const fixes: Fix[] = !look.accent || main === accent.toLowerCase() ? [] : [{ rule: "Accent color", detail: `${accent} became ${main}, to reach a contrast of ${shape} to 1 against the background` }];
   const colors: Record<string, string> = {
-    ground, background, track, line, wash, focus: main, accent: fit(main, TEXT, wash),
-    ink: fit(base.ink, TEXT, wash), soft: fit(base.soft, TEXT), edge: fit(base.edge, SHAPE), others: fit(base.edge, SHAPE),
+    ground, background, track, line, wash, focus: main, accent: fit(main, text, wash),
+    ink: fit(base.ink, text, wash), soft: fit(base.soft, text), edge: fit(base.edge, shape), others: fit(BASE[mode].edge, shape),
   };
   lines.forEach((color, i) => { colors[`series-${i + 1}`] = color; });
   for (const name of [...lines.map((_, i) => `series-${i + 1}`), "others"]) colors[`on-${name}`] = onTop(readHex(colors[name]!));

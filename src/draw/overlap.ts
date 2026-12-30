@@ -1,6 +1,7 @@
 // The overlap donut: how much two or three groups share. The area of every piece matches its number.
 import { isOthers, type Answer } from "../data/answer.ts";
 import { arrange, choice, html, measure, newId, svg, tick } from "./dom.ts";
+import { textured, type Texture } from "./texture.ts";
 import type { Chart } from "./view.ts";
 import { nameItem, readValue } from "./words.ts";
 
@@ -160,7 +161,7 @@ export function overlap(groups: string[]): Chart {
   picture.style.height = `${HEIGHT}rem`;
   const rows = new Map<string, { item: HTMLElement; words: HTMLElement; id: string }>();
 
-  /** A small donut with one piece filled in, so a name can be matched to its piece without color. */
+  /** A small donut with one piece filled in, so a name can be matched to its piece without color. It's too small for a pattern. */
   function icon(set: number) {
     const parts = outlines(layOut(Array.from({ length: all + 1 }, () => 1), count, 11), all).sort((a, b) => Number(a.set === set) - Number(b.set === set));
     return svg("svg", { "aria-hidden": "true", viewBox: "-12 -12 24 24" }, ...parts.map(part => {
@@ -205,12 +206,14 @@ export function overlap(groups: string[]): Chart {
         piece.style.fill = `var(--${paint(set, all)})`;
         // For people who point. Everyone else has the button of the same name.
         if (pick) { piece.dataset.twin = rows.get(key)!.id; piece.addEventListener("click", () => pick(key)); }
-        return { piece, chosen };
+        return { shapes: set === all ? [piece] : [piece, textured(paint(set, all) as Texture, path, chosen)], chosen };
       });
       picture.setAttribute("viewBox", `${n(-wide / 2)} ${n(-high / 2)} ${n(wide)} ${n(high)}`);
       // Chosen pieces are drawn last, so their outline is on top.
-      picture.replaceChildren(...paths.sort((a, b) => Number(a.chosen) - Number(b.chosen)).map(p => p.piece), ...labels.map(({ x, y, text, color, size, bold, anchor }) => {
+      picture.replaceChildren(...paths.sort((a, b) => Number(a.chosen) - Number(b.chosen)).flatMap(p => p.shapes), ...labels.map(({ x, y, text, color, size, bold, anchor }) => {
         const label = svg("text", { x: n(x), y: n(y + size * rem * 0.35), "text-anchor": anchor }, text);
+        // Keeps a number clear of the pattern under it.
+        if (color.startsWith("on-")) label.style.setProperty("--halo", `var(--${color.slice(3)})`);
         label.style.fill = `var(--${color})`; label.style.fontSize = `${size}rem`; label.style.fontWeight = bold ? "700" : "400";
         return label;
       }));
