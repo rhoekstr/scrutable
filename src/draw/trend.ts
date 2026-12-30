@@ -85,9 +85,10 @@ export function trend({ title, kind }: { title: string; kind: string }): Chart {
       const times = dates.map(d => Date.parse(d)), span = times.at(-1)! - times[0]!;
       const x = (d: number) => span ? left + (times[d]! - times[0]!) / span * (right - left) : (left + right) / 2;
       const y = (v: number, k = 0) => { const all = scales[k] ?? ticks, high = all.at(-1)!; return TOP + (high - v) / (high - all[0]!) * (HEIGHT - TOP - BOTTOM); };
-      const final = dates.length - 1, isTight = room(readDate(dates[0]!)) + room(readDate(dates[final]!)) + rem > right - left;
-      // On a small screen with large text, there's only room for the last date. The line above the chart has both.
-      const ends: [number, string][] = span ? [...(isTight ? [] : [[0, "start"] as [number, string], ...datesBetween(dates, x, d => room(readDate(dates[d]!)), APART * rem).map((d): [number, string] => [d, "middle"])]), [final, "end"]] : [[0, "middle"]];
+      const final = dates.length - 1, wideOf = (d: number) => room(readDate(dates[d]!)), oldestWide = wideOf(0), newestWide = wideOf(final);
+      // Without room for both under the lines, each goes under its own end, and can reach below the scale's numbers. When even that's too tight, there's only the last one. The line above the chart has both.
+      const isTight = oldestWide + newestWide + rem > right - left, from = Math.max(oldestWide / 2, left), to = Math.min(wide - newestWide / 2, right);
+      const ends: [number, string, number?][] = !span ? [[0, "middle"]] : !isTight ? [[0, "start"], ...datesBetween(dates, x, wideOf, APART * rem).map((d): [number, string] => [d, "middle"]), [final, "end"]] : to - from >= (oldestWide + newestWide + rem) / 2 ? [[0, "middle", from], [final, "middle", to]] : [[final, "end"]];
       picture.setAttribute("viewBox", `0 0 ${wide} ${HEIGHT}`); picture.style.height = `${HEIGHT}px`;
       // New dates start the slider at the newest real one.
       const isNew = plot?.answer.dates.join() !== dates.join(), isMany = values.length > MANY;
@@ -136,7 +137,7 @@ export function trend({ title, kind }: { title: string; kind: string }): Chart {
           ...(isDual ? [svg("text", { x: right + 8, y: y(t) + rem / 4 }, tickNames[1]![i]!)] : [])]),
         // The edge by each scale is drawn like its line.
         ...(isDual ? [left, right].flatMap((at, k) => lineOf(look[k]!, `M${at.toFixed(1)} ${TOP}V${HEIGHT - BOTTOM}`, "path edge")) : []),
-        ...ends.map(([d, anchor]) => svg("text", { x: x(d), y: HEIGHT - 0.375 * rem, "text-anchor": anchor }, readDate(dates[d]!))),
+        ...ends.map(([d, anchor, at = x(d)]) => svg("text", { x: at, y: HEIGHT - 0.375 * rem, "text-anchor": anchor }, readDate(dates[d]!))),
         over,
         // One line has a key that says this.
         ...(projected < dates.length && !isAlone ? [svg("text", { class: "note", x: right - 4, y: HEIGHT - BOTTOM - 0.375 * rem, "text-anchor": "end" }, "Projected")] : []));

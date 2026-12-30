@@ -197,5 +197,14 @@ test("a trend has dates between its ends only where there's room to spare", asyn
   const small = (await dates()).length;
   await full(page, "Trend").click();
   assert.ok((await dates()).length > small, "there are more at full size");
+  await page.keyboard.press("Escape");
+  // Two scales leave little room, but both ends still show.
+  for (let width = 320; width <= 460; width += 5) {
+    await page.setViewportSize({ width, height: 900 });
+    await show(page, [EVERY.find(v => v.title === "Dual")!]);
+    const [first, last, ...more] = await dates(), box = (await page.locator("#charts .trend > svg").boundingBox())!;
+    assert.deepEqual([first?.text, last?.text, more.length], ["Jan 2022", "Dec 2026", 0], `${width}`);
+    assert.ok(last!.left - first!.right >= 8 && first!.left >= box.x - 1 && last!.right <= box.x + box.width + 1, `${width}: ${JSON.stringify([first, last, box])}`);
+  }
   await page.close();
 });

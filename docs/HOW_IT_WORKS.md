@@ -287,7 +287,7 @@ One dashboard can split and filter by up to 8 columns. Making a second dashboard
 
 Each chart is a rounded card on a tinted background, two across where there's room. The dashboard paints that background itself, so it looks the same on any page. A line on its own is shaded down to zero, unless it has a target, a comparison or a projection. It has a dot at each date when there are 12 or fewer, and otherwise only at the latest. Every color has to have enough contrast with everything it can appear on: the background, a card, the track behind a bar, and the tint behind anything chosen.
 
-**A chart over time always has its last date under it, and the first when there's room.** Dates between them, such as every year, appear only when all of them fit with space around each, so a small chart may have none. One too close to the last date is left out.
+**A chart over time always has its last date under it, and the first unless the screen is very narrow or the text is very large.** Dates between them, such as every year, appear only when all of them fit with space around each, so a small chart may have none. One too close to the last date is left out.
 
 **Bars, gauges, levels, donuts and Sankey charts have a border** in a stronger shade of their color: darker in light mode, and lighter in dark mode.
 
