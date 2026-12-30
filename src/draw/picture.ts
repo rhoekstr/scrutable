@@ -28,6 +28,7 @@ export function copyPicture(blocks: Element[], background: string, title: string
 }
 
 function copy(element: Element, x: number, y: number, scale: number): Mark[] {
+  if (element.tagName === "CAPTION") return []; // Only for screen readers. The picture has the title already.
   const style = getComputedStyle(element), { fontSize: size, fontWeight: weight, fontFamily: family } = style;
   const name = element.getAttribute("data-texture") as Texture | null, texture = name ? { name, color: style.getPropertyValue("--background").trim() } : undefined;
   if (element instanceof SVGGraphicsElement) {
@@ -45,6 +46,8 @@ function copy(element: Element, x: number, y: number, scale: number): Mark[] {
     marks.push(fill);
     if (texture && style.backgroundImage !== "none") marks.push({ ...fill, fill: "none", texture });
   }
+  if (element.matches("th, td") && parseFloat(style.borderBottomWidth))
+    marks.push({ matrix: at(box.left, box.bottom), path: `M0 0H${box.width / scale}`, fill: "none", stroke: style.borderBottomColor, width: parseFloat(style.borderBottomWidth), dash: "none" });
   for (const node of element.childNodes) if (node instanceof Text) for (const line of lines(node, `${weight} ${size} ${family}`, scale))
     // Digits can change width in a picture, so a column of numbers is placed by the edge it lines up on.
     marks.push({ matrix: at(style.textAlign === "end" ? line.right : line.x, line.y), text: line.text, color: style.color, size, weight, family, anchor: style.textAlign === "end" ? "end" : "start" });

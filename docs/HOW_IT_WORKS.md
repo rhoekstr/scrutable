@@ -98,15 +98,17 @@ A device's forced colors, such as Windows contrast themes, replace all of these 
 
 Every chart has three buttons beside its title: a grid for the table, an i for Info, and three dots for Menu. They're ordinary buttons. Escape closes Info and Menu.
 
-**Table** puts the chart's numbers in its place, and the same button brings the chart back. Filters keep working either way.
+**Table** puts the chart's numbers in its place, and the same button brings the chart back. Filters keep working either way. A long table starts with 10 rows, and a button under it shows 50 more at a time.
 
 **Info** says where the numbers come from, how they were made, which dates and filters are in use, and whether anything is missing.
 
 | Menu choice | What you get |
 | --- | --- |
-| Download picture (PNG or SVG) | The chart as it looks now, light or dark. It's always the chart, even when the table is showing |
-| Download numbers (CSV) | Full numbers, not shortened ones. A missing number is empty |
+| Copy picture | A PNG of the chart, or of the table if that's what's showing |
 | Copy table | A real table for documents and email |
+| Copy as Markdown | The same table as text |
+| Download picture (PNG or SVG) | The chart or table as it looks now, light or dark. A long table has only the rows that are showing, and says so |
+| Download numbers (CSV) | Full numbers, not shortened ones, and every row. A missing number is empty |
 | Check 508 | The checker's results for that chart |
 
 Each file and copy carries the title, dates, filters, summary and source. In a CSV they come after the table, so the first row is always the column names. Text that a spreadsheet would run as a formula gets a quote mark in front.

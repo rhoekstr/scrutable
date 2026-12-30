@@ -23,6 +23,16 @@ export async function copyTable(rows: string[][], notes: [string, string][]) {
   })]);
 }
 
+/** The same table as text, for Markdown. */
+export async function copyMarkdown(rows: string[][], notes: [string, string][]) {
+  const line = (cells: string[]) => `| ${cells.map(c => c.replace(/[\\|]/g, "\\$&").replace(/\s+/g, " ")).join(" | ")} |`;
+  const [head, ...body] = rows as [string[], ...string[][]], rule = `| ${head.map((_, i) => i ? "---:" : "---").join(" | ")} |`;
+  await navigator.clipboard.writeText([`**${notes[0]![1]}**`, "", line(head), rule, ...body.map(line), "", ...notes.slice(1).map(([name, text]) => `- ${name}: ${text}`), ""].join("\n"));
+}
+
+/** The browser gets the promise, because it may only allow copying right after a click. */
+export const copyPng = (picture: Promise<Blob>) => navigator.clipboard.write([new ClipboardItem({ "image/png": picture })]);
+
 export function download(file: Blob, title: string, date: string, ending: string) {
   const name = title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "chart", address = URL.createObjectURL(file);
   html("a", { href: address, download: `${name}-${date}.${ending}` }).click();

@@ -49,12 +49,12 @@ test("Info and Menu work by keyboard, and give focus back", async () => {
   await page.keyboard.press("Tab");
   await page.keyboard.press("Space");
   await page.keyboard.press("Tab");
-  assert.equal(await focusName(page), "Download picture (PNG)");
+  assert.equal(await focusName(page), "Copy picture");
   await page.keyboard.press("Escape");
   assert.equal(await focusName(page), "Menu: Employees now");
 
   await page.keyboard.press("Enter");
-  for (let i = 0; i < 6; i++) await page.keyboard.press("Tab");
+  for (let i = 0; i < 8; i++) await page.keyboard.press("Tab");
   await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelector<HTMLElement>(".menu")!.hidden);
   assert.equal(await menu.getAttribute("aria-expanded"), "false", "moving on closes the menu, so it never covers what has focus");
   assert.equal(await focusName(page), "Table: Average pay now");
@@ -233,10 +233,55 @@ test("the table takes the chart's place, keeps up with filters, and gives it bac
   await page.evaluate(() => window.board.filter("job", ["Field"]));
   assert.notEqual(await table.textContent(), before);
   const { body } = await save(page, "Average pay by department", "Download picture (SVG)");
-  assert.match(body.toString(), /<rect/, "a picture is still of the chart");
-  assert.deepEqual([await table.isVisible(), await bars.isVisible()], [true, false], "and the table is still showing");
+  assert.match(body.toString(), />Department<\/text>/, "a picture is of whatever is showing");
   await button.click();
   assert.deepEqual([await table.isVisible(), await bars.isVisible(), await button.getAttribute("aria-pressed")], [false, true, "false"]);
+  assert.deepEqual(complaints, []);
+  await page.close();
+});
+
+test("a long table starts short, and a button shows more", async () => {
+  const { page, complaints } = await browser.open();
+  const chart = view(page, "Employees over time"), rows = () => chart.locator("tbody tr").count(), more = chart.getByRole("button", { name: /rows/ });
+  assert.equal(await more.count(), 0);
+  await chart.getByRole("button", { name: "Table: Employees over time" }).click();
+  assert.equal(await rows(), 10);
+  assert.equal(await more.textContent(), "Show more rows (10 of 60)");
+  assert.match((await chart.locator("caption").textContent())!, /First 10 of 60 rows\.$/);
+  const short = (await save(page, "Employees over time", "Download picture (SVG)")).body.toString();
+  assert.match(short, /First 10 of 60 rows\./);
+  assert.equal((await save(page, "Employees over time", "Download numbers (CSV)")).body.toString().split("\r\n\r\n")[0]!.split("\r\n").length, 61, "a file always has every row");
+  await more.focus();
+  await page.keyboard.press("Enter");
+  assert.equal(await rows(), 60);
+  assert.equal(await more.textContent(), "Show fewer rows");
+  assert.equal(await focusName(page), "Show fewer rows", "focus stays on the button");
+  assert.equal(await said(page), "Employees over time: Showing 60 of 60 rows.");
+  assert.deepEqual(await axe(page), []);
+  assert.deepEqual(await page.evaluate(() => window.board.check().filter(r => r.result === "failed")), []);
+  await page.keyboard.press("Enter");
+  assert.equal(await rows(), 10);
+  await chart.getByRole("button", { name: "Table: Employees over time" }).click();
+  assert.equal(await more.count(), 0);
+  assert.deepEqual(complaints, []);
+  await page.close();
+});
+
+test("a picture and Markdown can be copied, from a chart or its table", async () => {
+  const { page, complaints } = await browser.open();
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  const chart = view(page, "Average pay by department");
+  const size = () => page.evaluate(async () => { const [item] = await navigator.clipboard.read(); const { width, height } = await createImageBitmap(await item!.getType("image/png")); return [width, height]; });
+  const copy = async (choice: string, done: string) => { await (await open(page, "Average pay by department", "Menu")).getByRole("button", { name: choice }).click(); await page.locator("#charts [role=status]", { hasText: done }).waitFor(); };
+  await copy("Copy picture", "Picture copied");
+  const asChart = await size();
+  await copy("Copy as Markdown", "Markdown copied");
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  assert.match(text, /^\*\*Average pay by department\*\*\n\n\| Department \| Average pay \|\n\| --- \| ---: \|\n\| .+ \| \$[\d,]+( \(some missing\))? \|\n/);
+  assert.match(text, /\n- Source: /);
+  await chart.getByRole("button", { name: "Table: Average pay by department" }).click();
+  await copy("Copy picture", "Picture copied");
+  assert.notDeepEqual(await size(), asChart);
   assert.deepEqual(complaints, []);
   await page.close();
 });

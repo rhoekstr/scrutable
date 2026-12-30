@@ -7,8 +7,8 @@ import { groupsIn } from "../data/filter.ts";
 import type { NumberSpec, Table, TableSpec } from "../data/table.ts";
 import { DASHES } from "../look/theme.ts";
 import { bars } from "./bars.ts";
-import { html, newId, tableParts } from "./dom.ts";
-import { copyTable, download, toCsv, type Cell } from "./export.ts";
+import { button, html, newId, tableParts } from "./dom.ts";
+import { copyMarkdown, copyPng, copyTable, download, toCsv, type Cell } from "./export.ts";
 import { number } from "./number.ts";
 import { overlap } from "./overlap.ts";
 import { copyPicture, toPng, toSvg } from "./picture.ts";
@@ -67,6 +67,9 @@ export function questionFor(view: { kind: ViewSpec["kind"]; title: string; value
   return { value: view.value, by: view.by, eachDate, most: view.by ? most : undefined };
 }
 
+/** How many rows of a table show at first, and how many more each press adds. */
+const FIRST = 10, MORE = 50;
+
 /** What a chart gets from the dashboard it's in. */
 export type Around = {
   /** Every group in the column it's split by. */
@@ -90,6 +93,8 @@ export class View {
   /** Takes the place of the chart when people ask for it. */
   private tableBox: HTMLElement;
   private tableIsOld = true;
+  private showing = FIRST;
+  private more: HTMLButtonElement;
   private shown!: Shown;
   private source: TableSpec;
   private meaning: { label: string; format: Format };
@@ -107,19 +112,32 @@ export class View {
 
     const id = newId();
     this.tableBox = html("div", { class: "scroll", tabindex: 0, role: "region", "aria-label": `Table: ${spec.title}`, hidden: true }, this.table);
+    this.more = button(() => {
+      const all = this.rows().length - 1, isAll = this.showing >= all;
+      this.showing = isAll ? FIRST : this.showing + MORE;
+      this.tableIsOld = true;
+      this.fillTable();
+      // The button moves when rows come or go, so people keep it in sight.
+      if (isAll) this.more.scrollIntoView({ block: "nearest", behavior: "instant" });
+      say(`Showing ${Math.min(this.showing, all)} of ${all} rows`);
+      changed();
+    }, { class: "small more" });
     this.title = html(`h${level}` as "h3", { class: "name", id }, spec.title);
     const save = (file: Blob, ending: string) => { download(file, spec.title, table.asOf, ending); return `The ${ending.toUpperCase()} file is ready`; };
     this.tools = new Tools({
       title: spec.title, say, info: () => this.info(), check: () => { this.fillTable(); return check(this); }, showTable: on => { this.showTable(on); changed(); },
       actions: [
+        ["Copy picture", async () => { await copyPng(toPng(this.picture())); return "Picture copied"; }],
+        ["Copy table", async () => { await copyTable(this.rows(), this.notes()); return "Table copied"; }],
+        ["Copy as Markdown", async () => { await copyMarkdown(this.rows(), this.notes()); return "Markdown copied"; }],
         ["Download picture (PNG)", async () => save(await toPng(this.picture()), "png")],
         ["Download picture (SVG)", () => save(toSvg(this.picture()), "svg")],
         ["Download numbers (CSV)", () => save(toCsv(this.numbers(), this.notes()), "csv")],
-        ["Copy table", async () => { await copyTable(this.rows(), this.notes()); return "Table copied"; }],
       ],
     });
     this.element = html("section", { class: "view", "data-view": spec.kind, "aria-labelledby": id },
-      html("div", { class: "head" }, this.title, this.tools.bar), this.tools.panels, this.about, this.chart.element, this.tableBox, this.summary);
+      html("div", { class: "head" }, this.title, this.tools.bar), this.tools.panels, this.about, this.chart.element, this.tableBox, this.more, this.summary);
+    this.more.hidden = true;
   }
 
   /** `filters` lists what's on, in words. */
@@ -173,12 +191,12 @@ export class View {
   private picture() {
     const notes = this.notes(), text = (name: string) => `${name}: ${notes.find(([n]) => n === name)![1]}`;
     const foot = html("p", { class: "soft" }, `${text("Filters")}. ${text("Source")}`);
-    const { hidden } = this.tableBox;
+    const showing = this.tableBox.hidden ? [this.chart.element] : [this.table], rows = this.rows().length - 1;
+    if (!this.tableBox.hidden && this.showing < rows) foot.prepend(`First ${this.showing} of ${rows} rows. `);
     this.element.append(foot); // Laid out with the chart for an instant, and never seen.
-    if (!hidden) this.showTable(false); // A picture is always of the chart.
     try {
-      return copyPicture([this.title, this.about, this.chart.element, this.summary, foot], getComputedStyle(this.element).backgroundColor, this.spec.title, notes.slice(1).map(([name]) => text(name)).join(" "));
-    } finally { foot.remove(); if (!hidden) this.showTable(true); }
+      return copyPicture([this.title, this.about, ...showing, this.summary, foot], getComputedStyle(this.element).backgroundColor, this.spec.title, notes.slice(1).map(([name]) => text(name)).join(" "));
+    } finally { foot.remove(); }
   }
 
   /** The numbers in full, and dates as they are in the data. Missing ones are empty. */
@@ -206,14 +224,17 @@ export class View {
     this.tableBox.hidden = !on;
     this.chart.element.toggleAttribute("hidden", on);
     // A hidden chart has no width, so it's drawn again when it comes back.
-    if (on) this.fillTable(); else this.redraw();
+    if (on) { this.tableIsOld = true; this.fillTable(); } else { this.more.hidden = true; this.redraw(); }
   }
 
   /** The table is only built when it's showing, because it can be long. */
   fillTable() {
     if (!this.tableIsOld) return;
     this.tableIsOld = false;
-    const rows = this.rows(), caption = `${this.spec.title}. ${this.about.textContent}`, old = [...this.table.rows];
+    const every = this.rows(), all = every.length - 1, rows = every.slice(0, this.showing + 1);
+    this.more.hidden = this.tableBox.hidden || all <= FIRST;
+    this.more.textContent = rows.length <= all ? `Show more rows (${rows.length - 1} of ${all})` : "Show fewer rows";
+    const caption = `${this.spec.title}. ${this.about.textContent}${rows.length <= all ? ` First ${rows.length - 1} of ${all} rows.` : ""}`, old = [...this.table.rows];
     if (old.length !== rows.length || old.some((row, i) => row.cells.length !== rows[i]!.length)) { this.table.replaceChildren(...tableParts(caption, rows)); return; }
     // The same shape, so only the words that changed are written.
     this.table.caption!.textContent = caption;

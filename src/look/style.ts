@@ -57,7 +57,7 @@ button { cursor: pointer; text-align: start; } button:hover { background: var(--
 button.line-name:not(:hover, [aria-pressed=true]) { background: var(--ground); } button.line-name:not([aria-pressed=true]) { border-color: transparent; }
 .line-name svg { width: 1.75rem; height: .75rem; flex: none; }
 .panel summary { cursor: pointer; font-size: .875rem; min-height: max(24px, 1.75rem); padding: .25rem 0; width: fit-content; }
-.scroll { position: relative; max-height: 20rem; overflow: auto; }
+.scroll { position: relative; overflow-x: auto; } .more { align-self: start; }
 table { width: 100%; border-collapse: collapse; font-size: .875rem; font-variant-numeric: tabular-nums; } 
 /* It repeats the name and dates above it, so only screen readers get it. */
 caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
