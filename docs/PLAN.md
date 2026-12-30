@@ -225,7 +225,7 @@ Robert's list from December 30, in the order to build it. Each stage ends with s
 Robert asked for this, and it's in version 1.1.0:
 - **An icon at the lower right of charts over time.** A bar slides forward through the dates, and every other view changes to that date's numbers. All charts over time move together. Without one, there's no button.
 - **With reduced motion, nothing plays by itself.** Each press goes forward one date, so people can step through the same information.
-- **Only that date's rows are counted at each step.** With 5 million rows, a step took 4 to 7 ms of counting on one fast Mac, and the first one took up to 0.2 seconds, because it also finds the scale for every date.
+- **Only that date's rows are counted at each step.** With 5 million rows, a step took about 4 to 6 ms of counting on one fast Mac, and the first one took about 0.13 seconds, because it also finds the scale for every date. A filter while it's paused on a date took about 0.16 seconds, just over the target of 0.15. Without a date held, filters are as quick as before.
 - **Names keep their order while it plays.** Bars that trade places are harder to follow than bars that only grow and shrink.
 
 ### Then: small charts, tables of charts, and more ways to compare
@@ -238,6 +238,7 @@ Robert picked these on December 30, after seeing drawings of them:
 - **A heat table:** a real table with shaded cells.
 - **Before and after:** two dots for each name, with a line between them.
 - **Survey answers, two ways:** small bars that all start from the same line, and bars on either side of a middle line. Neutral goes across the middle. "N/A or no response" is apart from the rest, with its own number.
+- **Sentence patterns.** Every sentence on a chart is written by code from the numbers on screen, so nobody writes or checks them for each choice of filters. Robert wants apps to be able to use their own wording, such as "Trend goes from {value.earliest} to {value.latest}, with a highest value of {value.highest}." The numbers still come from what's on screen, the built-in sentence is the default, and a name that doesn't exist is refused with a clear message.
 - **On hold: a waterfall.** Robert finds the usual drawing hard to read, and wants to think about it more.
 
 ### E. Maps
