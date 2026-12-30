@@ -7,7 +7,7 @@ import { canTurnInto, carryOn, GROW, moveFrom, SHIFT } from "./motion.ts";
 import { textured } from "./texture.ts";
 import { spotFor } from "./tip.ts";
 import type { Chart } from "./view.ts";
-import { keyOf, lower, nameItem, readValue } from "./words.ts";
+import { isHidden, keyOf, lower, nameItem, readValue } from "./words.ts";
 
 /** Sizes in rem, so the picture follows the reader's own text size. `LETTER` is about as wide as one gets in a label, for a reader who spaces letters out. */
 const SPACE = { top: 0.75, bottom: 1.625, height: 15 }, LETTER = 0.56;
@@ -32,6 +32,8 @@ export function trend({ title }: { title: string }): Chart {
   let plot: { answer: Answer; x(d: number): number; y(v: number): number; look: Look[]; wide: number; top: number; bottom: number } | undefined, guide: SVGElement | undefined;
   /** The parts that move: everything but the scale and its words. They're in two groups, because the scale goes between them. */
   let groups: SVGElement[] = [], parts = new Map<string, SVGElement>();
+  /** The place of the newest real date. Focus can land on a name while the chart is still being drawn, before `plot` is up to date. */
+  let newest = 0;
   const labels = new Map<string, HTMLElement>(), looks = new Map<string, number>();
 
   /** Each name keeps its color and dashes for as long as it's on the chart. */
@@ -55,8 +57,8 @@ export function trend({ title }: { title: string }): Chart {
       sample: k => svg("svg", { "aria-hidden": "true" }, paint(sample("path"), plot!.look[k]!)),
       find(target, place, isAll) {
         if (!plot) return;
-        const { answer: { dates, items, values, projected }, x, y, wide, top, bottom } = plot, name = target.closest("button.line-name, .line-name:not(.key)");
-        if (name) return spotFor(name, place, projected - 1);
+        const { answer: { dates, items, values }, x, y, wide, top, bottom } = plot, name = target.closest("button.line-name, .line-name:not(.key)");
+        if (name) return spotFor(name, place, newest);
         const box = picture.getBoundingClientRect(), scale = box.width / wide || 1;
         const near = (many: number, far: (i: number) => number) => { let best = 0; for (let i = 1; i < many; i++) if (!(far(i) >= far(best))) best = i; return best; };
         if (place && !picture.contains(target)) return;
@@ -83,6 +85,7 @@ export function trend({ title }: { title: string }): Chart {
     draw({ answer, format, kept, pick, extras, label: meaning }, moves) {
       const { dates, items, values, projected } = answer, width = items.length, last = projected - 1, latest = last * width, isAlone = width === 1 && !nameItem(items[0]!), key = explain(answer, extras, format, meaning, isAlone), look = chooseLooks(answer);
 
+      newest = last;
       lines.hidden = isAlone && !key.length;
       for (const key of labels.keys()) if (!items.some(item => keyOf(item) === key)) labels.delete(key);
       lines.querySelectorAll(".key").forEach(old => old.remove());
@@ -258,16 +261,17 @@ function explain(answer: Answer, { min, max, compare, ranges }: Extras, format: 
   const latest = (projected - 1) * (values.length / dates.length), box = "M0 0H28V12H0Z";
   const entry = (text: string, ...shapes: SVGElement[]) => html("li", { class: "line-name key" }, svg("svg", { "aria-hidden": "true" }, ...shapes), html("span", {}, text));
   const fill = (kind: string) => shade(kind, box);
+  const say = (limit: (at: number) => number) => Number.isNaN(limit(latest)) && isHidden(answer, latest) ? "Hidden" : format.short(limit(latest));
   const line = (dash: string) => paint(sample("path"), { color: "var(--series-1)", dash });
   const target = [
-    ...(min ? [entry(`Minimum: ${format.short(min(latest))}`, sample("goal"))] : []),
-    ...(max ? [entry(`Maximum: ${format.short(max(latest))}`, sample("goal"))] : []),
+    ...(min ? [entry(`Minimum: ${say(min)}`, sample("goal"))] : []),
+    ...(max ? [entry(`Maximum: ${say(max)}`, sample("goal"))] : []),
     ...(min || max ? [entry("On target", fill("good"))] : []),
   ];
   if (!isAlone) return target;
   return [
     entry(`${label}: ${readValue(answer, latest, format)}`, line("")),
-    ...(compare ? [entry(`${compare.label}: ${format.short(compare.at(latest))}`, sample("goal")), entry(`Above ${lower(compare.label)}`, fill("over")), entry(`Below ${lower(compare.label)}`, ...striped(box))] : []),
+    ...(compare ? [entry(`${compare.label}: ${say(compare.at)}`, sample("goal")), entry(`Above ${lower(compare.label)}`, fill("over")), entry(`Below ${lower(compare.label)}`, ...striped(box))] : []),
     ...target,
     ...(projected < dates.length ? [entry(`Projected: ${readValue(answer, values.length - 1, format)}`, line(AHEAD))] : []),
     ...ranges.flatMap(range => isKnown(range, answer) ? [entry(`${range.level}% range`, fill(rangeClass(range.isInner)))] : []),

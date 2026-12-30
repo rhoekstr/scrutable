@@ -331,3 +331,11 @@ test("a projection is hidden with the number it follows", () => {
   assert.deepEqual([...a!.values], [90, NaN, NaN, 91, NaN, NaN]);
   assert.equal(a!.status[5], STATUS.hidden);
 });
+
+test("a missing number doesn't cover for a hidden one", () => {
+  const amounts = (counts: number[], pays: (number | null)[], most?: number) => new Answers(table({ ...small, hide: { below: 5, count: "people" }, columns: { month: small.columns.month!, team: small.columns.team!, people, pay: { ...people, label: "Pay" } } },
+    { month: counts.map(() => "2026-01"), team: counts.map((_, i) => `T${i}`), people: counts, pay: pays }), [{ value: "pay", by: "team", most }]).all()[0]!;
+  assert.deepEqual([...amounts([2, 6, 50, 60], [70, null, 500, 600]).values], [600, NaN, NaN, NaN]);
+  // Two are left for "All others": the hidden one and the missing one.
+  assert.equal(amounts([50, 60, 70, 2, 6], [500, 600, 700, 70, null], 4).status.at(-1), STATUS.hidden);
+});

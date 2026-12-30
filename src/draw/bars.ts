@@ -6,7 +6,7 @@ import type { Chart } from "./view.ts";
 import { keyOf, nameItem, readValue } from "./words.ts";
 
 /** `end` is where its bar stops now, and `place` is where the whole of it was last seen. */
-type Row = { end?: Keyframe; place?: { x: number; y: number }; item: HTMLElement; body: HTMLElement; name: HTMLElement; amount: HTMLElement; bar: HTMLElement; goals: HTMLElement[] };
+type Row = { end?: Keyframe; place?: { x: number; y: number; wide: number }; item: HTMLElement; body: HTMLElement; name: HTMLElement; amount: HTMLElement; bar: HTMLElement; goals: HTMLElement[] };
 
 /** Sizes of an upright bar, in rem: the space between two, the space around its words, and the letters in its name. */
 const GAP = 0.5, PAD = 0.5, SMALL = 0.875;
@@ -39,7 +39,7 @@ export function bars({ upright: wantsUpright }: { upright?: boolean } = {}): Cha
       // Every amount gets the same room, so the bars line up. Digits are all as wide as a zero here, and a chosen row is bold.
       const width = measure(element), part = (share: number) => `${(share * 100).toFixed(2)}%`, rem = remOf();
       const upright = !!wantsUpright && hasRoom(items.map(nameItem), amounts, width, rem), sides = upright ? ["height", "bottom"] as const : ["width", "marginInlineStart"] as const;
-      if (element.classList.toggle("upright", upright) !== wasUpright) for (const row of rows.values()) { row.end = row.place = undefined; row.bar.removeAttribute("style"); for (const goal of row.goals) goal.removeAttribute("style"); }
+      if (element.classList.toggle("upright", upright) !== wasUpright) for (const row of rows.values()) { row.end = row.place = undefined; row.bar.getAnimations().forEach(a => a.cancel()); row.bar.removeAttribute("style"); for (const goal of row.goals) goal.removeAttribute("style"); }
       wasUpright = upright;
       element.style.setProperty("--room", `${Math.max(...amounts.map(a => width(a.replace(/\d/g, "0"), 16, 600) / 16)).toFixed(2)}rem`);
       for (const key of rows.keys()) if (!items.some(item => keyOf(item) === key)) rows.delete(key);
@@ -60,9 +60,9 @@ export function bars({ upright: wantsUpright }: { upright?: boolean } = {}): Cha
         if (value && sides.some(side => end?.[side] !== goal[side])) moves?.add(() => () => moveFrom(bar, from, end ? SHIFT : GROW));
         if (!moves) row.place = undefined; // It may be somewhere else by the next time it moves.
         moves?.add(() => {
-          const now = { x: whole.offsetLeft - element.offsetLeft, y: whole.offsetTop - element.offsetTop }, was = row.place;
+          const now = { x: whole.offsetLeft - element.offsetLeft, y: whole.offsetTop - element.offsetTop, wide: element.offsetWidth }, was = row.place;
           row.place = now;
-          if (was && (was.x !== now.x || was.y !== now.y)) return () => moveFrom(whole, { transform: `translate(${was.x - now.x}px, ${was.y - now.y}px)` }, SHIFT);
+          if (was?.wide === now.wide && (was.x !== now.x || was.y !== now.y)) return () => moveFrom(whole, { transform: `translate(${was.x - now.x}px, ${was.y - now.y}px)` }, SHIFT);
         });
         // "All others" adds up many names, so one name's target isn't right for it.
         row.goals.forEach((goal, i) => {

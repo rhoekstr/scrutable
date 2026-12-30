@@ -363,6 +363,8 @@ export class View {
     this.table.caption!.textContent = caption;
     old.forEach((row, i) => [...row.cells].forEach((cell, k) => { if (cell.textContent !== rows[i]![k]) cell.textContent = rows[i]![k]!; }));
   }
+  /** An open tooltip listens to the whole page, so it closes before the chart goes away. */
+  leave() { this.tip?.close(); }
   resize() { if (this.chart.fitsWidth) this.redraw(); else this.tip?.update(); }
   /** For a change that text sizes depend on, such as the font. */
   redraw() { this.chart.draw(this.shown); this.tip?.update(); }

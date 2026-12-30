@@ -124,8 +124,14 @@ export class Tip {
   update() {
     this.tell();
     if (this.element.hidden) return;
-    const { target, place } = this.from!, spot = target.isConnected ? this.at.find(target, place, this.isAll || target === this.at.slider) : undefined;
-    if (spot) this.show(spot, place ? undefined : target); else this.close();
+    if (!this.chart.checkVisibility()) { this.close(); return; } // Nothing has a place while the page hides the charts.
+    const { target: was, place } = this.from!;
+    // Lines and pieces are drawn again each time, so this finds the new one in the same place.
+    const target = was.isConnected || !place ? was : (this.chart.getRootNode() as ShadowRoot).elementFromPoint(place.x, place.y);
+    const spot = target?.isConnected ? this.at.find(target, place, this.isAll || target === this.at.slider) : undefined;
+    if (!target || !spot) { this.close(); return; }
+    this.from = { target, place };
+    this.show(spot, place ? undefined : target);
   }
   /** What the slider says is every number on its date. */
   private tell() {

@@ -200,15 +200,17 @@ export class Answers {
     const acrossDates = this.addsDates(q);
     const count = (cell: number) => counts.sum[bases[Math.floor(cell / width)]! + cell % width]!, hasRows = (cell: number) => { const base = bases[Math.floor(cell / width)]!; return base >= 0 && parts.some(({ marks }) => marks[base + cell % width]); };
     for (let cell = 0; cell < hidden.length; cell++) if (bases[Math.floor(cell / width)]! >= 0 && !(count(cell) >= below) && hasRows(cell)) hidden[cell] = 1;
+    /** A missing number can't cover for another one, because the total leaves it out too. */
+    const hasNumber = (cell: number) => { const base = bases[Math.floor(cell / width)]!; return base >= 0 && parts.every(({ marks }) => marks[base + cell % width]! & HAS_NUMBER); };
     /** Hides more of these until the hidden ones can't be told apart. */
     const cover = (first: number, step: number, end: number, only?: number) => {
       const isIn = (cell: number) => only === undefined || side[cell % width] === only;
       let behind = 0, some = 0;
-      for (let cell = first; cell < end; cell += step) if (hidden[cell] && isIn(cell)) { behind += count(cell); some++; }
+      for (let cell = first; cell < end; cell += step) if (hidden[cell] && isIn(cell) && hasNumber(cell)) { behind += count(cell); some++; }
       const isEnough = () => behind >= below && (!acrossDates || some > 1);
       if (!some || isEnough()) return false;
       const rest: number[] = [];
-      for (let cell = first; cell < end; cell += step) if (!hidden[cell] && hasRows(cell) && isIn(cell)) rest.push(cell);
+      for (let cell = first; cell < end; cell += step) if (!hidden[cell] && hasNumber(cell) && isIn(cell)) rest.push(cell);
       rest.sort((a, b) => count(a) - count(b) || a - b);
       for (const cell of rest) { hidden[cell] = 1; behind += count(cell); some++; if (isEnough()) break; }
       return rest.length > 0;
@@ -218,6 +220,8 @@ export class Answers {
       for (let at = 0; at < hidden.length; at += width) for (const only of [0, 1]) if (cover(at, 1, at + width, only) && acrossDates) isDone = false;
       if (acrossDates) for (let code = 0; code < width; code++) if (cover(code, width, hidden.length)) isDone = false;
     }
+    // A 2 is hidden, but has no number to give away or to cover for another.
+    for (let cell = 0; cell < hidden.length; cell++) if (hidden[cell] && !hasNumber(cell)) hidden[cell] = 2;
     return hidden;
   }
   /** For each name, 1 if someone chose it. */
@@ -232,7 +236,7 @@ export class Answers {
     const { below } = this.spec.hide!, side = this.sidesOf(q, width), others = codes.findIndex(group => group.length > 1), othersOn = (d: number) => codes[others]!.reduce((sum, code) => sum + counts.sum[bases[d]! + code]!, 0);
     const hide = (d: number, k: number) => { for (const { values, status } of all) { const at = d * codes.length + k; values[at] = NaN; status[at] = STATUS.hidden; } };
     const givesAway = (d: number) => [0, 1].some(s => {
-      const isOne = (code: number) => side[code] === s && !!hidden[d * width + code], inside = codes[others]!.filter(isOne);
+      const isOne = (code: number) => side[code] === s && hidden[d * width + code] === 1, inside = codes[others]!.filter(isOne);
       return inside.length > 0 && (inside.reduce((sum, code) => sum + counts.sum[bases[d]! + code]!, 0) < below || codes.some((group, k) => k !== others && isOne(group[0]!)));
     });
     bases.forEach((_, d) => codes.forEach((group, k) => { if (k !== others && hidden[d * width + group[0]!]) hide(d, k); }));

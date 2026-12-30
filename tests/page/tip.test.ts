@@ -225,12 +225,64 @@ test("upright bars line up, are as tall as their numbers, and lie down when ther
 
 test("after a new width, bars grow and shrink but don't slide in from their old places", async () => {
   const { page } = await browser.open("/try", { reducedMotion: "no-preference", viewport: { width: 1200, height: 800 } });
-  await show(page, [{ ...BARS, upright: true }]);
-  await page.setViewportSize({ width: 700, height: 800 });
-  await page.waitForTimeout(1200);
-  await page.evaluate(() => window.board.dates("2026-01", "2026-06"));
-  const moved = () => page.locator("#charts").evaluate(charts => charts.shadowRoot!.getAnimations().map(a => (a.effect as KeyframeEffect).target!.className));
-  await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.getAnimations().length > 0);
-  assert.deepEqual([...new Set(await moved())], ["fill"]);
+  for (const [upright, width] of [[true, 700], [false, 320]] as const) {
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await show(page, [{ ...BARS, upright }]);
+    await page.waitForTimeout(800);
+    await page.setViewportSize({ width, height: 800 });
+    await page.waitForTimeout(300);
+    await page.evaluate(() => window.board.dates("2026-01", "2026-06"));
+    const moved = () => page.locator("#charts").evaluate(charts => charts.shadowRoot!.getAnimations().map(a => (a.effect as KeyframeEffect).target!.className));
+    await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.getAnimations().length > 0);
+    assert.deepEqual([...new Set(await moved())], ["fill"]);
+  }
+  await page.close();
+});
+
+test("a tooltip that's open doesn't get in the way when the page hides the charts, or takes them away", async () => {
+  const { page, complaints } = await browser.open("/try");
+  await show(page, [TREND, BARS]);
+  await page.locator("#charts .bar").nth(1).hover();
+  assert.equal(await tip(page).count(), 1);
+  await page.evaluate(async () => { const charts = document.getElementById("charts")!; charts.style.display = "none"; await window.board.filter("area", ["North"]); charts.style.display = ""; });
+  assert.equal(await tip(page).count(), 0);
+  await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelectorAll(".bar[aria-pressed=true]").length === 1);
+  await page.mouse.move(0, 0);
+  await page.locator("#charts .bar").nth(1).hover();
+  assert.equal(await tip(page).count(), 1);
+  assert.equal(await page.evaluate(() => { let heard = 0; document.addEventListener("keydown", () => heard++); window.board.remove(); document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return heard; }), 1, "the page gets its Escape back");
+  assert.deepEqual(complaints, []);
+  await page.close();
+});
+
+test("a tooltip follows what's under the pointer when a filter draws it again", async () => {
+  const { page } = await browser.open("/playground/", { hasTouch: true });
+  await page.getByRole("radio", { name: "Trail repairs" }).check();
+  const piece = page.locator("#charts .piece").first();
+  await piece.waitFor();
+  await piece.scrollIntoViewIfNeeded();
+  const spot = await piece.evaluate(p => { const root = p.getRootNode() as ShadowRoot, box = p.getBoundingClientRect(); for (let x = box.left + 2; x < box.right; x += 3) for (let y = box.top + 2; y < box.bottom; y += 3) if (root.elementFromPoint(x, y) === p) return { x, y }; throw new Error("covered"); });
+  await page.touchscreen.tap(spot.x, spot.y);
+  await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelector(".overlap [aria-pressed=true]"));
+  assert.equal(await tip(page).count(), 1);
+  await page.close();
+});
+
+test("focus on a line's name survives a new order and fewer dates", async () => {
+  const { page, complaints } = await browser.open("/try");
+  // Up is last in January and first in March.
+  await page.evaluate(async trend => {
+    const { table, dashboard } = window.scrutable, rows = [1, 2, 3].flatMap(m => [["Up", m * 40], ["Flat", 60], ["Down", 100 - m * 20]].map(([area, n]) => [`2026-0${m}`, area, n] as const));
+    window.board = await dashboard(document.getElementById("charts")!, { title: "Small", views: [trend] as never, table: table({ source: "Test", asOf: "2026-03-31", date: "day", columns: { day: { type: "date", label: "Month" }, area: { type: "category", label: "Area" }, n: { type: "number", label: "Visits", across: "sum", overTime: "sum", format: ",.0f" } } }, { day: rows.map(r => r[0]), area: rows.map(r => r[1]), n: rows.map(r => r[2]) }) });
+  }, TREND);
+  await page.keyboard.press("Tab"); // Focus shows, so the tooltip opens.
+  await page.locator("#charts button.line-name", { hasText: "Up" }).focus();
+  const name = (await words(page))[0];
+  assert.equal(name, "Up");
+  await page.evaluate(() => window.board.dates("2026-01", "2026-01"));
+  assert.equal(await page.locator("#charts button.line-name").first().textContent().then(t => /Down/.test(t!)), true);
+  assert.equal((await words(page))[0], name);
+  assert.equal(await page.locator("#charts button.line-name:focus").count(), 1);
+  assert.deepEqual(complaints, []);
   await page.close();
 });
