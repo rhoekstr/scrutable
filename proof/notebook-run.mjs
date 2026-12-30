@@ -28,7 +28,8 @@ lab.once("error", () => { console.error("JupyterLab isn't installed, or JUPYTER 
 
 let browser, page;
 try {
-  browser = await chromium.launch();
+  // The cleanup above handles Ctrl-C, so the browser must not end the program first.
+  browser = await chromium.launch({ handleSIGINT: false, handleSIGTERM: false });
   const home = `http://127.0.0.1:${port}`;
   for (let i = 0; !await fetch(`${home}/api`).then(r => r.ok, () => false); i++) { if (i > 200) throw new Error("JupyterLab didn't start."); await new Promise(r => setTimeout(r, 500)); }
   page = await browser.newPage({ viewport: { width: 1300, height: 1400 } });
