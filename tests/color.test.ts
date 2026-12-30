@@ -33,6 +33,6 @@ test("every color in both themes passes, and a pale accent is reported as fixed"
   }
   const { fixes, colors } = makeTheme({ accent: "#ffe680" }, "light");
   assert.equal(fixes.length, 1);
-  assert.equal(fixes[0]!.to, colors["series-1"]);
+  assert.ok(fixes[0]!.detail.includes(`became ${colors["series-1"]}`));
   assert.equal(makeTheme({}, "light").fixes.length, 0);
 });

@@ -5,8 +5,8 @@ import { fail, onlyThese } from "../data/error.ts";
 import { checkFilter, groupsIn, keeps, type Filter } from "../data/filter.ts";
 import { readDate } from "../data/format.ts";
 import type { CodedColumn, Table } from "../data/table.ts";
-import { check508, type Result } from "../check/check508.ts";
-import { makeTheme, type Fix, type Look, type Mode } from "../look/theme.ts";
+import { Checker, type Result } from "../check/check508.ts";
+import { makeTheme, type Look, type Mode } from "../look/theme.ts";
 import { STYLE } from "../look/style.ts";
 import { button, html } from "./dom.ts";
 import { questionFor, View, type ViewSpec } from "./view.ts";
@@ -75,7 +75,8 @@ class Board {
   private range: { from: string; to: string };
   private waiting = new Map<string, Filter>();
   private working: Promise<void> | undefined;
-  private fixes: Fix[] = [];
+  private checker: Checker;
+  private repairing = 0;
   private spec: DashboardSpec;
   private counter: Counter;
 
@@ -101,7 +102,7 @@ class Board {
     });
 
     this.views = spec.views.map(v => new View(v, spec.table.spec, level + 1, v.by ? name => this.toggle(v.by!, name) : undefined));
-    this.board = html("div", { class: "board" },
+    this.board = html("div", { class: "board", lang: "en", tabindex: -1 },
       html(`h${level}` as "h2", { class: "title" }, spec.title),
       html("div", { class: "filters", role: "group", "aria-label": "Filters" }, from.label, to.label, ...others, this.active),
       html("div", { class: "views" }, ...this.views.map(v => v.element)),
@@ -112,12 +113,13 @@ class Board {
     style.replaceSync(STYLE);
     this.root.adoptedStyleSheets = [style];
     this.root.replaceChildren(this.board);
+    this.checker = new Checker(this.root);
 
-    const dark = matchMedia("(prefers-color-scheme: dark)"), recolor = () => { this.color(dark.matches ? "dark" : "light"); check508(this.root); };
+    const dark = matchMedia("(prefers-color-scheme: dark)"), recolor = () => { this.color(dark.matches ? "dark" : "light"); this.checker.repair(); };
     this.color(dark.matches ? "dark" : "light");
     this.show(counter.first);
     this.showFilters();
-    check508(this.root);
+    this.checker.repair();
     dark.addEventListener("change", recolor);
     const resize = new ResizeObserver(() => this.views.forEach(v => v.resize()));
     resize.observe(this.board);
@@ -126,11 +128,11 @@ class Board {
       filter: async (column, names) => this.keep(column, names),
       dates: async (from, to) => this.pickDates(from, to),
       clear: async () => this.clear(),
-      check: () => { this.views.forEach(v => v.fillTable()); return check508(this.root, { fixes: this.fixes }); },
+      check: () => { this.views.forEach(v => v.fillTable()); this.checker.repair(); return this.checker.inspect(); },
       rows: { sent: spec.table.rows, kept: counter.rows },
       get background() { return counter.background; },
       remove: () => {
-        resize.disconnect(); dark.removeEventListener("change", recolor); counter.stop(); this.board.remove();
+        clearTimeout(this.repairing); resize.disconnect(); dark.removeEventListener("change", recolor); counter.stop(); this.board.remove();
         if (boards.get(element) === this.api) boards.delete(element);
       },
     };
@@ -142,7 +144,8 @@ class Board {
     for (const [name, value] of Object.entries(colors)) this.board.style.setProperty(`--${name}`, value);
     this.board.style.setProperty("--font", font);
     this.board.style.colorScheme = mode;
-    this.fixes = fixes;
+    this.checker.reset();
+    fixes.forEach(f => this.checker.note(f));
   }
 
   // Changing the filters. Every change is checked before anything on the page moves.
@@ -208,7 +211,15 @@ class Board {
   }
   private show(answers: Answer[]) {
     const filtered = this.chosen.size > 0 || !!this.rangeText;
+    const hadFocus = this.root.activeElement;
     answers.forEach((answer, i) => this.views[i]!.show(answer, this.keptIn(this.spec.views[i]!.by), filtered));
+    if (hadFocus && !this.root.activeElement) {
+      this.board.focus({ preventScroll: true });
+      this.checker.note({ rule: "Focus isn't lost", detail: "The control with focus went away, so focus moved to the dashboard" });
+    }
+    // New parts get checked too, once people have stopped changing filters.
+    clearTimeout(this.repairing);
+    this.repairing = window.setTimeout(() => this.checker.repair(), 250);
   }
 
   /** Puts the menus in step, and lists every filter that's on with a way to turn it off. */

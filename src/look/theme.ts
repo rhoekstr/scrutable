@@ -11,7 +11,7 @@ export type Look = {
   mode?: Mode | "auto";
 };
 /** Something Scrutable changed so that it meets the standard. */
-export type Fix = { what: string; from: string; to: string; why: string };
+export type Fix = { rule: string; detail: string; /** The chart it's in. Left out when it's the whole dashboard. */ view?: Element };
 
 export const TEXT = 4.5, SHAPE = 3;
 
@@ -28,7 +28,7 @@ export function makeTheme(look: Look | undefined = {}, mode: Mode) {
   if (look.mode && !["light", "dark", "auto"].includes(look.mode)) fail(`The look's mode is "${look.mode}". Use light, dark or auto.`);
   const { accent = LINES[0]!, font } = look, base = BASE[mode], fit = (color: string, least: number) => nudge(color, base.background, least);
   const lines = [accent, ...LINES.slice(1)].map(color => fit(color, SHAPE)), main = lines[0]!;
-  const fixes: Fix[] = main === accent.toLowerCase() ? [] : [{ what: "Accent color", from: accent, to: main, why: `It needs a contrast of ${SHAPE} to 1 against the background` }];
+  const fixes: Fix[] = main === accent.toLowerCase() ? [] : [{ rule: "Accent color", detail: `${accent} became ${main}, to reach a contrast of ${SHAPE} to 1 against the background` }];
   const colors: Record<string, string> = {
     background: base.background, line: base.line, focus: main,
     ink: fit(base.ink, TEXT), soft: fit(base.soft, TEXT), edge: fit(base.edge, SHAPE), others: fit(base.others, SHAPE),

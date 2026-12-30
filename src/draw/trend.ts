@@ -36,7 +36,7 @@ export function trend(): Chart {
         const others = isOthers(item), key = others ? "" : item.name;
         let label = labels.get(key);
         if (!label) {
-          const sample = svg("svg", { "aria-hidden": "true" }, svg("line", { class: "path", "data-shape": "stroke", x1: 1, x2: 27, y1: 6, y2: 6 }));
+          const sample = svg("svg", { "aria-hidden": "true" }, svg("line", { class: "path", x1: 1, x2: 27, y1: 6, y2: 6 }));
           labels.set(key, label = html("li", {}, choice("line-name", pick && !others ? () => pick(key) : undefined, sample, html("span"))));
         }
         paint(label.querySelector("line")!, look[k]!);
@@ -54,17 +54,17 @@ export function trend(): Chart {
       picture.setAttribute("viewBox", `0 0 ${wide} ${HEIGHT}`);
       picture.replaceChildren(
         ...ticks.flatMap((t, i) => [
-          svg("line", { class: "grid", x1: left, x2: right, y1: y(t), y2: y(t) }),
+          svg("line", { class: "grid", "data-decoration": true, x1: left, x2: right, y1: y(t), y2: y(t) }),
           svg("text", { x: left - 8, y: y(t) + 4, "text-anchor": "end" }, tickNames[i]!)]),
         ...ends.map(([d, anchor]) => svg("text", { x: x(d), y: HEIGHT - 6, "text-anchor": anchor }, readDate(dates[d]!))),
         // The largest line is drawn last, so it's on top.
         ...items.map((_, k) => k).reverse().flatMap(k => {
           const { path, dots } = trace(answer, k, x, y), quiet = kept.size > 0 && !kept.has(nameItem(items[k]!));
-          const line = svg("path", { class: "path", "data-shape": "stroke", d: path });
+          const line = svg("path", { class: "path", d: path });
           paint(line, look[k]!);
           if (quiet) line.style.strokeWidth = "1.25";
           return [...(path ? [line] : []), ...dots.map(([cx, cy]) => {
-            const dot = svg("circle", { "data-shape": "fill", cx, cy, r: 3.5 });
+            const dot = svg("circle", { cx, cy, r: 3.5 });
             dot.style.fill = look[k]!.color;
             return dot;
           })];

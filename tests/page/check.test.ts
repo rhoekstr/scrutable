@@ -58,7 +58,7 @@ test("planted problems are fixed or caught", async t => {
   const first = await check(page);
   assert.deepEqual(only(first, "fixed"), ["Text contrast", "Shape contrast", "Target size"]);
   assert.deepEqual(only(first, "failed"), []);
-  assert.deepEqual(only(await check(page), "fixed"), [], "once fixed, it stays fixed");
+  assert.deepEqual(only(await check(page), "fixed"), only(first, "fixed"), "the record of fixes is kept");
 
   await plant(root => {
     root.querySelector<HTMLElement>(".views")!.style.opacity = "0.4";
@@ -68,7 +68,7 @@ test("planted problems are fixed or caught", async t => {
     root.querySelector("[role=status]")!.removeAttribute("role");
   });
   const second = await check(page);
-  assert.deepEqual(only(second, "failed").sort(), ["Announcements", "Control names", "Every chart in words and as a table", "Heading order", "Keyboard order", "Keyboard reach", "Labels that point somewhere", "Text contrast", "Shape contrast"].sort());
+  assert.deepEqual(only(second, "failed").sort(), ["Announcements", "Control names", "In words and as a table", "Heading order", "Keyboard order", "Keyboard reach", "Labels that point somewhere", "Text contrast", "Shape contrast"].sort());
   await page.close();
 });
 
