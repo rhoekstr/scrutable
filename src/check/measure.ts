@@ -18,7 +18,7 @@ export const textPaints = (all: Element[]): Paint[][] => all.filter(hasWords).ma
   { item, property: item instanceof SVGElement ? "fill" : "color", least: isLarge(getComputedStyle(item)) ? 3 : TEXT }]);
 
 /** Every shape in a chart and the border of every button and menu, with each color it's drawn in. Only one of them has to stand out. */
-export const shapePaints = (all: Element[]): Paint[][] => all.filter(e => e.matches("button, select") || e.closest("[data-view]") && !e.closest("[data-decoration]")).flatMap((item): Paint[][] => {
+export const shapePaints = (all: Element[]): Paint[][] => all.filter(e => e.matches("button, select") || e.closest("[data-view]") && !e.matches("[data-decoration]")).flatMap((item): Paint[][] => {
   const style = getComputedStyle(item), paints: Property[] = [];
   if (item.matches("button, select")) {
     if (parseFloat(style.borderTopWidth) > 0 && readColor(style.borderTopColor)?.alpha !== 0) paints.push("borderTopColor");

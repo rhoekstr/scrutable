@@ -67,7 +67,7 @@ test("each kind of problem is caught by its own rule", async () => {
   const problems: Record<string, string> = {
     "More than color": `chart.querySelectorAll("path").forEach(p => { p.style.strokeDasharray = "none"; })`,
     "Nothing unreadable": `chart.append(document.createElement("canvas"))`,
-    "Names match the words shown": `chart.querySelector("button").setAttribute("aria-label", "Something else")`,
+    "Names match the words shown": `chart.querySelector(".line-name").setAttribute("aria-label", "Something else")`,
     "Keyboard reach": `(() => { const s = document.createElement("span"); s.textContent = "Click me"; s.style.cursor = "pointer"; chart.append(s); })()`,
     "Keyboard reach ": `(() => { const b = document.createElement("button"), s = document.createElement("span"); b.id = "twin"; b.textContent = "Off"; b.disabled = true; s.textContent = "Click me"; s.style.cursor = "pointer"; s.dataset.twin = "twin"; chart.append(b, s); })()`, // A twin that's turned off is no help.
     "More than color ": `chart.querySelectorAll("path").forEach(p => { p.style.strokeDasharray = "none"; p.style.fill = "transparent"; })`,
@@ -76,7 +76,7 @@ test("each kind of problem is caught by its own rule", async () => {
     "Language": `root.querySelector(".board").removeAttribute("lang")`,
     "Nothing moves": `chart.animate([{ opacity: 1 }, { opacity: 0.99 }], { duration: 1e6, iterations: Infinity })`,
     "Fits a narrow screen": `(() => { const d = document.createElement("div"); d.style.width = "500px"; d.style.height = "9px"; chart.append(d); })()`,
-    "Room for wider text": `(() => { const b = document.createElement("button"); b.textContent = "Wide words in a small box"; b.style.whiteSpace = "nowrap"; b.style.overflow = "hidden"; b.style.justifySelf = "start"; chart.append(b); b.style.width = b.offsetWidth + 2 + "px"; })()`,
+    "Room for wider text": `(() => { const b = document.createElement("button"); b.textContent = "Wide words in a small box"; b.style.whiteSpace = "nowrap"; b.style.overflow = "hidden"; b.style.alignSelf = "start"; chart.append(b); b.style.width = b.offsetWidth + 2 + "px"; })()`,
   };
   for (const [rule, act] of Object.entries(problems)) {
     await page.evaluate(() => { document.querySelector("#charts")!.remove(); const next = document.createElement("div"); next.id = "charts"; document.querySelector("main")!.append(next); });

@@ -28,9 +28,11 @@ test("nudging keeps the hue", () => {
 test("every color in both themes passes, and a pale accent is reported as fixed", () => {
   for (const mode of ["light", "dark"] as const) {
     const { colors } = makeTheme({}, mode);
-    for (const [name, color] of Object.entries(colors)) if (!["background", "line"].includes(name)) {
-      const under = name.startsWith("on-") ? name.slice(3) : "background"; // Some text is drawn on top of a color.
-      assert.ok(ratio(color, colors[under]!) >= (under !== "background" || ["ink", "soft"].includes(name) ? TEXT : SHAPE), `${mode} ${name}`);
+    const surfaces = ["ground", "background", "track"], chosen = [...surfaces, "wash"]; // The wash is behind anything chosen.
+    for (const [name, color] of Object.entries(colors)) if (![...chosen, "line"].includes(name)) {
+      const isText = name.startsWith("on-") || ["ink", "soft", "accent"].includes(name);
+      const under = name.startsWith("on-") ? [name.slice(3)] : /^(ink|accent|series.*)$/.test(name) ? chosen : surfaces; // Some text is drawn on top of a color.
+      for (const surface of under) assert.ok(ratio(color, colors[surface]!) >= (isText ? TEXT : SHAPE), `${mode} ${name} on ${surface}`);
     }
   }
   const { fixes, colors } = makeTheme({ accent: "#ffe680" }, "light");

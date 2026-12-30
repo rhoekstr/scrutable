@@ -26,6 +26,9 @@ export function contrast(a: RGB, b: RGB) {
 /** Black or white, whichever is easier to read on this color. One of them always passes for text. */
 export const onTop = (under: RGB) => contrast([0, 0, 0], under) > contrast([255, 255, 255], under) ? "#000000" : "#ffffff";
 
+/** A little of one color over another. */
+export const mix = (top: string, under: string, part: number) => { const below = readHex(under); return writeHex(readHex(top).map((v, i) => v * part + below[i]! * (1 - part)) as RGB); };
+
 /** Returns the closest color that reaches `least` against `against`. The hue stays the same. */
 export function nudge(hex: string, against: string, least: number): string {
   const base = readHex(against), passes = (h: string) => contrast(readHex(h), base) >= least;

@@ -1,6 +1,11 @@
 // The Info button and the Menu on every chart.
 import type { Result } from "../check/check508.ts";
-import { button, html, newId } from "./dom.ts";
+import { button, html, newId, svg } from "./dom.ts";
+
+const line = (x1: number, y1: number, x2 = x1, y2 = y1) => svg("line", { x1, y1, x2, y2 });
+const icon = (...parts: SVGElement[]) => svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, ...parts);
+/** An i in a circle, and three dots. */
+const INFO = () => icon(svg("circle", { cx: 12, cy: 12, r: 9 }), line(12, 11, 12, 16.5), line(12, 7.75)), DOTS = () => icon(line(5, 12), line(12, 12), line(19, 12));
 
 export type Needs = {
   title: string;
@@ -35,9 +40,9 @@ export class Tools {
     this.menu = html("ul", { class: "menu", id: ids[1], "aria-label": `Menu: ${title}`, hidden: true },
       ...actions.map(([name, act]) => html("li", {}, button(() => void this.run(act), {}, name))),
       html("li", {}, button(() => this.showCheck(), {}, "Check 508")));
-    const opens = (word: string, id: string, act: () => void) => button(act, { class: "small", "aria-label": `${word}: ${title}`, "aria-expanded": "false", "aria-controls": id }, word);
-    this.infoButton = opens("Info", ids[0], () => this.open(this.info.hidden ? this.info : undefined));
-    this.menuButton = opens("Menu", ids[1], () => this.open(this.menu.hidden ? this.menu : undefined));
+    const opens = (word: string, picture: Element, id: string, act: () => void) => button(act, { class: "icon", title: word, "aria-label": `${word}: ${title}`, "aria-expanded": "false", "aria-controls": id }, picture);
+    this.infoButton = opens("Info", INFO(), ids[0], () => this.open(this.info.hidden ? this.info : undefined));
+    this.menuButton = opens("Menu", DOTS(), ids[1], () => this.open(this.menu.hidden ? this.menu : undefined));
     this.bar = html("div", { class: "tools" }, this.done, this.infoButton, this.menuButton, this.menu);
     this.panels = html("div", { class: "panels" }, this.info, this.results);
 

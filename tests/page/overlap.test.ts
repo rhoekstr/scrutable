@@ -21,6 +21,8 @@ const show = (page: Page, small: Small) => page.evaluate(async ({ groups, n, val
       table: table({ source: "Test", asOf: "2026-12-31", date: "day", columns: { day: { type: "date", label: "Day" }, g: { type: "groups", label: "Topics" }, c: { type: "category", label: "Kind" }, n: count, d: count },
         rates: { rate: { label: "Rate", format: ".0%", divide: ["n", "d"] } } }, { day: n.map(() => "2026-01-01"), g: groups, c: n.map(() => "A"), n, d: n.map(() => 1) }),
     });
+    // The charts are drawn once more when they first learn their width.
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
     return "";
   } catch (error) { return (error as Error).message; }
 }, small);
@@ -115,8 +117,8 @@ for (const font of [undefined, "Verdana"]) test(`names fit where there's room, a
   await page.locator("#charts .view").first().getByRole("button", { name: /Menu/ }).click();
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByText("Download picture (SVG)").first().click()]);
   const chunks: Buffer[] = []; for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
-  const text = Buffer.concat(chunks).toString("utf8");
-  for (const part of ["Training", "Safety + Wages: 12", "Source: "]) assert.ok(text.includes(part), part);
+  const text = Buffer.concat(chunks).toString("utf8"), words = text.replace(/<[^>]*>/g, " ").replace(/\s+/g, " "); // Long names can wrap.
+  for (const part of ["Training", "Safety + Wages: 12", "Source: "]) assert.ok(words.includes(part), part);
   assert.doesNotMatch(text, /var\(|NaN|undefined/);
   await page.close();
 });

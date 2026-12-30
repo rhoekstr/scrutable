@@ -174,7 +174,7 @@ export class View {
     const foot = html("p", { class: "soft" }, `${text("Filters")}. ${text("Source")}`);
     this.element.append(foot); // Laid out with the chart for an instant, and never seen.
     try {
-      return copyPicture([this.title, this.about, this.chart.element, this.summary, foot], getComputedStyle(this.element.closest(".board")!).backgroundColor, this.spec.title, notes.slice(1).map(([name]) => text(name)).join(" "));
+      return copyPicture([this.title, this.about, this.chart.element, this.summary, foot], getComputedStyle(this.element).backgroundColor, this.spec.title, notes.slice(1).map(([name]) => text(name)).join(" "));
     } finally { foot.remove(); }
   }
 

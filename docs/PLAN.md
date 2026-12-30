@@ -101,6 +101,15 @@ The last of the first four charts. It shows how much two or three groups share, 
 - Labels never cover each other or run off the picture. One that can't fit is left out, and a number is never cut short. The button always has both.
 - Not built yet: the shrink and grow animation from the original idea.
 
+## Built: the look
+
+Robert asked for Scrutable to look closer to a design he had already drafted. The first version was one white sheet with a box around every control. Now each chart has its own card on a tinted background, with a purple accent, lighter titles, bars on pale tracks with their numbers lined up, quiet icon buttons for Info and Menu, and filters in rounded labels.
+
+**Where it differs from the draft, on purpose:**
+- **Stronger borders** on menus and buttons, because the draft's faint ones miss a contrast of 3 to 1.
+- **Text stays in sentence case, and nearly all of it is 13 pixels or more.** The draft has small capitals and more small text.
+- **The font is the reader's own.** The draft uses Inter, which would have to be sent with the library.
+
 ## To decide: lines through incomplete totals
 
 When only some of the numbers behind a point are missing, the line is drawn through what's there, so it can dip. The sentence and the table say that some are missing, but the line looks like a real drop. Breaking the line would be clearer for one large gap, and would shatter a line where a few numbers are always missing. Marking those points is the middle way.

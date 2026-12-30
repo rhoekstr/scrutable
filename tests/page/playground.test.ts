@@ -29,12 +29,12 @@ test("light, dark and accent change at once, and keep the filters", async () => 
   await page.locator("#charts [role=status]", { hasText: "Filtered to" }).waitFor();
   const filtered = await said(page);
   await page.getByRole("radio", { name: "Dark" }).check();
-  assert.deepEqual(await back(), ["rgb(20, 20, 22)", "rgb(25, 25, 25)"]);
+  assert.deepEqual(await back(), Array(2).fill("rgb(22, 24, 38)"));
   await page.getByRole("radio", { name: "Same as my device" }).check();
-  assert.deepEqual(await back(), ["rgb(250, 250, 250)", "rgb(255, 255, 255)"]);
+  assert.deepEqual(await back(), Array(2).fill("rgb(236, 238, 244)"));
   await page.emulateMedia({ colorScheme: "dark" });
   // The page and the charts each hear about it in their own time.
-  await page.waitForFunction(() => getComputedStyle(document.body).backgroundColor === "rgb(20, 20, 22)" && getComputedStyle(document.querySelector("#charts")!.shadowRoot!.querySelector(".board")!).backgroundColor === "rgb(25, 25, 25)");
+  await page.waitForFunction(() => getComputedStyle(document.body).backgroundColor === "rgb(22, 24, 38)" && getComputedStyle(document.querySelector("#charts")!.shadowRoot!.querySelector(".board")!).backgroundColor === "rgb(22, 24, 38)");
   await page.emulateMedia({ colorScheme: "light" });
   await page.getByRole("button", { name: "Try one that's too pale" }).click();
   assert.match((await page.locator("#said").textContent())!, /^Scrutable fixed it: #ffe680 became #/);

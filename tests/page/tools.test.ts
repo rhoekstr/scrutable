@@ -193,7 +193,7 @@ test("a picture wraps long words, and refuses a shape it can't copy", async () =
   });
   const text = (await save(page, "Kinds", "Download picture (SVG)")).body.toString("utf8"), marks = [...text.matchAll(/<text[^>]*matrix\(([^)]+)\)[^>]*>([^<]*)/g)].map(m => ({ x: Number(m[1]!.split(" ")[4]), text: m[2]! }));
   assert.ok(marks.filter(m => /^[A-Za-z]{10,}$/.test(m.text) && "Donaudampfschifffahrt".repeat(5).includes(m.text)).length >= 2, "the long word is on more than one line");
-  const hebrew = marks.find(m => m.text === "פארקים וגנים")!, range = await page.locator("#charts [data-view=bars] .bar .label", { hasText: "פארקים" }).evaluate(e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().left - e.closest(".view")!.getBoundingClientRect().left + 16; });
+  const hebrew = marks.find(m => m.text === "פארקים וגנים")!, range = await page.locator("#charts [data-view=bars] .bar .label", { hasText: "פארקים" }).evaluate(e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().left - e.closest(".bars")!.getBoundingClientRect().left + 16; });
   assert.ok(Math.abs(hebrew.x - range) < 2, `${hebrew.x} and ${range}`);
 
   await page.evaluate(() => { const picture = document.querySelector("#charts")!.shadowRoot!.querySelector("[data-view=trend] .trend > svg")!, box = document.createElementNS("http://www.w3.org/2000/svg", "rect"); for (const [n, v] of Object.entries({ width: 20, height: 20 })) box.setAttribute(n, String(v)); picture.append(box); });
@@ -209,5 +209,15 @@ test("Escape closes Info after a click on its text", async () => {
   await page.keyboard.press("Escape");
   assert.equal(await chart.locator("dl").count() && await chart.locator("dl").isVisible(), false);
   assert.equal(await focusName(page), "Info: Employees now");
+  await page.close();
+});
+
+test("numbers beside bars line up on the right, on the page and in a picture", async () => {
+  const { page } = await browser.open();
+  const rights = await page.locator("#charts [data-view=bars]").first().locator(".amount").evaluateAll(all => all.map(a => Math.round(a.getBoundingClientRect().right)));
+  assert.equal(new Set(rights).size, 1);
+  const text = (await save(page, (await page.locator("#charts [data-view=bars] .name").first().textContent())!, "Download picture (SVG)")).body.toString("utf8");
+  const ends = [...text.matchAll(/<text[^>]*matrix\(([^)]+)\)[^>]*text-anchor="end"[^>]*>/g)].map(m => Math.round(Number(m[1]!.split(" ")[4])));
+  assert.ok(ends.length >= rights.length && new Set(ends).size === 1, String(ends));
   await page.close();
 });

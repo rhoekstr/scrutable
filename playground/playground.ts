@@ -10,7 +10,10 @@ const kind = get<HTMLSelectElement>("kind"), value = get<HTMLSelectElement>("val
 
 let sample = SAMPLES[0]!, views = [...sample.views], board: Dashboard | undefined;
 const tables = new Map<Sample, Table>();
-const look = (): Look => ({ mode: new FormData(form).get("mode") as Look["mode"], accent: accent.value });
+/** Scrutable's own accent is a little lighter in dark mode, so the page only sends one that someone chose. */
+let ownAccent = false;
+const dark = matchMedia("(prefers-color-scheme: dark)");
+const look = (): Look => ({ mode: new FormData(form).get("mode") as Look["mode"], ...(ownAccent && { accent: accent.value }) });
 
 function settings(views: DashboardSpec["views"]): DashboardSpec {
   if (!tables.has(sample)) tables.set(sample, table(sample.spec, sample.data()));
@@ -69,15 +72,17 @@ get("samples").append(...SAMPLES.map((s, i) => {
 function changeLook(message = "") {
   const { mode } = look();
   if (mode === "auto") delete document.documentElement.dataset.mode; else document.documentElement.dataset.mode = mode;
+  if (!ownAccent) accent.value = mode === "dark" || mode === "auto" && dark.matches ? "#9184d9" : "#4b3fa6";
   board?.look(look());
   results.hidden = true;
   showCode();
   said.textContent = message;
 }
 for (const radio of form.querySelectorAll("[name=mode]")) radio.addEventListener("change", () => changeLook());
-accent.addEventListener("input", () => changeLook());
+dark.addEventListener("change", () => changeLook(said.textContent!));
+accent.addEventListener("input", () => { ownAccent = true; changeLook(); });
 get("pale").addEventListener("click", () => {
-  accent.value = PALE;
+  accent.value = PALE; ownAccent = true;
   changeLook();
   const fix = board?.check().find(r => r.rule === "Accent color" && r.result === "fixed");
   said.textContent = fix ? `Scrutable fixed it: ${fix.detail}` : `The accent is now ${PALE}, which is easy to see here, so nothing had to change.`;

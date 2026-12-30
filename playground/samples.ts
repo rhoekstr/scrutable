@@ -50,7 +50,7 @@ export const SAMPLES: Sample[] = [
       { kind: "bars", title: "Largest departments", value: "employees", by: "department" },
     ],
     ideas: ["Choose a department in either chart. The other one marks it, and both numbers change.", "Choose a second department to compare them, then choose it again to let it go.",
-      "Open Info on Average pay now, to see how it was worked out."],
+      "Open Info, the i beside Average pay now, to see how it was worked out."],
   },
   {
     name: "Library visits", title: "How the libraries are used", data: libraries, filters: ["time"],

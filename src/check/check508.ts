@@ -260,4 +260,4 @@ function sameDashes(chart: Element) {
   return bad;
 }
 /** True when a chart has filled shapes in more than one color. It can't tell whether something else sets them apart. */
-const manyFills = (chart: Element) => new Set([...chart.querySelectorAll<SVGElement>("path, rect, circle, ellipse, polygon")].filter(isShown).map(e => getComputedStyle(e).fill).filter(fill => fill !== "none")).size > 1;
+const manyFills = (chart: Element) => new Set([...chart.querySelectorAll<SVGElement>(":is(path, rect, circle, ellipse, polygon):not([data-decoration])")].filter(isShown).map(e => getComputedStyle(e).fill).filter(fill => fill !== "none")).size > 1;

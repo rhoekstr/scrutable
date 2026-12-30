@@ -273,7 +273,7 @@ class Board {
     }
     const hadFocus = this.active.contains(this.root.activeElement);
     const buttons = this.filtersOn.map(({ words, off }) => button(() => this.quietly(off()), { "aria-label": `Remove filter: ${words}` }, `${words} ✕`));
-    if (buttons.length > 1) buttons.push(button(() => this.quietly(this.clear()), {}, "Clear all"));
+    if (buttons.length > 1) buttons.push(button(() => this.quietly(this.clear()), { class: "plain" }, "Clear all"));
     this.active.replaceChildren(...(buttons.length ? buttons : [html("span", { class: "soft" }, `Showing everything.${this.spec.views.some(v => v.by) ? " Choose a name in a chart to filter by it." : ""}`)]));
     if (hadFocus) (buttons[0] ?? this.from).focus();
   }

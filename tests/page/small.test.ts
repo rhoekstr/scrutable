@@ -94,7 +94,7 @@ test("the scale never repeats a label or shows more detail than the format", asy
 test("dates are spaced by time, not by position", async () => {
   const { page } = await browser.open("/try");
   await show(page, { data: { month: ["2026-01", "2026-02", "2026-12"], n: [1, 2, 3] }, views: [trend] });
-  const path = await page.locator("#charts path").getAttribute("d"), [a, b, c] = [...path!.matchAll(/[ML]([\d.]+)/g)].map(m => Number(m[1]));
+  const path = await page.locator("#charts .path[d]").getAttribute("d"), [a, b, c] = [...path!.matchAll(/[ML]([\d.]+)/g)].map(m => Number(m[1]));
   assert.ok((b! - a!) / (c! - a!) < 0.12, path!);
   await page.close();
 });
@@ -251,7 +251,7 @@ test("high contrast reaches the lines, and fixes come back after a resize", asyn
   const { page } = await browser.open("/try", { forcedColors: "active", colorScheme: "dark" });
   await show(page, { data: { month: ["2026-01", "2026-02"], c: ["A", "A"], n: [10, 20] }, views: [{ ...trend, by: "c" }], look: { mode: "light" } });
   const failed = () => page.evaluate(() => window.board.check().filter(r => r.result === "failed"));
-  const colors = () => page.locator("#charts .trend > svg").evaluate(e => { const box = document.createElement("i"); box.style.color = "CanvasText"; document.body.append(box); const ink = getComputedStyle(box).color; return [getComputedStyle(e.querySelector("path")!).stroke === ink, getComputedStyle(e.querySelector("text")!).fill === ink]; });
+  const colors = () => page.locator("#charts .trend > svg").evaluate(e => { const box = document.createElement("i"); box.style.color = "CanvasText"; document.body.append(box); const ink = getComputedStyle(box).color; return [getComputedStyle(e.querySelector(".path")!).stroke === ink, getComputedStyle(e.querySelector("text")!).fill === ink]; });
   assert.deepEqual([await colors(), await failed()], [[true, true], []]);
   await page.setViewportSize({ width: 700, height: 800 });
   await page.waitForTimeout(400);
@@ -271,5 +271,19 @@ test("a line that breaks for lack of rows says so, and Info does too", async () 
   await page.locator("#charts .view").first().getByRole("button", { name: /Info/ }).click();
   await page.getByText("Some dates have no rows in the data, so the line breaks there.").waitFor();
   assert.doesNotMatch((await page.locator("#charts [data-summary]").nth(1).textContent())!, /no data/, "bars have no line to break");
+  await page.close();
+});
+
+test("a line on its own is shaded down to zero, and breaks where the data does", async () => {
+  const { page } = await browser.open("/try"), months = ["2026-01", "2026-02", "2026-03", "2026-05", "2026-06"];
+  await show(page, { data: { month: [...months, "2026-04"], n: [1, 2, 3, 4, 5, null] }, views: [trend] });
+  const areas = (await page.locator("#charts .area").getAttribute("d"))!.split("Z").filter(Boolean), y = (part: string) => [...part.matchAll(/[ML][\d.]+ ([\d.]+)/g)].map(m => Number(m[1]));
+  assert.equal(areas.length, 2, "one for each side of the break");
+  const zero = Math.max(...areas.flatMap(y));
+  for (const area of areas) assert.deepEqual([y(area)[0], y(area).at(-1)], [zero, zero]);
+  assert.equal(await page.locator("#charts .mark").count(), 5, "a dot for each number, and none for the missing one");
+  assert.deepEqual(await page.evaluate(() => window.board.check().filter(r => r.result === "failed")), []);
+  await show(page, { data: { c: ["A", "B"], n: [10, 20] }, views: [{ ...trend, by: "c" }] });
+  assert.equal(await page.locator("#charts .area").count(), 0, "two lines would hide each other's shading");
   await page.close();
 });

@@ -57,7 +57,7 @@ const SMALL = 0.875, LARGE = 1, LINE = 1.1;
 /** How large the ring can be. It gives up some room to long names, but only so much. On a very narrow screen it takes what there is. */
 export function ringSize(names: string[], { wide, high, rem, width }: Space) {
   const longest = Math.max(width(ALONE, SMALL), ...names.map(name => width(name, SMALL, true)));
-  return Math.max(rem, Math.min(high / 2 - 2.7 * rem, wide / 2 - 1.25 * rem, Math.max(4.5 * rem, wide / 2 - longest - 1.25 * rem)));
+  return Math.max(rem, Math.min(high / 2 - 2.7 * rem, wide / 2 - 1.25 * rem, Math.max(4 * rem, wide / 2 - longest - 1.25 * rem)));
 }
 
 /**

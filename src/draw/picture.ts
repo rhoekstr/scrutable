@@ -35,10 +35,11 @@ function copy(element: Element, x: number, y: number, scale: number): Mark[] {
     return path ? [{ matrix, path, fill: style.fill, stroke: style.stroke, width: parseFloat(style.strokeWidth), dash: style.strokeDasharray.replaceAll("px", "") }] : [];
   }
   const marks: Mark[] = [], box = element.getBoundingClientRect(), at = (left: number, top: number): Matrix => [1, 0, 0, 1, (left - x) / scale, (top - y) / scale];
-  if (!element.childNodes.length && readColor(style.backgroundColor)?.alpha !== 0)
+  if ((!element.childNodes.length || element.matches("[data-decoration]")) && readColor(style.backgroundColor)?.alpha !== 0)
     marks.push({ matrix: at(box.left, box.top), path: `M0 0H${box.width / scale}V${box.height / scale}H0Z`, fill: style.backgroundColor, stroke: "none", width: 0, dash: "none" });
   for (const node of element.childNodes) if (node instanceof Text) for (const line of lines(node, `${weight} ${size} ${family}`, scale))
-    marks.push({ matrix: at(line.x, line.y), text: line.text, color: style.color, size, weight, family, anchor: "start" });
+    // Digits can change width in a picture, so a column of numbers is placed by the edge it lines up on.
+    marks.push({ matrix: at(style.textAlign === "end" ? line.right : line.x, line.y), text: line.text, color: style.color, size, weight, family, anchor: style.textAlign === "end" ? "end" : "start" });
   return marks;
 }
 
@@ -56,7 +57,7 @@ function outline(e: Element) {
 
 /** Splits text into the lines the page wrapped it to, each with its left edge and baseline. */
 function lines(node: Text, font: string, scale: number) {
-  const range = document.createRange(), found: { text: string; x: number; y: number; top: number }[] = [];
+  const range = document.createRange(), found: { text: string; x: number; right: number; y: number; top: number }[] = [];
   const pen = document.createElement("canvas").getContext("2d")!;
   pen.font = font;
   const rise = pen.measureText("x").fontBoundingBoxAscent * scale;
@@ -64,8 +65,9 @@ function lines(node: Text, font: string, scale: number) {
   const add = (from: number, text: string, space: string) => {
     const box = place(from, text)[0], last = found.at(-1);
     if (!box) return;
-    if (!last || Math.abs(last.top - box.top) >= 2) { found.push({ text, x: box.left, y: box.top + rise, top: box.top }); return; }
+    if (!last || Math.abs(last.top - box.top) >= 2) { found.push({ text, x: box.left, right: box.right, y: box.top + rise, top: box.top }); return; }
     last.text += space + text;
+    last.right = Math.max(last.right, box.right);
     last.x = Math.min(last.x, box.left); // In a right-to-left name, the next word is further left.
   };
   for (const { index, 0: word } of node.data.matchAll(/\S+/g)) {

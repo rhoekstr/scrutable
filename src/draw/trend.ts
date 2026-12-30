@@ -6,6 +6,8 @@ import type { Chart } from "./view.ts";
 import { nameItem, readValue } from "./words.ts";
 
 const TOP = 12, BOTTOM = 26, HEIGHT = 240;
+/** With this many dates or fewer, a line on its own gets a dot at each one. */
+const FEW = 12;
 
 export function trend(): Chart {
   // The picture is hidden from screen readers. The summary, the line names and the table say the same thing better.
@@ -54,7 +56,11 @@ export function trend(): Chart {
       const y = (v: number) => TOP + (high - v) / (high - low) * (HEIGHT - TOP - BOTTOM);
       const ends: [number, string][] = span ? [[0, "start"], [dates.length - 1, "end"]] : [[0, "middle"]];
       picture.setAttribute("viewBox", `0 0 ${wide} ${HEIGHT}`);
+      // A line on its own is shaded down to zero. More than one would hide each other.
+      const shaded = width === 1 ? trace(answer, 0, x, y).area : "";
+      const marked = width === 1 && dates.length > 1 ? dates.map((_, d) => d).filter(d => !Number.isNaN(values[d]!) && (dates.length <= FEW || d === dates.length - 1)) : [];
       picture.replaceChildren(
+        ...(shaded ? [svg("path", { class: "area", "data-decoration": true, d: shaded })] : []),
         ...ticks.flatMap((t, i) => [
           svg("line", { class: "grid", "data-decoration": true, x1: left, x2: right, y1: y(t), y2: y(t) }),
           svg("text", { x: left - 8, y: y(t) + 4, "text-anchor": "end" }, tickNames[i]!)]),
@@ -70,7 +76,8 @@ export function trend(): Chart {
             dot.style.fill = look[k]!.color;
             return dot;
           })];
-        }));
+        }),
+        ...marked.map(d => svg("circle", { class: "mark", cx: x(d), cy: y(values[d]!), r: d === dates.length - 1 ? 4.5 : 3 })));
     },
     summary({ answer: { dates, items, values, largerInOthers }, format, label }) {
       const width = items.length, last = dates.length - 1, start = readDate(dates[0]!), end = readDate(dates[last]!);
@@ -94,15 +101,21 @@ function paint(line: SVGElement, { color, dash }: { color: string; dash: string 
 /** The line, broken where data is missing. A number with no neighbors becomes a dot. With one date, each is a short piece of its line, so the dashes still tell them apart. */
 function trace({ dates, items, values }: Answer, k: number, x: (d: number) => number, y: (v: number) => number) {
   const at = (d: number) => values[d * items.length + k] ?? NaN, dots: [number, number][] = [];
-  let path = "";
+  let path = "", area = "";
   for (let d = 0; d < dates.length; d++) {
     if (Number.isNaN(at(d))) continue;
     const before = d > 0 && !Number.isNaN(at(d - 1)), after = !Number.isNaN(at(d + 1));
     if (dates.length === 1) path = `M${(x(d) - 13).toFixed(1)} ${y(at(d)).toFixed(1)}h26`;
     else if (!before && !after) dots.push([x(d), y(at(d))]);
-    else path += `${before ? "L" : "M"}${x(d).toFixed(1)} ${y(at(d)).toFixed(1)}`;
+    else {
+      const point = `${x(d).toFixed(1)} ${y(at(d)).toFixed(1)}`;
+      path += `${before ? "L" : "M"}${point}`;
+      if (!before) area += `M${x(d).toFixed(1)} ${y(0).toFixed(1)}`;
+      area += `L${point}`;
+      if (!after) area += `L${x(d).toFixed(1)} ${y(0).toFixed(1)}Z`;
+    }
   }
-  return { path, dots };
+  return { path, dots, area };
 }
 
 /** Round numbers that include zero, and never closer together than the format can show. */

@@ -13,9 +13,9 @@ export function bars(): Chart {
       const { items, values } = answer, known = [...values].filter(v => !Number.isNaN(v));
       const low = Math.min(0, ...known), size = Math.max(0, ...known) - low || 1;
       const amounts = items.map((_, k) => readValue(answer, k, format));
-      // The longest bar still leaves room for its amount.
-      const width = measure(element), room = Math.max(...amounts.map(a => width(a, 16) / 16)) + 0.75;
-      const part = (share: number) => `calc((100% - ${room.toFixed(2)}rem) * ${share.toFixed(4)})`;
+      // Every amount gets the same room, so the bars line up. Digits are all as wide as a zero here, and a chosen row is bold.
+      const width = measure(element), part = (share: number) => `${(share * 100).toFixed(2)}%`;
+      element.style.setProperty("--room", `${Math.max(...amounts.map(a => width(a.replace(/\d/g, "0"), 16, 600) / 16)).toFixed(2)}rem`);
       for (const key of rows.keys()) if (!items.some(item => (isOthers(item) ? "" : item.name) === key)) rows.delete(key);
       arrange(element, items.map((item, k) => {
         const others = isOthers(item), key = others ? "" : item.name, value = values[k]! || 0; // A missing number has no bar, like zero.
@@ -45,6 +45,6 @@ export function bars(): Chart {
 function build(others: boolean, act?: () => void): Row {
   const name = html("span"), amount = html("span", { class: "amount" });
   const bar = html("span", { class: others ? "fill others" : "fill" });
-  const body = choice("bar", act, html("span", { class: "label" }, tick(), name), html("span", { class: "track" }, bar, amount));
+  const body = choice("bar", act, html("span", { class: "label" }, tick(), name), html("span", { class: "track", "data-decoration": true }, bar), amount);
   return { item: html("li", {}, body), body, name, amount, bar };
 }
