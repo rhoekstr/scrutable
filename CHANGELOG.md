@@ -2,6 +2,12 @@
 
 Something new raises the middle number, and a fix raises the last one.
 
+## 1.8.0, December 30, 2026
+
+- **Dots on a map** (`at`): a dot for each name, where its latitude and longitude say. A number that adds up sets its size, and a rate sets its shade. Names are written beside the dots where they fit.
+- **A map shows all of the land when its data covers most of it.** A few states with no data were cut off at the edge before.
+- **A click on empty land leaves focus where it was,** and the same goes for the space around a donut.
+
 ## 1.7.0, December 30, 2026
 
 - **Maps** (`map`): places filled with a stronger shade for a larger number, as they look from above a globe. Alaska, Hawaii and the territories have small maps of their own, and a line says they aren't to scale. Choosing a place filters the other charts. Arrow keys go from place to place, and typing the start of a name goes straight to it.

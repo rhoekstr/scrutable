@@ -164,6 +164,16 @@ test("a tap filters by a place, and says its number", async () => {
   await page.close();
 });
 
+test("clicking empty land leaves focus where it was", async () => {
+  const { page } = await browser.open("/try");
+  await show(page, [MAP]);
+  await place(page, "Virginia").focus();
+  const map = (await view(page, "Grants").locator(".map > svg").boundingBox())!;
+  await page.mouse.click(map.x + 4, map.y + 4);
+  assert.notEqual(await page.evaluate(() => document.querySelector("#charts")!.shadowRoot!.activeElement?.tagName), "svg");
+  await page.close();
+});
+
 test("the checker fixes a label that can't be read on its place", async () => {
   const { page } = await browser.open("/try");
   await show(page, [MAP], { cells: { Texas: 6, Ohio: 9, Maine: 1 } });

@@ -1,6 +1,6 @@
 {
   "name": "scrutable",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "private": true,
   "description": "Accessible JavaScript charts that filter each other. Every chart works from the keyboard and has a real data table. No dependencies.",
   "homepage": "https://scrutable.awrylabs.com",
@@ -8,7 +8,7 @@
   "bugs": "https://github.com/rhoekstr/scrutable/issues",
   "author": "Robert Hoekstra (https://awrylabs.com)",
   "license": "MIT",
-  "keywords": ["accessibility", "a11y", "accessible-charts", "chart", "charts", "dataviz", "data-visualization", "dashboard", "sparkline", "small-multiples", "sankey", "choropleth", "geojson", "wcag", "section-508", "cross-filtering", "crossfilter", "keyboard-navigation", "typescript"],
+  "keywords": ["accessibility", "a11y", "accessible-charts", "chart", "charts", "dataviz", "data-visualization", "dashboard", "sparkline", "small-multiples", "sankey", "choropleth", "bubble-map", "geojson", "wcag", "section-508", "cross-filtering", "crossfilter", "keyboard-navigation", "typescript"],
   "type": "module",
   "engines": {
     "node": ">=22.18"

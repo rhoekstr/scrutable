@@ -33,7 +33,7 @@ Every column needs the same number of rows.
 | `text` | Words to show with a number, such as why a month looks odd. `null` or empty text means there are none. Nothing can be split or filtered by it. See "Add tooltips and descriptions" |
 | `number` | Numbers, with `null` for missing. Needs `format`, `across` and `overTime` |
 
-**`across: "sum"`** adds rows up. **`across: "none"`** is for numbers that mean nothing added up, such as ages. Only a distribution or a density field can show those, and their `overTime` is `"last"`, or `"all"` to count every row. **`overTime`** is `"sum"` for things that happen, such as hires, or `"last"` for things you count at a moment, such as employees.
+**`across: "sum"`** adds rows up. **`across: "none"`** is for numbers that mean nothing added up, such as ages. Only a distribution or a density field can show those, apart from the latitude and longitude of a map's dots, and their `overTime` is `"last"`, or `"all"` to count every row. **`overTime`** is `"sum"` for things that happen, such as hires, or `"last"` for things you count at a moment, such as employees.
 
 **For a large table,** send a column as `{ codes, names }`, where each code points into the list of names, and send numbers as a `Float64Array`. In a `Float64Array`, write a missing number as `NaN`. JavaScript turns `null` into 0 there, and Scrutable can't tell that it was missing.
 
@@ -108,7 +108,7 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 | `sankey` | `title`, `value`, and `stages`, two to four category or groups columns in order. `value` can't be a rate. See "Follow a total from one column to the next" | A column of names for each stage, with bands between them. Up to 6 names in each. With more names than that, the 5 largest and "Others" |
 | `survey` | `title`, `value`, `by`, the column with the questions, and `answers`. `sides` puts the bars on both sides of a line, and `questions` says which come first. `value` can't be a rate. See "Likert charts for survey answers" | A row for each question, with the share of people who gave each answer. The first 10 questions, and a button for more |
 | `heat` | `title`, `value`, `by`, and `across` for a column for each name in a second category. Without `across`, there's a column for each date. See "Highlight tables: a heat map with its numbers" | A real table with shaded cells. The first 10 names, and a button for more. Up to 13 columns, or more dates if you ask for them |
-| `map` | `title`, `value`, `by`, a category column with places, and `places`, their shapes. See "Choropleth maps: shade each place by its number" | Places filled with a stronger shade for more, as they look from above a globe |
+| `map` | `title`, `value`, `by`, a category column with places, and `places`, their shapes. See "Choropleth maps: shade each place by its number" | Places filled with a stronger shade for more, as they look from above a globe. With `at`, a dot for each name instead. See "Bubble maps: put a dot at each place, sized by its number" |
 | `number` | `title`, `value` | One number |
 | `gauge` | `title`, `value`. `scale: { from, to }` sets its ends | One number, as half a ring that fills up to it |
 | `level` | `title`, `value`, and `target`, `compare` or `earlier`. `reach` sets how far past the target its ends are | A builder's level. Its bubble shows how far one number is from where it should be |
@@ -231,7 +231,7 @@ import { usStates } from "./us-states.js";
 - **Choose it** when where things are matters. To compare numbers, bars are easier to read, because a large place looks like more even when its number is small.
 - **`by` is a category column with places.** For `usStates`, a name can be "North Carolina", "NC" or its Census number, "37". Capitals don't matter. The number needs both digits, such as "01" for Alabama. It has the 50 states, the District of Columbia, and 5 territories. Two ways to write the same place in one column are refused, because one place can't have two numbers.
 - **A name that isn't on the map is never lost.** A line at the bottom has up to three of them with their numbers, and says how many more there are. All of them are in the table.
-- **It's what you'd see from above a globe,** and not a flat map. The view is centered on the places in the data, with 10% to spare around them. So a map of three states shows those three, with their neighbors in outline.
+- **It's what you'd see from above a globe,** and not a flat map. The view is centered on the places in the data, with 10% to spare around them. So a map of three states shows those three, with their neighbors in outline. When the data covers most of the land, all of it shows.
 - **Far places get a small map of their own:** Alaska, Hawaii and the territories. A line says they aren't to scale. `apart: ["Alaska"]` chooses which ones, and `apart: []` puts them all on one map. A map refuses places that are farther apart than one side of the globe.
 - **A place with no number is empty,** and the key says "No data". A hidden one is gray, and the key says "Hidden".
 - **Shades work as they do in a heat table:** 7 of them, with a second color below zero, and a key with both ends.
@@ -258,6 +258,36 @@ Then use `places: districts` in the view.
 - **Each place needs one entry,** in a list of shapes (a FeatureCollection). Two entries with the same name are refused, so put a place with several parts in one entry, as a MultiPolygon.
 - **It fills areas only,** so points and lines are skipped. It needs longitudes and latitudes, as GeoJSON always has. Simplify very detailed shapes first, because every point is drawn.
 - **Every border is someone's choice.** Scrutable comes with the US states, from the US Census Bureau, and Info always names the source of the shapes.
+
+### Bubble maps: put a dot at each place, sized by its number
+
+A bubble map puts a dot at each latitude and longitude, and a larger number covers more area. With a percent, it's a point map: the dots are one size, and their shade shows the number. Mapmakers call the first kind a proportional symbol map. It needs two more number columns, with the latitude and the longitude of each row in degrees:
+
+```js
+const visits = table({
+  // ...
+  columns: {
+    city: { type: "category", label: "City" },
+    lat: { type: "number", label: "Latitude", format: ".2f", across: "none", overTime: "all" },
+    lon: { type: "number", label: "Longitude", format: ".2f", across: "none", overTime: "all" },
+    // ...
+  },
+}, data);
+
+{ kind: "map", title: "Visits in each city", value: "visits", by: "city", at: { latitude: "lat", longitude: "lon" }, places: usStates }
+```
+
+- **Choose it** when the data is about points, such as cities, clinics or stations. For whole states or districts, shade them instead.
+- **A number that adds up sets the size.** Four times the number is four times the area, so the dot is twice as wide. The key shows two sizes. The smallest dots are 6 pixels wide, so they can still be seen. Below zero, dots are hollow.
+- **People aren't good at judging the size of circles.** So every number is also in words, in the tooltip, in the table and for a screen reader. To compare numbers closely, put bars beside the map.
+- **A rate sets the shade,** and those dots are all one size, because a percent isn't an amount. Shades work as they do on other maps, and `scale` can set them.
+- **`places` are the shapes behind the dots.** Each dot belongs to the place it's in, so a dot in Alaska goes on Alaska's small map. Shapes are simpler than real coasts, so a dot just off one still counts.
+- **A dot outside every place is never lost,** and neither is a name with no location. They're listed at the bottom as not on the map, with their numbers.
+- **One name is one dot.** Two locations more than about a kilometer apart are refused, such as two cities called Springfield. Write "Springfield, IL" and "Springfield, MO" instead.
+- **Names are written beside the dots where they fit,** up to 40 of them, and the largest numbers go first. The others are in the tooltip, the table and what a screen reader hears.
+- **Dots can overlap.** Small ones go on top, and people can see through all of them. A tap or a click within 12 pixels of a dot counts. The keys are the same as on other maps.
+- **Up to 1,000 dots.** With more names, use a larger area, such as cities in place of addresses.
+- **A dot can be one person.** A map of homes can say who someone is, even with no name on it. Whoever provides the data decides whether that's all right.
 
 ### Show one number against its target
 

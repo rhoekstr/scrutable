@@ -283,10 +283,12 @@ In version 1.7.0:
 - **A view from above a globe,** centered on the places in the data with 10% to spare.
 - **Small maps** for places that are far from the rest.
 
+In version 1.8.0:
+- **Dots** where the data has a latitude and longitude. A number that adds up sets a dot's size, and a rate sets its shade. That's chosen by the kind of number, so nobody has to.
+
 Next, one version at a time:
 - **Countries,** once Robert decides whose borders to use, and states or regions in other countries. Nothing smaller.
-- **Dots** when the data has a latitude and longitude.
-- **Color or size** by category or by a scale.
+- **Color by category,** and one number for a dot's size with another for its shade.
 - **The whole world, unrolled.** It's open in the middle and curves away at the left and right edges, and people can spin it. Spinning works from the keyboard too.
 - **Regions pulled apart,** such as the US in four parts with small gaps between them.
 - **Tiles** in hexagons, circles or squares. They start from where places are on the map, or go in sorted order when the data isn't about places.

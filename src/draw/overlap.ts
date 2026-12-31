@@ -175,7 +175,8 @@ export function overlap({ title, groups, list: hasList }: { title: string; group
     const { x, y, width, height } = (slice.querySelector<SVGGraphicsElement>(".press") ?? slice).getBBox();
     for (const ring of rings) for (const [name, value] of Object.entries({ x: x - 4, y: y - 1, width: width + 8, height: height + 2, rx: 4 })) ring.setAttribute(name, String(n(value)));
   }
-  picture.addEventListener("focusin", markFocus); picture.addEventListener("focusout", markFocus);
+  // The picture can't listen for focus itself, or Chromium would let a click on the space in it take focus.
+  element.addEventListener("focusin", markFocus); element.addEventListener("focusout", markFocus);
   /** Layers of their own. If pieces moved to make room for these, focus would leave them for a moment, and close the tooltip. */
   const [gaps, around, within] = [svg("g"), svg("g"), svg("g")];
   let shown: { sets: number[]; keys: string[] } = { sets: [], keys: [] };

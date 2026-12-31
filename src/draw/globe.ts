@@ -1,5 +1,5 @@
 // Where the places on a map go in its picture: most of them together, and the far ones in small maps of their own.
-import { boxOf, cameraFor, middleOf, type Atlas, type Box, type Camera, type Place, type Places } from "../data/places.ts";
+import { boxOf, cameraFor, middleOf, type Box, type Camera, type Place } from "../data/places.ts";
 import { px } from "./dial.ts";
 import { svg } from "./dom.ts";
 
@@ -25,12 +25,6 @@ function cutTo({ left, right, top, bottom }: Box, ring: [number, number][]) {
 }
 export const wideOf = (b: Box) => b.right - b.left, highOf = (b: Box) => b.bottom - b.top;
 
-/** Everything around the places that are in the data, apart from the ones that usually have small maps. */
-export function landAround(atlas: Atlas, places: Places, inUse: { has(place: Place): boolean }) {
-  const usual = new Set(places.apart?.map(name => atlas.find(name)));
-  return atlas.places.filter(p => !inUse.has(p) && !usual.has(p));
-}
-
 /** `main` go together, `alone` each get a small map, and `behind` is the land around them. */
 export function layout({ main, alone, camera, behind }: { main: Place[]; alone: Place[]; camera: Camera; behind: Place[] }) {
   // Where a camera goes only depends on the places, so a new size keeps it.
@@ -53,7 +47,7 @@ export function layout({ main, alone, camera, behind }: { main: Place[]; alone: 
     const each = Math.min(APART * rem, (wide + GAP * rem) / Math.min(alone.length, Math.max(2, Math.floor(wide / (5 * rem)))) - GAP * rem), low = each * 0.75, inRow = Math.max(1, Math.floor((wide + GAP * rem) / (each + GAP * rem))), rows = Math.ceil(alone.length / inRow);
     const space = rows * (low + GAP * rem), over = Math.min(alone.length, inRow) * (each + GAP * rem);
     let under = 0;
-    if (alone.length) for (const place of main) for (const ring of place.rings) for (const point of ring) { const [x, y] = large.at(point); if (x < over) under = Math.max(under, y + GAP * rem); }
+    if (alone.length) for (const place of [...main, ...behind]) for (const ring of place.rings) for (const point of ring) { const [x, y, isNear] = large.at(point); if (isNear && x > 0 && x < over && y < high) under = Math.max(under, y + GAP * rem); }
     const from = Math.max(under, high - space), frames = alone.map((place, i) => { const left = (i % inRow) * (each + GAP * rem), top = from + Math.floor(i / inRow) * (low + GAP * rem), box = { left, right: left + each, top, bottom: top + low }; const camera = fit(cameras[i]!, box); small.set(place, camera); put([place], camera); return box; });
     return { drawn: result, large, small, frames, high: alone.length ? Math.max(high, from + space - GAP * rem + 1) : high };
   };

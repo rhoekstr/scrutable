@@ -20,6 +20,8 @@ import { KINDS, kindsThat, listOf, refuse, SETTINGS, type Kind } from "./kinds.t
 import { heat } from "./heat.ts";
 import { findPlaces, map, splitApart } from "./map.ts";
 import { atlasOf, isPlaces, type Places } from "../data/places.ts";
+import { checkAt, readSpots, type At, type Spots } from "../data/spots.ts";
+import { dots } from "./dots.ts";
 import { level } from "./level.ts";
 import type { Moves } from "./motion.ts";
 import { number } from "./number.ts";
@@ -101,6 +103,8 @@ type HeatSpec = {
 type MapSpec = {
   /** Their shapes: `usStates`, which comes with Scrutable, or your own from `placesFrom()`. */
   places: Places;
+  /** Draws a dot for each name in `by`, in place of filling shapes. It names the two number columns with where each one is, in degrees. A number that adds up sets how large a dot is, and a rate sets its shade. */
+  at?: At;
   /** Which places get a small map of their own, when they're far from the rest. Without it, the places say. An empty list puts them all on one map. */
   apart?: string[];
 };
@@ -126,7 +130,7 @@ type WordSpec = {
 };
 
 /** A view with every setting any kind can have, to check or read one without knowing its kind. */
-export type AnyView = SizeSpec & { kind: ViewSpec["kind"]; title: string; value: string; values?: string[]; by?: string; stages?: string[]; answers?: AnswerSpec; sides?: SurveySpec["sides"]; questions?: string[]; upright?: boolean; list?: boolean; boxplot?: boolean; columns?: AnyView[]; chart?: AnyView; scales?: ScalesSpec["scales"] } & HeatSpec & Partial<MapSpec> & ExtraSpec & WordSpec & SaidSpec & Omit<OneSpec, "scale"> & { scale?: Scale; count?: string; along?: string; alongScale?: Scale };
+export type AnyView = SizeSpec & { kind: ViewSpec["kind"]; title: string; value: string; values?: string[]; by?: string; stages?: string[]; answers?: AnswerSpec; sides?: SurveySpec["sides"]; questions?: string[]; upright?: boolean; list?: boolean; boxplot?: boolean; columns?: AnyView[]; chart?: AnyView; scales?: ScalesSpec["scales"]; /** Where the dots of a map are, once they have been found. */ spots?: Spots } & HeatSpec & Partial<MapSpec> & ExtraSpec & WordSpec & SaidSpec & Omit<OneSpec, "scale"> & { scale?: Scale; count?: string; along?: string; alongScale?: Scale };
 
 /** A column a chart is split by: which of its names the filters keep, how each looks, and what choosing one does. `isColored` is only about Sankey charts, surveys, and before and after charts. */
 export type Split = { label: string; kept: ReadonlySet<string>; isColored(): boolean; ink(item: Item): Ink; pick?(name: string): void };
@@ -203,7 +207,7 @@ export type Chart = {
   };
 };
 
-const MAKE: Record<Exclude<ViewSpec["kind"], "table" | "multiples">, (spec: AnyView & { groups: string[]; names: string[] }) => Chart> = { trend, bars, change, overlap, number, gauge, level, distribution, density, sankey, survey, heat, map, lines: trend, dual: trend };
+const MAKE: Record<Exclude<ViewSpec["kind"], "table" | "multiples">, (spec: AnyView & { groups: string[]; names: string[] }) => Chart> = { trend, bars, change, overlap, number, gauge, level, distribution, density, sankey, survey, heat, map: spec => spec.at ? dots(spec) : map(spec), lines: trend, dual: trend };
 
 /** A view as the rest of Scrutable reads it. With several numbers, the first is its value. */
 export function readView(view: ViewSpec, table: TableSpec): AnyView {
@@ -282,18 +286,22 @@ function checkHeat({ title, by, across, order, each }: AnyView, table: Table) {
   if (many > MOST_ACROSS) fail(`"${title}" would have ${many} columns, and there's room for ${MOST_ACROSS}. ${order ? "List fewer" : `Use order to say which ones${(namesIn(table, by!)?.length ?? 0) > MOST_ACROSS ? "" : `, or split it by "${across}" and put "${by}" across`}`}.`);
 }
 
-function checkMap({ title, by, places: given, apart }: AnyView, { coded, spec }: Table) {
+function checkMap({ title, by, value, places: given, at, apart, scale }: AnyView, { coded, spec }: Table) {
   const places = given as Places; // Checked right here, because specs can come from anywhere.
   if (!isPlaces(places)) fail(`"${title}" needs places, the shapes to fill. Use usStates, which comes with Scrutable, or make your own with placesFrom().`);
   const column = Object.hasOwn(coded, by!) ? coded[by!]! : undefined;
   if (!column) return; // It's refused later, with the ones to choose from.
-  if (spec.columns[by!]!.type === "groups") fail(`"${title}" is split by "${by}", a groups column, and a row can be in only one ${places.what}. Use a category column.`);
-  const found = findPlaces(title, by!, column.names, places);
+  if (spec.columns[by!]!.type === "groups") fail(`"${title}" is split by "${by}", a groups column, and a row can be in only one ${at === undefined ? places.what : "place"}. Use a category column.`);
   if (apart !== undefined && !isList(apart, 0)) fail(`"${title}" has an apart that isn't a list of different names. Use apart: ["...", "..."].`);
   const lost = apart?.filter(name => !atlasOf(places).find(name)) ?? [];
   if (lost.length) fail(`"${title}" puts places apart that aren't on its map: ${list(lost)}. Check how they're written.`);
-  splitApart(title, [...found.keys()], places, apart); // It refuses places that are too far apart.
+  if (at === undefined) { splitApart(title, [...findPlaces(title, by!, column.names, places).keys()], places, apart); return; } // It refuses places that are too far apart.
+  checkAt(title, at, spec);
+  if (scale !== undefined && partsOf(spec, value)?.length === 1) fail(`"${title}" has a scale, and the size of its dots always starts at zero and ends at the largest number. Leave out scale, or use a rate to shade the dots.`);
 }
+
+/** Finds where a map's dots go, before the table gives up the columns that nothing counts. */
+export const withSpots = (view: AnyView, table: Table): AnyView => view.at ? { ...view, spots: readSpots(view.title, table, view.by!, view.at, view.places!) } : view;
 
 /** Every question a view asks. Small charts ask one for each column. */
 export function questionsFor(view: AnyView, table: Table): Question[] {

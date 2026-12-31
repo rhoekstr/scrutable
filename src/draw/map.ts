@@ -3,17 +3,17 @@ import { STATUS } from "../data/answer.ts";
 import { fail, list } from "../data/error.ts";
 import { atlasOf, boxOf, cameraFor, isTooWide, middleOf, type Place, type Places } from "../data/places.ts";
 import { keyList, px } from "./dial.ts";
-import { html, measure, remOf, svg } from "./dom.ts";
-import { framesOf, landAround, landOf, layout, type Drawn } from "./globe.ts";
+import { measure, remOf, svg } from "./dom.ts";
+import { framesOf, highOf, landOf, layout, wideOf, type Drawn } from "./globe.ts";
 import { MOST_MOVING, moveFrom, SHIFT } from "./motion.ts";
 import { ramp, sayShades, shadeOf, shader, type Shading } from "./heat.ts";
 import { cornersOf, edgeOf } from "./place.ts";
 import type { AnyView, Chart, Settled } from "./view.ts";
 import { walker } from "./walk.ts";
-import { listAll, nameItem, readValue, sayEnds } from "./words.ts";
+import { nameItem, readValue, sayEnds, sayLost } from "./words.ts";
 
 /** The size of a label, in rem. */
-const SMALL = 0.8125;
+export const SMALL = 0.8125;
 
 /** The names that are on the map, and those that aren't. Two ways to write one place would need one color for two numbers. */
 export function findPlaces(title: string, by: string, names: string[], places: Places) {
@@ -28,14 +28,17 @@ export function findPlaces(title: string, by: string, names: string[], places: P
   return found;
 }
 
-/** The places on the main map, and the ones that get small maps. It's refused when one side of the globe can't show the main ones. */
+/** The places on the main map, the ones that get small maps, and the land around them. It's refused when one side of the globe can't show the main ones. */
 export function splitApart(title: string, all: Place[], places: Places, own = places.apart ?? []) {
   const atlas = atlasOf(places), wanted = new Set(own.map(name => atlas.find(name))), rest = all.filter(p => !wanted.has(p));
   // When everything would be apart, nothing is.
   const main = rest.length ? rest : all, alone = rest.length ? all.filter(p => wanted.has(p)) : [];
   const camera = cameraFor(main);
   if (isTooWide(main, camera)) fail(`"${title}" has places on more of the globe than one side can show. Keep places that are closer together, or name some to go in small maps of their own with apart: ["..."].`);
-  return { main, alone, camera };
+  // Data for most of the land shows all of it, or the few places without any would be cut off at the edge.
+  const usual = new Set([...main, ...alone, ...(places.apart ?? []).map(name => atlas.find(name))]), behind = atlas.places.filter(p => !usual.has(p)), whole = cameraFor([...main, ...behind]);
+  const isMost = wideOf(camera.box) > wideOf(whole.box) / 2 && highOf(camera.box) > highOf(whole.box) / 2 && !isTooWide([...main, ...behind], whole);
+  return { main, alone, behind, camera: isMost ? whole : camera };
 }
 
 /** Where a label this wide and high fits inside a ring with the most room around it, or nowhere. The middle of a place's box can be in the sea. */
@@ -62,13 +65,13 @@ const isInside = (ring: [number, number][], x: number, y: number) => ring.reduce
 
 export function map({ title, by, places, scale: asked, names, apart: own }: AnyView & { names: string[] }): Chart {
   const atlas = atlasOf(places!), found = findPlaces(title, by!, names, places!);
-  const split = splitApart(title, [...found.keys()], places!, own), { alone } = split, behind = landAround(atlas, places!, found), lay = layout({ ...split, behind });
+  const split = splitApart(title, [...found.keys()], places!, own), { alone, behind } = split, lay = layout(split);
 
-  const { picture, parts, nameAt, add, show } = walker<{ group: SVGGElement; path: SVGPathElement; text: SVGTextElement }>({
+  const { element, picture, parts, nameAt, add, show } = walker<{ group: SVGGElement; path: SVGPathElement; text: SVGTextElement }>({
     title, outline: (name): string => parts.get(name)!.path.getAttribute("d")!, pick: name => shown?.pick?.(name),
     middles: () => [...found].flatMap(([place, name]) => { const made = drawn.get(place); return made ? [[name, middleOf(made.box)] as const] : []; }),
   }), back = svg("g", { "aria-hidden": "true" });
-  const element = html("div", { class: "map" }, picture), key = keyList(), shadesFor = shader(asked);
+  const key = keyList(), shadesFor = shader(asked);
   const sorted = [...found].sort(([, a], [, b]) => a.localeCompare(b, "en"));
   let shown: Settled | undefined, shading: Shading | undefined, laid = "", drawn = new Map<Place, Drawn>(), labels = new Map<Place, [x: number, y: number] | undefined>();
 
@@ -127,9 +130,6 @@ export function map({ title, by, places, scale: asked, names, apart: own }: AnyV
     },
     summary: ({ answer, format }) => sayEnds(answer, format, k => nameItem(answer.items[k]!)),
     about: () => sayShades(shading),
-    caveat({ answer, format }) {
-      const lost = answer.items.flatMap((item, k) => !atlas.find(nameItem(item)) ? [`${nameItem(item)}: ${readValue(answer, k, format)}`] : []);
-      return [alone.length && `Not to scale: ${listAll(alone.map(p => found.get(p)!), true)}.`, lost.length && `Not on the map: ${lost.slice(0, 3).join(", ")}${lost.length > 3 ? `, and ${lost.length - 3} more` : ""}.`].filter(Boolean).join(" ");
-    },
+    caveat: ({ answer, format }) => sayLost(alone.map(p => found.get(p)!), answer, format, name => !!atlas.find(name)),
   };
 }

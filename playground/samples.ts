@@ -45,10 +45,16 @@ function trails(): Input {
 }
 
 const STATES = usStates.places.map(p => p.name).filter(name => !["Guam", "American Samoa", "Northern Mariana Islands", "US Virgin Islands"].includes(name)), KINDS_OF_TREE = ["Oak", "Maple", "Pine", "Fruit trees"];
+/** Where each nursery is, and the states it sends trees to. */
+const NURSERIES: Record<string, [lat: number, lon: number, states: string]> = {
+  Albany: [42.65, -73.75, "ME NH VT MA RI CT NY"], Anchorage: [61.22, -149.9, "AK"], Asheville: [35.6, -82.55, "NC SC TN GA"], Denver: [39.74, -104.99, "CO WY NE KS"], "Des Moines": [41.59, -93.62, "IA MN ND SD MO"], Hilo: [19.71, -155.08, "HI"], Knoxville: [35.96, -83.92, "KY WV"],
+  Lancaster: [40.04, -76.31, "PA NJ DE MD DC VA"], Madison: [43.07, -89.4, "WI MI IL IN OH"], Phoenix: [33.45, -112.07, "AZ NM NV UT"], Ponce: [18.01, -66.61, "PR"], Portland: [45.52, -122.68, "OR WA ID MT"], Sacramento: [38.58, -121.49, "CA"], Shreveport: [32.53, -93.75, "TX OK AR LA"], Tallahassee: [30.44, -84.28, "FL AL MS"],
+};
 function trees(): Input {
   const dates = months(24), next = random(33), rows = [...every(dates, STATES, KINDS_OF_TREE)], size = STATES.map(() => 0.3 + 2.2 * next() ** 2), likes = STATES.map(() => KINDS_OF_TREE.map(() => 0.4 + next()));
   const planted = rows.map(([d, state, tree]) => Math.round(400 * size[state!]! * likes[state!]![tree!]! * (1 + 0.6 * Math.sin((d % 12 - 1) / 12 * 2 * Math.PI)) * (0.8 + next() * 0.4)));
-  return { month: rows.map(r => dates[r[0]]!), state: rows.map(r => STATES[r[1]!]!), tree: rows.map(r => KINDS_OF_TREE[r[2]!]!), planted, alive: planted.map((n, i) => Math.round(n * (0.6 + 0.35 * likes[rows[i]![1]!]![3]! / 1.4))) };
+  const codes = new Map(usStates.places.map(p => [p.name, p.code!])), from = STATES.map(state => Object.entries(NURSERIES).find(([, [, , states]]) => states.split(" ").includes(codes.get(state)!))!);
+  return { month: rows.map(r => dates[r[0]]!), state: rows.map(r => STATES[r[1]!]!), nursery: rows.map(r => from[r[1]!]![0]), lat: rows.map(r => from[r[1]!]![1][0]), lon: rows.map(r => from[r[1]!]![1][1]), tree: rows.map(r => KINDS_OF_TREE[r[2]!]!), planted, alive: planted.map((n, i) => Math.round(n * (0.6 + 0.35 * likes[rows[i]![1]!]![3]! / 1.4))) };
 }
 
 const ROUTES = ["Airport", "Crosstown", "Harbor", "University"], AHEAD = 12;
@@ -98,7 +104,7 @@ function staff(): Input {
 }
 
 const answers = { column: "answer", order: ANSWERS, none: [NONE] };
-const month = { type: "date", label: "Month" } as const, sums = { type: "number", across: "sum", overTime: "sum" } as const;
+const month = { type: "date", label: "Month" } as const, sums = { type: "number", across: "sum", overTime: "sum" } as const, degrees = { type: "number", format: ".2f", across: "none", overTime: "all" } as const;
 export const SAMPLES: Sample[] = [
   {
     name: "City jobs", title: "Who works for the city", data: jobs, filters: ["job", "courses"],
@@ -189,18 +195,18 @@ export const SAMPLES: Sample[] = [
     name: "Tree planting", title: "Trees planted by state", data: trees, filters: ["state", "tree"],
     spec: {
       source: "Made-up planting data", asOf: "2026-12-31", date: "month",
-      columns: { month, state: { type: "category", label: "State" }, tree: { type: "category", label: "Tree" }, planted: { ...sums, label: "Trees planted", format: ",.0f" }, alive: { ...sums, label: "Alive a year later", format: ",.0f" } },
+      columns: { month, state: { type: "category", label: "State" }, nursery: { type: "category", label: "Nursery" }, lat: { ...degrees, label: "Latitude" }, lon: { ...degrees, label: "Longitude" }, tree: { type: "category", label: "Tree" }, planted: { ...sums, label: "Trees planted", format: ",.0f" }, alive: { ...sums, label: "Alive a year later", format: ",.0f" } },
       rates: { share: { label: "Share still alive", format: ".0%", divide: ["alive", "planted"] } },
     },
     views: [
       { kind: "map", title: "Trees planted in each state", value: "planted", by: "state", places: usStates, width: "full" },
+      { kind: "map", title: "Trees from each nursery", value: "planted", by: "nursery", at: { latitude: "lat", longitude: "lon" }, places: usStates },
+      { kind: "map", title: "Share still alive", value: "share", by: "state", places: usStates },
       { kind: "bars", title: "Kinds of tree", value: "planted", by: "tree" },
       { kind: "trend", title: "Trees planted each month", value: "planted" },
-      { kind: "map", title: "Share still alive", value: "share", by: "state", places: usStates },
-      { kind: "number", title: "All trees", value: "planted" },
     ],
     ideas: ["Point at a state to read its number, or choose it to see only its trees in the other charts.", "With the keyboard, Tab to the map. The arrow keys go to the state beside it, and typing the start of a name goes straight there.", "Pick Pine from the Tree menu, and see which states get a stronger shade.",
-      "Alaska, Hawaii and Puerto Rico have small maps of their own, and a line says they aren't to scale.", "Press Play under Trees planted each month, and watch the map change with the seasons."],
+      "Choose Denver in Trees from each nursery, and see which states its trees went to.", "Alaska, Hawaii and Puerto Rico have small maps of their own, and a line says they aren't to scale.", "Press Play under Trees planted each month, and watch the map change with the seasons."],
   },
   {
     name: "Bus service", title: "How the buses are doing", data: buses, filters: ["route"],

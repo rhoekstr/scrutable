@@ -24,11 +24,11 @@ const STEP = 1;
 /** More points than this freeze a page, and many more crash it. The US states have about 7,000. A small file can ask for far more, because long steps get points between them. */
 const MOST_POINTS = 1_000_000;
 export type Vector = [x: number, y: number, z: number];
-const onGlobe = ([lon, lat]: Point): Vector => { const a = lon * RADIANS, b = lat * RADIANS, c = Math.cos(b); return [c * Math.cos(a), c * Math.sin(a), Math.sin(b)]; };
+export const onGlobe = ([lon, lat]: Point): Vector => { const a = lon * RADIANS, b = lat * RADIANS, c = Math.cos(b); return [c * Math.cos(a), c * Math.sin(a), Math.sin(b)]; };
 const plus = (a: Vector, b: Vector): Vector => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const cross = ([ax, ay, az]: Vector, [bx, by, bz]: Vector): Vector => [ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx];
-const dot = (a: Vector, b: Vector) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const sized = ([x, y, z]: Vector): Vector => { const size = Math.hypot(x, y, z) || 1; return [x / size, y / size, z / size]; };
+export const dot = (a: Vector, b: Vector) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+export const sized = ([x, y, z]: Vector): Vector => { const size = Math.hypot(x, y, z) || 1; return [x / size, y / size, z / size]; };
 
 /** One place, ready to draw: each ring is points on the globe. */
 export type Place = { name: string; code?: string; rings: Vector[][]; /** Which ring is the largest, where its label goes. */ main: number };
@@ -81,7 +81,7 @@ export function cameraFor(places: Place[]): Camera {
   // The middle of a box around them, moved until it stays. An average of the points would lean toward the side with the most detailed coast.
   let middle = sized(points.reduce(plus, [0, 0, 0]));
   for (let moves = 0; ; moves++) {
-    const at = lookAt(middle), box = boxOf(points.map(at)), [x, y] = middleOf(box);
+    const at = viewFrom(middle), box = boxOf(points.map(at)), [x, y] = middleOf(box);
     if (moves === 8 || Math.hypot(x, y) < 1e-6) return { at, box };
     middle = pointAt(middle, x, y);
   }
@@ -91,7 +91,8 @@ function waysFrom(middle: Vector): [east: Vector, north: Vector] {
   const east = Math.hypot(middle[0], middle[1]) < 1e-9 ? [0, 1, 0] as Vector : sized([-middle[1], middle[0], 0]);
   return [east, cross(middle, east)];
 }
-function lookAt(middle: Vector) {
+/** What the globe looks like from straight above a point, which is at 0, 0. */
+export function viewFrom(middle: Vector) {
   const [east, north] = waysFrom(middle);
   return (point: Vector): [number, number, boolean] => {
     const x = dot(point, east), y = -dot(point, north), isNear = dot(point, middle) >= 0;

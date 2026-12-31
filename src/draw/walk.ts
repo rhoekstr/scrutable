@@ -1,5 +1,5 @@
 // Moves focus through the places on a map with the keyboard. The map is one stop for Tab.
-import { arrange, svg } from "./dom.ts";
+import { arrange, html, svg } from "./dom.ts";
 
 type Walk = {
   title: string;
@@ -10,7 +10,7 @@ type Walk = {
   pick(name: string): void;
 };
 export function walker<Part extends { group: SVGGElement }>({ title, middles, outline, pick }: Walk) {
-  const picture = svg("svg", { role: "group", "data-walk": true, "aria-label": `Map: ${title}. Use the arrow keys, or type the start of a name.` }), rings = ["halo", "focus"].map(name => svg("path", { class: name, "data-decoration": true })), over = svg("g", {}, ...rings);
+  const picture = svg("svg", { role: "group", "data-walk": true, "aria-label": `Map: ${title}. Use the arrow keys, or type the start of a name.` }), rings = ["halo", "focus"].map(name => svg("path", { class: name, "data-decoration": true })), over = svg("g", {}, ...rings), element = html("div", { class: "map" }, picture);
   /** In order by name, and the name of each group. */
   const parts = new Map<string, Part>(), named = new Map<Element | null, string>();
   let current: string | undefined;
@@ -41,8 +41,9 @@ export function walker<Part extends { group: SVGGElement }>({ title, middles, ou
     if (way || to || key === " ") event.preventDefault();
     if (to) goTo(to);
   });
-  picture.addEventListener("focusin", event => { const name = nameAt(event.target as Element); if (name !== undefined && name !== current) goTo(name, false); markFocus(); });
-  picture.addEventListener("focusout", markFocus);
+  // The picture can't listen for focus itself. Chromium would let a click on empty land give it focus, and close a tooltip.
+  element.addEventListener("focusin", event => { const name = nameAt(event.target as Element); if (name !== undefined && name !== current) goTo(name, false); markFocus(); });
+  element.addEventListener("focusout", markFocus);
   /** The outline of the place with focus goes over its neighbors, or they'd cover half of it. */
   function markFocus() {
     const on = current !== undefined && parts.get(current)!.group.matches(":focus-visible");
@@ -51,7 +52,7 @@ export function walker<Part extends { group: SVGGElement }>({ title, middles, ou
   }
 
   return {
-    picture, parts, nameAt,
+    element, picture, parts, nameAt,
     /** Adds one. They have to come in order by name. */
     add(name: string, part: Part) { parts.set(name, part); named.set(part.group, name); return part; },
     /** Puts them in the picture. The ones with a higher `level` are over the others. */

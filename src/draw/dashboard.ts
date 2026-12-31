@@ -19,7 +19,7 @@ import { Inks, MAIN } from "./inks.ts";
 import { KINDS } from "./kinds.ts";
 import { Moves, settle } from "./motion.ts";
 import { Player } from "./player.ts";
-import { hasDates, questionsFor, readView, View, type AnyView, type ViewSpec } from "./view.ts";
+import { hasDates, questionsFor, readView, View, withSpots, type AnyView, type ViewSpec } from "./view.ts";
 import type { Filtered } from "./reading.ts";
 import { lower, readRange, readSource } from "./words.ts";
 
@@ -78,8 +78,8 @@ export async function dashboard(element: HTMLElement, asked: DashboardSpec): Pro
   for (const [name, on] of Object.entries(spec.menu ?? {})) if (on !== undefined && typeof on !== "boolean") fail(`The menu's ${name} is "${on}". Use true or false.`);
   checkLook(spec.look, spec.table); // Finds mistakes before anything is drawn.
   const call = ++calls, menus = spec.filters ?? [], questions = spec.views.flatMap(v => questionsFor(v, spec.table));
-  const whole = spec.table;
-  spec = { ...spec, table: slim(whole, questions, menus) };
+  const whole = spec.table, slimmed = slim(whole, questions, menus); // It also refuses columns that aren't there.
+  spec = { ...spec, views: spec.views.map(v => withSpots(v, whole)), table: slimmed };
   const [counter] = await Promise.all([startCounter(spec.table, questions, menus, spec.worker), loadFont()]);
   try {
     if ((drawn.get(element) ?? 0) > call) throw new DOMException("A newer dashboard took this one's place.", "AbortError");
