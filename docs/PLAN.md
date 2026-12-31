@@ -85,6 +85,9 @@ Can it be fast enough on a slower computer, and can linked charts be clear and u
 | The same with 100,000 | 13 ms | 0.1 s |
 | 5 million, nothing adds up, with 4 maps of 400 dots | 54 ms | 0.4 s |
 | The same with 100,000 | 25 ms | 0.1 s |
+| 5 million, nothing adds up, with 4 categorical maps | 44 ms | 0.3 s |
+| The same, with small counts hidden | 52 ms | 0.4 s |
+| The same with 100,000, hidden or not | 14 ms | 0.1 s |
 
 Those 8 bar charts split by 5 columns, so some share their totals. With 8 different columns and small counts hidden, it would probably miss 150 ms. So would Sankey charts of columns with hundreds of names: 4 of them, with 4 columns of 250 to 400 names each, took about 305 ms.
 
@@ -280,7 +283,7 @@ In version 1.6.0. Robert picked it on December 30:
 ### Then: more ways to compare
 - **On hold: a waterfall.** Robert finds the usual drawing hard to read, and wants to think about it more.
 
-### E. Maps, the first two parts built
+### E. Maps, the first three parts built
 In version 1.7.0:
 - **Places filled by a number,** with the heat table's shades.
 - **The US states and territories,** from the Census Bureau, in a file of their own. An app can bring its own places as GeoJSON.
@@ -290,9 +293,12 @@ In version 1.7.0:
 In version 1.8.0:
 - **Dots** where the data has a latitude and longitude. A number that adds up sets a dot's size, and a rate sets its shade. That's chosen by the kind of number, so nobody has to.
 
+In version 1.9.0:
+- **Color by category:** each place has the color and pattern of its largest category, the same as in the other charts.
+- **Two numbers on one dot:** one for its size and another for its shade.
+
 Next, one version at a time:
 - **Countries,** once Robert decides whose borders to use, and states or regions in other countries. Nothing smaller.
-- **Color by category,** and one number for a dot's size with another for its shade.
 - **The whole world, unrolled.** It's open in the middle and curves away at the left and right edges, and people can spin it. Spinning works from the keyboard too.
 - **Regions pulled apart,** such as the US in four parts with small gaps between them.
 - **Tiles** in hexagons, circles or squares. They start from where places are on the map, or go in sorted order when the data isn't about places.

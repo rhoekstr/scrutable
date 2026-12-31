@@ -112,6 +112,42 @@ test("a rate shades dots of one size, and the others have a look of their own", 
   await page.close();
 });
 
+test("choosing a dot's name works like choosing the dot", async () => {
+  const { page } = await browser.open("/try");
+  await show(page);
+  const box = (await place(page, "Denver").locator("text").boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await view(page, "Visits").locator('.place[aria-label^="Denver:"][aria-pressed=true]').waitFor();
+  assert.match(await view(page, "Visits").locator(".tip").innerText(), /Denver/);
+  // A tooltip never covers the name of its dot.
+  for (const name of ["Anchorage", "Miami", "Seattle"]) {
+    await place(page, name).locator("circle").hover(); await view(page, "Visits").locator(".tip", { hasText: name }).waitFor();
+    const [tip, text] = await Promise.all([view(page, "Visits").locator(".tip").boundingBox(), place(page, name).locator("text").boundingBox()]);
+    assert.ok(tip!.x >= text!.x + text!.width || tip!.x + tip!.width <= text!.x || tip!.y >= text!.y + text!.height || tip!.y + tip!.height <= text!.y, name);
+  }
+  await page.close();
+});
+
+test("a second number shades the dots while the first sizes them", async () => {
+  const { page, complaints } = await browser.open("/try");
+  assert.equal(await show(page, [{ ...DOTS, shade: "share" }]), "");
+  const [york, denver] = await Promise.all([dot(page, "New York"), dot(page, "Denver")]), fill = (name: string) => place(page, name).locator("circle").evaluate(c => getComputedStyle(c).fill);
+  assert.ok(Math.abs(york.r / denver.r - 2) < 0.01, "the size is still the first number"); assert.notEqual(await fill("New York"), await fill("Newark"));
+  assert.equal(await place(page, "Newark").getAttribute("aria-label"), "Newark: 100, Share: 90%");
+  const text = await view(page, "Visits").innerText(); assert.match(text, /Visits:\s*500\s+100\s+Share:\s*0%[\s\S]*90%/);
+  assert.match((await view(page, "Visits").locator("[data-summary]").textContent())!, /^Highest: New York, at 900\. Lowest: Anchorage, at 36\. Share\. Highest: Newark, at 90%\./);
+  await place(page, "Newark").focus(); assert.match(await view(page, "Visits").locator(".tip").innerText(), /Newark[\s\S]*100[\s\S]*Share\s*90%/);
+  await view(page, "Visits").getByRole("button", { name: /^Table/ }).click();
+  assert.deepEqual(await view(page, "Visits").locator("tbody tr", { hasText: "Newark" }).locator("th, td").allInnerTexts(), ["Newark", "100", "90%"]);
+  assert.deepEqual([await axe(page), await failed(page), complaints], [[], [], []]);
+  // A dot below zero, one with no share, and one that's hidden all look different.
+  await show(page, [{ ...DOTS, shade: "share" }], { cities: [["Boise", 43.62, -116.2, -50, 20], ["Denver", 39.74, -104.99, 200, 40], ["Miami", 25.76, -80.19, 0, 30], ["Reno", 39.53, -119.81, null, 30]] });
+  assert.match(await view(page, "Visits").innerText(), /Below zero[\s\S]*No share[\s\S]*No data/);
+  assert.match(await show(page, [{ ...DOTS, value: "share", shade: "n" }]), /it's a rate/); assert.match(await show(page, [{ ...DOTS, shade: "n" }]), /Use two different numbers/); assert.match(await show(page, [{ ...DOTS, shade: "nope" }]), /nope/);
+  assert.match(await show(page, [{ ...DOTS, across: "month" }]), /color by category is for filled places/); assert.equal(await show(page, [{ ...DOTS, shade: "share", scale: { from: 0, to: 1 } }]), "");
+  await page.close();
+});
+
 test("new dates change the numbers and never move a dot, and a new width does", async () => {
   const { page } = await browser.open("/try", { reducedMotion: "no-preference" }); await show(page, [DOTS, { kind: "trend", title: "Over time", value: "n" }], { look: { motion: "auto" } });
   const before = await dot(page, "Denver"); await page.evaluate(() => window.board!.dates("2026-12", "2026-12")); await page.waitForTimeout(700);

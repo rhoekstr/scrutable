@@ -174,6 +174,83 @@ test("clicking empty land doesn't give the whole map focus", async () => {
   await page.close();
 });
 
+const LED = { kind: "map", title: "Most", value: "n", by: "state", across: "kind" }, ROWS: Row[] = [["Texas", "Oak", 9], ["Texas", "Pine", 5], ["Ohio", "Pine", 7], ["Ohio", "Oak", 2], ["Utah", "Oak", 4], ["Utah", "Pine", 4], ["Alaska", "Elm", 8], ["Maine", "Oak", null], ["Iowa", "Pine", 6]];
+type Row = [state: string, kind: string, n: number | null];
+const byKind = (page: Page, views: object[] = [LED], { rows = ROWS, look, hide, filters = ["state", "kind"] }: { rows?: Row[]; look?: object; hide?: number; filters?: string[] } = {}) => page.evaluate(async ({ views, rows, look, hide, filters }) => {
+  const { table, dashboard, usStates } = window.scrutable;
+  try {
+    window.board = await dashboard(document.getElementById("charts")!, { title: "Map", filters, look: { motion: "reduced", ...look }, views: views.map(v => "kind" in v && v.kind === "map" ? { places: usStates, ...v } : v) as DashboardSpec["views"], table: table({ source: "Test", asOf: "2026-12-31", date: "month", ...(hide && { hide: { below: hide, count: "n" } }),
+      columns: { month: { type: "date", label: "Month" }, state: { type: "category", label: "State" }, kind: { type: "category", label: "Kind" }, n: { type: "number", label: "Trees", format: ",.0f", across: "sum", overTime: "sum" } }, rates: { r: { label: "Rate", format: ".0%", divide: ["n", "n"] } } }, { month: rows.map(() => "2026-12"), state: rows.map(r => r[0]), kind: rows.map(r => r[1]), n: rows.map(r => r[2]) }) });
+    return "";
+  } catch (error) { return (error as Error).message; }
+}, { views, rows, look, hide, filters });
+const look = (page: Page, name: string) => place(page, name, "Most").evaluate(p => { const [shape, texture] = p.querySelectorAll("path"); return `${getComputedStyle(shape!).fill} ${texture?.dataset.texture ?? shape!.getAttribute("class")}`; });
+
+test("a place has the color and pattern of its largest category, and says which it is", async () => {
+  const { page, complaints } = await browser.open("/try");
+  assert.equal(await byKind(page, [LED, { kind: "bars", title: "Kinds", value: "n", by: "kind" }]), "");
+  assert.deepEqual((await view(page, "Most").locator(".place").evaluateAll(all => all.map(p => p.getAttribute("aria-label")))), ["Alaska, AK: Elm, 8", "Iowa, IA: Pine, 6", "Maine: No data", "Ohio, OH: Pine, 7", "Texas, TX: Oak, 9", "Utah, UT: Tied"]);
+  const [ohio, iowa, texas, utah, maine] = await Promise.all(["Ohio", "Iowa", "Texas", "Utah", "Maine"].map(name => look(page, name)));
+  assert.equal(ohio, iowa); assert.notEqual(ohio!.split(" ").at(-1), texas!.split(" ").at(-1), "the pattern differs, and not only the color"); assert.match(utah!, /tied$/); assert.match(maine!, /empty$/);
+  // The bars use the same color for the same name.
+  assert.ok(ohio!.startsWith(await view(page, "Kinds").locator(".bar", { hasText: "Pine" }).locator(".fill").evaluate(f => getComputedStyle(f).backgroundColor)));
+  const text = await view(page, "Most").innerText(); assert.match(text, /Elm\s+Oak\s+Pine\s+No data\s+Tied/);
+  assert.equal(await view(page, "Most").locator("[data-summary]").textContent().then(s => s!.startsWith("Largest in the most places: Pine, in 2 of 6. Then Elm, in 1; Oak, in 1. Tied in 1.")), true);
+  await place(page, "Texas", "Most").hover();
+  assert.match(await view(page, "Most").locator(".tip").innerText(), /Texas[\s\S]*Oak\s*9[\s\S]*Pine\s*5[\s\S]*Oak's share\s*64%/);
+  await view(page, "Most").getByRole("button", { name: /^Table/ }).click();
+  assert.deepEqual(await view(page, "Most").locator("tbody tr", { hasText: "Texas" }).locator("th, td").allInnerTexts(), ["Texas", "Oak", "64%", "No data", "9", "5"]);
+  assert.deepEqual(complaints, []);
+  await page.close();
+});
+
+test("choosing a category in the key filters the other charts, and keeps focus", async () => {
+  const { page } = await browser.open("/try");
+  await byKind(page, [LED, { kind: "number", title: "All", value: "n" }]);
+  const pine = view(page, "Most").locator(".marks").getByRole("button", { name: "Pine" }), was = await look(page, "Texas");
+  await pine.focus(); await page.keyboard.press("Enter");
+  await view(page, "All").getByText("22", { exact: true }).first().waitFor();
+  assert.equal(await pine.getAttribute("aria-pressed"), "true"); assert.equal(await look(page, "Texas"), was, "this map keeps every category, to compare");
+  assert.equal(await page.evaluate(() => document.querySelector("#charts")!.shadowRoot!.activeElement?.textContent?.includes("Pine")), true);
+  await page.close();
+});
+
+test("a map of categories says no to what it can't show", async () => {
+  const { page } = await browser.open("/try"), many: Row[] = Array.from({ length: 14 }, (_, i) => ["Texas", `K${i}`, i + 1]);
+  assert.match(await byKind(page, [{ ...LED, across: "state" }]), /uses "state" both ways/); assert.match(await byKind(page, [{ ...LED, across: "month" }]), /which is the dates\. Leave it out\.$/);
+  assert.match(await byKind(page, [{ ...LED, across: "species" }]), /species/); assert.match(await byKind(page, [{ ...LED, across: 3 }]), /isn't the name of a column/);
+  assert.match(await byKind(page, [{ ...LED, scale: { from: 0 } }]), /its colors are categories/); assert.match(await byKind(page, [LED], { rows: many }), /would compare 14 names from "kind"/);
+  assert.match(await byKind(page, [{ ...LED, across: undefined, shade: "r" }]), /which is for dots/);
+  assert.match(await byKind(page, [{ kind: "bars", title: "B", value: "n", by: "state", across: "kind" }]), /can't have a second category\. Use heat or map\./);
+  await page.close();
+});
+
+test("past five categories, the rest share one look", async () => {
+  const { page } = await browser.open("/try"), states = ["Texas", "Ohio", "Utah", "Iowa", "Maine", "Idaho", "Nevada"], rows: Row[] = states.map((s, i) => [s, `K${i}`, 9]);
+  await byKind(page, [LED], { rows });
+  const looks = await Promise.all(states.map(s => look(page, s)));
+  assert.equal(new Set(looks).size, 6); assert.equal(looks.filter(l => l.endsWith("others")).length, 2);
+  assert.match(await view(page, "Most").locator(".marks").innerText(), /K0[\s\S]*Others \(2\)/);
+  await page.close();
+});
+
+test("a map of categories passes the checks on every screen, in every look, and its picture has the patterns", async () => {
+  for (const [name, screen] of SCREENS) {
+    const { page, complaints } = await browser.open("/try", screen);
+    for (const look of [{}, { contrast: "high" }, { textures: true }, { colors: { kind: { Oak: "#ffee00" } } }]) {
+      await byKind(page, [LED], { look });
+      assert.deepEqual([await axe(page), await failed(page)], [[], []], `${name} ${JSON.stringify(look)}`);
+    }
+    assert.ok(complaints.every(c => /ffee00|Oak/.test(c)), complaints.join());
+    if (name === "light") {
+      await view(page, "Most").getByRole("button", { name: /^Menu/ }).click();
+      const [svg] = await Promise.all([page.waitForEvent("download"), view(page, "Most").getByRole("button", { name: "Download picture (SVG)" }).click()]), picture = await readFile(await svg.path(), "utf8");
+      assert.ok((picture.match(/<pattern/g) ?? []).length >= 3); assert.match(picture, />Tied</);
+    }
+    await page.close();
+  }
+});
+
 test("the checker fixes a label that can't be read on its place", async () => {
   const { page } = await browser.open("/try");
   await show(page, [MAP], { cells: { Texas: 6, Ohio: 9, Maine: 1 } });

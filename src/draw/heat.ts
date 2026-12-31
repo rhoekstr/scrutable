@@ -170,9 +170,9 @@ export function heat({ title, scale: asked, across }: AnyView): Chart {
 }
 
 /** The shades in order, with the numbers they start and end at. */
-export function ramp(shading: Shading, format: Format): HTMLLIElement {
+export function ramp(shading: Shading, format: Format, name = ""): HTMLLIElement {
   const { low, high, isCut } = shading, one = (side: number) => Array.from({ length: SHADES }, (_, i) => `shade-${side}-${i + 1}`), wide = 10;
   const shades = hasBoth(shading) ? [...one(2).reverse(), ...one(1)] : high <= 0 ? one(2).reverse() : one(1), box = { y: 1, height: 12 };
   const icon = svg("svg", { class: "ramp", "aria-hidden": "true", viewBox: `0 0 ${shades.length * wide} 14` }, ...shades.map((shade, i) => { const part = svg("rect", { ...box, x: i * wide, width: wide, "data-decoration": true }); part.style.fill = `var(--${shade})`; return part; }), svg("rect", { ...box, x: 0.5, width: shades.length * wide - 1, class: "ramp-edge" }));
-  return html("li", { class: "shades" }, html("span", { class: "said" }, "Shades: "), html("span", {}, format.short(low) + (isCut[0] ? " or less" : "")), icon, html("span", { class: "said" }, " to "), html("span", {}, format.short(high) + (isCut[1] ? " or more" : "")));
+  return html("li", { class: "shades" }, html("span", { class: name ? "" : "said" }, `${name || "Shades"}: `), html("span", {}, format.short(low) + (isCut[0] ? " or less" : "")), icon, html("span", { class: "said" }, " to "), html("span", {}, format.short(high) + (isCut[1] ? " or more" : "")));
 }

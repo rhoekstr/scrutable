@@ -39,7 +39,7 @@ export class Reading {
   private labels?: string[];
   /** With several numbers, the format each one has on the chart. */
   shorts?: Format[];
-  private meaning: Pick<Shown, "label" | "format" | "formats" | "step" | "isRate" | "counted" | "along">;
+  private meaning: Pick<Shown, "label" | "format" | "formats" | "step" | "isRate" | "counted" | "along" | "shade">;
   filters: string[] = [];
 
   constructor(spec: AnyView, table: TableSpec, chart: Pick<Chart, "own" | "summary" | "caveat" | "about">, notes: Notes | undefined, lastReal: string, about?: string) {
@@ -54,6 +54,7 @@ export class Reading {
     }
     if (KINDS[spec.kind].takes.includes("count")) { const { label, format: code } = spec.count ? specOf(table, spec.count) : { label: "How many", format: ",.0f" }; this.meaning.counted = { label, format: format(code), isNamed: !!spec.count }; }
     if (spec.along !== undefined) { const { label, format: code } = specOf(table, spec.along); this.meaning.along = { label, format: format(code) }; }
+    if (spec.shade !== undefined) { const { label, format: code } = specOf(table, spec.shade); this.meaning.shade = { label, format: format(code) }; }
   }
 
   take(answer: Answer, { words, names, dates, moment }: Filtered, look: Pick<Settled, "splits" | "ink">) {
@@ -129,7 +130,8 @@ export class Reading {
   readCell(at: number) { const { answer, format, formats } = this.shown; return readValue(answer, at, formats?.[at % formats.length] ?? format) + (answer.status[at] === STATUS.partial ? " (some missing)" : ""); }
   /** What goes beside each number. With many lines, there's no room for whether each one meets the target. */
   columns(isShared: boolean) {
-    const { answer: { values, items, projected }, extras, format, isRate } = this.shown;
+    const { answer: { values, items, projected, also }, extras, format, isRate, shade } = this.shown;
+    if (shade) return [{ label: shade.label, cell: (at: number) => also[0]!.values[at]!, write: shade.format.short }];
     return extraColumns(at => values[at]!, extras, format, at => at >= projected * items.length, isRate).filter(c => !isShared || c.label !== "Target");
   }
   readColumn({ cell, from, write = this.shown.format.short }: Column, at: number, isFile: boolean): Cell {

@@ -7,7 +7,7 @@ import { readDate } from "../data/format.ts";
 import { readNotes, type Notes } from "../data/notes.ts";
 import { nameGroups, type CodedColumn, type Table } from "../data/table.ts";
 import { Checker, type Result } from "../check/check508.ts";
-import { makeTheme, type Look, type Mode } from "../look/theme.ts";
+import { INSIDES, makeTheme, type Look, type Mode } from "../look/theme.ts";
 import { loadFont } from "../look/font.ts";
 import { patterns } from "./texture.ts";
 import { STYLE } from "../look/style.ts";
@@ -17,6 +17,7 @@ import { Full } from "./full.ts";
 import { Grid, only } from "./grid.ts";
 import { Inks, MAIN } from "./inks.ts";
 import { KINDS } from "./kinds.ts";
+import { hasLeaders, winsIn } from "./leaders.ts";
 import { Moves, settle } from "./motion.ts";
 import { Player } from "./player.ts";
 import { hasDates, questionsFor, readView, View, withSpots, type AnyView, type ViewSpec } from "./view.ts";
@@ -380,7 +381,9 @@ class Board {
     const hadFocus = this.root.activeElement, filters = this.filtersOn.map(f => f.words);
     const { views } = this.spec, namesIn = (items: Item[]) => items.flatMap(item => isOthers(item) ? [] : [item.name]);
     for (const [column, inks] of this.inks) inks.update(views.map((view, i) => {
-      const { kind, by } = view, { items, flow } = this.answers[i]![0]!;
+      const { kind, by } = view, answer = this.answers[i]![0]!, { items, flow } = answer;
+      // The smallest ones share the look of "Others".
+      if (hasLeaders(view)) return column === view.across ? winsIn({ answer, isRate: Object.hasOwn(this.spec.table.spec.rates ?? {}, view.value) }).slice(0, INSIDES.length).map(([name]) => name) : [];
       if (!columnsOf(view).includes(column) || !KINDS[kind].tellsApart) return [];
       if (flow) return this.colored.has(column) ? namesIn(flow.stages.find(s => s.column === column)!.items) : [];
       // A donut has one color for each group, whether or not it has a piece of its own right now.
@@ -404,7 +407,7 @@ class Board {
   /** The columns whose names need colors in a Sankey chart or a survey: the ones that have them in another kind of chart, or that the look gives colors. Without either, a Sankey chart gets them for one stage, and the same one in as many Sankey charts as possible. Colors in every stage would look like the same names. */
   private get colored() {
     const { views } = this.spec, flows = views.flatMap(({ stages }) => stages ? [stages] : []), many = (stage: string) => flows.filter(s => s.includes(stage)).length;
-    const colored = new Set([...views.flatMap(({ kind, by }) => by && KINDS[kind].tellsApart ? [by] : []), ...[...this.inks].flatMap(([column, { own }]) => Object.keys(own.colors).length ? [column] : [])]);
+    const colored = new Set([...views.flatMap(view => hasLeaders(view) ? [view.across!] : view.by && KINDS[view.kind].tellsApart ? [view.by] : []), ...[...this.inks].flatMap(([column, { own }]) => Object.keys(own.colors).length ? [column] : [])]);
     /** Whether every chart that has it still needs a color. */
     const isFree = (stage: string) => !flows.some(s => s.includes(stage) && s.some(other => colored.has(other)));
     for (const stages of flows) if (!stages.some(s => colored.has(s))) colored.add(stages.toSorted((a, b) => Number(isFree(b)) - Number(isFree(a)) || many(b) - many(a))[0]!);

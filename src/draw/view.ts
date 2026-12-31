@@ -18,6 +18,7 @@ import { gauge } from "./gauge.ts";
 import type { Ink } from "./inks.ts";
 import { KINDS, kindsThat, listOf, refuse, SETTINGS, type Kind } from "./kinds.ts";
 import { heat } from "./heat.ts";
+import { hasLeaders } from "./leaders.ts";
 import { splitApart } from "./globe.ts";
 import { findPlaces, map } from "./map.ts";
 import { atlasOf, isPlaces, type Places } from "../data/places.ts";
@@ -67,7 +68,7 @@ export type ViewSpec = { title: string } & SizeSpec & (
   /** A real table with shaded cells. It has a row for each name in `by`. */
   | { kind: "heat"; by: string; /** Where the shades start and end, and whether each step multiplies. Without it, the numbers decide. */ scale?: Scale } & HeatSpec & Pick<WordSpec, "tooltip">
   /** Places filled with a stronger shade for a larger number, or a dot for each name with `at`. `by` is a category column with the names or codes of the places, or the names of the dots. */
-  | { kind: "map"; by: string; /** Where the shades start and end, and whether each step multiplies. Without it, the numbers decide. Dots sized by an amount can't have one. */ scale?: Scale } & MapSpec & Pick<WordSpec, "tooltip">
+  | { kind: "map"; by: string; /** Where the shades start and end, and whether each step multiplies. Without it, the numbers decide. A map without shades can't have one. */ scale?: Scale } & MapSpec & Pick<WordSpec, "tooltip">
   | ({ by?: undefined } & Omit<ExtraSpec, "projection"> & SaidSpec & (
     | { kind: "number" }
     /** Half a ring that fills up to the number. */
@@ -106,6 +107,10 @@ type MapSpec = {
   places: Places;
   /** Draws a dot for each name in `by`, in place of filling shapes. It names the two number columns with where each one is, in degrees. A number that adds up sets how large a dot is, and a rate sets its shade. */
   at?: LocationColumns;
+  /** A category column. Each place gets the color and pattern of the category with the largest number there. It's for filled places, and not for dots. */
+  across?: string;
+  /** A second number, for the shade of each dot. `value` sets how large it is, so that has to add up. */
+  shade?: string;
   /** Which places get a small map of their own, when they're far from the rest. Without it, the places say. An empty list puts them all on one map. */
   apart?: string[];
 };
@@ -167,6 +172,8 @@ export type Shown = {
   counted?: { label: string; format: Format; isNamed: boolean };
   /** The number that goes across, in a density field. */
   along?: { label: string; format: Format };
+  /** The number that shades a map's dots, when another one sets their size. */
+  shade?: { label: string; format: Format };
   /** Called when someone clicks a name. Missing when there's nothing to filter by. */
   pick?: (name: string) => void;
 };
@@ -273,12 +280,16 @@ function checkAnswers({ title, by, answers, sides, questions }: AnyView, table: 
   if (lost.length) fail(`"${title}" lists questions that aren't in "${by}": ${list(lost)}. Check how they're written.`);
 }
 
+/** The second category of a heat table, or of a map. `without` says what leaving it out does. */
+function checkAcross(title: string, by: string, across: unknown, { spec }: Table, without = "") {
+  if (typeof across !== "string" || !across) fail(`"${title}" has an across that isn't the name of a column. Name a category column, or leave it out${without}.`);
+  if (across === spec.date) fail(`"${title}" has across: "${across}", which is the dates. Leave it out${without}.`);
+  if (across === by) fail(`"${title}" uses "${by}" both ways. Use two different columns.`);
+}
 function checkHeat({ title, by, across, order, each }: AnyView, table: Table) {
   if (each !== undefined && (across !== undefined || !EACH.includes(each))) fail(`"${title}" has each: "${each}". ${across !== undefined ? "That's for dates, and its columns are names, so leave it out" : `Use ${listOf([...EACH])}`}.`);
-  if (across !== undefined && (typeof across !== "string" || !across)) fail(`"${title}" has an across that isn't the name of a column. Name a category column, or leave it out, and there's a column for each date.`);
   if (across === undefined) { if (order !== undefined) fail(`"${title}" has an order, and its columns are dates, which are always in order. Leave it out, or name a column with across.`); return; }
-  if (across === table.spec.date) fail(`"${title}" has across: "${across}", which is the dates. Leave it out, and there's a column for each date.`);
-  if (across === by) fail(`"${title}" uses "${by}" both ways. Use two different columns.`);
+  checkAcross(title, by!, across, table, ", and there's a column for each date");
   if (order !== undefined && !isList(order)) fail(`"${title}" has an order that isn't a list of different names. Use order: ["...", "..."].`);
   const names = namesIn(table, across);
   if (!names) return;
@@ -287,7 +298,8 @@ function checkHeat({ title, by, across, order, each }: AnyView, table: Table) {
   if (many > MOST_ACROSS) fail(`"${title}" would have ${many} columns, and there's room for ${MOST_ACROSS}. ${order ? "List fewer" : `Use order to say which ones${(namesIn(table, by!)?.length ?? 0) > MOST_ACROSS ? "" : `, or split it by "${across}" and put "${by}" across`}`}.`);
 }
 
-function checkMap({ title, by, value, places: given, at, apart, scale }: AnyView, { coded, spec }: Table) {
+function checkMap({ title, by, value, places: given, at, apart, scale, across, shade }: AnyView, table: Table) {
+  const { coded, spec } = table, isAmount = partsOf(spec, value)?.length === 1;
   const places = given as Places; // Checked right here, because specs can come from anywhere.
   if (!isPlaces(places)) fail(`"${title}" needs places, the shapes to ${at === undefined ? "fill" : "go behind its dots"}. Use usStates, which comes with Scrutable, or make your own with placesFrom().`);
   const column = Object.hasOwn(coded, by!) ? coded[by!]! : undefined;
@@ -296,9 +308,22 @@ function checkMap({ title, by, value, places: given, at, apart, scale }: AnyView
   if (apart !== undefined && !isList(apart, 0)) fail(`"${title}" has an apart that isn't a list of different names. Use apart: ["...", "..."].`);
   const lost = apart?.filter(name => !atlasOf(places).find(name)) ?? [];
   if (lost.length) fail(`"${title}" puts places apart that aren't on its map: ${list(lost)}. Check how they're written.`);
+  if (across !== undefined) {
+    if (at !== undefined) fail(`"${title}" has dots, and color by category is for filled places. Leave out across, or leave out at.`);
+    if (scale !== undefined) fail(`"${title}" has a scale, and its colors are categories. Leave out scale or across.`);
+    checkAcross(title, by!, across, table);
+    const many = namesIn(table, across)?.length ?? 0;
+    if (many > MOST_ACROSS) fail(`"${title}" would compare ${many} names from "${across}" in each place, and there's room for ${MOST_ACROSS}. Join the smallest ones in the data.`);
+  }
+  if (shade !== undefined) {
+    if (typeof shade !== "string" || !shade) fail(`"${title}" has a shade that isn't the name of a number. Name a number column or a rate.`);
+    if (at === undefined) fail(`"${title}" has shade: "${shade}", which is for dots. A filled map already shades each place by its value, so leave it out.`);
+    if (shade === value) fail(`"${title}" uses "${value}" for the size of its dots and their shade. Use two different numbers, or leave out shade.`);
+    if (partsOf(spec, value)?.length === 2) fail(`"${title}" can't size its dots by "${value}", because it's a rate. Use a number that adds up as the value, and the rate as the shade.`);
+  }
   if (at === undefined) { splitApart(title, [...findPlaces(title, by!, column.names, places).keys()], places, apart); return; } // It refuses places that are too far apart.
   checkAt(title, at, spec);
-  if (scale !== undefined && partsOf(spec, value)?.length === 1) fail(`"${title}" has a scale, and the size of its dots always starts at zero and ends at the largest number. Leave out scale, or use a rate to shade the dots.`);
+  if (scale !== undefined && shade === undefined && isAmount) fail(`"${title}" has a scale, and the size of its dots always starts at zero and ends at the largest number. Leave out scale, or add a shade.`);
 }
 
 /** Finds where a map's dots go, before the table gives up the columns that nothing counts. */
@@ -364,7 +389,7 @@ export function questionFor(view: AnyView, table: Table): Question {
     if (main.length !== other.length) fail(`"${view.title}" can't use "${name}" with "${view.value}", because one is a rate and the other is an amount.`);
     if (!eachDate && main.some((part, i) => part.overTime !== other[i]!.overTime)) fail(`"${view.title}" can't use "${name}" with "${view.value}", because one uses only the latest date and the other adds up every date. Give them the same overTime, or use a trend.`);
   }
-  return { value: view.value, by: view.by, ...(view.stages && { stages: view.stages }), ...(view.answers && { answers: { ...view.answers, rows: view.questions } }), ...(view.kind === "heat" && { across: view.across, grid: { order: view.order, each: view.each } }), eachDate: hasDates(view), most: columnsOf(view).length ? most : undefined, ...askFor(view), ...(view.values && { also: view.values.slice(1).map(value => ({ value, isDrawn: true })) }), ...(takes.includes("count") && { shape: { count: view.count, scale: view.scale, ...(view.along !== undefined && { along: { value: view.along, scale: view.alongScale } }) } }) };
+  return { value: view.value, by: view.by, ...(view.stages && { stages: view.stages }), ...(view.answers && { answers: { ...view.answers, rows: view.questions } }), ...((view.kind === "heat" || hasLeaders(view)) && { across: view.across, grid: { order: view.order, each: view.each } }), eachDate: hasDates(view), most: columnsOf(view).length ? most : undefined, ...askFor(view), ...(view.values && { also: view.values.slice(1).map(value => ({ value, isDrawn: true })) }), ...(view.shade && { also: [{ value: view.shade }] }), ...(takes.includes("count") && { shape: { count: view.count, scale: view.scale, ...(view.along !== undefined && { along: { value: view.along, scale: view.alongScale } }) } }) };
 }
 
 function checkSettings({ kind, title, value, along, upright, list, boxplot, tooltip, count, scale: anyScale, alongScale, reach, target, compare, earlier }: AnyView) {

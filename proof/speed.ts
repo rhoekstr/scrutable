@@ -20,8 +20,8 @@ const spec: TableSpec = {
 
 /** "spread" gives every row its own mix, so nothing can be added up. "typical" repeats mixes, as real records do. "missing" is spread, with 1 number in 10 left out. */
 type Kind = "spread" | "typical" | "missing";
-/** "bars" is eight bar charts with a target from a column, and "hidden" also hides small counts. "extras" has targets, a gauge, a comparison, and projections with two ranges for the last 12 months. "shapes" has distributions and density fields of every row. "flows" has four Sankey charts, and "hiddenFlows" also hides small counts. "dots" has four maps with 400 dots each. */
-type Charts = "linked" | "bars" | "hidden" | "extras" | "shapes" | "flows" | "hiddenFlows" | "surveys" | "changes" | "heats" | "maps" | "dots";
+/** "bars" is eight bar charts with a target from a column, and "hidden" also hides small counts. "extras" has targets, a gauge, a comparison, and projections with two ranges for the last 12 months. "shapes" has distributions and density fields of every row. "flows" has four Sankey charts, and "hiddenFlows" also hides small counts. "dots" has four maps with 400 dots each. "leaders" has four maps colored by category, and "hiddenLeaders" also hides small counts. */
+type Charts = "linked" | "bars" | "hidden" | "extras" | "shapes" | "flows" | "hiddenFlows" | "surveys" | "changes" | "heats" | "maps" | "dots" | "leaders" | "hiddenLeaders";
 function make(rows: number, kind: Kind, charts: Charts) {
   const next = random(11), dates = 250, column = <T>(make: () => T, into: { [i: number]: T }) => { for (let i = 0; i < rows; i++) into[i] = make(); };
   const pick = (n: number) => () => Math.floor(next() * n), few = kind === "typical";
@@ -70,7 +70,7 @@ const VIEWS: Record<Charts, DashboardSpec["views"]> = {
     ...[["department", "place"], ["department", "age", "courses"], ["job", "department", "place", "age"], ["courses", "job"]].map(stages => ({ kind: "sankey" as const, title: stages.join(" to "), value: "hires", stages })),
     { kind: "trend", title: "People over time", value: "people", by: "department" }, ...["place", "job"].map(by => ({ kind: "bars" as const, title: `Hires by ${by}`, value: "hires", by })), { kind: "number", title: "People", value: "people" },
   ],
-  hiddenFlows: [],
+  hiddenFlows: [], hiddenLeaders: [],
   surveys: [
     ...["department", "place", "job"].flatMap(by => [false, true].map(sides => ({ kind: "survey" as const, title: `${sides ? "Sides" : "Answers"} by ${by}`, value: "hires", by, answers, sides }))),
     { kind: "bars", title: "Hires by courses", value: "hires", by: "courses" }, { kind: "table", title: "Small", by: "place", columns: [{ kind: "survey", title: "Answers", value: "hires", answers }] },
@@ -87,6 +87,10 @@ const VIEWS: Record<Charts, DashboardSpec["views"]> = {
     ...["hires", "people", "pay", "average"].map(value => ({ kind: "map" as const, title: `${value} by state`, value, by: "place", places: usStates })),
     ...["age", "job", "courses"].map(by => ({ kind: "bars" as const, title: `Hires by ${by}`, value: "hires", by })), { kind: "trend", title: "People over time", value: "people", by: "department" },
   ],
+  leaders: [
+    ...["hires", "people", "pay", "average"].map(value => ({ kind: "map" as const, title: `Most ${value} by state`, value, by: "place", across: "department", places: usStates })),
+    ...["age", "job", "courses"].map(by => ({ kind: "bars" as const, title: `Hires by ${by}`, value: "hires", by })), { kind: "trend", title: "People over time", value: "people", by: "department" },
+  ],
   dots: [
     ...["hires", "people", "pay", "average"].map(value => ({ kind: "map" as const, title: `${value} by job`, value, by: "job", at: { latitude: "years", longitude: "wage" }, places: usStates })),
     ...["age", "place", "courses"].map(by => ({ kind: "bars" as const, title: `Hires by ${by}`, value: "hires", by })), { kind: "trend", title: "People over time", value: "people", by: "department" },
@@ -98,7 +102,7 @@ const VIEWS: Record<Charts, DashboardSpec["views"]> = {
   ],
 };
 
-VIEWS.hidden = VIEWS.bars; VIEWS.hiddenFlows = VIEWS.flows;
+VIEWS.hidden = VIEWS.bars; VIEWS.hiddenFlows = VIEWS.flows; VIEWS.hiddenLeaders = VIEWS.leaders;
 
 async function measure(rows: number, kind: Kind, charts: Charts) {
   const few = kind === "typical", jobs = JOBS.slice(0, few ? 12 : 400), ages = agesIn(kind, charts);
@@ -126,7 +130,7 @@ async function measure(rows: number, kind: Kind, charts: Charts) {
   return { rows, kind, charts, kept: board.rows.kept, load, middle: at(ms, 0.5), most: at(ms, 0.95), best: Math.max(...steps.map(([w]) => Math.min(...times.filter(t => t.what === w).map(t => t.ms)))), slowest };
 }
 
-export async function run(tests: [number, Kind, Charts?][] = [[1e5, "spread"], [1e5, "spread", "surveys"], [1e5, "spread", "changes"], [1e5, "spread", "heats"], [1e5, "spread", "maps"], [1e5, "spread", "dots"], [1e6, "spread"], [5e6, "typical"], [5e6, "spread"], [5e6, "missing"], [5e6, "spread", "bars"], [5e6, "spread", "hidden"], [5e6, "spread", "extras"], [5e6, "spread", "shapes"], [5e6, "spread", "surveys"], [5e6, "spread", "changes"], [5e6, "spread", "heats"], [5e6, "spread", "maps"], [5e6, "spread", "dots"], [5e6, "spread", "flows"], [5e6, "spread", "hiddenFlows"]]) {
+export async function run(tests: [number, Kind, Charts?][] = [[1e5, "spread"], [1e5, "spread", "surveys"], [1e5, "spread", "changes"], [1e5, "spread", "heats"], [1e5, "spread", "maps"], [1e5, "spread", "dots"], [1e5, "spread", "leaders"], [1e6, "spread"], [5e6, "typical"], [5e6, "spread"], [5e6, "missing"], [5e6, "spread", "bars"], [5e6, "spread", "hidden"], [5e6, "spread", "extras"], [5e6, "spread", "shapes"], [5e6, "spread", "surveys"], [5e6, "spread", "changes"], [5e6, "spread", "heats"], [5e6, "spread", "maps"], [5e6, "spread", "dots"], [5e6, "spread", "leaders"], [5e6, "spread", "flows"], [5e6, "spread", "hiddenFlows"]]) {
   const results = [];
   for (const [rows, kind, charts = "linked"] of tests) {
     const r = await measure(rows, kind, charts); results.push(r);

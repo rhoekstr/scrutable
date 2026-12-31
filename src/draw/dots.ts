@@ -8,11 +8,11 @@ import { measure, remOf, set, svg, write } from "./dom.ts";
 import { framesOf, landOf, layout, SMALL, splitApart } from "./globe.ts";
 import { ramp, sayShades, shadeOf, shader, type Shading } from "./heat.ts";
 import { MOST_MOVING, moveFrom, SHIFT } from "./motion.ts";
-import { edgeOf } from "./place.ts";
+import { cornersOf, edgeOf } from "./place.ts";
 import { steadier } from "./rows.ts";
 import type { AnyView, Chart, Settled } from "./view.ts";
 import { walker } from "./walk.ts";
-import { nameItem, readValue, sayEnds, sayLost } from "./words.ts";
+import { lower, nameItem, readValue, sayEnds, sayLost } from "./words.ts";
 
 /** The radius of the largest dot, of dots that are all one size, and of dots with no number, in rem. */
 const LARGE = 1.5, SAME = 0.5, NONE = 0.25;
@@ -95,12 +95,15 @@ export function dots({ title, places, scale: asked, apart }: AnyView, all: Spots
       find(target, at) {
         if (at && found?.at !== at) found = { at, name: nearest(target, at) };
         const name = at ? found!.name : nameAt(target), k = shown?.answer.items.findIndex(item => nameItem(item) === name) ?? -1;
-        return k < 0 ? undefined : { d: 0, k, at, shape: edgeOf(parts.get(name!)!.shape, 16) };
+        if (k < 0) return;
+        // Its name is part of it, so the tooltip doesn't cover that either.
+        const { shape, text } = parts.get(name!)!;
+        return { d: 0, k, at, shape: [...edgeOf(shape, 16), ...(text.textContent ? cornersOf(text.getBoundingClientRect()) : [])] };
       },
     },
     draw(now, moves) {
       shown = now;
-      const { answer, format, tall, isRate } = now, { items, values, status } = answer, rem = remOf(), wide = Math.max(160, element.clientWidth), biggest = isRate ? SAME * rem : Math.min(LARGE * rem, wide / 14), size = [wide, tall, rem].join(), pen = measure(element, false), isLaid = size === laid;
+      const { answer, format, tall, isRate, shade: second } = now, { items, values, status, also } = answer, tones = second ? also[0]!.values : isRate ? values : undefined, tone = second?.format ?? format, rem = remOf(), wide = Math.max(160, element.clientWidth), biggest = isRate ? SAME * rem : Math.min(LARGE * rem, wide / 14), size = [wide, tall, rem].join(), pen = measure(element, false), isLaid = size === laid;
       if (!isLaid) {
         laid = size;
         const { drawn: land, large, small, frames, high } = lay(wide, tall, rem, biggest + EDGE);
@@ -110,17 +113,18 @@ export function dots({ title, places, scale: asked, apart }: AnyView, all: Spots
         back.replaceChildren(...framesOf(frames), ...[...land.values()].map(d => landOf(d.path)));
       }
       const known = values.reduce((a, v) => Math.max(a, Math.abs(v) || 0), 0);
-      if (isRate) shading = shadesFor(now, values); else most = isSteady(now) ? Math.max(most, known) : known;
+      if (tones) shading = shadesFor({ ...now, format: tone }, tones);
+      if (!isRate) most = isSteady(now) ? Math.max(most, known) : known;
       const radiusOf = (value: number) => Number.isNaN(value) ? NONE * rem : isRate ? biggest : Math.max(LEAST, most ? biggest * Math.sqrt(Math.abs(value) / most) : 0);
       const isMoving = moves && isLaid && spots.size <= MOST_MOVING, at = new Map(items.map((item, k) => [nameItem(item), k])), valueAt = (name: string) => values[at.get(name) ?? -1] ?? NaN;
       // The order stays, so the same names are written when it can be helped.
       order ??= names.toSorted((a, b) => (Math.abs(valueAt(b)) || 0) - (Math.abs(valueAt(a)) || 0));
       const befores = new Map(isMoving ? [...parts].map(([name, { shape }]) => { const { r, fill } = getComputedStyle(shape); return [name, { r, fill }] as const; }) : []);
       for (const name of names) {
-        const k = at.get(name) ?? -1, value = valueAt(name), dot = drawn.get(name)!, { at: [x, y] } = dot, r = dot.r = radiusOf(value), shade = isRate ? shadeOf(value, shading) : "";
-        const { shape } = mark(name, `${name}: ${k < 0 ? "No data" : readValue(answer, k, format)}`, now), before = befores.get(name);
+        const k = at.get(name) ?? -1, value = valueAt(name), dot = drawn.get(name)!, { at: [x, y] } = dot, r = dot.r = radiusOf(value), color = tones?.[k] ?? NaN, shade = shadeOf(color, shading);
+        const { shape } = mark(name, `${name}: ${k < 0 ? "No data" : readValue(answer, k, format)}${second && k >= 0 ? `, ${second.label}: ${readValue(also[0]!, k, tone)}` : ""}`, now), before = befores.get(name);
         for (const [key, n] of [["cx", x], ["cy", y], ["r", r]] as const) set(shape, key, px(n));
-        set(shape, "class", status[k] === STATUS.hidden ? "gone" : Number.isNaN(value) ? "empty" : isRate ? "shaded" : value < 0 ? "under" : "sized");
+        set(shape, "class", status[k] === STATUS.hidden ? "gone" : Number.isNaN(value) ? "empty" : tones ? `${Number.isNaN(color) ? "blank" : "shaded"}${second && value < 0 ? " under" : ""}` : value < 0 ? "under" : "sized");
         shape.style.fill = shade ? `var(--${shade})` : "";
         if (before) moves!.add(() => () => moveFrom(shape, before, SHIFT));
       }
@@ -130,10 +134,11 @@ export function dots({ title, places, scale: asked, apart }: AnyView, all: Spots
       const icon = (name: string, r: number) => { const made = svg("svg", { "aria-hidden": "true", viewBox: `${-r - 1} ${-r - 1} ${2 * r + 2} ${2 * r + 2}` }, svg("circle", { class: name, r: px(r) })); made.style.width = made.style.height = `${px(2 * r + 2)}px`; return made; };
       // Only sizes that this format writes exactly, or a dot would be next to a number it doesn't have the size of.
       const top = !isRate && known > 0 ? roundUnder(most) : 0, next = roundUnder(Math.max(top / 4, format.step)), sizes = [top, next].filter((n, i) => n >= format.step * (1 - 1e-9) && (!i || n < top));
-      key.draw([...(isRate && shading ? [ramp(shading, format)] : []), ...sizes.map(n => ({ words: format.short(n), icon: icon("sized", radiusOf(n)) })), ...([["under", "Below zero", 6], ["empty", "No data", NONE * rem], ["gone", "Hidden", NONE * rem]] as const).flatMap(([name, words, r]) => picture.querySelector(`circle.${name}`) ? [{ words, icon: icon(name, r) }] : [])]);
+      const dot = second ? "blank" : "sized";
+      key.draw([...(second && sizes.length ? [{ words: `${now.label}:` }] : []), ...sizes.map(n => ({ words: format.short(n), icon: icon(dot, radiusOf(n)) })), ...(shading ? [ramp(shading, tone, second?.label)] : []), ...([["under", "Below zero", 6], ["blank", `No ${second && lower(second.label)}`, 6], ["empty", "No data", NONE * rem], ["gone", "Hidden", NONE * rem]] as const).flatMap(([name, words, r]) => picture.querySelector(`circle.${name}`) ? [{ words, icon: icon(name, r) }] : [])]);
     },
-    summary: ({ answer, format }) => sayEnds(answer, format, k => nameItem(answer.items[k]!)),
-    about: () => shown?.isRate ? sayShades(shading) : `A dot covers more area for a larger number.${picture.querySelector("circle.under") ? " Hollow dots are below zero." : ""}`,
+    summary({ answer, format, shade }) { const name = (k: number) => nameItem(answer.items[k]!), more = shade && sayEnds(answer.also[0]!, shade.format, name); return sayEnds(answer, format, name) + (more ? ` ${shade.label}. ${more}` : ""); },
+    about: () => shown?.isRate ? sayShades(shading) : `A dot covers more area for a larger number.${shown?.shade ? ` Its shade is ${lower(shown.shade.label)}. ${sayShades(shading)}` : ""}${picture.querySelector("circle.under") ? shown?.shade ? " Dots with a dashed edge are below zero." : " Hollow dots are below zero." : ""}`,
     caveat: ({ answer, format }) => sayLost(alone.map(p => p.name), answer, format, name => spots.has(name)),
   };
 }

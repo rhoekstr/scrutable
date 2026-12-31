@@ -112,7 +112,7 @@ const noExtent = (): Extent => ({ low: Infinity, high: -Infinity, apart: 0, gaps
 /** Numbers for each answer, a name at a time. The first `many` answers are on the scale, and the rest are apart from it. `answered` adds up the ones on it, for percents. */
 export type Survey = Numbers & { names: string[]; many: number; answered: Float64Array };
 /** Numbers for each column, a name at a time. */
-export type Grid = Numbers & { columns: GridColumn[]; /** What each column of dates is. */ each?: Each; /** How many names have no column. */ leftOut: number };
+export type Grid = Numbers & { columns: GridColumn[]; /** What each column of dates is. */ each?: Each; /** How many names have no column. */ leftOut: number; /** While small counts are hidden, whether any number is below zero, hidden ones too. */ isSigned?: boolean };
 /** A column of dates says which ones it has, and `isPart` when some of them aren't showing or aren't there yet. */
 export type GridColumn = { name: string; from?: string; to?: string; isPart?: boolean };
 export type Flow = {
@@ -507,7 +507,7 @@ export class Answers {
     return {
       dates: [this.small.dates[this.to]!], items, ...totals, largerInOthers, also: [], projected: 1, covers: this.coversOf(q),
       grid: {
-        columns: shown.map(a => joined?.columns[a] ?? { name: all[a]! }), leftOut: wide - shown.length, ...(joined && { each: joined.each }),
+        columns: shown.map(a => joined?.columns[a] ?? { name: all[a]! }), leftOut: wide - shown.length, ...(joined && { each: joined.each }), ...(floor && { isSigned: cells.some(({ sum }) => sum.some(n => n < 0)) }),
         ...numbersOf(codes.flatMap(([code]) => shown.map((a): Cell => { const at = code! * wide + a; return thin?.[at] ? GONE : read(cells, [at], 0); }))),
       },
     };

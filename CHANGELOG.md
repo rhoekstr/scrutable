@@ -2,6 +2,12 @@
 
 Something new raises the middle number, and a fix raises the last one.
 
+## 1.9.0, December 30, 2026
+
+- **Categorical maps** (`across`): each place has the color and pattern of its largest category, such as the tree planted most there. The tooltip and the table say its share. The colors are the same as in the other charts, and choosing one in the key filters them.
+- **A second number on dots** (`shade`): one number sets how large a dot is, and another sets its shade.
+- **Choosing a dot's name works like choosing the dot.** It did nothing before.
+
 ## 1.8.0, December 30, 2026
 
 - **Dots on a map** (`at`): a dot for each name, where its latitude and longitude say. A number that adds up sets its size, and a rate sets its shade. Names are written beside the dots where they fit.
