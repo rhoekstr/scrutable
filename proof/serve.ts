@@ -19,8 +19,9 @@ export function serve(port = 0, rules = RULES): Promise<{ server: Server; addres
     try {
       const path = request.url!.split("?")[0]!;
       if (path === "/reports") { let text = ""; for await (const part of request) text += part; reports.push(text); return response.writeHead(204).end(); }
-      if (!Object.hasOwn(FILES, path)) return response.writeHead(404).end();
-      const [file, type] = FILES[path]!, body = await readFile(new URL(`../${file}`, import.meta.url));
+      const piece = /^\/modules\/(?:shared\/)?[\w-]+\.js$/.test(path);
+      if (!piece && !Object.hasOwn(FILES, path)) return response.writeHead(404).end();
+      const [file, type] = piece ? [`dist${path}`, "text/javascript"] : FILES[path]!, body = await readFile(new URL(`../${file}`, import.meta.url));
       // Only the playground has pictures. The charts must work without being allowed any.
       const own = path === "/playground/" ? rules.replace("default-src 'none'", "default-src 'none'; img-src 'self'") : rules;
       response.writeHead(200, { "content-type": `${type}; charset=utf-8`, "content-security-policy": own, "x-content-type-options": "nosniff", "cache-control": "no-store" }).end(body);

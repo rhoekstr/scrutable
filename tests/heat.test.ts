@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Answers, joinDates, STATUS, type Answer, type Each, type Question } from "../src/data/answer.ts";
 import { format as formatter } from "../src/data/format.ts";
-import { shadeOf, shadingFor } from "../src/draw/heat.ts";
+import { shadeOf, shadingFor } from "../src/draw/shades.ts";
 import { table, type TableSpec } from "../src/data/table.ts";
 import { months, random, solved } from "./made-up.ts";
 

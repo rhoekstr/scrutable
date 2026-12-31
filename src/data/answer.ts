@@ -6,7 +6,7 @@ import { HAS_GAP, HAS_NUMBER, shrink, type SmallTable } from "./shrink.ts";
 import { format } from "./format.ts";
 import { smoothField } from "./field.ts";
 import { ABOVE, axisFor, BELOW, endsIn, EXTRA, joinSmall, MISSING, placesOn, stepOf, stepsIn, tidySums, type AskedScale, type Axis } from "./shape.ts";
-import { type CodedColumn, codesFor, type Codes, type NumberSpec, type RateSpec, type Table, type TableSpec } from "./table.ts";
+import { codesFor, type CodedColumn, type Codes, type NumberSpec, type RateSpec, type Table, type TableSpec } from "./table.ts";
 
 /** What a view needs to know. */
 export type Question = {

@@ -1,17 +1,17 @@
 // How two numbers go together: shaded where the crowd is, with a line through its middle and dots for the ones farthest from it.
 import { isOthers, MOST_FAR, STATUS, type Answer, type Field } from "../data/answer.ts";
-import { type Format } from "../data/format.ts";
+import type { Format } from "../data/format.ts";
 import { endsIn, placeOf, rangesFrom, stepsIn, valueAt, type Part, type Scale } from "../data/shape.ts";
 import { crowdRows, crowdsOf, pairsOf, readInside, sayCrowds } from "./crowd.ts";
 import { keyList } from "./dial.ts";
-import { readBetween, readRangeOf, readStep, roundStep, ticksFor, zoomer } from "./distribution.ts";
+import { readBetween, readRangeOf, readStep, roundStep, ticksFor, zoomer } from "./steps.ts";
 import { html, linesOf, measure, newId, remOf, svg } from "./dom.ts";
 import type { Cell } from "./export.ts";
 import { GROW, moveFrom, REVEAL, SHIFT } from "./motion.ts";
 import { middleOf } from "./place.ts";
 import { pattern, type Texture } from "./texture.ts";
 import { spotFor } from "./tip.ts";
-import { across as lineAlong, DOT, dotsAt, kindOf, looksOf, lineOf, nearest, plotFor, shade, within, type LineLook } from "./trend.ts";
+import { across as lineAlong, DOT, dotsAt, kindOf, lineOf, looksOf, nearest, plotFor, shade, within, type LineLook } from "./trend.ts";
 import type { Chart, Shown } from "./view.ts";
 import { lower, nameItem } from "./words.ts";
 

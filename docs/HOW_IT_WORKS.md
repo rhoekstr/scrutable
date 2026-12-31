@@ -10,6 +10,46 @@
 
 A filter goes back to step 3. A mistake in the settings stops with a `SpecError` that says how to fix it, and leaves the page as it was.
 
+## Add the charts you need
+
+The main import has the charts most pages use. Each other kind is one more line, named after its `kind`:
+
+```js
+import { dashboard, table } from "@awrylabs/scrutable";
+import "@awrylabs/scrutable/gauge";
+import "@awrylabs/scrutable/map";
+import { usStates } from "@awrylabs/scrutable/us-states";
+```
+
+If one is missing, the error gives you the line to add. A gauge inside a table of charts needs its own line too.
+
+| Import | Adds | Zipped |
+| --- | --- | --- |
+| `@awrylabs/scrutable` | Bars, trends, `lines`, `dual`, `number`, `pill`, filters, tables, exports and the 508 check | 90 KB |
+| `/gauge` | Gauges | 3 KB |
+| `/level` | Levels | 3 KB |
+| `/change` | Before and after | 4 KB |
+| `/heat` | Highlight tables | 5 KB |
+| `/process` | Process maps, and `phasesFrom()` | 5 KB |
+| `/overlap` | Overlap donuts | 6 KB |
+| `/sankey` | Sankey charts | 6 KB |
+| `/table` | Tables of small charts | 7 KB |
+| `/multiples` | A small chart for each name | 7 KB |
+| `/survey` | Survey answers | 8 KB |
+| `/distribution` | Distributions and box plots | 8 KB |
+| `/density` | Density fields | 10 KB |
+| `/map` | Every kind of map, with `placesFrom()` and `readShapefile()` | 27 KB |
+| `/inter` | The Inter font | 50 KB |
+| `/us-states` | The shapes of US states | 20 KB |
+| `/us-congress` | Congressional districts | 46 KB |
+| `/us-metro-areas` | Metro areas | 75 KB |
+| `/us-counties` | Counties | 291 KB |
+| `/all` | Every chart and the font, without the shapes | 221 KB in all |
+
+**One file with everything** is `scrutable.js`, for a page without a build step. The examples in this guide import from it. In an app that uses npm, import `placesFrom` and `readShapefile` from `@awrylabs/scrutable/map`, `phasesFrom` from `@awrylabs/scrutable/process`, and everything else from `@awrylabs/scrutable`.
+
+Two charts can share some code, and an app loads that once, so together they add less than this. The order of the lines makes no difference. A dashboard can use what was loaded before it was made.
+
 ## The table
 
 **Send only data you're willing to show.** Anyone who can open the page can get all of it.
@@ -75,7 +115,7 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 | --- | --- |
 | `title`, `table`, `views` | Required |
 | `filters` | Category or groups columns that get their own menu |
-| `look` | `palette`, the colors for lines, bars and pieces: see "Colors". `colors`, the color for each name. `accent`, one color such as `#185FA5`, in place of the palette's first. `font`, one already on the page, in place of Inter. `mode`: `light`, `dark` or `auto`, which follows the system. `auto` unless you say otherwise. `contrast`, `motion` and `textures` are under "Settings for the reader" |
+| `look` | `palette`, the colors for lines, bars and pieces: see "Colors". `colors`, the color for each name. `accent`, one color such as `#185FA5`, in place of the palette's first. `font`, one already on the page. `mode`: `light`, `dark` or `auto`, which follows the system. `auto` unless you say otherwise. `contrast`, `motion` and `textures` are under "Settings for the reader" |
 | `worker` | The address of `scrutable-worker.js`, which comes with Scrutable. It has to be on the page's own site. Without it, counting runs in the page, which is fine for small tables |
 | `menu` | What every chart's Menu leaves out, such as `{ downloads: false }`. See "Table, Info and Menu" |
 | `level` | The heading level of the title, from 1 to 5. 2 unless you say otherwise. Chart titles are one level below it |
@@ -236,7 +276,7 @@ import { usStates } from "./us-states.js";
 | File | Shapes | A name can be | Compressed |
 | --- | --- | --- | --- |
 | `us-states.js` | `usStates`: 50 states, the District of Columbia and 5 territories | "North Carolina", "NC" or "37" | 20 KB |
-| `us-counties.js` | `usCounties`: 3,235 counties, and what each state has in their place | "Wake County, North Carolina", "Wake County, NC" or "37183" | 290 KB |
+| `us-counties.js` | `usCounties`: 3,235 counties, and what each state has in their place | "Wake County, North Carolina", "Wake County, NC" or "37183" | 291 KB |
 | `us-metro-areas.js` | `usMetroAreas`: 935 metro and micro areas | "Asheville, NC" or "11700" | 75 KB |
 | `us-congress.js` | `usCongress`: 441 districts of the 119th Congress | "North Carolina, district 11", "NC-11" or "3711" | 46 KB |
 
@@ -703,7 +743,7 @@ One dashboard can split and filter by up to 8 columns. Making a second dashboard
 
 ## How it looks
 
-**The font is Inter,** and it's built in, so nothing is fetched and it works offline. It covers Latin letters. Other alphabets use the reader's own font, and so does everything if Inter can't load. It adds 64 KB to the library, or 51 KB compressed. Inter's license lets anyone include it, as long as the license goes along. If you copy `scrutable.js` to your site, publish `inter-license.txt` and Scrutable's own `LICENSE` beside it.
+**The font is the one the reader's device uses,** unless you add Inter with `import "@awrylabs/scrutable/inter"`. It's inside the file, so nothing is fetched and it works offline. It covers Latin letters. Other alphabets use the reader's own font, and so does everything if Inter can't load. It adds 66 KB, or 50 KB zipped. `scrutable.js` has it already. Inter's license lets anyone include it, as long as the license goes along, so publish `inter-license.txt` and Scrutable's own `LICENSE` beside your files.
 
 **To use your own font,** load it on the page, such as with `@font-face`, and name it: `look: { font: "Your Font" }`. Scrutable never fetches it. Letters it doesn't have come from the reader's own font.
 
@@ -885,18 +925,26 @@ The browser tests run in Chromium. They cover ARIA with axe, use the charts by k
 | `src/data` | The table, filters, math and formats | The page |
 | `src/look` | Colors, contrast and styles. The colors are in `theme.ts` and `palettes.ts` | The data |
 | `src/check` | The 508 checker | The data |
+| `src/parts` | What each import adds: a chart, its styles and the checks only it needs. A chart that isn't here is always loaded | The other charts |
 | `src/places` | The shapes of US states, counties, metro areas and congressional districts, each for a file of its own. `proof/make-places.mjs` makes them from the Census Bureau's files | The page |
 | `src/draw` | Charts, controls, Info and Menu, exports and announcements | The math |
 | `proof` | Pages that show it working | |
 | `npm` | What goes in the npm package, and its README | |
 | `playground` | A page for the public to try it on, with made-up data. `npm run build` puts it in `dist/playground`. Each push to `main` runs the tests, then publishes that folder at https://scrutable.awrylabs.com | The inside of Scrutable, apart from the shapes of the states and `phasesFrom()`. It uses the built file |
 
+To add a kind of chart:
+
+1. Give it a type in `ViewSpec` in `src/draw/view.ts`, and say what it can do in `KINDS` in `src/draw/kinds.ts`.
+2. Draw it in a file of its own in `src/draw`.
+3. Add it in `src/parts/<kind>.ts` with `addPart()`, along with its styles, its checks and its small version. `Part` in `src/draw/parts.ts` says what each piece is for.
+4. List it in `src/parts/all.ts` and `npm/parts.ts`, in the table of imports here and in `npm/README.md`, and with an example in `tests/page/parts.test.ts`. The tests say if one is missing.
+
 The page, speed and notebook commands need a browser. Get it once with `npx playwright install chromium`.
 
 | Command | What it does |
 | --- | --- |
 | `npm run build` | Makes the files in `dist` |
-| `npm run package` | Makes the npm package in `dist/npm`, from the files listed in `npm/package.mjs` and nothing else |
+| `npm run package` | Makes the npm package in `dist/npm`. `npm/package.mjs` says what goes in, and stops if there's anything else |
 | `npm run proof` | Builds, then serves the example at http://127.0.0.1:8010, the playground at `/playground/`, and the speed page at `/speed`. Open the address yourself |
 | `npm test` | Tests the data and colors, and compares 12 questions with DuckDB after each of 100 random filters |
 | `npm run test:page` | Tests real pages in Chromium, by keyboard and with axe |

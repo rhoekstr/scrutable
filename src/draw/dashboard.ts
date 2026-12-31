@@ -5,26 +5,24 @@ import { fail, onlyThese } from "../data/error.ts";
 import { checkFilter, groupsIn, keeps, placeOf, type Filter } from "../data/filter.ts";
 import { readDate } from "../data/format.ts";
 import { readNotes, type Notes } from "../data/notes.ts";
-import { atlasOf } from "../data/places.ts";
 import { nameGroups, type CodedColumn, type Table } from "../data/table.ts";
 import { Checker, type Result } from "../check/check508.ts";
-import { makeTheme, type Look, type Mode } from "../look/theme.ts";
-import { loadFont } from "../look/font.ts";
-import { patterns } from "./texture.ts";
 import { STYLE } from "../look/style.ts";
+import { makeTheme, type Look, type Mode } from "../look/theme.ts";
+import type { Card, Shell } from "./card.ts";
 import { checkTable, sayChecks } from "./checked.ts";
 import { button, html, remOf } from "./dom.ts";
-import type { Card, Shell } from "./card.ts";
 import { Full } from "./full.ts";
-import { Grid, only } from "./grid.ts";
+import type { Grid } from "./grid.ts";
 import { Inks, MAIN } from "./inks.ts";
-import { KINDS } from "./kinds.ts";
-import { coloredIn, hasLeaders, onlyLed } from "./leaders.ts";
-import { aboveOf, whereIn, withLevels, type Where } from "./levels.ts";
+import { hasLeaders, KINDS } from "./kinds.ts";
+import type { Where } from "./levels.ts";
 import { Moves, settle } from "./motion.ts";
+import { loadFont, mapPart, partOf, partStyles } from "./parts.ts";
 import { Player } from "./player.ts";
-import { hasDates, questionsFor, readView, View, withSpots, type AnyView, type ViewSpec } from "./view.ts";
 import type { Filtered } from "./reading.ts";
+import { patterns } from "./texture.ts";
+import { hasDates, questionsFor, readView, View, type AnyView, type ViewSpec } from "./view.ts";
 import { lower, readRange, readSource } from "./words.ts";
 
 export type DashboardSpec = {
@@ -83,10 +81,10 @@ export async function dashboard(element: HTMLElement, asked: DashboardSpec): Pro
   onlyThese(spec.menu ?? {}, ["downloads", "check"], "The dashboard's menu");
   for (const [name, on] of Object.entries(spec.menu ?? {})) if (on !== undefined && typeof on !== "boolean") fail(`The menu's ${name} is "${on}". Use true or false.`);
   checkLook(spec.look, spec.table); // Finds mistakes before anything is drawn.
-  spec = { ...spec, ...withLevels(spec.views, spec.table) };
+  if (spec.views.some(v => v?.levels)) spec = { ...spec, ...partOf("map")?.map!.withLevels(spec.views, spec.table) };
   const call = ++calls, menus = spec.filters ?? [], questions = spec.views.flatMap(v => questionsFor(v, spec.table));
   const whole = spec.table, slimmed = slim(whole, questions, menus); // It also refuses columns that aren't there.
-  spec = { ...spec, views: spec.views.map(v => withSpots(v, whole)), table: slimmed };
+  spec = { ...spec, views: spec.views.map(v => partOf(v.kind)?.map?.withSpots(v, whole) ?? v), table: slimmed };
   const [counter] = await Promise.all([startCounter(spec.table, questions, menus, spec.worker), loadFont()]);
   try {
     if ((drawn.get(element) ?? 0) > call) throw new DOMException("A newer dashboard took this one's place.", "AbortError");
@@ -187,7 +185,7 @@ class Board {
 
     this.views = spec.views.map((v, i) => {
       const shell = this.shellFor(v.title, isOverTime(v)), splits = (v.steps ?? [v]).flatMap(columnsOf).map(column => this.splitFor(column, i));
-      if (v.columns) return new Grid(v, spec.table.spec, { ...shell, split: splits[0]!, splitOf: name => ({ ...this.splitFor(name, i), label: columns[name]!.label, kept: this.keptIn(name) }), open: (column, name) => this.open(i, column, name) });
+      if (v.columns) return new (partOf(v.kind)!.grid!.Grid)(v, spec.table.spec, { ...shell, split: splits[0]!, splitOf: name => ({ ...this.splitFor(name, i), label: columns[name]!.label, kept: this.keptIn(name) }), open: (column, name) => this.open(i, column, name) });
       return new View(v, spec.table.spec, { ...shell, notes: notes[i], splits, goTo: step => this.quietly(this.goUp(v.steps!, step)), ink: item => v.values ? this.numberInks.of(item, i) : MAIN });
     });
     this.board = html("div", { class: "board", lang: "en", dir: "ltr", tabindex: -1 },
@@ -198,7 +196,7 @@ class Board {
 
     this.root = element.shadowRoot ?? element.attachShadow({ mode: "open" });
     const style = new CSSStyleSheet();
-    style.replaceSync(STYLE);
+    style.replaceSync([STYLE, ...partStyles()].join(""));
     this.root.adoptedStyleSheets = [style];
     this.root.replaceChildren(this.board);
     this.checker = new Checker(this.root, () => this.cards.forEach(v => v.resize()));
@@ -288,7 +286,7 @@ class Board {
     const own = columnsOf(spec), view = new View(spec, table, { ...this.shellFor(spec.title, isOverTime(spec)), about: isWhole ? undefined : name, splits: own.map(column => this.splitFor(column, i)), ink: () => split.ink({ name }) });
     const show = (moves?: Moves) => {
       const answer = this.answers[i]![c]!, grid = this.views[i] as Grid, others = this.filtersOn.filter(f => f.column !== by).map(f => f.words);
-      view.show([only(answer, isWhole ? grid.shownNames : [name], !isWhole)], own.map(column => this.keptIn(column)), this.filtered(isWhole ? own : [by!], isWhole ? this.filtersOn.map(f => f.words) : [`${label}: ${name}`, ...others]), moves);
+      view.show([partOf(this.spec.views[i]!.kind)!.grid!.only(answer, isWhole ? grid.shownNames : [name], !isWhole)], own.map(column => this.keptIn(column)), this.filtered(isWhole ? own : [by!], isWhole ? this.filtersOn.map(f => f.words) : [`${label}: ${name}`, ...others]), moves);
       if (KINDS[spec.kind].eachDate) view.follow(this.moment, moves);
     };
     this.views[i]!.leave();
@@ -367,7 +365,7 @@ class Board {
   private wait(f: Filter) { this.waiting.set(placeOf(f), f); }
   /** Another choice at one level of a map takes back the ones under it, because they were in the last one. It also chooses the areas above it, so the map stays there when the filter that led to them is gone. */
   private keep(column: string, names: string[]) {
-    const above = new Map(this.spec.views.flatMap(({ steps = [] }) => { const at = steps.findIndex(s => s.by === column); return at < 0 ? [] : aboveOf(steps, at, names).filter(([larger, all]) => all.length && !this.chosen.has(larger)); }));
+    const above = new Map(this.spec.views.flatMap(({ steps = [] }) => { const at = steps.findIndex(s => s.by === column); return at < 0 ? [] : mapPart().aboveOf(steps, at, names).filter(([larger, all]) => all.length && !this.chosen.has(larger)); }));
     return this.change(...this.letGo(this.under(column)), ...[...above, [column, names] as const].map(([column, names]): Filter => ({ kind: "keep", column, names })));
   }
   /** The levels under one, in every map that has it. */
@@ -427,16 +425,16 @@ class Board {
     const hadFocus = this.root.activeElement, filters = this.filtersOn.map(f => f.words);
     // One date can have fewer places than the rest, so a map stays where it is while the dates play.
     const key = JSON.stringify([...this.chosen].map(([column, names]) => [column, ...names]));
-    if (this.moment === undefined || key !== this.placed.key) this.placed = { key, wheres: this.spec.views.map(({ steps }, i) => steps && whereIn(steps, this.chosen, this.answers[i]!.at(-1)!, this.moment !== undefined, (step, inside) => (this.views[i] as View).canShow(step, inside))) };
+    if (this.moment === undefined || key !== this.placed.key) this.placed = { key, wheres: this.spec.views.map(({ steps }, i) => steps && mapPart().whereIn(steps, this.chosen, this.answers[i]!.at(-1)!, this.moment !== undefined, (step, inside) => (this.views[i] as View).canShow(step, inside))) };
     const { wheres } = this.placed;
     const views = this.spec.views.map((view, i) => view.steps?.[wheres[i]!.step] ?? view), namesIn = (items: Item[]) => items.flatMap(item => isOthers(item) ? [] : [item.name]);
     /** How the names in a chart over time look. Another chart can need new colors on a new date, and then its lines have to change too. */
     const looksIn = (view: AnyView, i: number) => isStep && view.by && hasDates(view) && KINDS[view.kind].tellsApart ? JSON.stringify(this.answers[i]![0]!.items.map(item => this.inks.get(view.by!)!.of(item, i))) : "", looks = views.map(looksIn);
     const isRate = ({ value }: AnyView) => Object.hasOwn(this.spec.table.spec.rates ?? {}, value);
     // It counts every category, so its shares are of them all, and then shows only the chosen ones.
-    const shown = this.answers.map((all, i) => { const answers = wheres[i] ? [all[wheres[i].step]!] : all, view = views[i]!, kept = hasLeaders(view) && this.keptIn(view.across!); return kept && kept.size ? [onlyLed({ answer: answers[0]!, isRate: isRate(view) }, kept)] : answers; });
+    const shown = this.answers.map((all, i) => { const answers = wheres[i] ? [all[wheres[i].step]!] : all, view = views[i]!, kept = hasLeaders(view) && this.keptIn(view.across!); return kept && kept.size ? [mapPart().onlyLed({ answer: answers[0]!, isRate: isRate(view) }, kept)] : answers; });
     // A place that isn't on the map doesn't use up a color.
-    const leaders = views.map((view, i) => hasLeaders(view) ? coloredIn({ answer: shown[i]![0]!, isRate: isRate(view) }, atlasOf(view.places!)) : []);
+    const leaders = views.map((view, i) => hasLeaders(view) ? mapPart().coloredIn({ answer: shown[i]![0]!, isRate: isRate(view) }, mapPart().atlasOf(view.places!)) : []);
     for (const [column, inks] of this.inks) inks.update(views.map((view, i) => {
       const { kind, by } = view, { items, flow } = this.answers[i]![0]!;
       // The smallest ones share the look of "Others".

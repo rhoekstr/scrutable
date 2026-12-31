@@ -1,5 +1,12 @@
 // What an app that installs the package would write. It only has to pass the type check, against the package's own types.
-import { dashboard, PALETTES, placesFrom, readShapefile, SpecError, table, type Dashboard, type Look, type Result, type SmallSpec, type Table, type ViewSpec } from "@awrylabs/scrutable";
+import "@awrylabs/scrutable/gauge";
+import "@awrylabs/scrutable/inter";
+import "@awrylabs/scrutable/multiples";
+import "@awrylabs/scrutable/table";
+import { dashboard, PALETTES, SpecError, table, type Dashboard, type Look, type Result, type SmallSpec, type Table, type ViewSpec } from "@awrylabs/scrutable";
+import * as all from "@awrylabs/scrutable/all";
+import { placesFrom, readShapefile } from "@awrylabs/scrutable/map";
+import { phasesFrom } from "@awrylabs/scrutable/process";
 import { usCongress } from "@awrylabs/scrutable/us-congress";
 import { usCounties } from "@awrylabs/scrutable/us-counties";
 import { usMetroAreas } from "@awrylabs/scrutable/us-metro-areas";
@@ -26,6 +33,9 @@ try {
   await board.filter("department", ["Parks"]);
   console.log(results);
 } catch (error) { if (error instanceof SpecError) console.error(error.message); }
+
+/** The one with everything has the same things as the others. */
+export const same: [typeof dashboard, typeof placesFrom, typeof phasesFrom] = [all.dashboard, all.placesFrom, all.phasesFrom];
 
 // @ts-expect-error A pie chart isn't a kind.
 export const pie: ViewSpec = { kind: "pie", title: "No", value: "employees" };

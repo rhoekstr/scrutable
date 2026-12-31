@@ -2,7 +2,7 @@
 import { STATUS, type Survey } from "../data/answer.ts";
 import { format as formatOf } from "../data/format.ts";
 import { keyList } from "./dial.ts";
-import { WHOLE } from "./distribution.ts";
+import { spotFor, WHOLE, type Words } from "./tip.ts";
 import { arrange, choice, html, remOf, svg, tick, write, writePair } from "./dom.ts";
 import type { Cell } from "./export.ts";
 import { MAIN, OTHERS, type Ink } from "./inks.ts";
@@ -10,7 +10,6 @@ import { MOST_MOVING } from "./motion.ts";
 import { cornersOf } from "./place.ts";
 import { columnsBeside, headBeside, mover, piece, ROOM, steadier, sum, widthsFor, type Piece } from "./rows.ts";
 import { inInk, isPale, RIM, type Texture } from "./texture.ts";
-import { spotFor, type Words } from "./tip.ts";
 import type { AnyView, Chart, Settled } from "./view.ts";
 import { full, keyOf, listAll, lower, nameItem, readValue, readWhole, sayEnds, upper } from "./words.ts";
 
@@ -51,7 +50,7 @@ function sharedWords(names: string[]) {
 /** Such as "Agree or strongly agree". */
 const eitherOf = (names: string[]) => names.map((n, i) => i ? lower(n) : n).join(" or ");
 /** What to call each side: the words that all of its answers share, or the answers themselves. */
-export function sideNames(survey: Survey, sides: AnyView["sides"]): [string, string] {
+function sideNames(survey: Survey, sides: AnyView["sides"]): [string, string] {
   if (Array.isArray(sides)) return sides;
   const { low, high } = sidesOf(survey), both = [low, high].map(side => side.map(a => survey.names[a]!)), shared = both.map(sharedWords);
   return (shared.every(Boolean) && shared[0] !== shared[1] ? shared : both.map(eitherOf)) as [string, string];

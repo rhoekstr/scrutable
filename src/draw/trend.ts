@@ -278,7 +278,7 @@ const piece = (look: LineLook, kind?: string) => lineOf(look, "M1 6.5H27", kind)
 export const sampleOf = (look: LineLook) => svg("svg", { "aria-hidden": "true" }, ...piece(look));
 
 /** The names beside a chart with lines, each with a piece of its line, or another `sample` of how it looks, and what `read` says about it. */
-export function namesBeside(lines: Element) {
+function namesBeside(lines: Element) {
   const labels = new Map<string, HTMLElement>();
   return ({ answer: { items }, kept, pick }: Shown, look: LineLook[], read: (k: number) => string, sample = (k: number) => sampleOf(look[k]!)) => {
     for (const key of labels.keys()) if (!items.some(item => keyOf(item) === key)) labels.delete(key);

@@ -13,7 +13,7 @@ export type Look = {
   palette?: PaletteName | string[];
   /** Colors for certain names, by column, such as `{ department: { Fire: "#b3261e" } }`. Each name keeps its color in every chart. One that's hard to see, or hard to tell from another, is adjusted. */
   colors?: Record<string, Record<string, string>>;
-  /** A font already on the page, in place of Inter. */
+  /** A font already on the page, in place of Inter or the device's own. */
   font?: string;
   mode?: Mode | "auto";
   /** `high` makes text, chart lines and shapes stand out at 7 to 1 or more. A device or page that asks for it always gets it. */

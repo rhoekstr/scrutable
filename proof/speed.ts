@@ -1,5 +1,5 @@
 // Times a filter change from the choice to the new charts on screen.
-import { dashboard, table, type DashboardSpec, type TableSpec } from "../src/index.ts";
+import { dashboard, table, type DashboardSpec, type TableSpec } from "../src/parts/all.ts";
 import { usCounties } from "../src/places/us-counties.ts";
 import { usStates } from "../src/places/us-states.ts";
 import { COURSES, DEPARTMENTS, months, random } from "../tests/made-up.ts";

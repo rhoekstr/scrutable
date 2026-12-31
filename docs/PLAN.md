@@ -1,6 +1,6 @@
 # First stages
 
-Updated December 30, 2026, with Robert's answers. [PRD.md](PRD.md) is where the idea started. **Where the two differ, this file wins.**
+Updated December 31, 2026, with Robert's answers. [PRD.md](PRD.md) is where the idea started. **Where the two differ, this file wins.**
 
 ## Robert's decisions, December 29
 
@@ -139,7 +139,7 @@ Robert asked for Scrutable to look closer to a design he had already drafted. Th
 - **Text stays in sentence case, and nearly all of it is 13 pixels or more.** The draft has small capitals and more small text.
 
 **Added after that, all asked for by Robert:**
-- **Inter is built in.** It adds 64 KB to the library, or 51 KB compressed. Building it in means nothing extra to host or allow, and the charts never change font after they're drawn.
+- **Inter comes with it,** as an import of its own since version 2.0.0. It adds 66 KB, or 50 KB zipped. It's inside the file, so there's nothing extra to host or allow, and the charts never change font after they're drawn.
 - **A switch for the table,** beside Info. It took the place of a "Show as a table" line at the bottom of every chart.
 - **"Show more" on long tables.** They start with 10 rows, and a button shows 50 more at a time.
 - **Copies and downloads of any chart or its table:** picture, table, Markdown, PNG, SVG and CSV.
@@ -245,6 +245,12 @@ Robert asked for this on December 31, and it's in version 1.18.0:
 - **A filter reaches every chart,** even one that doesn't show that category.
 - **Arrows only go forward.** The map doesn't draw how often items go back to an earlier phase.
 - **The buttons on every card** go table, full size, Info, Menu.
+
+### Built: load only the charts you need
+Robert asked for this on December 31, before the package goes on npm. It's version 2.0.0, because apps have to add a line for each chart they use:
+- **The main import has bars, line charts, single numbers and pills,** with filters, tables, exports and the 508 check. It's 90 KB zipped, and everything together is 221 KB.
+- **Every other chart is one line, named after its kind,** and so is the Inter font. A missing one stops with a message that has the line to add.
+- **One line can still bring in everything,** and one file has it all, for pages without a build step.
 
 ### Built: a play button
 Robert asked for this, and it's in version 1.1.0:

@@ -1,13 +1,18 @@
-// Puts the npm package in dist/npm. Nothing else in the repository can get in: only what's listed here is copied.
+// Puts the npm package in dist/npm: the built pieces, and the files listed here. Anything unexpected stops it.
 import { copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { PARTS, PLACES } from "./parts.ts";
 
-const TO = "dist/npm", TYPES = "dist/types", PLACES = ["us-states", "us-counties", "us-metro-areas", "us-congress"];
+const TO = "dist/npm", TYPES = "dist/types", MODULES = "dist/modules";
+/** Each import, and the file of its types. */
+const IMPORTS = Object.entries({ index: "index", ...Object.fromEntries(PARTS.map(name => [name, `parts/${name}`])), ...Object.fromEntries(PLACES.map(name => [name, `places/${name}`])) });
 const { version, description, homepage, author, license, keywords } = JSON.parse(await readFile("package.json", "utf8"));
 await rm(TO, { recursive: true, force: true });
-await mkdir(TO, { recursive: true });
+await mkdir(join(TO, "shared"), { recursive: true });
 
-for (const [from, to] of [["dist/scrutable.js", "scrutable.js"], ["dist/scrutable-worker.js", "scrutable-worker.js"], ...PLACES.map(name => [`dist/${name}.js`, `${name}.js`]), ["dist/inter-license.txt", "inter-license.txt"], ["LICENSE", "LICENSE"], ["npm/README.md", "README.md"], ["CHANGELOG.md", "CHANGELOG.md"]]) await copyFile(from, join(TO, to));
+// The build empties this folder first, so it only has this version's files.
+for (const file of (await readdir(MODULES, { recursive: true })).filter(f => f.endsWith(".js"))) await copyFile(join(MODULES, file), join(TO, file));
+for (const [from, to] of [["dist/scrutable.js", "scrutable.js"], ["dist/scrutable-worker.js", "scrutable-worker.js"], ["dist/inter-license.txt", "inter-license.txt"], ["LICENSE", "LICENSE"], ["npm/README.md", "README.md"], ["CHANGELOG.md", "CHANGELOG.md"]]) await copyFile(from, join(TO, to));
 
 // The guide's last part is about working on Scrutable itself.
 const guide = await readFile("docs/HOW_IT_WORKS.md", "utf8"), end = guide.indexOf("\n## The code\n");
@@ -15,7 +20,7 @@ if (end < 0) throw new Error("docs/HOW_IT_WORKS.md has no part called \"The code
 await writeFile(join(TO, "GUIDE.md"), guide.slice(0, end));
 
 // Only the types that people can reach from these.
-const files = new Set(["index.d.ts", ...PLACES.map(name => `places/${name}.d.ts`)]);
+const files = new Set(IMPORTS.map(([, types]) => `${types}.d.ts`));
 for (const file of files) {
   const text = await readFile(join(TYPES, file), "utf8");
   for (const [, path] of text.matchAll(/(?:from |import\()"(\.[^"]+)\.ts"/g)) files.add(join(dirname(file), `${path}.d.ts`));
@@ -25,16 +30,16 @@ for (const file of files) {
 
 await writeFile(join(TO, "package.json"), `${JSON.stringify({
   name: "@awrylabs/scrutable", version, description, keywords, homepage, author, license, type: "module",
-  exports: { ".": { types: "./types/index.d.ts", default: "./scrutable.js" }, ...Object.fromEntries(PLACES.map(name => [`./${name}`, { types: `./types/places/${name}.d.ts`, default: `./${name}.js` }])), "./scrutable-worker.js": "./scrutable-worker.js", "./package.json": "./package.json" },
+  exports: { ...Object.fromEntries(IMPORTS.map(([name, types]) => [name === "index" ? "." : `./${name}`, { types: `./types/${types}.d.ts`, default: `./${name}.js` }])), "./scrutable.js": { types: "./types/parts/all.d.ts", default: "./scrutable.js" }, "./scrutable-worker.js": "./scrutable-worker.js", "./package.json": "./package.json" },
   types: "./types/index.d.ts",
   publishConfig: { access: "public" },
 }, null, 2)}\n`);
 // Everything here becomes public, so anything unexpected stops it.
 const made = (await readdir(TO, { recursive: true, withFileTypes: true })).filter(f => f.isFile()).map(f => join(f.parentPath, f.name).slice(TO.length + 1)).sort();
-const strange = made.filter(f => !["CHANGELOG.md", "GUIDE.md", "LICENSE", "README.md", "inter-license.txt", "package.json", "scrutable-worker.js", "scrutable.js", ...PLACES.map(name => `${name}.js`)].includes(f) && !/^types\/[\w/-]+\.d\.ts$/.test(f));
+const strange = made.filter(f => !["CHANGELOG.md", "GUIDE.md", "LICENSE", "README.md", "inter-license.txt", "package.json", "scrutable-worker.js", "scrutable.js", ...IMPORTS.map(([name]) => `${name}.js`)].includes(f) && !/^shared\/[A-Z0-9]+\.js$/.test(f) && !/^types\/[\w/-]+\.d\.ts$/.test(f));
 if (strange.length) throw new Error(`These files don't belong in the package: ${strange.join(", ")}`);
 for (const file of made) {
-  const found = (await readFile(join(TO, file), "utf8")).match(/\/Users\/|\/home\/|sourceMappingURL|CLAUDE\.md|[\w.+-]+@(?!awrylabs\b)[\w-]+\.(?:com|org|net)\b/);
+  const found = (await readFile(join(TO, file), "utf8")).match(/\/Users\/|\/home\/|sourceMappingURL|CLAUDE\.md|[\w.+-]+@(?!awrylabs\b)[\w-]+\.(?:com|org|net|gov|edu|mil|us)\b/);
   if (found) throw new Error(`${file} has "${found[0]}" in it, which shouldn't be public.`);
 }
 console.log(`${TO}: version ${version}, ${made.length} files`);

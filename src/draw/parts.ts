@@ -1,0 +1,45 @@
+// The charts that are loaded on their own. Each one's import adds it here, so a page has only the ones it uses.
+import type { Question } from "../data/answer.ts";
+import type { atlasOf } from "../data/places.ts";
+import type { Table } from "../data/table.ts";
+import type { Grid, only } from "./grid.ts";
+import { KINDS } from "./kinds.ts";
+import type { coloredIn, onlyLed } from "./leaders.ts";
+import type { aboveOf, trailOf, whereIn, withLevels } from "./levels.ts";
+import type { Small } from "./mini.ts";
+import type { AnyView, Chart, Made, ViewSpec } from "./view.ts";
+
+/** What a chart brings with it. */
+export type Part = {
+  /** Its styles. Two charts can share some, and the page gets those once. */
+  styles: string[];
+  /** Builds the chart. The two kinds made of small charts have `grid` instead. */
+  make?(spec: Made): Chart;
+  /** Adds what a view can leave out. */
+  fill?(view: AnyView): AnyView;
+  /** Refuses mistakes that only this kind can have, and gives back what the question needs besides the usual. */
+  check?(view: AnyView, table: Table): Partial<Question> | void;
+  /** How it's drawn in a table of charts, or beside others like it. */
+  small?: Small;
+  /** For the two kinds made of small charts: a table of them, or one for each name. */
+  grid?: { Grid: typeof Grid; only: typeof only };
+  /** What only maps need from the dashboard. */
+  map?: MapPart;
+};
+type MapPart = { withSpots(view: AnyView, table: Table): AnyView; atlasOf: typeof atlasOf; withLevels: typeof withLevels; whereIn: typeof whereIn; aboveOf: typeof aboveOf; trailOf: typeof trailOf; coloredIn: typeof coloredIn; onlyLed: typeof onlyLed };
+type Kind = ViewSpec["kind"];
+
+const PARTS = new Map<Kind, Part>();
+export const addPart = (kind: Kind, part: Part) => { PARTS.set(kind, part); };
+export const partOf = (kind: Kind) => PARTS.get(kind);
+/** Only maps ask for this, and they've been checked by then. */
+export const mapPart = () => PARTS.get("map")!.map!;
+/** The styles of every part, always in the same order, whichever was loaded first. */
+export const partStyles = () => [...new Set((Object.keys(KINDS) as Kind[]).flatMap(kind => PARTS.get(kind)?.styles ?? []))];
+/** Such as: is a map, which is loaded on its own. */
+export const sayMissing = (kind: Kind) => `is ${KINDS[kind].name}, which is loaded on its own. Add this line to your code: import "@awrylabs/scrutable/${kind}";`;
+
+let font: (() => Promise<void>) | undefined;
+export const addFont = (load: () => Promise<void>) => { font = load; };
+/** Without a font of its own, the page's `look.font` is used, or the device's usual one. */
+export const loadFont = () => font?.();

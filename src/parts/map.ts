@@ -1,0 +1,96 @@
+// Maps of shapes, dots or tiles, with placesFrom() and readShapefile(), which make places from other files.
+import { MOST_ACROSS, partsOf } from "../data/answer.ts";
+import { fail, list } from "../data/error.ts";
+import { atlasOf, insetFor, isPlaces, isRegions, regionsOf, whyNotRegions, type Places } from "../data/places.ts";
+import { checkAt, readSpots } from "../data/spots.ts";
+import type { Table } from "../data/table.ts";
+import { dots, settle } from "../draw/dots.ts";
+import { splitApart } from "../draw/globe.ts";
+import { hasLeaders, listOf } from "../draw/kinds.ts";
+import { coloredIn, onlyLed } from "../draw/leaders.ts";
+import { aboveOf, trailOf, whereIn, withLevels } from "../draw/levels.ts";
+import { findPlaces, map } from "../draw/map.ts";
+import { addPart } from "../draw/parts.ts";
+import { listed, MOST_TILES, TILES } from "../draw/tiles.ts";
+import { isList, namesIn, type AnyView } from "../draw/view.ts";
+import { RAMP } from "../look/ramp.ts";
+import { checkAcross } from "./checks.ts";
+
+export { placesFrom, type Places } from "../data/places.ts";
+export { readShapefile } from "../data/shapefile.ts";
+const STYLE = `
+.map svg { display: block; width: 100%; touch-action: manipulation; } .map path { fill-rule: evenodd; } .place path:not(.texture) { fill: var(--background); stroke: var(--ink); stroke-width: .75; stroke-linejoin: round; } .dots:not(.close) svg { overflow: visible; } .dots .land { fill: var(--ground); stroke: var(--edge); } .dots .place text { pointer-events: auto; paint-order: stroke; stroke: var(--ground); stroke-width: 3; stroke-linejoin: round; } .place circle { stroke-width: 1.5; } :is(.sized, .under) { fill: var(--series-1); fill-opacity: .4; stroke: var(--series-1); } circle.under { fill: var(--background); } circle:is(.shaded, .blank) { fill: var(--background); fill-opacity: 1; stroke: var(--ink); } circle.under:is(.shaded, .blank) { stroke-dasharray: 3 2; } circle.empty { fill: var(--background); stroke: var(--soft); } .place:hover circle { stroke-width: 2.5; } .place.chosen circle { stroke-width: 3.5; } .place[role=button] { cursor: pointer; } .place:focus { outline: none; } .place path:is(.empty, .out), .land, rect:is(.empty, .out) { fill: var(--background); stroke: var(--soft); stroke-width: .75; } .map .land.around { fill: none; stroke: var(--track); } .place path.gone, :is(rect, circle).gone { fill: var(--track); stroke: var(--ink); } .place path.tied, rect.tied { fill: var(--soft); stroke: var(--ink); } .place .tied ~ text { fill: var(--background); } path.led { stroke: var(--ink); stroke-width: .75; } .led + .texture { stroke: none; fill-opacity: .5; } :is([data-textures], [data-high]) .led + .texture { fill-opacity: 1; } .place text { fill: var(--ink); font-size: var(--letters, .8125rem); font-weight: 500; text-anchor: middle; pointer-events: none; } .frame { fill: var(--background); stroke: var(--edge); } .place:hover path { stroke-width: 2; } .place.chosen path { stroke-width: 3; } .place.chosen text { font-weight: 700; } .map :is(.focus, .halo) { stroke-linejoin: round; }
+@media (forced-colors: active) { path.led { fill: Canvas !important; stroke: CanvasText; } .led + .texture { fill-opacity: 1; } .place .led ~ text { fill: CanvasText !important; stroke: Canvas; } }
+`;
+
+/** The most levels a map can zoom through. */
+const MOST_LEVELS = 4;
+function checkMap(view: AnyView, table: Table) {
+  const { title, by, value, at, apart, regions, scale, across, shade, tiles, levels } = view;
+  const { spec } = table, parts = partsOf(spec, value)?.length;
+  if (levels !== undefined) {
+    if (!Array.isArray(levels) || !levels.length || levels.length > MOST_LEVELS || !levels.every(isPlaces)) fail(`"${title}" needs levels: [usStates, usCounties], one to ${MOST_LEVELS} sets of places with the largest first.`);
+    const twice = levels.find((l, i) => levels.findIndex(o => o.what === l.what) < i);
+    if (twice) fail(`"${title}" has two levels called "${twice.what}". Use each kind of place once.`);
+    if (at === undefined) fail(`"${title}" has levels, so it needs at: { latitude: "...", longitude: "..." }, the two number columns that say where each location is.`);
+    for (const [setting, given] of Object.entries({ places: view.places, tiles, across, shade, scale })) if (given !== undefined) fail(`"${title}" has levels and ${setting}. ${setting === "places" ? "The levels are its places" : "A map with levels can't have that"}, so leave out ${setting}.`);
+    view = { ...view, places: levels[0]! };
+  }
+  if (tiles !== undefined) {
+    if (!TILES.includes(tiles)) fail(`"${title}" has tiles: "${tiles}". Use ${listOf([...TILES])}.`);
+    if (at !== undefined) fail(`"${title}" has dots, and tiles take the place of shapes. Leave out tiles, or leave out at.`);
+    if (regions) fail(`"${title}" has regions pulled apart, and tiles don't move apart. Leave out regions, or leave out tiles.`);
+    if (!view.places && apart !== undefined) fail(`"${title}" has an apart, and its tiles go in order by name. Leave out apart, or add places.`);
+  }
+  const isNames = tiles !== undefined && view.places === undefined, places = (isNames ? listed(namesIn(table, by!) ?? [], "name") : view.places) as Places; // Checked right here, because specs can come from anywhere.
+  if (!isNames && !isPlaces(places)) fail(`"${title}" needs places, the shapes to ${at === undefined ? "fill" : "go behind its dots"}. Use usStates, which comes with Scrutable, or make your own with placesFrom().${at === undefined ? ` For names that aren't on a map, use tiles: "squares" and leave out places.` : ""}`);
+  const names = namesIn(table, by!);
+  if (!names) return; // It's refused later, with the ones to choose from.
+  if (spec.columns[by!]!.type === "groups") fail(`"${title}" is split by "${by}", a groups column, and a row can be in only one ${isNames ? "tile" : at === undefined ? places.what : "place"}. Use a category column.`);
+  if (apart !== undefined && !isList(apart, 0)) fail(`"${title}" has an apart that isn't a list of different names. Use apart: ["...", "..."].`);
+  const lost = apart?.filter(name => !insetFor(places, name).length) ?? [];
+  if (lost.length) fail(`"${title}" puts places apart that aren't on its map: ${list(lost)}. Check how they're written.`);
+  if (regions !== undefined && typeof regions !== "boolean" && !isRegions(regions)) fail(`"${title}" has regions that aren't names with a list of places in each. Use regions: true for the ones that come with the map, or regions: { North: ["...", "..."], South: ["...", "..."] }.`);
+  if (regions === true && !places.regions) fail(`"${title}" asks for regions, and its places don't come with any. Say which places are in each one: regions: { North: ["...", "..."], South: ["...", "..."] }.`);
+  // The ones that come with places are checked too, because a file can have any names.
+  const wrong = whyNotRegions(regionsOf(places, regions), places);
+  if (wrong) fail(`"${title}" has regions with ${wrong}`);
+  if (across !== undefined) {
+    if (at !== undefined) fail(`"${title}" has dots, and color by category is for filled places. Leave out across, or leave out at.`);
+    if (scale !== undefined) fail(`"${title}" has a scale, and its colors are categories. Leave out scale or across.`);
+    checkAcross(title, by!, across, table);
+    if (Object.hasOwn(spec.columns, across) && spec.columns[across]!.type === "groups") fail(`"${title}" compares the names in "${across}", a groups column, and a row can be in several of them. Use a category column.`);
+    const many = namesIn(table, across)?.length ?? 0;
+    if (many > MOST_ACROSS) fail(`"${title}" would compare ${many} names from "${across}" in each place, and there's room for ${MOST_ACROSS}. Join the smallest ones in the data.`);
+  }
+  if (shade !== undefined) {
+    if (typeof shade !== "string" || !shade) fail(`"${title}" has a shade that isn't the name of a number. Name a number column or a rate.`);
+    if (at === undefined) fail(`"${title}" has shade: "${shade}", which is for dots. A filled map already shades each place by its value, so leave it out.`);
+    if (shade === value) fail(`"${title}" uses "${value}" for the size of its dots and their shade. Use two different numbers, or leave out shade.`);
+    if (parts === 2) fail(`"${title}" can't size its dots by "${value}", because it's a rate. Use a number that adds up as the value, and the rate as the shade.`);
+  }
+  if (isNames && names.length > MOST_TILES) fail(`"${title}" would have ${names.length} tiles, and there's room for ${MOST_TILES}. Join the smallest ones in the data.`);
+  if (isNames) return;
+  if (at === undefined) { // Splitting them refuses places that are too far apart.
+    const { shown, alone } = splitApart(view, [...findPlaces(title, by!, names, places, tiles !== undefined).keys()]), many = shown.length + alone.flatMap(a => a.places).length;
+    if (tiles !== undefined && many > MOST_TILES) fail(`"${title}" would have ${many} tiles, and there's room for ${MOST_TILES}. Use larger places, or fewer.`);
+    return;
+  }
+  checkAt(title, at, spec);
+  if (scale !== undefined && shade === undefined && parts === 1) fail(`"${title}" has a scale, and the size of its dots always starts at zero and ends at the largest number. Leave out scale, or add a shade.`);
+}
+/** Finds what a map needs from the whole table, before it gives up the columns that nothing counts: where dots go, or the names that get tiles when there are no places. */
+function withSpots(view: AnyView, table: Table): AnyView {
+  const { title, by, at, places, tiles } = view;
+  if (tiles && !places) return { ...view, places: listed(namesIn(table, by!)!, "name") };
+  if (!at || view.levels) return view;
+  const spots = readSpots(title, table, by!, at, places!);
+  settle(view, spots); // It refuses dots that can't be shown together, while the last dashboard is still there.
+  return { ...view, spots };
+}
+
+addPart("map", {
+  styles: [RAMP, STYLE], make: spec => spec.spots ? dots(spec, spec.spots) : map(spec),
+  check(view, table) { checkMap(view, table); return hasLeaders(view) ? { across: view.across, grid: { order: view.order, each: view.each, isWhole: true } } : undefined; },
+  map: { withSpots, atlasOf, withLevels, whereIn, aboveOf, trailOf, coloredIn, onlyLed },
+});

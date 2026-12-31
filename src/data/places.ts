@@ -105,7 +105,7 @@ export function waysFrom(middle: Vector): [east: Vector, north: Vector] {
   return [east, cross(middle, east)];
 }
 /** What the globe looks like from straight above a point, which is at 0, 0. */
-export function viewFrom(middle: Vector) {
+function viewFrom(middle: Vector) {
   const [east, north] = waysFrom(middle);
   return (point: Vector): [number, number, boolean] => {
     const x = dot(point, east), y = -dot(point, north), isNear = dot(point, middle) >= 0;

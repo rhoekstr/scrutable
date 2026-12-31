@@ -1,6 +1,6 @@
 // Half a ring that fills up to the number, with its target and the earlier period marked on it.
 import type { Format } from "../data/format.ts";
-import { endLabels, keyList, limit, markIcon, marked, marksOf, pointer, px, roundUp, sayMark } from "./dial.ts";
+import { endLabels, keyList, limit, marked, markIcon, marksOf, pointer, px, roundUp, sayMark } from "./dial.ts";
 import { html, measure, remOf, svg } from "./dom.ts";
 import { GROW, moveFrom, SHIFT } from "./motion.ts";
 import { figure } from "./number.ts";

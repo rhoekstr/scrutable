@@ -6,7 +6,7 @@ import { homesOf, MOST, type Spot, type Spots } from "../data/spots.ts";
 import { circleAt, keyList, px } from "./dial.ts";
 import { measure, remOf, set, svg, write } from "./dom.ts";
 import { closer, framesOf, isOver, landOf, layout, SMALL, SPACED, splitApart, zoom, type Drawn } from "./globe.ts";
-import { ramp, sayShades, shadeOf, shader, type Shading } from "./heat.ts";
+import { ramp, sayShades, shadeOf, shader, type Shading } from "./shades.ts";
 import { MOST_MOVING, moveFrom, SHIFT } from "./motion.ts";
 import { cornersOf, edgeOf } from "./place.ts";
 import { steadier } from "./rows.ts";

@@ -36,7 +36,7 @@ export function moveFrom(element: Element, from: Keyframe | Keyframe[], duration
   running.set(element, element.animate(Array.isArray(from) ? from : [{ offset: 0, ...from }], { id: OURS, duration, easing: duration === GROW ? GROWING : SHIFTING }));
 }
 /** When a new element takes the place of one that's still moving, it carries on from there. */
-export function carryOn(old: Element, next: Element) {
+function carryOn(old: Element, next: Element) {
   const was = running.get(old);
   if (was?.playState !== "running") return;
   const carried = next.animate((was.effect as KeyframeEffect).getKeyframes(), { ...was.effect!.getTiming(), id: OURS });

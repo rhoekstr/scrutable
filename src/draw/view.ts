@@ -1,44 +1,29 @@
 // What a view can ask for, and a card with one chart in it.
-import { columnsOf, EACH, inOrder, MOST_ACROSS, partsOf, specOf, type Each, type Answer, type AnswerSpec, type Question, type Item } from "../data/answer.ts";
-import { fail, list, onlyThese } from "../data/error.ts";
+import { columnsOf, partsOf, specOf, type Answer, type AnswerSpec, type Each, type Item, type Question } from "../data/answer.ts";
+import { fail, onlyThese } from "../data/error.ts";
 import { format, readDate, type Format } from "../data/format.ts";
-import { groupsIn } from "../data/filter.ts";
-import { INSIDES } from "../look/theme.ts";
-import { isUsable, type NumberSpec, type Table, type TableSpec } from "../data/table.ts";
+import type { Notes } from "../data/notes.ts";
+import type { Box, Places } from "../data/places.ts";
 import type { AskedScale, Scale } from "../data/shape.ts";
-import { AVERAGE, HERE } from "../data/phases.ts";
+import type { LocationColumns, Spots } from "../data/spots.ts";
+import { isUsable, type NumberSpec, type Table, type TableSpec } from "../data/table.ts";
+import { INSIDES } from "../look/theme.ts";
 import { bars } from "./bars.ts";
-import { change } from "./change.ts";
 import { Card, HEIGHTS, type Drawn, type Shell } from "./card.ts";
-import { density } from "./density.ts";
-import { distribution } from "./distribution.ts";
+import { button, html } from "./dom.ts";
 import type { Cell, Named } from "./export.ts";
 import { askFor, type Extras, type ExtraSpec } from "./extras.ts";
-import type { Notes } from "../data/notes.ts";
-import { gauge } from "./gauge.ts";
 import type { Ink } from "./inks.ts";
 import { KINDS, kindsThat, listOf, refuse, SETTINGS, type Kind } from "./kinds.ts";
-import { heat } from "./heat.ts";
-import { hasLeaders } from "./leaders.ts";
-import { splitApart } from "./globe.ts";
-import { listed, MOST_TILES, TILES, type Tiles } from "./tiles.ts";
-import { findPlaces, map } from "./map.ts";
-import { insetFor, isPlaces, isRegions, regionsOf, whyNotRegions, type Box, type Places } from "../data/places.ts";
-import { checkAt, readSpots, type LocationColumns, type Spots } from "../data/spots.ts";
-import { dots, settle } from "./dots.ts";
-import { level } from "./level.ts";
+import type { Where, Zoom } from "./levels.ts";
 import type { Moves } from "./motion.ts";
 import { number } from "./number.ts";
+import { mapPart, partOf, sayMissing } from "./parts.ts";
 import { pill, type Names } from "./pill.ts";
-import { process } from "./process.ts";
-import { overlap } from "./overlap.ts";
 import { Reading, type Filtered } from "./reading.ts";
-import { sankey } from "./sankey.ts";
 import { checkSentence } from "./sentence.ts";
+import type { Tiles } from "./tiles.ts";
 import type { Pointed, Spot, Words } from "./tip.ts";
-import { trailOf, type Where, type Zoom } from "./levels.ts";
-import { button, html } from "./dom.ts";
-import { MOST_ANSWERS, survey } from "./survey.ts";
 import { trend } from "./trend.ts";
 
 /** How much room a chart takes. Every kind has these. */
@@ -262,37 +247,20 @@ export type MapZoom = {
   canShow(inside: ReadonlySet<string>): boolean;
 };
 
-const MAKE: Record<Exclude<ViewSpec["kind"], "table" | "multiples">, (spec: AnyView & { groups: string[]; names: string[]; isEach: boolean }) => Chart> = { trend, bars, change, overlap, number, pill, gauge, level, distribution, density, sankey, survey, heat, process, map: spec => spec.spots ? dots(spec, spec.spots) : map(spec), lines: trend, dual: trend };
+/** A view, and the names it's split by. `isEach` is for the words of small charts, with one for each name. */
+export type Made = AnyView & { groups: string[]; names: string[]; isEach: boolean };
+/** The charts that are always here. The others are in `parts.ts`. */
+const CORE: { [K in ViewSpec["kind"]]?: (spec: Made) => Chart } = { trend, lines: trend, dual: trend, bars, number, pill };
+/** Adds what a view can leave out. */
+const fill = (view: AnyView): AnyView => partOf(view?.kind)?.fill?.(view) ?? view;
 
 /** A view as the rest of Scrutable reads it. With several numbers, the first is its value. */
 export function readView(view: ViewSpec, table: TableSpec): AnyView {
   const any = view as AnyView, small = any?.kind === "multiples" ? any.chart && [any.chart] : any?.kind === "table" ? any.columns : undefined;
   if (small && any.zero !== undefined) fail(`"${any.title}" has zero: ${any.zero}. Put it in ${any.columns ? "the column" : "chart"} instead, because the small charts are what have scales.`);
   if (any?.kind === "multiples" && any.columns !== undefined) fail(`"${any.title}" ${refuse("multiples", "columns")}`);
-  if (Array.isArray(small)) return { ...any, columns: small.map(column => ({ ...withEarlier(column), title: column?.title ?? (partsOf(table, column?.value) ? specOf(table, column.value).label : column?.value) })), value: small[0]?.value ?? "" };
-  return Array.isArray(any?.values) ? { ...any, value: any.value ?? any.values[0]! } : withPhases(withEarlier(any));
-}
-/** A process map uses the columns from `phasesFrom()`, unless it's told which. */
-const withPhases = (view: AnyView): AnyView => view?.kind === "process" ? { ...view, value: view.value ?? HERE, wide: view.wide ?? AVERAGE } : view;
-/** A before and after chart always has something to compare with. */
-const withEarlier = (view: AnyView): AnyView => view?.kind === "change" && view.compare === undefined && view.earlier === undefined ? { ...view, earlier: true } : view;
-
-/** These are only words, so they go in a table and not beside others like them. */
-const isWords = (kind: string) => kind === "number" || kind === "pill";
-/** The most small charts across a table. */
-const MOST_COLUMNS = 6;
-function checkSmall({ kind, title, columns, chart, scales }: AnyView) {
-  const isTable = kind === "table";
-  if (isTable ? !Array.isArray(columns) || !columns.length || columns.length > MOST_COLUMNS : !chart) fail(`"${title}" needs ${isTable ? `columns: [{ kind: "trend", value: "..." }], with one to ${MOST_COLUMNS} of them` : 'chart: { kind: "trend", value: "..." }, the chart to repeat'}.`);
-  if (scales !== undefined && !["shared", "separate"].includes(scales)) fail(`"${title}" has scales: "${scales}". Use shared or separate.`);
-  const one: AnyView[] = isTable ? columns! : [chart!];
-  for (const column of one) {
-    if (typeof column !== "object" || !column || typeof column.kind !== "string" || !Object.hasOwn(KINDS, column.kind)) fail(`"${title}" has a small chart of the kind "${column?.kind}". Use ${kindsThat(k => k.isSmall)}.`);
-    if (!KINDS[column.kind].isSmall || !isTable && isWords(column.kind)) fail(`"${title}" can't use ${KINDS[column.kind].name} as a small chart, because it ${isWords(column.kind) ? "has nothing to draw" : "can't be read at that size"}. Use ${listOf(Object.entries(KINDS).filter(([name, k]) => k.isSmall && (isTable || !isWords(name))).map(([name]) => name))}.`);
-    if (column.title !== undefined && (typeof column.title !== "string" || !column.title.trim())) fail(`A small chart in "${title}" has the title "${column.title}". Use words, or leave it out.`);
-  }
-  const titles = one.map(c => c.title), twice = titles.find((t, i) => titles.indexOf(t) < i);
-  if (twice !== undefined) fail(`"${title}" has two columns called "${twice}". Give each one its own title.`);
+  if (Array.isArray(small)) return { ...any, columns: small.map(column => ({ ...fill(column), title: column?.title ?? (partsOf(table, column?.value) ? specOf(table, column.value).label : column?.value) })), value: small[0]?.value ?? "" };
+  return Array.isArray(any?.values) ? { ...any, value: any.value ?? any.values[0]! } : fill(any);
 }
 
 function checkValues({ kind, title, value, values = [] }: AnyView, spec: TableSpec) {
@@ -309,131 +277,10 @@ function checkValues({ kind, title, value, values = [] }: AnyView, spec: TableSp
   if (!isDual && other > 0) fail(`"${title}" can't show "${values[other]}" on the same scale as "${values[0]}", because they're in different units. Use dual for two numbers, or a chart for each.`);
 }
 
-/** The most levels a map can zoom through. */
-const MOST_LEVELS = 4;
-/** The most answers on a scale, and apart from it. */
-const MOST_NONE = 2;
 /** Whether it's a list of different names, with this many of them. */
-const isList = (names: unknown, least = 1, most = Infinity) => Array.isArray(names) && names.length >= least && names.length <= most && names.every(n => typeof n === "string" && n.trim()) && new Set(names).size === names.length;
-/** The names in a category column. Columns that aren't there are refused later, with the ones to choose from. */
-const namesIn = ({ coded }: Table, column: string) => Object.hasOwn(coded, column) ? coded[column]!.names : undefined;
-function checkAnswers({ title, by, answers, sides, questions }: AnyView, table: Table) {
-  if (typeof answers !== "object" || !answers || typeof answers.column !== "string") return fail(`"${title}" needs answers: { column: "...", order: ["...", "..."] }, the column with the answers, and every answer in order.`);
-  const { column, order, none = [] } = answers;
-  onlyThese(answers, ["column", "order", "none"], `The answers of "${title}"`);
-  if (!isList(order, 2, MOST_ANSWERS)) fail(`The answers of "${title}" need order: ["...", "..."], two to ${MOST_ANSWERS} different answers from one end to the other.`);
-  if (!isList(none, 0, MOST_NONE) || none.some(n => order.includes(n))) fail(`The answers of "${title}" can have none: ["..."], one or two answers that aren't in order.`);
-  if (column === by) fail(`"${title}" uses "${column}" for the questions and the answers. Use two different columns.`);
-  if (sides !== undefined && typeof sides !== "boolean" && !(isList(sides, 2, 2))) fail(`"${title}" has sides: ${JSON.stringify(sides)}. Use true or false, or two different names, such as ["Disagree", "Agree"].`);
-  if (Object.hasOwn(table.spec.columns, column) && table.spec.columns[column]!.type !== "category") fail(`"${title}" can't use "${column}" for its answers, because it isn't a category column.`);
-  const extra = namesIn(table, column)?.filter(name => !order.includes(name) && !none.includes(name)) ?? [];
-  if (extra.length) fail(`"${title}" doesn't say where these answers go: ${list(extra)}. Add them to order, or to none if they aren't on the scale.`);
-  if (questions === undefined) return;
-  if (!isList(questions)) fail(`"${title}" has questions that aren't a list of different names. Use questions: ["...", "..."].`);
-  const asked = namesIn(table, by!), lost = asked ? questions.filter(q => !asked.includes(q)) : [];
-  if (lost.length) fail(`"${title}" lists questions that aren't in "${by}": ${list(lost)}. Check how they're written.`);
-}
-
-/** The second category of a heat table, or of a map. `without` says what leaving it out does. */
-function checkAcross(title: string, by: string, across: unknown, { spec }: Table, without = "") {
-  if (typeof across !== "string" || !across) fail(`"${title}" has an across that isn't the name of a column. Name a category column, or leave it out${without}.`);
-  if (across === spec.date) fail(`"${title}" has across: "${across}", which is the dates. Leave it out${without}.`);
-  if (across === by) fail(`"${title}" uses "${by}" both ways. Use two different columns.`);
-}
-function checkHeat({ title, by, across, order, each }: AnyView, table: Table) {
-  if (each !== undefined && (across !== undefined || !EACH.includes(each))) fail(`"${title}" has each: "${each}". ${across !== undefined ? "That's for dates, and its columns are names, so leave it out" : `Use ${listOf([...EACH])}`}.`);
-  if (across === undefined) { if (order !== undefined) fail(`"${title}" has an order, and its columns are dates, which are always in order. Leave it out, or name a column with across.`); return; }
-  checkAcross(title, by!, across, table, ", and there's a column for each date");
-  if (order !== undefined && !isList(order)) fail(`"${title}" has an order that isn't a list of different names. Use order: ["...", "..."].`);
-  const names = namesIn(table, across);
-  if (!names) return;
-  const lost = order?.filter(name => !names.includes(name)) ?? [], many = (order ?? names).length;
-  if (lost.length) fail(`"${title}" lists names that aren't in "${across}": ${list(lost)}. Check how they're written.`);
-  if (many > MOST_ACROSS) fail(`"${title}" would have ${many} columns, and there's room for ${MOST_ACROSS}. ${order ? "List fewer" : `Use order to say which ones${(namesIn(table, by!)?.length ?? 0) > MOST_ACROSS ? "" : `, or split it by "${across}" and put "${by}" across`}`}.`);
-}
-
-/** The most phases that a process map has. */
-const MOST_PHASES = 12;
-/** Every phase, in the order they go. */
-function checkPhases({ title, by, value, wide, order }: AnyView, table: Table) {
-  const { spec } = table, names = namesIn(table, by!);
-  // Any other name that isn't there is refused later, with the ones to choose from.
-  for (const [setting, name, what, usual] of [["value", value, "how tall", HERE], ["wide", wide, "how wide", AVERAGE]] as const) if (typeof name !== "string" || name === usual && !partsOf(spec, name)) fail(`"${title}" needs ${setting}: "...", a number column or a rate that says ${what} each box is. Without it, that's "${usual}", which phasesFrom() makes.`);
-  if (value === wide) fail(`"${title}" uses "${value}" both ways. Use two different numbers.`);
-  if (order !== undefined && !isList(order)) fail(`"${title}" has an order that isn't a list of different names. Use order: ["...", "..."].`);
-  const type = Object.hasOwn(spec.columns, by!) ? spec.columns[by!]!.type : undefined;
-  if (type === "groups") fail(`"${title}" is split by "${by}", a groups column, and a row can be in only one phase. Use a category column.`);
-  if (!names || type !== "category") return; // It's refused later, with the ones to choose from.
-  const lost = order?.filter(name => !names.includes(name)) ?? [];
-  if (lost.length) fail(`"${title}" lists phases that aren't in "${by}": ${list(lost)}. Check how they're written.`);
-  if (names.length > MOST_PHASES) fail(`"${title}" would have ${names.length} phases, and there's room for ${MOST_PHASES}. Join some of them in the data.`);
-  return [...order ?? [], ...names.filter(name => !order?.includes(name)).sort(inOrder)];
-}
-
-function checkMap(view: AnyView, table: Table) {
-  const { title, by, value, at, apart, regions, scale, across, shade, tiles, levels } = view;
-  const { spec } = table, parts = partsOf(spec, value)?.length;
-  if (levels !== undefined) {
-    if (!Array.isArray(levels) || !levels.length || levels.length > MOST_LEVELS || !levels.every(isPlaces)) fail(`"${title}" needs levels: [usStates, usCounties], one to ${MOST_LEVELS} sets of places with the largest first.`);
-    const twice = levels.find((l, i) => levels.findIndex(o => o.what === l.what) < i);
-    if (twice) fail(`"${title}" has two levels called "${twice.what}". Use each kind of place once.`);
-    if (at === undefined) fail(`"${title}" has levels, so it needs at: { latitude: "...", longitude: "..." }, the two number columns that say where each location is.`);
-    for (const [setting, given] of Object.entries({ places: view.places, tiles, across, shade, scale })) if (given !== undefined) fail(`"${title}" has levels and ${setting}. ${setting === "places" ? "The levels are its places" : "A map with levels can't have that"}, so leave out ${setting}.`);
-    view = { ...view, places: levels[0]! };
-  }
-  if (tiles !== undefined) {
-    if (!TILES.includes(tiles)) fail(`"${title}" has tiles: "${tiles}". Use ${listOf([...TILES])}.`);
-    if (at !== undefined) fail(`"${title}" has dots, and tiles take the place of shapes. Leave out tiles, or leave out at.`);
-    if (regions) fail(`"${title}" has regions pulled apart, and tiles don't move apart. Leave out regions, or leave out tiles.`);
-    if (!view.places && apart !== undefined) fail(`"${title}" has an apart, and its tiles go in order by name. Leave out apart, or add places.`);
-  }
-  const isNames = tiles !== undefined && view.places === undefined, places = (isNames ? listed(namesIn(table, by!) ?? [], "name") : view.places) as Places; // Checked right here, because specs can come from anywhere.
-  if (!isNames && !isPlaces(places)) fail(`"${title}" needs places, the shapes to ${at === undefined ? "fill" : "go behind its dots"}. Use usStates, which comes with Scrutable, or make your own with placesFrom().${at === undefined ? ` For names that aren't on a map, use tiles: "squares" and leave out places.` : ""}`);
-  const names = namesIn(table, by!);
-  if (!names) return; // It's refused later, with the ones to choose from.
-  if (spec.columns[by!]!.type === "groups") fail(`"${title}" is split by "${by}", a groups column, and a row can be in only one ${isNames ? "tile" : at === undefined ? places.what : "place"}. Use a category column.`);
-  if (apart !== undefined && !isList(apart, 0)) fail(`"${title}" has an apart that isn't a list of different names. Use apart: ["...", "..."].`);
-  const lost = apart?.filter(name => !insetFor(places, name).length) ?? [];
-  if (lost.length) fail(`"${title}" puts places apart that aren't on its map: ${list(lost)}. Check how they're written.`);
-  if (regions !== undefined && typeof regions !== "boolean" && !isRegions(regions)) fail(`"${title}" has regions that aren't names with a list of places in each. Use regions: true for the ones that come with the map, or regions: { North: ["...", "..."], South: ["...", "..."] }.`);
-  if (regions === true && !places.regions) fail(`"${title}" asks for regions, and its places don't come with any. Say which places are in each one: regions: { North: ["...", "..."], South: ["...", "..."] }.`);
-  // The ones that come with places are checked too, because a file can have any names.
-  const wrong = whyNotRegions(regionsOf(places, regions), places);
-  if (wrong) fail(`"${title}" has regions with ${wrong}`);
-  if (across !== undefined) {
-    if (at !== undefined) fail(`"${title}" has dots, and color by category is for filled places. Leave out across, or leave out at.`);
-    if (scale !== undefined) fail(`"${title}" has a scale, and its colors are categories. Leave out scale or across.`);
-    checkAcross(title, by!, across, table);
-    if (Object.hasOwn(spec.columns, across) && spec.columns[across]!.type === "groups") fail(`"${title}" compares the names in "${across}", a groups column, and a row can be in several of them. Use a category column.`);
-    const many = namesIn(table, across)?.length ?? 0;
-    if (many > MOST_ACROSS) fail(`"${title}" would compare ${many} names from "${across}" in each place, and there's room for ${MOST_ACROSS}. Join the smallest ones in the data.`);
-  }
-  if (shade !== undefined) {
-    if (typeof shade !== "string" || !shade) fail(`"${title}" has a shade that isn't the name of a number. Name a number column or a rate.`);
-    if (at === undefined) fail(`"${title}" has shade: "${shade}", which is for dots. A filled map already shades each place by its value, so leave it out.`);
-    if (shade === value) fail(`"${title}" uses "${value}" for the size of its dots and their shade. Use two different numbers, or leave out shade.`);
-    if (parts === 2) fail(`"${title}" can't size its dots by "${value}", because it's a rate. Use a number that adds up as the value, and the rate as the shade.`);
-  }
-  if (isNames && names.length > MOST_TILES) fail(`"${title}" would have ${names.length} tiles, and there's room for ${MOST_TILES}. Join the smallest ones in the data.`);
-  if (isNames) return;
-  if (at === undefined) { // Splitting them refuses places that are too far apart.
-    const { shown, alone } = splitApart(view, [...findPlaces(title, by!, names, places, tiles !== undefined).keys()]), many = shown.length + alone.flatMap(a => a.places).length;
-    if (tiles !== undefined && many > MOST_TILES) fail(`"${title}" would have ${many} tiles, and there's room for ${MOST_TILES}. Use larger places, or fewer.`);
-    return;
-  }
-  checkAt(title, at, spec);
-  if (scale !== undefined && shade === undefined && parts === 1) fail(`"${title}" has a scale, and the size of its dots always starts at zero and ends at the largest number. Leave out scale, or add a shade.`);
-}
-
-/** Finds what a map needs from the whole table, before it gives up the columns that nothing counts: where dots go, or the names that get tiles when there are no places. */
-export function withSpots(view: AnyView, table: Table): AnyView {
-  const { title, by, at, places, tiles } = view;
-  if (tiles && !places) return { ...view, places: listed(namesIn(table, by!)!, "name") };
-  if (!at || view.levels) return view;
-  const spots = readSpots(title, table, by!, at, places!);
-  settle(view, spots); // It refuses dots that can't be shown together, while the last dashboard is still there.
-  return { ...view, spots };
-}
+export const isList = (names: unknown, least = 1, most = Infinity) => Array.isArray(names) && names.length >= least && names.length <= most && names.every(n => typeof n === "string" && n.trim()) && new Set(names).size === names.length;
+/** @internal The names in a category column. Columns that aren't there are refused later, with the ones to choose from. */
+export const namesIn = ({ coded }: Table, column: string) => Object.hasOwn(coded, column) ? coded[column]!.names : undefined;
 
 /** Every question a view asks. Small charts ask one for each column. */
 export function questionsFor(view: AnyView, table: Table): Question[] {
@@ -454,10 +301,11 @@ export const hasDates = ({ kind, across }: Pick<AnyView, "kind" | "across">) => 
 
 /** Checks a view, and says what it needs to know. */
 export function questionFor(view: AnyView, table: Table): Question {
-  const { spec, coded } = table;
+  const { spec } = table;
   if (typeof view?.kind !== "string" || !Object.hasOwn(KINDS, view.kind)) fail(`"${view?.kind}" isn't a kind of chart. Use ${kindsThat(() => true)}.`);
-  const { eachDate, most, by, takes }: Kind = KINDS[view.kind];
   if (typeof view.title !== "string" || !view.title.trim()) fail(`Every chart needs a title. Add one to the ${view.kind} of "${view.value}".`);
+  const { eachDate, most, by, takes }: Kind = KINDS[view.kind], part = partOf(view.kind);
+  if (!part && !CORE[view.kind]) fail(`"${view.title}" ${sayMissing(view.kind)}`);
   if (by === "never" && view.by) fail(`"${view.title}" is ${KINDS[view.kind].name}, so it can't be split by "${view.by}". Use bars instead.`);
   // People read these by their size, so without zero, a small difference would look like a large one.
   if (view.zero !== undefined && ["bars", "overlap", "sankey", "survey"].includes(view.kind)) fail(`"${view.title}" is ${KINDS[view.kind].name}, which always starts at zero, because people read its size. Leave out zero.`);
@@ -470,24 +318,13 @@ export function questionFor(view: AnyView, table: Table): Question {
   checkSettings(view);
   checkSentence(view);
   if (takes.includes("values")) checkValues(view, spec);
-  if (takes.includes("scales")) checkSmall(view);
-  if (by === "always" && !view.by) fail(`"${view.title}" needs by: "...", the category to compare.`);
-  if (view.kind === "overlap") {
-    const column = coded[view.by ?? ""], groups = column ? groupsIn(column).length : 0;
-    if (!groups) fail(`"${view.title}" needs by: "...", a groups column.`);
-    if (groups < 2 || groups > 3) fail(`"${view.title}" can show how 2 or 3 groups overlap, and "${view.by}" has ${groups}. Use bars instead.`);
+  if (by === "always" && !view.by) {
+    if (part?.grid) part.check?.(view, table); // Without its small charts either, those come first.
+    fail(`"${view.title}" needs by: "...", the category to compare.`);
   }
-  if (view.kind === "sankey") {
-    const { stages } = view as { stages?: unknown };
-    if (!Array.isArray(stages) || stages.length < 2 || stages.length > 4 || stages.some(s => typeof s !== "string")) fail(`"${view.title}" needs stages: ["...", "..."], two to four category columns in order.`);
-    if (new Set(stages as string[]).size < (stages as string[]).length) fail(`"${view.title}" has the same column twice in its stages. Use each one once.`);
-  }
-  if (view.kind === "survey") checkAnswers(view, table);
+  const own = part?.check?.(view, table);
   const rate = Object.hasOwn(spec.rates ?? {}, view.value) ? spec.rates![view.value] : undefined;
   if (view.kind === "pill" && !rate?.answer) fail(`"${view.title}" is a pill, which needs a yesno column, and "${view.value}" isn't one.`);
-  if (view.kind === "heat") checkHeat(view, table);
-  if (view.kind === "map") checkMap(view, table);
-  const order = view.kind === "process" ? checkPhases(view, table) : undefined;
   const pieces = { overlap: "pieces", sankey: "flows", survey: "answers" }[view.kind as string];
   if (pieces && partsOf(spec, view.value)?.length === 2) fail(`"${view.title}" can't show "${view.value}", because a rate can't be split into ${pieces} that add up. Use bars instead.`);
   // Names that aren't there are refused later, with the ones to choose from.
@@ -499,10 +336,10 @@ export function questionFor(view: AnyView, table: Table): Question {
     if (!eachDate && main.some((part, i) => part.overTime !== other[i]!.overTime)) fail(`"${view.title}" can't use "${name}" with "${view.value}", because one uses only the latest date and the other adds up every date. Give them the same overTime, or use a trend.`);
   }
   const asked = (scale?: Scale): AskedScale | undefined => view.zero ? { ...scale, zero: true } : scale;
-  return { value: view.value, by: view.by, isCompared: view.kind === "bars" || view.kind === "process", ...(order && { order }), ...(view.stages && { stages: view.stages }), ...(view.answers && { answers: { ...view.answers, rows: view.questions } }), ...((view.kind === "heat" || hasLeaders(view)) && { across: view.across, grid: { order: view.order, each: view.each, ...(hasLeaders(view) && { isWhole: true }) } }), eachDate: hasDates(view), most: columnsOf(view).length ? most : undefined, ...askFor(view), ...(view.kind === "pill" && { also: [...rate!.divide, rate!.answer!.unknown].map(value => ({ value })) }), ...(view.values && { also: view.values.slice(1).map(value => ({ value, isDrawn: true })) }), ...((view.shade ?? view.wide) && { also: [{ value: (view.shade ?? view.wide)! }] }), ...(takes.includes("count") && { shape: { count: view.count, ...(view.per !== undefined && { per: view.per }), scale: asked(view.scale), ...(view.along !== undefined && { along: { value: view.along, scale: asked(view.alongScale) } }) } }) };
+  return { value: view.value, by: view.by, isCompared: view.kind === "bars" || view.kind === "process", ...own, eachDate: hasDates(view), most: columnsOf(view).length ? most : undefined, ...askFor(view), ...(view.kind === "pill" && { also: [...rate!.divide, rate!.answer!.unknown].map(value => ({ value })) }), ...(view.values && { also: view.values.slice(1).map(value => ({ value, isDrawn: true })) }), ...((view.shade ?? view.wide) && { also: [{ value: (view.shade ?? view.wide)! }] }), ...(takes.includes("count") && { shape: { count: view.count, ...(view.per !== undefined && { per: view.per }), scale: asked(view.scale), ...(view.along !== undefined && { along: { value: view.along, scale: asked(view.alongScale) } }) } }) };
 }
 
-function checkSettings({ kind, title, value, along, upright, list, boxplot, outline, middle, tooltip, count, per, scale: anyScale, alongScale, reach, target, compare, earlier, zero }: AnyView) {
+function checkSettings({ kind, title, upright, list, boxplot, outline, middle, tooltip, count, per, scale: anyScale, alongScale, zero }: AnyView) {
   for (const [name, setting] of Object.entries({ upright, list, boxplot, outline, middle, zero })) if (setting !== undefined && typeof setting !== "boolean") fail(`"${title}" has ${name}: "${setting}". Use true or false.`);
   if (tooltip !== undefined && !["one", "all", "none"].includes(tooltip)) fail(`"${title}" has the tooltip "${tooltip}". Use one, all or none.`);
   for (const [scale, what] of [[anyScale, "scale"], [alongScale, "alongScale"]] as const) if (scale !== undefined) {
@@ -516,14 +353,9 @@ function checkSettings({ kind, title, value, along, upright, list, boxplot, outl
     if (zero && (scale.log || scale.from! > 0 || scale.to! < 0)) fail(`"${title}" has zero: true, and its ${what} ${scale.log ? "is logarithmic, which can't show zero" : "leaves zero out"}. Leave out one of them.`);
     if (scale.log && scale.to! <= 0) fail(`The ${what} of "${title}" can't be logarithmic and end at ${scale.to}. End above zero.`);
   }
-  if (kind === "density" && (typeof along !== "string" || !along)) fail(`"${title}" needs along: "...", the number to go across.`);
-  if (along !== undefined && along === value) fail(`"${title}" has "${value}" both ways. Use two different numbers, or a distribution for one.`);
   if (count !== undefined && typeof count !== "string") fail(`"${title}" has count: "${count}". Name the column that says how many each row stands for.`);
   if (per !== undefined && typeof per !== "string") fail(`"${title}" has per: "${per}". Name the category column to add up by.`);
   if (per !== undefined && count !== undefined) fail(`"${title}" has per and count. With per, each name counts once, so leave out count.`);
-  if (reach !== undefined && !(isUsable(reach) && reach > 0)) fail(`"${title}" has the reach "${reach}". Use a number above zero.`);
-  if (kind === "change" && compare === undefined && !earlier) fail(`"${title}" is a before and after chart, so it needs something to compare with. Leave out earlier: false, or use compare.`);
-  if (kind === "level" && !target && compare === undefined && !earlier) fail(`"${title}" is a level, so it needs something to be level with. Add a target, compare or earlier.`);
 }
 
 /** What a chart gets from the dashboard it's in. */
@@ -541,7 +373,7 @@ export type Around = Shell & {
 };
 
 /** Makes a chart, before it's drawn. `isEach` is for the words of small charts, with one for each name. */
-export const makeChart = (spec: AnyView, groups: string[], names: string[] = [], isEach = false) => MAKE[spec.kind as keyof typeof MAKE]({ ...spec, groups, names, isEach });
+export const makeChart = (spec: AnyView, groups: string[], names: string[] = [], isEach = false) => (CORE[spec.kind] ?? partOf(spec.kind)!.make!)({ ...spec, groups, names, isEach });
 
 type Step = { spec: AnyView; chart: Chart; contents: Reading; drawn: Drawn };
 /** A card with one chart. */
@@ -584,7 +416,7 @@ export class View extends Card {
   canShow(step: number, inside: ReadonlySet<string>) { return !!this.steps[step]?.chart.zoom?.canShow(inside); }
   /** Puts the chart of another level in the card. What it gives back moves the new one from where the old one was, once it's drawn. */
   private goTo(where: Where) {
-    const was = this.where, { step } = where, from = was?.step ?? 0, old = this.chart.zoom!, next = this.steps[step]!, names = trailOf(this.steps.map(s => s.spec), where), { activeElement } = this.element.getRootNode() as ShadowRoot;
+    const was = this.where, { step } = where, from = was?.step ?? 0, old = this.chart.zoom!, next = this.steps[step]!, names = mapPart().trailOf(this.steps.map(s => s.spec), where), { activeElement } = this.element.getRootNode() as ShadowRoot;
     this.where = where;
     const hadFocus = !!activeElement && this.trail.contains(activeElement), wasOnMap = this.drawn.contains(activeElement);
     const trailed = JSON.stringify([names, [...where.held]]);

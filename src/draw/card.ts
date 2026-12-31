@@ -13,7 +13,7 @@ import { readSource } from "./words.ts";
 /** How tall a chart is, next to its usual height. */
 export const HEIGHTS = { short: 0.7, medium: 1, tall: 1.5 };
 /** How many rows show at first, and how many more each press adds. */
-export const FIRST = 10, MORE = 50;
+const FIRST = 10, MORE = 50;
 
 /** A chart that fills the window grows up to this many times its usual height. */
 const TALLEST = 6;

@@ -6,7 +6,7 @@ export const THICK = 1.5;
 /** How thick the border around a filled shape is, in pixels. */
 export const RIM = 1.5;
 /** One square of each pattern, drawn as lines, and how wide the square is. They all tilt, because lines straight across or down look odd on a bar. The middle of a donut stays solid, and is the only thing that does. */
-export const TEXTURES = {
+const TEXTURES = {
   "series-1": { d: "M-2 2L2 -2M0 8L8 0M6 10L10 6", wide: 8 }, "series-2": { d: "M-2 6L2 10M0 0L8 8M6 -2L10 2", wide: 8 },
   "series-3": { d: "M1 7L3 5M5 3L7 1", wide: 8 }, "series-4": { d: "M0 0L8 8M8 0L0 8", wide: 8 }, "series-5": { d: "M1 1L3 3M5 5L7 7", wide: 8 },
   others: { d: "M-2 2L2 -2M0 16L16 0M14 18L18 14", wide: 16 },

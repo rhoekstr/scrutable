@@ -2,8 +2,9 @@
 import { isOthers, STATUS } from "../data/answer.ts";
 import { keyList } from "./dial.ts";
 import { arrange, choice, html, measure, remOf, svg, tick, write, writePair } from "./dom.ts";
-import { gap, nameIn, PRIOR, showGap } from "./extras.ts";
+import { nameIn, PRIOR, showGap } from "./extras.ts";
 import { MAIN, OTHERS, type Ink } from "./inks.ts";
+import { extremes, pairOf, placesWithRow } from "./pairs.ts";
 import { cornersOf } from "./place.ts";
 import { columnsBeside, headBeside, mover, piece, ROOM, steadier, trader, type Piece } from "./rows.ts";
 import { spotFor } from "./tip.ts";
@@ -20,26 +21,7 @@ const LEAST = 5;
 const SEEN = 1 / 20, MOST = 3 / 4;
 const medianOf = (all: number[]) => all.toSorted((a, b) => a - b)[Math.floor(all.length / 2)]!;
 
-/** The numbers of one name. Without both, there's no difference. */
-export function pairOf({ answer: { values }, extras: { compare } }: Settled, k: number) {
-  const now = values[k]!, was = compare?.at(k) ?? NaN;
-  return { now, was, difference: gap(now, was) };
-}
 export function lookOf(shown: Settled, k: number, ink: Ink): Ink { const { difference } = pairOf(shown, k); return shown.splits[0]?.isColored() ? ink : difference > 0 ? UP : difference < 0 ? DOWN : OTHERS; }
-/** The names that have a row. "Others" adds up many, and its two numbers would stretch the scale for the rest. */
-const placesIn = ({ answer: { items } }: Settled) => items.flatMap((item, k) => isOthers(item) ? [] : [k]);
-/** The names that rose and fell the most. There's more than one when they tie. */
-export function extremes(shown: Settled) {
-  const { items, leftOut } = shown.answer, places = placesIn(shown), known = places.filter(k => !Number.isNaN(pairOf(shown, k).difference)), sizes = known.map(k => pairOf(shown, k).difference);
-  const at = (most: number) => most ? known.filter((_, i) => Math.abs(sizes[i]! - most) <= Math.abs(most) * 1e-9) : [];
-  return {
-    known, rises: at(Math.max(0, ...sizes)), falls: at(Math.min(0, ...sizes)),
-    /** Not every name can be compared. */
-    isPart: known.length < items.length || !!leftOut,
-    /** A number that's hidden or not showing could be larger. One that's missing can't, because there's nothing to know. */
-    couldBeLarger: places.some(k => isHidden(shown.answer, k)) || items.some(isOthers) || !!leftOut,
-  };
-}
 
 type Row = { item: HTMLElement; name: HTMLElement; text: HTMLElement; track: HTMLElement; link: HTMLElement; was: HTMLElement; now: HTMLElement; pieces: Piece[]; /** Where its scale's lines are. */ lines?: string };
 /** What stands for each dot in a key. */
@@ -49,7 +31,7 @@ export const dotIcon = (isOld: boolean) => svg("svg", { "aria-hidden": "true", v
 export function change({ zero, isEach }: { zero?: boolean; isEach: boolean }): Chart {
   const floats = decider(zero, now => {
     // Names that stayed the same have no change to see, so they don't count.
-    const pairs = placesIn(now).map(k => pairOf(now, k)).filter(p => Math.abs(p.difference) > 1e-9 * Math.abs(p.now)), all = pairs.flatMap(p => [p.now, p.was]), far = Math.max(...all.map(Math.abs));
+    const pairs = placesWithRow(now).map(k => pairOf(now, k)).filter(p => Math.abs(p.difference) > 1e-9 * Math.abs(p.now)), all = pairs.flatMap(p => [p.now, p.was]), far = Math.max(...all.map(Math.abs));
     if (!pairs.length) return;
     return (isEach || usedOf(all) < MOST) && medianOf(pairs.map(p => isEach ? usedOf([p.now, p.was]) : Math.abs(p.difference) / far)) < SEEN;
   });
@@ -60,7 +42,7 @@ export function change({ zero, isEach }: { zero?: boolean; isEach: boolean }): C
     if (extras === seen) return known;
     seen = extras;
     // From date to date, the scale only gets longer, so the dots can be followed.
-    const all = [...placesIn(now).flatMap(k => { const p = pairOf(now, k); return [p.now, p.was]; }), ...(extent && !items.some(isOthers) ? [extent.low, extent.high] : []), ...(isSteady(now) ? known : [])].filter(Number.isFinite);
+    const all = [...placesWithRow(now).flatMap(k => { const p = pairOf(now, k); return [p.now, p.was]; }), ...(extent && !items.some(isOthers) ? [extent.low, extent.high] : []), ...(isSteady(now) ? known : [])].filter(Number.isFinite);
     return known = all.length ? [Math.min(...all), Math.max(...all)] : [];
   };
   const scaleFor = (now: Settled) => scale(Float64Array.from(knownIn(now)), now.format, !floats(now));
@@ -83,7 +65,7 @@ export function change({ zero, isEach }: { zero?: boolean; isEach: boolean }): C
       },
     },
     draw(shown, moves) {
-      const { answer, extras: { compare, before }, format, kept, pick, ink, label, isRate } = shown, { items, covers } = answer, places = placesIn(shown), pairs = places.map(k => pairOf(shown, k)), isEarlier = compare === before, isAmount = isRate || !isEarlier;
+      const { answer, extras: { compare, before }, format, kept, pick, ink, label, isRate } = shown, { items, covers } = answer, places = placesWithRow(shown), pairs = places.map(k => pairOf(shown, k)), isEarlier = compare === before, isAmount = isRate || !isEarlier;
       const titles = [compare?.label ?? PRIOR, label, isAmount ? "Difference" : "Change"], isGone = places.map(k => isHidden(answer, k)), say = (n: number, i: number) => Number.isNaN(n) && isGone[i] ? "Hidden" : format.short(n);
       const amounts = pairs.map(({ now, was, difference }, i) => [say(was, i), readValue(answer, places[i]!, format), Number.isNaN(difference) ? say(NaN, i) : showGap(now, was, format, isAmount)]);
       // All the asking comes before any change, or the browser would lay out the page twice for each chart.

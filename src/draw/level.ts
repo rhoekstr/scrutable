@@ -1,6 +1,6 @@
 // A builder's level. The bubble sits between the lines when the number is where it should be, and drifts away as it misses.
 import type { Format } from "../data/format.ts";
-import { circleAt, endLabels, keyList, limit, markIcon, marked, marksOf, pointer, px, roundUp, sayMark } from "./dial.ts";
+import { circleAt, endLabels, keyList, limit, marked, markIcon, marksOf, pointer, px, roundUp, sayMark } from "./dial.ts";
 import { html, measure, remOf, svg } from "./dom.ts";
 import { distance, judge, showChange } from "./extras.ts";
 import { GROW, moveFrom, SHIFT } from "./motion.ts";

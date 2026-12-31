@@ -131,6 +131,7 @@ test("small ones work in a table, and open as the whole chart", async () => {
   const cell = view(page, "Small").locator("button.cell").first();
   assert.match((await cell.textContent())!, /North, people: 150\. .*Up 50\.0% from 100 in Dec 2025\./);
   assert.deepEqual(await cell.locator("svg [class]").evaluateAll(all => all.map(e => e.getAttribute("class"))), ["dot-way", "dot-was", "dot-now"]);
+  assert.deepEqual(await cell.locator("svg circle").evaluateAll(all => all.map(e => e.getAttribute("r"))), ["4", "4"], "smaller than on the whole chart");
   const [was, now] = await cell.locator("circle").evaluateAll(all => all.map(e => Number(e.getAttribute("cx"))));
   assert.ok(now! > was!, "it goes to the right when it rises");
   await cell.click();
@@ -143,6 +144,13 @@ test("up and down have their own colors, and no change has neither", async () =>
   await show(page, [CHANGE]);
   assert.deepEqual(await view(page, "Changes").locator(".pairs li .track").evaluateAll(all => all.map(e => (e as HTMLElement).style.getPropertyValue("--color"))), ["var(--series-1)", "var(--series-2)", "var(--others)", "var(--others)"]);
   assert.deepEqual(await view(page, "Changes").locator(".marks line").evaluateAll(all => all.map(e => (e as SVGElement).style.stroke)), ["var(--series-1)", "var(--series-2)"]);
+  await page.close();
+});
+
+test("a short chart keeps the room for the numbers on its scale", async () => {
+  const { page } = await browser.open("/try");
+  assert.equal(await show(page, [{ ...CHANGE, height: "short" }]), "");
+  assert.equal(await page.locator("#charts .pairs .axis .track").evaluate(track => track.getBoundingClientRect().height), 22);
   await page.close();
 });
 

@@ -1,5 +1,5 @@
 // The smallest possible notebook widget, to prove that Scrutable runs there. The real Python package is step 5.
-import { dashboard, table, type DashboardSpec, type Input, type TableSpec } from "../src/index.ts";
+import { dashboard, table, type DashboardSpec, type Input, type TableSpec } from "../src/parts/all.ts";
 
 type Sent = { spec: TableSpec; columns: Input; dashboard: Omit<DashboardSpec, "table"> };
 export default {

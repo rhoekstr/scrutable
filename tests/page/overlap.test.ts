@@ -184,6 +184,14 @@ for (const font of [undefined, "Verdana"]) test(`names fit where there's room, a
   await page.close();
 });
 
+test("on a phone, the list beside a donut goes under it and is as wide", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 320, height: 700 } });
+  assert.equal(await show(page, { groups: TWO, n: [45, 30, 25], list: true }), "");
+  const [list, donut] = await page.locator("#charts .overlap").evaluate(chart => [".lines", ":scope > svg"].map(part => chart.querySelector(part)!.getBoundingClientRect().width));
+  assert.equal(list, donut);
+  await page.close();
+});
+
 test("labels fit on a phone with large text, and follow a new font", async () => {
   const { page } = await browser.open("/try", { viewport: { width: 375, height: 800 } });
   const outside = () => page.locator("#charts .overlap > svg").evaluate(e => { const { left, right } = e.getBoundingClientRect(); return [...e.querySelectorAll("text, .piece")].filter(t => { const box = t.getBoundingClientRect(); return box.left < left - 1 || box.right > right + 1; }).map(t => t.textContent); });

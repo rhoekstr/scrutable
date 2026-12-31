@@ -91,3 +91,12 @@ export function arrange(parent: Element, items: Element[]) {
   const next = parent.contains(focused) ? focused : nearest() ?? parent.closest(".view")?.querySelector<HTMLElement>(".tools button");
   next?.focus({ preventScroll: true });
 }
+
+/** The longest start of a name that fits, or nothing when only a few letters would. */
+export function shorten(name: string, fits: (text: string) => boolean) {
+  if (!name || fits(name)) return name;
+  let end = 0, over = name.length;
+  while (over - end > 1) { const half = (end + over) >> 1; if (fits(`${name.slice(0, half).trimEnd()}…`)) end = half; else over = half; }
+  if (/[\uD800-\uDBFF]/.test(name[end - 1] ?? "")) end--; // An emoji is two of these, and half of one is an empty box.
+  return end < 4 ? "" : `${name.slice(0, end).trimEnd()}…`;
+}

@@ -1,4 +1,4 @@
-import { dashboard, table } from "../src/index.ts";
+import { dashboard, table } from "../src/parts/all.ts";
 import { madeUp, spec } from "../tests/made-up.ts";
 
 const query = new URLSearchParams(location.search), accent = query.get("accent");

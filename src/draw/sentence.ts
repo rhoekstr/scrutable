@@ -2,7 +2,7 @@
 import { isOthers, STATUS, type Answer } from "../data/answer.ts";
 import { fail } from "../data/error.ts";
 import { readDate } from "../data/format.ts";
-import { extremes, pairOf } from "./change.ts";
+import { extremes, pairOf } from "./pairs.ts";
 import { KINDS, listOf } from "./kinds.ts";
 import type { AnyView, Settled } from "./view.ts";
 import { nameItem, readPeriod } from "./words.ts";

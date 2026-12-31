@@ -1,6 +1,6 @@
 # Scrutable
 
-Scrutable is a JavaScript library for accessible charts that filter each other. Every chart works from the keyboard and comes with a real data table.
+Scrutable is a JavaScript library for accessible charts that filter each other. Every chart works from the keyboard and comes with a real data table. An app loads only the charts it uses.
 
 An app hands over one plain table. Scrutable draws the charts and links their filters, which is often called cross-filtering. It also checks itself against part of WCAG 2.2 AA, and fixes what it can, such as a color that would be hard to see. People still have to test a page for Section 508.
 
@@ -20,7 +20,7 @@ It has no dependencies, and its types are included.
 
 **Send only data you're willing to show.** Anyone who can open the page can get all of it.
 
-This needs a build tool that finds npm packages, such as Vite. Without one, copy `scrutable.js` from `node_modules/@awrylabs/scrutable` to your site, and import from `"./scrutable.js"` in a module script.
+This needs a build tool that finds npm packages, such as Vite. Without one, copy `scrutable.js` from `node_modules/@awrylabs/scrutable` to your site, and import from `"./scrutable.js"` in a module script. That file has every chart and the font. For a map, copy its shapes too, such as `us-states.js`.
 
 The page needs an empty `<div id="charts"></div>`, and this:
 
@@ -55,9 +55,45 @@ board.showCheck(); // The same results, as a table on the page.
 
 **For large tables,** copy `node_modules/@awrylabs/scrutable/scrutable-worker.js` to your site, and add its address: `worker: "/scrutable-worker.js"`. Counting then runs in the background, so the page doesn't freeze. Copy it again with each new version.
 
-**For a map,** each set of shapes is in a file of its own: `import { usStates } from "@awrylabs/scrutable/us-states"`. There are also `us-counties`, `us-metro-areas` and `us-congress`. Without a build tool, copy the file to your site too, and import from `"./us-states.js"`.
-
 **Every setting** is in `GUIDE.md`, which comes with the package.
+
+## Add the charts you need
+
+The main import has the charts most pages use. Each other kind is one more line, named after its `kind`:
+
+```js
+import { dashboard, table } from "@awrylabs/scrutable";
+import "@awrylabs/scrutable/gauge";
+import "@awrylabs/scrutable/map";
+import { usStates } from "@awrylabs/scrutable/us-states";
+```
+
+If one is missing, the error gives you the line to add. A gauge inside a table of charts needs its own line too.
+
+| Import | Adds | Zipped |
+| --- | --- | --- |
+| `@awrylabs/scrutable` | Bars, trends, `lines`, `dual`, `number`, `pill`, filters, tables, exports and the 508 check | 90 KB |
+| `/gauge` | Gauges | 3 KB |
+| `/level` | Levels | 3 KB |
+| `/change` | Before and after | 4 KB |
+| `/heat` | Highlight tables | 5 KB |
+| `/process` | Process maps, and `phasesFrom()` | 5 KB |
+| `/overlap` | Overlap donuts | 6 KB |
+| `/sankey` | Sankey charts | 6 KB |
+| `/table` | Tables of small charts | 7 KB |
+| `/multiples` | A small chart for each name | 7 KB |
+| `/survey` | Survey answers | 8 KB |
+| `/distribution` | Distributions and box plots | 8 KB |
+| `/density` | Density fields | 10 KB |
+| `/map` | Every kind of map, with `placesFrom()` and `readShapefile()` | 27 KB |
+| `/inter` | The Inter font | 50 KB |
+| `/us-states` | The shapes of US states | 20 KB |
+| `/us-congress` | Congressional districts | 46 KB |
+| `/us-metro-areas` | Metro areas | 75 KB |
+| `/us-counties` | Counties | 291 KB |
+| `/all` | Every chart and the font, without the shapes | 221 KB in all |
+
+Two charts can share some code, and an app loads that once, so together they add less than this.
 
 ## What it does
 
@@ -80,7 +116,7 @@ board.showCheck(); // The same results, as a table on the page.
 - **Comparisons:** targets, plans, year-over-year, and projections with confidence ranges.
 - **A zero baseline when it helps:** a line chart's scale starts at zero unless that would flatten the changes. The chart says when zero is left out (a truncated y-axis), and you can choose.
 - **For every chart:** a table, a summary in words, tooltips by keyboard, mouse or touch, and exports as PNG, SVG, animated GIF or CSV.
-- **Your look:** seven color palettes or your own colors, and your own font. Load the font on your page, and name it with `look: { font: "Your Font" }`.
+- **Your look:** seven color palettes or your own colors, and the device's font, Inter or your own. Load your font on the page, and name it with `look: { font: "Your Font" }`.
 - **For the reader:** light and dark, high contrast, patterns on colors, and less movement.
 
 ## When not to use it
@@ -93,6 +129,6 @@ The charts are tested in Chromium, the browser behind Chrome and Edge. Testing w
 
 ## License
 
-MIT. The built-in Inter font has its own license, in `inter-license.txt`. The boundaries are from the US Census Bureau. If you copy `scrutable.js` to your site by hand, copy `inter-license.txt` and `LICENSE` too.
+MIT. The Inter font has its own license, in `inter-license.txt`. The boundaries are from the US Census Bureau. If you import `/inter` or `/all`, or copy `scrutable.js` to your site, put `inter-license.txt` and `LICENSE` on your site too.
 
 Made by [Awry Labs](https://awrylabs.com/scrutable.html).

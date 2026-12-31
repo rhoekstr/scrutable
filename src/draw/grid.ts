@@ -2,24 +2,21 @@
 import { columnsOf, isOthers, specOf, STATUS, type Answer, type Numbers } from "../data/answer.ts";
 import { readDate } from "../data/format.ts";
 import type { TableSpec } from "../data/table.ts";
-import { Card, type Contents, type Shell } from "./card.ts";
-import { arrange, button, choice, html, measure, remOf, svg, tick } from "./dom.ts";
 import { wordsOf } from "./bars.ts";
-import { dotIcon } from "./change.ts";
+import { Card, type Contents, type Shell } from "./card.ts";
 import { keyList, markIcon } from "./dial.ts";
+import { arrange, button, choice, html, measure, remOf, svg, tick } from "./dom.ts";
 import type { Cell } from "./export.ts";
-import { distance } from "./extras.ts";
 import { KINDS } from "./kinds.ts";
+import type { Ends } from "./mini.ts";
 import { MOST_MOVING, partsThatMove, REVEAL, type Moves } from "./motion.ts";
+import { pillOf, readPill } from "./pill.ts";
 import { cornersOf } from "./place.ts";
 import { Reading, type Filtered } from "./reading.ts";
-import { canShare, SMALL, together, type Ends } from "./small.ts";
-import type { Pointed, Spot, Words } from "./tip.ts";
-import { pillOf, readPill } from "./pill.ts";
-import { headline, mainOf } from "./survey.ts";
+import { canShare, smallOf, together } from "./small.ts";
+import { WHOLE, type Pointed, type Spot, type Words } from "./tip.ts";
 import { DOT, nearest } from "./trend.ts";
 import { makeChart, type AnyView, type Split } from "./view.ts";
-import { middleOf, WHOLE } from "./distribution.ts";
 import { full, listAll, lower, nameItem, readValue, sayHidden, upper } from "./words.ts";
 import { isOff, sayOff, whyOff } from "./zero.ts";
 
@@ -102,7 +99,7 @@ export class Grid extends Card {
     // Going from date to date, the longest one so far counts, so the layout doesn't jump back and forth as the numbers change.
     this.longest = rooms.map((room, c) => this.marked ? Math.max(room, this.longest[c] ?? 0) : room);
     // A long number can leave its chart too little room, even in a wide enough column.
-    const isCrowded = columns.some(({ reading: { spec: { kind } } }, c) => SMALL[kind] && wide / (columns.length + 1) - (this.longest[c]! + EDGES) * rem < NARROW);
+    const isCrowded = columns.some(({ reading: { spec: { kind } } }, c) => smallOf(kind) && wide / (columns.length + 1) - (this.longest[c]! + EDGES) * rem < NARROW);
     this.drawn.classList.toggle("stacked", wide > 0 && (isCrowded || wide < (columns.length + 1) * ROOM * rem));
     this.drawn.classList.toggle("tight", wide > 0 && wide < 2 * ROOM * rem);
     for (const name of this.lines.keys()) if (!this.names.includes(name)) this.lines.delete(name);
@@ -122,7 +119,7 @@ export class Grid extends Card {
     columns.forEach((column, c) => { column.wide = Math.max(NARROW, rows[0]?.cells[c]!.picture.clientWidth ?? 0); });
     const isMany = rows.length * columns.length > MOST_MOVING, { named, go } = this.startMoving(isMany ? undefined : moves), groups: SVGElement[] = [];
     columns.forEach((column, c) => {
-      const { reading, places, wide } = column, { shown } = reading, spec = this.withZero(c, reading.spec), small = SMALL[spec.kind];
+      const { reading, places, wide } = column, { shown } = reading, spec = this.withZero(c, reading.spec), small = smallOf(spec.kind);
       if (!small) return;
       const own = this.names.map(name => { const k = places.get(name); return k !== undefined && small.ends ? small.ends(shown, k, spec) : [0, 0] as Ends; });
       column.shared = small.ends && this.share(column, own);
@@ -138,13 +135,13 @@ export class Grid extends Card {
       });
     });
     go(groups, groups.map(() => REVEAL));
-    const separate = columns.filter(({ reading: { spec }, shared }) => SMALL[spec.kind]?.ends && !shared);
+    const separate = columns.filter(({ reading: { spec }, shared }) => smallOf(spec.kind)?.ends && !shared);
     // It's said where people compare: in the column's heading, or at the bottom when there isn't one.
     const isTable = this.spec.kind === "table", hasHeads = isTable && !this.drawn.classList.contains("stacked");
     if (isTable) columns.forEach((column, c) => { this.heads[c]!.lastElementChild!.textContent = `${this.aboutColumn(column)}${hasHeads && separate.includes(column) ? ". Each row has its own scale" : ""}`; });
     const scales = !separate.length || hasHeads ? "" : `Each ${columns.length > 1 ? "row" : "chart"} has its own scale${separate.length < columns.length ? `: ${listAll(separate.map(c => c.title))}` : ""}`;
     // Every mark on a small chart is a target or something it's compared with.
-    this.marks.draw([...columns.flatMap(({ title, reading: { shown, short, spec } }) => SMALL[spec.kind] ? wordsOf({ ...shown, format: short }).map(words => ({ words: columns.length > 1 ? `${title}: ${lower(words)}` : words, icon: spec.kind === "change" ? dotIcon(true) : markIcon(false, spec.kind === "trend") })) : []), ...(scales ? [{ words: scales }] : [])]);
+    this.marks.draw([...columns.flatMap(({ title, reading: { shown, short, spec } }) => smallOf(spec.kind) ? wordsOf({ ...shown, format: short }).map(words => ({ words: columns.length > 1 ? `${title}: ${lower(words)}` : words, icon: smallOf(spec.kind)!.icon?.() ?? markIcon(false, spec.kind === "trend") })) : []), ...(scales ? [{ words: scales }] : [])]);
   }
   /** A small chart's settings, with whether its scale has zero. The whole chart that it opens gets the same. */
   withZero(c: number, spec: AnyView): AnyView { const { hasZero } = this.columns[c]!.reading; return hasZero === undefined ? spec : { ...spec, zero: hasZero }; }
@@ -152,14 +149,14 @@ export class Grid extends Card {
   private share({ reading: { spec, shown: { format } }, shared }: Column, own: Ends[]): Ends | undefined {
     if (this.spec.scales) return this.spec.scales === "shared" ? together(own, format) : undefined;
     // Going from date to date, the choice stays as it is. A bar with nothing beside it says something only on a shared scale.
-    const isShared = this.marked ? !!shared : spec.kind === "bars" && !spec.target && spec.compare === undefined && !spec.earlier || canShare(own, SMALL[spec.kind]!.least);
+    const isShared = this.marked ? !!shared : spec.kind === "bars" && !spec.target && spec.compare === undefined && !spec.earlier || canShare(own, smallOf(spec.kind)!.least);
     return isShared ? together(own, format) : undefined;
   }
 
   private build(name: string): Row {
     const cells = this.columns.map((column, c) => {
       const picture = svg("svg", { "aria-hidden": "true" }), amount = html("span", { class: "amount", "aria-hidden": "true" }), words = html("span", { class: "said" }), mark = svg("g");
-      const hasChart = !!SMALL[column.reading.spec.kind];
+      const hasChart = !!smallOf(column.reading.spec.kind);
       return { element: hasChart ? button(() => this.around.open(c, name), { class: "cell", "aria-haspopup": "dialog", "data-column": c, "data-name": name }, picture, amount, words) : html("span", { class: "cell plain" }, amount, words), picture, amount, words, mark };
     });
     const title = choice("cell-name", () => this.around.split.pick?.(name), tick(), name), isTable = this.spec.kind === "table";
@@ -170,23 +167,21 @@ export class Grid extends Card {
   /** The number beside a chart: the newest one, or the one on the date that's marked. */
   private amountOf({ reading, at }: Column, k?: number): string {
     if (k === undefined) return "No data";
-    const { shown: { answer, extras }, short, spec } = reading, { status, values, items } = answer;
+    const { shown, short, spec } = reading, { answer } = shown;
     if (answer.spread) return reading.describe({ d: WHOLE, k, shape: [] }).lines[0]!.value;
     if (spec.kind === "pill") return readPill(reading.shown, k).words;
-    if (answer.survey) return headline(reading.shown, k, spec);
-    const place = KINDS[spec.kind].eachDate ? at * items.length + k : k, far = spec.kind === "level" && status[place] !== STATUS.hidden ? distance(values[place]!, extras, place) : undefined;
-    return far === undefined ? readValue(answer, place, short) : far ? short.gap(far) : "Level";
+    return smallOf(spec.kind)?.amount?.({ ...shown, format: answer.survey ? shown.format : short }, k, spec) ?? readValue(answer, KINDS[spec.kind].eachDate ? at * answer.items.length + k : k, short);
   }
   /** What a column's numbers are, when its title doesn't say it all. */
   private aboutColumn({ title, reading }: Column) {
-    const { label } = reading.shown, about = reading.shows(false), { kind, sides } = reading.spec, { survey } = reading.shown.answer, what = survey ? mainOf(survey, sides)?.name ?? "Most common answer" : kind === "distribution" ? "Middle" : kind === "level" ? "Distance to target" : "", rest = title === label ? about.slice(label.length).replace(/^[,.] /, "") : about;
+    const { label } = reading.shown, about = reading.shows(false), what = smallOf(reading.spec.kind)?.what?.(reading.shown, reading.spec) ?? "", rest = title === label ? about.slice(label.length).replace(/^[,.] /, "") : about;
     return `${what && `${what}. `}${upper(rest)}`;
   }
 
   private find: Pointed["find"] = (target, place) => {
     const cell = target.closest<HTMLElement>("button.cell"), { column, name } = cell?.dataset ?? {};
     if (!cell || name === undefined) return;
-    const c = Number(column), { reading, places, wide, at } = this.columns[c]!, k = places.get(name), dates = SMALL[reading.spec.kind]?.places?.(reading.shown, wide), picture = this.lines.get(name)!.cells[c]!.picture.getBoundingClientRect();
+    const c = Number(column), { reading, places, wide, at } = this.columns[c]!, k = places.get(name), dates = smallOf(reading.spec.kind)?.places?.(reading.shown, wide), picture = this.lines.get(name)!.cells[c]!.picture.getBoundingClientRect();
     if (k === undefined) return;
     const { spread, survey } = reading.shown.answer, d = spread || survey ? WHOLE : !dates ? 0 : place ? nearest(dates.length, d => Math.abs(dates[d]! * picture.width / wide - (place.x - picture.left))) : at;
     return { d, k, c, shape: cornersOf(cell.getBoundingClientRect()), at: place, kind: "row" };
@@ -196,7 +191,7 @@ export class Grid extends Card {
   private mark(spot?: Spot) {
     for (const { cells } of this.lines.values()) for (const { mark } of cells) mark.replaceChildren();
     if (!spot) return;
-    const { reading, wide } = this.columns[spot.c!]!, x = SMALL[reading.spec.kind]?.places?.(reading.shown, wide)[spot.d];
+    const { reading, wide } = this.columns[spot.c!]!, x = smallOf(reading.spec.kind)?.places?.(reading.shown, wide)[spot.d];
     if (x === undefined) return;
     const { mark, picture } = this.lines.get(nameItem(reading.shown.answer.items[spot.k!]!))!.cells[spot.c!]!;
     mark.replaceChildren(svg("line", { class: "guide", "data-decoration": true, x1: x, x2: x, y1: DOT, y2: picture.viewBox.baseVal.height - DOT }));
@@ -240,7 +235,7 @@ export class Grid extends Card {
     if (answer.spread) {
       const words = (k: number) => { const { lines, more } = reading.describe({ d: WHOLE, k, shape: [] }); return [...lines.map((l): [string, string] => [l.name, l.value]), ...more]; }, counted = reading.shown.counted!, heads = [...new Set(items.flatMap((_, k) => words(k).map(([name]) => name)))];
       // A file has numbers, and not words, wherever it can.
-      const number = (head: string, k: number) => !isFile || answer.status[k] === STATUS.hidden ? undefined : head === "Middle" ? middleOf(answer, k, reading.shown.format) : head === counted.label ? answer.values[k]! : undefined;
+      const number = (head: string, k: number) => !isFile || answer.status[k] === STATUS.hidden ? undefined : head === "Middle" ? smallOf(spec.kind)!.middle!(reading.shown, k) : head === counted.label ? answer.values[k]! : undefined;
       return { heads: heads.map(h => `${title}: ${lower(h)}`), cells: k => { const found = new Map(words(k)); return heads.map(h => { const n = number(h, k); return n === undefined ? found.get(h) ?? "" : full(n); }); } };
     }
     const [head, ...rows] = reading.rows(isFile);

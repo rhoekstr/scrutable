@@ -1,6 +1,6 @@
 // The box that opens over a chart when someone points at it, taps it or moves to it with the keyboard.
 // WCAG 1.4.13 asks for three things: Escape closes it, the pointer can move onto it, and it stays until people move on.
-import { quiet, html, newId } from "./dom.ts";
+import { html, newId, quiet } from "./dom.ts";
 import { cornersOf, GAP, middleOf, placeBeside, type Kind, type Point } from "./place.ts";
 
 /** What it points at. Without `k`, it's every name on that date. `shape` is what the box must never cover, and `at` is the pointer. */
@@ -159,3 +159,5 @@ export class Tip {
     slider.setAttribute("aria-valuetext", [title, ...(about ? [about] : []), ...lines.map(({ name, value, note }) => `${name}: ${value}${note ? `, ${note}` : ""}`), ...more.map(([name, value]) => `${name}: ${value}`)].join(". "));
   }
 }
+/** Stands for everything on the scale, in place of one range. */
+export const WHOLE = -1;

@@ -62,3 +62,5 @@ export const listOf = (names: string[]) => names.length < 2 ? names.join("") : `
 /** Such as: is a donut, which can't have a target. Use trend, bars, number, gauge or level. */
 export const refuse = (kind: ViewSpec["kind"], setting: Setting) =>
   `is ${KINDS[kind].name}, which can't have ${WORDS[setting]}. Use ${kindsThat(kind => kind.takes.includes(setting))}.`;
+/** Whether a map is colored by category. */
+export const hasLeaders = ({ kind, across }: Pick<AnyView, "kind" | "across">) => kind === "map" && across !== undefined;

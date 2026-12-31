@@ -3,12 +3,9 @@ import { STATUS, type Answer, type Numbers } from "../data/answer.ts";
 import type { Atlas } from "../data/places.ts";
 import { INSIDES } from "../look/theme.ts";
 import type { Cell } from "./export.ts";
-import { rowOf } from "./heat.ts";
-import type { AnyView, Chart, Settled } from "./view.ts";
+import { rowOf } from "./shades.ts";
+import type { Chart, Settled } from "./view.ts";
 import { full, lower, nameItem, readValue } from "./words.ts";
-
-/** Whether a map is colored by category. */
-export const hasLeaders = ({ kind, across }: Pick<AnyView, "kind" | "across">) => kind === "map" && across !== undefined;
 
 /** Why a place has no largest category, by its class on the map. With `gone`, one that's too small to show could be the largest. */
 export const WHY = { empty: "No data", tied: "Tied", gone: "Hidden", out: "Filtered out" };

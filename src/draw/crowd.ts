@@ -5,7 +5,7 @@ import { format as makeFormat, type Format } from "../data/format.ts";
 import { endsIn, placeOf, stepsIn, type Axis } from "../data/shape.ts";
 import { insideOf, trendIn, type Loop, type Trend } from "../data/together.ts";
 import { contours } from "./contour.ts";
-import { readStep, roundStep } from "./distribution.ts";
+import { readStep, roundStep } from "./steps.ts";
 import type { Cell } from "./export.ts";
 import type { Settled } from "./view.ts";
 import { lower, nameItem } from "./words.ts";

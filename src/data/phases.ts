@@ -1,6 +1,6 @@
 // Turns a list of actions, such as "application 12 arrived in review on March 3", into how long each item was in each phase.
 import { fail, list, onlyThese } from "./error.ts";
-import { isDate, type Input, type RateSpec, type ColumnSpec } from "./table.ts";
+import { isDate, type ColumnSpec, type Input, type RateSpec } from "./table.ts";
 
 /** One value for each action, in any order. */
 export type Actions = {

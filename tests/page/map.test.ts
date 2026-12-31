@@ -103,6 +103,8 @@ test("missing, hidden and unknown places say so", async () => {
   await show(page, [MAP], { hide: 5, cells: { Maryland: 3, Virginia: 30, Delaware: 40, "North Carolina": 50 } });
   assert.match((await place(page, "Maryland").getAttribute("aria-label"))!, /: Hidden$/);
   assert.equal(await shade(page, "Maryland"), "");
+  const fill = (name: string) => place(page, name).locator("path").first().evaluate(e => getComputedStyle(e).fill), keyed = view(page, "Grants").locator(".marks li", { hasText: "Hidden" }).locator(".gone");
+  assert.equal(await fill("Maryland"), await keyed.evaluate(e => getComputedStyle(e).fill), "it looks the way the key says");
   await page.close();
 });
 

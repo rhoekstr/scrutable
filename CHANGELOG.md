@@ -1,6 +1,21 @@
 # What changed in each version
 
-Something new raises the middle number, and a fix raises the last one.
+A change that breaks code already using Scrutable raises the first number, something new raises the middle one, and a fix raises the last.
+
+## 2.0.0, December 31, 2026
+
+**An app now loads only the charts it uses.** The main import is 90 KB zipped, down from 217.
+
+To move from version 1:
+
+- **Add a line for each kind of chart you use,** besides `bars`, `trend`, `lines`, `dual`, `number` and `pill`. For a gauge, that's `import "@awrylabs/scrutable/gauge"`. Charts inside a table or small multiples count too. If you forget one, the error gives you the line.
+- **Import `placesFrom` and `readShapefile` from `@awrylabs/scrutable/map`,** and `phasesFrom` from `@awrylabs/scrutable/process`.
+- **To keep Inter,** add `import "@awrylabs/scrutable/inter"`. Without it, charts use the font of the reader's device, or yours.
+- **Or change nothing else** and import from `@awrylabs/scrutable/all`, which has everything.
+- **If you copy `scrutable.js` to your site,** your code stays the same. It still has everything.
+- **If you copied `scrutable-worker.js`,** copy the new one, as with every version.
+
+Charts look and work the same as before, with one fix: a map that zooms in shows the neighbors in outline again.
 
 ## 1.18.0, December 31, 2026
 

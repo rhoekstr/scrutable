@@ -1,9 +1,8 @@
 // A map of tiles: every place is a hexagon, a circle or a square of the same size, about where the place is.
 import { atlasOf, boxOf, middleOf, type Box, type Place, type Places } from "../data/places.ts";
 import { circleAt, px } from "./dial.ts";
-import { linesOf } from "./dom.ts";
+import { linesOf, shorten } from "./dom.ts";
 import { HEIGHT, type Drawn, type Split } from "./globe.ts";
-import { shorten } from "./overlap.ts";
 
 export const TILES = ["hexagons", "circles", "squares"] as const;
 export type Tiles = typeof TILES[number];
@@ -133,7 +132,7 @@ function settle(homes: Spot[], near: Pull[][], spots: Spot[], ways: Spot[], seed
 const areaOf = (ring: Spot[]) => Math.abs(ring.reduce((sum, [x, y], i) => { const [u, v] = ring[(i + 1) % ring.length]!; return sum + x * v - u * y; }, 0)) / 2;
 
 /** Where each place's tile goes, with 1 for the distance between two tiles side by side. `pairs` are the places that share a border. It works the same way for any places: they all grow or shrink to one size, and then move as little as they can to line up. */
-export function tileSpots(shapes: Spot[][][], middles: Spot[], pairs: [number, number][], box: Box, tiles: Tiles): Spot[] {
+function tileSpots(shapes: Spot[][][], middles: Spot[], pairs: [number, number][], box: Box, tiles: Tiles): Spot[] {
   const many = middles.length, across = box.right - box.left, tall = box.bottom - box.top, land = shapes.flat().reduce((sum, ring) => sum + areaOf(ring), 0);
   // About one tile for each place's share of the land. Shapes with no size at all still get some.
   const scale = Math.sqrt(many / Math.max(land, across * tall / SPOTS, Math.max(across, tall, 1e-7) ** 2 / LONGEST / SPOTS));

@@ -5,7 +5,7 @@ import { Answers, STATUS, type Answer } from "../src/data/answer.ts";
 import { table, type TableSpec } from "../src/data/table.ts";
 import { format } from "../src/data/format.ts";
 import type { Places } from "../src/data/places.ts";
-import { WHOLE } from "../src/draw/distribution.ts";
+import { WHOLE } from "../src/draw/tip.ts";
 import { leaderOf, leadersOf, LED, onlyLed, sayLeaders, winsIn } from "../src/draw/leaders.ts";
 import type { Settled, ViewSpec } from "../src/draw/view.ts";
 import { random } from "./made-up.ts";

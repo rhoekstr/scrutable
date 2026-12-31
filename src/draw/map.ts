@@ -10,7 +10,7 @@ import { coloredIn, leaderOf, leadersOf, LED, sayLeader, sayLeaders, WHY } from 
 import { MOST_MOVING, moveFrom, SHIFT } from "./motion.ts";
 import { OTHERS, type Ink } from "./inks.ts";
 import { isListed, layoutNames, layoutTiles, LINE, type LayTiles } from "./tiles.ts";
-import { ramp, sayShades, shadeOf, shader, type Shading } from "./heat.ts";
+import { ramp, sayShades, shadeOf, shader, type Shading } from "./shades.ts";
 import { cornersOf, edgeOf } from "./place.ts";
 import { retexture, textured, type Texture } from "./texture.ts";
 import type { AnyView, Chart, Settled } from "./view.ts";

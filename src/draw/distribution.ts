@@ -1,14 +1,15 @@
 // How a number is spread out: a smooth curve that's higher where there are more.
 import { isOthers, STATUS, type Answer } from "../data/answer.ts";
 import { exactly, readGrowth, type Format } from "../data/format.ts";
-import { endsIn, partFor, placeOf, rangesFrom, stepOf, stepsIn, valueAt, type Axis, type Part, type Scale } from "../data/shape.ts";
+import { rangesFrom, stepOf, stepsIn, valueAt, type Scale } from "../data/shape.ts";
+import { endsWith, smooth, widthFor } from "../data/smooth.ts";
 import { keyList } from "./dial.ts";
 import { measure, remOf, svg } from "./dom.ts";
 import type { Cell } from "./export.ts";
 import { openFrom, partsThatMove, riseFrom } from "./motion.ts";
-import { endsWith, smooth, widthFor } from "../data/smooth.ts";
-import { spotFor } from "./tip.ts";
-import { dotsAt, kindOf, looksOf, lineOf, nearest, plotFor, sampleOf, shade, within, type LineLook } from "./trend.ts";
+import { readBetween, readRangeOf, readStep, roundStep, ticksFor, zoomer } from "./steps.ts";
+import { spotFor, WHOLE } from "./tip.ts";
+import { dotsAt, kindOf, lineOf, looksOf, nearest, plotFor, sampleOf, shade, within, type LineLook } from "./trend.ts";
 import type { Chart, Shown } from "./view.ts";
 import { lower, nameItem } from "./words.ts";
 
@@ -20,19 +21,6 @@ const CURVES = 0.5;
 const TALLEST = 0.87;
 /** Every curve has this many points, so one can turn into another. A curve this smooth needs no more. */
 const POINTS = 200;
-
-/** Zooms a scale in to what a chart draws. A scale that an app set stays as it is, and `zero` keeps zero on it. While dates play, it holds still, or gets longer when it has to. */
-export function zoomer(scale?: Scale, zero?: boolean) {
-  let last: { within: string; part: Part } | undefined;
-  return ({ moment, within }: Shown, axis: Axis, starts: number[], low: number, high: number): Part => {
-    if (scale?.from !== undefined || scale?.to !== undefined) return { from: 0, to: stepsIn(axis) };
-    if (zero && low <= high) { const none = placeOf(axis, 0); low = Math.min(low, none); high = Math.max(high, none); }
-    const held = moment !== undefined && last?.within === within ? last.part : undefined, part = partFor(starts, low, high);
-    // With small counts hidden, a date can have other ranges, and the ends have to be on those.
-    last = { within, part: held ? { from: starts.findLast(s => s <= Math.min(held.from, part.from)) ?? starts[0]!, to: starts.find(s => s >= Math.max(held.to, part.to)) ?? starts.at(-1)! } : part };
-    return last.part;
-  };
-}
 
 export function distribution({ title, boxplot, scale: asked, zero }: { title: string; boxplot?: boolean; scale?: Scale; zero?: boolean }): Chart {
   const { element, picture, lines, slider, cover, beside } = plotFor(`Ranges: ${title}`), key = keyList(), startMoving = partsThatMove(), zoom = zoomer(asked, zero);
@@ -229,8 +217,6 @@ export function leastWidth({ spread }: Answer, step: number) {
   const { axis, starts } = spread!, many = stepsIn(axis), oneStep = Math.abs(valueAt(axis, many / 2 + 1) - valueAt(axis, many / 2));
   return Math.max(2, 0.7 * step / oneStep, starts.length - 1 < axis.parts.length ? Math.max(...starts.slice(1).map((s, i) => s - starts[i]!)) / 3 : 0);
 }
-/** Stands for everything on the scale, in place of one range. */
-export const WHOLE = -1;
 
 /** Every range with its counts, and one at each end for anything off the scale. */
 function rangesOf({ items, spread }: Answer, format: Format): { text: string; counts: number[] }[] {
@@ -247,11 +233,6 @@ function rangesOf({ items, spread }: Answer, format: Format): { text: string; co
 }
 /** A number past an end of the scale, rounded away from it. Rounded the other way, 100.3 would be "over 100, up to 100". */
 const outward = (n: number, { step }: Format, isAbove: boolean) => { const steps = Number((n / step).toPrecision(12)); return Number(((isAbove ? Math.ceil(steps) : Math.floor(steps)) * step).toPrecision(15)); };
-export function readRangeOf(from: number | undefined, to: number | undefined, isLast: boolean, read: (n: number) => string) {
-  if (from === undefined) return to === undefined ? "All" : `Under ${read(to)}`;
-  // The end of the scale is in its last range.
-  return to === undefined ? `${read(from)} or more` : `${read(from)} to ${isLast ? "" : "under "}${read(to)}`;
-}
 const readShare = (share: number) => Number.isNaN(share) ? "No data" : readGrowth(share);
 
 type Point = { /** NaN when there's nothing to find the middle of. */ step: number; text: string; /** It's past an end of the scale. */ isOff?: boolean };
@@ -280,31 +261,3 @@ function sharesOf({ status, spread }: Answer, k: number, format: Format, isSpoke
 /** The middle as a number, for a file. */
 export function middleOf(answer: Answer, k: number, format: Format) { const { step } = sharesOf(answer, k, format).middle; return step < 0 ? NaN : roundStep(answer.spread!.axis, step, format); }
 export function middleStep(answer: Answer, k: number, format: Format) { const { step, isOff } = sharesOf(answer, k, format).middle; return isOff ? -1 : step; }
-
-/** Where something is, when only its range is known. */
-export function readBetween(from: number | undefined, to: number | undefined, read: (n: number) => string) {
-  if (from === undefined) return to === undefined ? "somewhere on the scale" : `under ${read(to)}`;
-  return to === undefined ? `${read(from)} or more` : `between ${read(from)} and ${read(to)}`;
-}
-
-/** The number at a place on the scale, rounded to what one step can tell apart. */
-export function roundStep(axis: Axis, step: number, format: Format) {
-  const value = valueAt(axis, step), near = Math.min(Math.floor(step), stepsIn(axis) - 1), size = Math.abs(valueAt(axis, near + 1) - valueAt(axis, near)), round = Math.max(format.step, 10 ** Math.floor(Math.log10(size)));
-  return Number((Math.round(value / round) * round).toPrecision(15));
-}
-export const readStep = (axis: Axis, step: number, format: Format, isSpoken = false) => format[isSpoken ? "spoken" : "short"](roundStep(axis, step, format));
-
-/** As many of the axis's round numbers as there's room for. Long ones are shortened when that loses nothing. On a logarithmic scale, each one is on its own, because they're so far apart in size. */
-export function ticksFor(axis: Axis, format: Format, room: (text: string) => number, wide: number, part: Part = { from: 0, to: stepsIn(axis) }) {
-  const { edges, isLog } = axis, places = endsIn(axis), many = part.to - part.from, size = (edges.at(-2) ?? 1) - (edges[1] ?? 0), unit = edges.length > 3 ? size / (edges.length - 3) : edges.at(-1)! - edges[0]!;
-  const shared = isLog ? format : exactly(format, edges), all = edges.map((edge, i) => ({ edge, step: places[i]!, text: (isLog ? exactly(format, [edge]) : shared).short(edge) })).filter(({ step }) => step >= part.from && step <= part.to);
-  const digit = (edge: number) => Number(edge.toExponential()[0]);
-  const rules = isLog ? [() => true, (e: number) => digit(e) !== 2, (e: number) => digit(e) === 1, (e: number) => digit(e) === 1 && Math.round(Math.log10(e)) % 2 === 0, (e: number) => digit(e) === 1 && Math.round(Math.log10(e)) % 3 === 0]
-    : [1, 2, 4, 5, 10].map(n => (e: number) => Math.abs(e / unit / n - Math.round(e / unit / n)) < 1e-6);
-  for (const rule of rules) {
-    const some = all.filter(t => rule(t.edge)), fits = some.every((t, i) => !i || (t.step - some[i - 1]!.step) / many * wide >= (room(t.text) + room(some[i - 1]!.text)) / 2);
-    if (some.length > 1 && fits) return some;
-  }
-  const ends = [all[0]!, all.at(-1)!];
-  return room(ends[0]!.text) + room(ends[1]!.text) <= wide ? ends : [ends[1]!];
-}
