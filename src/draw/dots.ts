@@ -3,7 +3,7 @@ import { STATUS } from "../data/answer.ts";
 import type { Box } from "../data/places.ts";
 import { homesOf, type Spots } from "../data/spots.ts";
 import { circleAt, keyList, px } from "./dial.ts";
-import { measure, remOf, svg } from "./dom.ts";
+import { measure, remOf, set, svg, write } from "./dom.ts";
 import { framesOf, landOf, layout, SMALL, splitApart } from "./globe.ts";
 import { ramp, sayShades, shadeOf, shader, type Shading } from "./heat.ts";
 import { MOST_MOVING, moveFrom, SHIFT } from "./motion.ts";
@@ -51,9 +51,8 @@ export function dots({ title, places, scale: asked, apart }: AnyView, spots: Spo
   picture.addEventListener("click", event => { const target = event.target as Element, name = nearest(target, { x: event.clientX, y: event.clientY }); if (name !== undefined && nameAt(target) === undefined) shown?.pick?.(name); });
 
   /** Writes names beside their dots, as long as they're clear of every other dot and name. */
-  function label(rem: number) {
-    const pen = measure(element, false), taken: Box[] = [], all = [...drawn], high = SMALL * rem;
-    for (const { text } of parts.values()) text.textContent = "";
+  function label(rem: number, pen: ReturnType<typeof measure>) {
+    const taken: Box[] = [], all = [...drawn], high = SMALL * rem, written = new Set<string>();
     for (const name of order!.slice(0, MOST_LABELS)) {
       const { text } = parts.get(name)!, { at: [x, y], r, room } = drawn.get(name)!, wide = pen(name, high, 700), off = r + rem / 4;
       const spot = [[x + off + wide / 2, y], [x - off - wide / 2, y], [x, y - off - high / 2], [x, y + off + high / 2]].find(([mx, my]) => {
@@ -64,8 +63,9 @@ export function dots({ title, places, scale: asked, apart }: AnyView, spots: Spo
         return true;
       });
       if (!spot) continue;
-      text.textContent = name; text.setAttribute("x", String(px(spot[0]!))); text.setAttribute("y", String(px(spot[1]! + high * 0.35)));
+      written.add(name); write(text, name); set(text, "x", px(spot[0]!)); set(text, "y", px(spot[1]! + high * 0.35));
     }
+    for (const [name, { text }] of parts) if (!written.has(name)) write(text, "");
   }
 
   return {
@@ -79,7 +79,7 @@ export function dots({ title, places, scale: asked, apart }: AnyView, spots: Spo
     },
     draw(now, moves) {
       shown = now;
-      const { answer, format, tall, isRate } = now, { items, values, status } = answer, rem = remOf(), wide = Math.max(160, element.clientWidth), size = [wide, tall, rem].join(), isLaid = size === laid;
+      const { answer, format, tall, isRate } = now, { items, values, status } = answer, rem = remOf(), wide = Math.max(160, element.clientWidth), size = [wide, tall, rem].join(), pen = measure(element, false), isLaid = size === laid;
       if (!isLaid) {
         laid = size;
         const { drawn: land, large, small, frames, high } = lay(wide, tall, rem);
@@ -97,12 +97,12 @@ export function dots({ title, places, scale: asked, apart }: AnyView, spots: Spo
       for (const name of names) {
         const k = at.get(name) ?? -1, value = valueAt(name), dot = drawn.get(name)!, { at: [x, y] } = dot, r = dot.r = radiusOf(value), shade = isRate ? shadeOf(value, shading) : "";
         const { shape } = mark(name, `${name}: ${k < 0 ? "No data" : readValue(answer, k, format)}`, now), before = befores.get(name);
-        for (const [key, n] of [["cx", x], ["cy", y], ["r", r]] as const) shape.setAttribute(key, String(px(n)));
-        shape.setAttribute("class", status[k] === STATUS.hidden ? "gone" : Number.isNaN(value) ? "empty" : isRate ? "shaded" : value < 0 ? "under" : "sized");
+        for (const [key, n] of [["cx", x], ["cy", y], ["r", r]] as const) set(shape, key, px(n));
+        set(shape, "class", status[k] === STATUS.hidden ? "gone" : Number.isNaN(value) ? "empty" : isRate ? "shaded" : value < 0 ? "under" : "sized");
         shape.style.fill = shade ? `var(--${shade})` : "";
         if (before) moves!.add(() => () => moveFrom(shape, before, SHIFT));
       }
-      label(rem);
+      label(rem, pen);
       // Small dots go over large ones, so none of them is covered.
       show(back, name => -drawn.get(name)!.r);
       const icon = (name: string, r: number) => { const made = svg("svg", { "aria-hidden": "true", viewBox: `${-r - 1} ${-r - 1} ${2 * r + 2} ${2 * r + 2}` }, svg("circle", { class: name, r: px(r) })); made.style.width = made.style.height = `${px(2 * r + 2)}px`; return made; };

@@ -1,5 +1,5 @@
 // Moves focus through the places on a map with the keyboard. The map is one stop for Tab.
-import { arrange, html, svg } from "./dom.ts";
+import { arrange, html, quiet, set, svg } from "./dom.ts";
 import type { Settled } from "./view.ts";
 
 type Walk = {
@@ -50,6 +50,7 @@ export function walker<Tag extends "path" | "circle">(tag: Tag, { title, middles
   element.addEventListener("focusout", markFocus);
   /** The outline of the place with focus goes over its neighbors, or they'd cover half of it. */
   function markFocus() {
+    if (quiet.isWalking) return;
     const on = current !== undefined && parts.get(current)!.group.matches(":focus-visible");
     over.toggleAttribute("hidden", !on);
     if (on) for (const ring of rings) ring.setAttribute("d", outline(current!));
@@ -67,8 +68,8 @@ export function walker<Tag extends "path" | "circle">(tag: Tag, { title, middles
       }
       const { group } = part, isChosen = kept.has(name);
       group.classList.toggle("chosen", isChosen);
-      group.setAttribute("aria-label", said);
-      if (canPick) group.setAttribute("aria-pressed", String(isChosen));
+      set(group, "aria-label", said);
+      if (canPick) set(group, "aria-pressed", String(isChosen));
       return part;
     },
     /** Puts them in the picture. The ones with a higher `level` are over the others. */

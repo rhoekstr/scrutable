@@ -34,6 +34,8 @@ export function writePair(text: Element, amount: Element, name: string, value: s
 }
 /** Changes words only when they differ, because a browser lays out the page again even for the same ones. */
 export const write = (element: Element, text: string) => { if (element.textContent !== text) element.textContent = text; };
+/** The same for an attribute. A browser works out the look of a shape again even when nothing is different. */
+export const set = (element: Element, name: string, value: string | number) => { if (element.getAttribute(name) !== String(value)) element.setAttribute(name, String(value)); };
 /** The check mark on a chosen name. It's real text, so pictures have it too. Screen readers already hear "pressed". */
 export const tick = () => html("span", { class: "tick", "aria-hidden": "true" }, "✓ ");
 
@@ -62,8 +64,8 @@ export function measure(like: Element, isSpaced = true) {
   };
 }
 
-/** While the 508 checker moves focus through every control, nothing pops up. Hundreds of pop-ups would freeze the page. */
-export const quiet = { isOn: false };
+/** While the 508 checker moves focus through every control, nothing pops up. Hundreds of pop-ups would freeze the page. `isWalking` is for its way through a map, where the ring stays on the first place, because moving it to a thousand others takes seconds. */
+export const quiet = { isOn: false, isWalking: false };
 /** The page's text size, in pixels. */
 export const remOf = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
 

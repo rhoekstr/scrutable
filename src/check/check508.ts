@@ -191,7 +191,9 @@ export class Checker {
       if (this.root.activeElement !== control) { if (!(control as HTMLButtonElement).disabled) stuck.push(control); continue; }
       // A map has one place in the Tab order, and keys go from it to the others. This presses one of them until it's back at the start.
       const map = control.closest("[data-walk]");
+      quiet.isWalking = true;
       for (let at: Element | null = control; map && at && !walked.has(at);) { walked.add(at); at.dispatchEvent(new KeyboardEvent("keydown", { key: "PageDown", bubbles: true, cancelable: true })); at = this.root.activeElement; }
+      quiet.isWalking = false;
       if (!control.matches(":focus-visible")) continue;
       tested++;
       const { outlineStyle, outlineWidth, outlineColor } = getComputedStyle(control), drawn = control.closest("svg")?.querySelector(".focus"); // A shape's ring is drawn beside it.
