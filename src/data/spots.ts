@@ -6,7 +6,8 @@ import type { NumberSpec, Table } from "./table.ts";
 /** The number columns with each row's latitude and longitude, in degrees. They need `across: "none"`. */
 export type LocationColumns = { latitude: string; longitude: string };
 /** Where each name is, and the place it's in. Names that aren't in any place, or have no location, aren't here. */
-export type Spots = Map<string, { at: Vector; home: Place }>;
+export type Spot = { at: Vector; home: Place };
+export type Spots = Map<string, Spot>;
 
 /** The places that have a dot. */
 export const homesOf = (spots: Spots) => [...new Set([...spots.values()].map(spot => spot.home))];

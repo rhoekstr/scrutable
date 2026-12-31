@@ -209,14 +209,14 @@ export const SAMPLES: Sample[] = [
       rates: { share: { label: "Share still alive", format: ".0%", divide: ["alive", "planted"] } },
     },
     views: [
-      { kind: "map", title: "Trees planted in each state", value: "planted", by: "state", places: usStates, width: "full" },
+      { kind: "map", title: "Trees planted in each state", value: "planted", by: "state", places: usStates, regions: true, width: "full" },
       { kind: "map", title: "Trees from each nursery", value: "planted", shade: "share", by: "nursery", at: { latitude: "lat", longitude: "lon" }, places: usStates },
       { kind: "map", title: "Tree planted most in each state", value: "planted", by: "state", across: "tree", places: usStates },
       { kind: "map", title: "Share still alive", value: "share", by: "state", places: usStates },
       { kind: "bars", title: "Kinds of tree", value: "planted", by: "tree" },
       { kind: "trend", title: "Trees planted each month", value: "planted" },
     ],
-    ideas: ["Point at a state to read its number, or choose it, and Kinds of tree shows only its trees.", "With the keyboard, Tab to the map. The arrow keys go to the state beside it, and typing the start of a name goes straight there.", "Pick Pine from the Tree menu, and see which states get a stronger shade.",
+    ideas: ["The first map has the four regions of the US Census Bureau, pulled a little apart. The other maps have them together.", "Point at a state to read its number, or choose it, and Kinds of tree shows only its trees.", "With the keyboard, Tab to the map. The arrow keys go to the state beside it, and typing the start of a name goes straight there.", "Pick Pine from the Tree menu, and see which states get a stronger shade.",
       "Choose Pine under Tree planted most in each state, and the other maps show only pines.", "Choose Denver in Trees from each nursery, and see which states its trees went to.", "Alaska, Hawaii and Puerto Rico have small maps of their own, and a line says they aren't to scale.", "Press Play under Trees planted each month, and watch the maps change from month to month."],
   },
   {

@@ -45,6 +45,21 @@ test("a dot's area is its number, and its place is on the map", async () => {
   await page.close();
 });
 
+test("dots move with their region, and say which one it is", async () => {
+  const { page } = await browser.open("/try");
+  await show(page); const names = ["New York", "Denver", "Miami"], together = await Promise.all(names.map(n => dot(page, n)));
+  assert.equal(await show(page, [{ ...DOTS, regions: true }]), "");
+  const labels = await view(page, "Visits").locator(".place").evaluateAll(all => all.map(p => p.getAttribute("aria-label")!));
+  for (const words of ["New York, Northeast: 900", "Denver, West: 225", "Miami, South: 400", "Anchorage, West: 36"]) assert.ok(labels.includes(words), labels.join("; "));
+  const [york, denver, miami] = await Promise.all(["New York, Northeast", "Denver, West", "Miami, South"].map(n => dot(page, n)));
+  assert.ok(york!.cx - denver!.cx > together[0]!.cx - together[1]!.cx - 1 && miami!.cy > york!.cy);
+  await place(page, "Miami, South").focus(); assert.match(await view(page, "Visits").locator(".tip").innerText(), /Miami\s+Visits\s+400\s+Region\s+South/);
+  await view(page, "Visits").getByRole("button", { name: /^Table/ }).click();
+  const rows = await view(page, "Visits").locator("table").last().locator("tr").evaluateAll(all => all.map(r => [...(r as HTMLTableRowElement).cells].map(c => c.textContent).join()));
+  assert.equal(rows[0], "City,Region,Visits"); assert.ok(["Miami,South,400", "Toronto,,77"].every(row => rows.includes(row)), rows.join("; "));
+  await page.close();
+});
+
 test("small dots are over large ones, and names stay clear of dots and of each other", async () => {
   const { page } = await browser.open("/try");
   await show(page);

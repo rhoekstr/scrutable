@@ -1,10 +1,10 @@
 // A map: places filled with a stronger shade for more, as they look from above a globe.
 import { isOthers, STATUS, type Item } from "../data/answer.ts";
 import { fail, list } from "../data/error.ts";
-import { atlasOf, boxOf, middleOf, type Place, type Places } from "../data/places.ts";
+import { atlasOf, boxOf, middleOf, type Box, type Place, type Places } from "../data/places.ts";
 import { keyList, px } from "./dial.ts";
 import { choice, html, measure, remOf, set, svg, tick, write } from "./dom.ts";
-import { framesOf, landOf, layout, SMALL, splitApart, type Drawn } from "./globe.ts";
+import { framesOf, isOver, landOf, layout, SMALL, SPACED, splitApart, type Drawn } from "./globe.ts";
 import { coloredIn, leaderOf, leadersOf, LED, sayLeader, sayLeaders, WHY } from "./leaders.ts";
 import { MOST_MOVING, moveFrom, SHIFT } from "./motion.ts";
 import { OTHERS, type Ink } from "./inks.ts";
@@ -48,11 +48,11 @@ export function roomIn(ring: [number, number][], wide: number, high: number, oth
 }
 /** How many places it tries for a label, each way. */
 const TRIES = 16;
-const isInside = (ring: [number, number][], x: number, y: number) => ring.reduce((isIn, [ax, ay], i) => { const [bx, by] = ring[(i + 1) % ring.length]!; return ay > y !== by > y && x < ax + (bx - ax) * (y - ay) / (by - ay) ? !isIn : isIn; }, false);
+export const isInside = (ring: [number, number][], x: number, y: number) => ring.reduce((isIn, [ax, ay], i) => { const [bx, by] = ring[(i + 1) % ring.length]!; return ay > y !== by > y && x < ax + (bx - ax) * (y - ay) / (by - ay) ? !isIn : isIn; }, false);
 
-export function map({ title, by, places, scale: asked, names, apart: own, across }: AnyView & { names: string[] }): Chart {
-  const atlas = atlasOf(places!), found = findPlaces(title, by!, names, places!);
-  const split = splitApart(title, [...found.keys()], places!, own), { alone, behind } = split, lay = layout(split);
+export function map(view: AnyView & { names: string[] }): Chart {
+  const { title, by, places, scale: asked, names, across } = view, atlas = atlasOf(places!), found = findPlaces(title, by!, names, places!);
+  const split = splitApart(view, [...found.keys()]), { alone, behind, regionFor, regionOf, regions } = split, lay = layout(split);
 
   const { element, picture, parts, nameAt, mark, show } = walker("path", {
     title, outline: (name): string => parts.get(name)!.shape.getAttribute("d")!, pick: name => shown?.pick?.(name),
@@ -104,7 +104,16 @@ export function map({ title, by, places, scale: asked, names, apart: own, across
         laid = size;
         const { frames, high, ...made } = lay(wide, tall, rem);
         drawn = made.drawn;
-        labels = new Map([...found.keys()].map(place => { const made = drawn.get(place); return [place, made && roomIn(made.ring, pen(labelFor(place), SMALL * rem, 700), SMALL * rem, made.others)]; }));
+        const taken: Box[] = [], letter = SMALL * rem;
+        labels = new Map([...found.keys()].map(place => {
+          const made = drawn.get(place), words = labelFor(place), wide = pen(words, letter, 700), spot = made && roomIn(made.ring, wide, letter, made.others);
+          if (!spot) return [place, undefined];
+          // Each fits its own place, and could still reach the next one's when people space their letters out.
+          const [x, y] = spot, half = wide / 2 + letter * SPACED * words.length / 2, box = { left: x - half, right: x + half, top: y - letter / 3, bottom: y + letter / 3 };
+          if (taken.some(t => isOver(t, box))) return [place, undefined];
+          taken.push(box);
+          return [place, spot];
+        }));
         picture.setAttribute("viewBox", `0 0 ${px(wide)} ${px(high)}`); picture.style.height = `${px(high)}px`;
         back.replaceChildren(...behind.flatMap(p => drawn.has(p) ? [landOf(drawn.get(p)!.path)] : []), ...framesOf(frames));
       }
@@ -117,7 +126,7 @@ export function map({ title, by, places, scale: asked, names, apart: own, across
         const made = drawn.get(place);
         if (!made) continue;
         const k = at.get(name) ?? -1, isOut = k < 0 && (isLed && now.splits[1]!.kept.size > 0 || kept.size > 0 && !kept.has(name)), value = values[k] ?? NaN, leader = leaders[k], spot = labels.get(place), label = spot ? labelFor(place) : "", [x, y] = spot ?? [0, 0];
-        const { shape: path, text } = mark(name, `${name}${label && label !== name ? `, ${label}` : ""}: ${k < 0 ? isOut ? WHY.out : WHY.empty : leader ? sayLeader(now, leader) : readValue(answer, k, format)}`, now), shade = shadeOf(value, shading), before = befores.get(name);
+        const { shape: path, text } = mark(name, `${name}${label && label !== name ? `, ${label}` : ""}${regionFor(place)}: ${k < 0 ? isOut ? WHY.out : WHY.empty : leader ? sayLeader(now, leader) : readValue(answer, k, format)}`, now), shade = shadeOf(value, shading), before = befores.get(name);
         set(path, "d", made.path); set(path, "data-shade", shade); set(path, "class", isOut ? "out" : leader ? leader.why ?? "led" : status[k] === STATUS.hidden ? "gone" : Number.isNaN(value) ? "empty" : "");
         const isWon = leader && !leader.why;
         if (isWon) wins.add(leader.name);
@@ -131,6 +140,7 @@ export function map({ title, by, places, scale: asked, names, apart: own, across
     summary: now => isLed ? sayLeaders(now) : sayEnds(now.answer, now.format, k => nameItem(now.answer.items[k]!)),
     ...(isLed && { own: LED }),
     about: () => sayShades(shading),
+    ...(view.regions && { regions, regionOf: (name: string) => { const place = atlas.find(name); return place && regionOf(place); } }),
     // The largest category has a comma in it.
     caveat: now => sayLost(alone.map(p => found.get(p)!), now.answer, name => !!atlas.find(name), k => isLed ? sayLeader(now, leaderOf(now, k)) : readValue(now.answer, k, now.format), isLed ? "; " : undefined),
   };

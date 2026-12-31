@@ -305,12 +305,12 @@ In version 1.11.0. Until then, a chart kept every name it's split by, so people 
 ### Next: a pass or fail pill, and a 508 check that shows how close it is
 Robert asked for both on December 30, after 1.10.0:
 - **A pill for a yes or no answer,** such as pass or fail. It takes true, false or nothing, and a label. It has an icon and a word, so nothing depends on color. "Not known" never counts as a yes.
-- **The 508 check as a table of bars with targets,** such as how far it zooms, the lowest contrast and the smallest control. Rules without a number get a pill. What only a person can test says so.
+- **The 508 check as a table of bars with targets,** such as how far it zooms, the lowest contrast and the smallest control. Rules without a number get a pill. Nothing says "For a person". The order of things gets a real check that passes or fails. Text such as a chart's summary says "Included", which means it's there and not that it's good.
 
 ### Then: more ways to compare
 - **On hold: a waterfall.** Robert finds the usual drawing hard to read, and wants to think about it more.
 
-### E. Maps, the first three parts built
+### E. Maps, the first four parts built
 In version 1.7.0:
 - **Places filled by a number,** with the heat table's shades.
 - **The US states and territories,** from the Census Bureau, in a file of their own. An app can bring its own places as GeoJSON.
@@ -324,10 +324,12 @@ In version 1.9.0:
 - **Color by category:** each place has the color and pattern of its largest category, the same as in the other charts.
 - **Two numbers on one dot:** one for its size and another for its shade.
 
+In version 1.12.0:
+- **Regions pulled apart,** such as the US in four parts. Each region keeps its shape and slides outward a little to leave a gap, and they all have one scale. An app can name its own regions.
+
 Next, one version at a time:
 - **Countries,** once Robert decides whose borders to use, and states or regions in other countries. Nothing smaller.
 - **The whole world, unrolled.** It's open in the middle and curves away at the left and right edges, and people can spin it. Spinning works from the keyboard too.
-- **Regions pulled apart,** such as the US in four parts with small gaps between them.
 - **Tiles** in hexagons, circles or squares. They start from where places are on the map, or go in sorted order when the data isn't about places.
 
 ### Rules for all of them

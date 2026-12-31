@@ -2,6 +2,12 @@
 
 Something new raises the middle number, and a fix raises the last one.
 
+## 1.12.0, December 30, 2026
+
+- **Maps can pull their regions apart,** with a small gap between them: `regions: true`. The US comes with the four Census regions, and every region keeps its shape, at one scale. An app can name its own. It works for shaded places, places colored by category, and dots.
+- **A screen reader hears each place's region** with its name on those maps. The tooltip and the table say it too, and Info lists the regions.
+- **Letters on neighboring states no longer touch** when someone spaces their letters out. One of the two is left off at the few sizes where they would.
+
 ## 1.11.0, December 30, 2026
 
 - **Choosing a name leaves only that name, in every chart.** Before, a chart split by department kept the other departments, faded or not, when someone chose one. Now it shows just the chosen one, and so does the chart it was chosen in. In a Sankey chart, that leaves the name and what goes to and from it.

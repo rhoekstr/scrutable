@@ -19,7 +19,7 @@ import { lowHigh } from "./zero.ts";
 export type Filtered = { words: string[]; names: boolean; dates: boolean; /** The one date that's showing. */ moment?: string | undefined };
 
 /** What a chart says about itself. */
-type Told = Pick<Chart, "own" | "summary" | "caveat" | "about" | "floats">;
+type Told = Pick<Chart, "own" | "summary" | "caveat" | "about" | "floats" | "regions" | "regionOf">;
 
 export class Reading {
   readonly spec: AnyView;
@@ -113,6 +113,10 @@ export class Reading {
 
   /** What the tooltip says. It reads like the table, so the two always agree. */
   describe(spot: Spot): Words {
+    const words = this.describeSpot(spot), region = this.chart.regionOf?.(words.title);
+    return region ? { ...words, more: [["Region", region], ...words.more] } : words;
+  }
+  private describeSpot(spot: Spot): Words {
     if (this.chart.own) return this.chart.own.read(this.shown, spot);
     const { d, k } = spot;
     const { answer, label } = this.shown, { items, dates, projected } = answer, width = items.length, isAll = k === undefined;
@@ -215,12 +219,12 @@ export class Reading {
     const making = (parts: string[], label: string) => parts.length > 1 ? `${this.labelOf(parts[0]!)} divided by ${this.labelOf(parts[1]!)}. Each is added up first.` : `${label}, added up from the rows that match.`;
     const made = all.length > 1 ? all.map(v => { const parts = partsOf(source, v)!; return parts.length > 1 ? `${this.labelOf(v)} is ${lower(making(parts, ""))}` : making(parts, this.labelOf(v)); }).join(" ") : making(partsOf(source, spec.value)!, label);
     const each = answer.grid?.each, when = each ? ` There's one for each ${each}.${isLast && each !== "date" ? " Things counted at a moment use only the last date in it." : ""}` : KINDS[spec.kind].eachDate ? " There's one for each date." : isLast ? " Things counted at a moment use only the latest date." : " Every date showing is included.";
-    const { points } = this, about = this.chart.own ? this.chart.own.about(this.shown) : this.chart.about?.();
+    const { regions = [] } = this.chart, { points } = this, about = this.chart.own ? this.chart.own.about(this.shown) : this.chart.about?.();
     return [
       ...(points ? [["In short", points] as [string, string]] : []),
       ...(about ? [["How to read it", about] as [string, string]] : []),
       ["Source", readSource(source)],
-      ...(spec.places ? [["Map shapes", `${spec.places.source}.`] as [string, string]] : []),
+      ...(spec.places ? [["Map shapes", `${spec.places.source}.${regions.length ? ` Its regions are pulled apart: ${listAll(regions, true)}. Each one keeps its shape, and they all have one scale.` : ""}`] as [string, string]] : []),
       ["How it's made", (this.chart.own?.made?.(this.shown) ?? made) + when],
       ...(this.shorts?.some((s, k) => s !== this.meaning.formats![k]) ? [["Rounding", "The chart shortens its numbers so they fit. The table has them in full."] as [string, string]] : !this.shorts && this.short !== this.meaning.format ? [["Rounding", `The chart ${this.short.unit === this.meaning.format.unit ? "leaves out some decimals" : `counts in ${this.short.unit}`}, so its numbers fit. The table has them in full.`] as [string, string]] : []),
       ["Dates", `${this.period}.`],
@@ -238,6 +242,12 @@ export class Reading {
 
   /** The first row holds the column names, and `most` stops it early. A file gets numbers in full, and dates as they are in the data. */
   rows(isFile: boolean, most?: number): Cell[][] {
+    const rows = this.rowsOf(isFile, most);
+    if (!this.chart.regionOf) return rows;
+    // Its region goes right after its name, as it does for a screen reader on the map.
+    return rows.map(([name, ...rest], i) => [name!, i ? this.chart.regionOf!(String(name)) ?? "" : "Region", ...rest]);
+  }
+  private rowsOf(isFile: boolean, most?: number): Cell[][] {
     if (this.chart.own) return this.chart.own.rows(this.shown, isFile, most);
     const { answer, label } = this.shown, { dates, items, projected } = answer, { by } = this.spec, width = items.length, { eachDate } = this.kind;
     const day = isFile ? (date: string) => date : readDate;

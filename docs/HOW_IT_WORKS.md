@@ -223,7 +223,7 @@ A highlight table is a real table with its cells shaded by value, like a heat ma
 
 ### Choropleth maps: shade each place by its number
 
-A choropleth map, or filled map, shades each place by its number, and a larger number gets a stronger shade. A map of the US by state comes with Scrutable, and your own shapes can come from GeoJSON. The shapes are in a file of their own, so a page without a map never loads them. The US states are 39 KB, or 15 KB compressed:
+A choropleth map, or filled map, shades each place by its number, and a larger number gets a stronger shade. A map of the US by state comes with Scrutable, and your own shapes can come from GeoJSON. The shapes are in a file of their own, so a page without a map never loads them. The US states are 40 KB, or 15 KB compressed:
 
 ```js
 import { usStates } from "./us-states.js";
@@ -236,6 +236,9 @@ import { usStates } from "./us-states.js";
 - **A name that isn't on the map is never lost.** A line at the bottom has up to three of them with their numbers, and says how many more there are. All of them are in the table.
 - **It's what you'd see from above a globe,** and not a flat map. The view is centered on the places in the data, with 10% to spare around them. So a map of three states shows those three, with their neighbors in outline. When the data covers most of the land, all of it shows.
 - **Far places get a small map of their own:** Alaska, Hawaii and the territories. A line says they aren't to scale. `apart: ["Alaska"]` chooses which ones, and `apart: []` puts them all on one map. A map refuses places that are farther apart than one side of the globe.
+- **`regions: true` pulls regions a little apart,** with a gap between them. The US comes with the four Census regions: Northeast, Midwest, South and West. Every region keeps its shape and stays on the same side of the others. They all have one scale, so sizes can still be compared, and the whole map gets a little smaller to make room. It works on maps with `across` and on maps of dots too. A screen reader hears each place's region with its name. The tooltip, the table and the CSV say it too, and Info lists the regions. The names of the regions aren't written on the map.
+  - Name your own with the places in each: `regions: { Pacific: ["CA", "OR", "WA"], "New England": ["CT", "ME", "MA", "NH", "RI", "VT"] }`. Places in none of them stay together, as a part of their own. A place can be in only one.
+  - Choose regions at the edges of the map, or ones side by side that fill it, as the Census regions do. Each region slides away from the middle of the map, so one with others all around it can cover part of a neighbor. Colorado and Utah on their own would cover part of Nevada.
 - **A place with no number is empty,** and the key says "No data". A hidden one is gray, and the key says "Hidden". When someone chooses a place, the others are empty too, and the key says "Filtered out". Choose one of those to add it.
 - **Shades work as they do in a heat table:** 7 of them, with a second color below zero, and a key with both ends.
 - **Each place has its letters where they fit,** such as NC. A place without a code has its name, as your data writes it.
@@ -257,6 +260,7 @@ Then use `places: districts` in the view.
 - **A name wins over another place's code.** A code that two places share finds neither of them, and it's listed at the bottom as not on the map.
 - `source` says who made the shapes, for Info, and `what` is what one of them is called.
 - `apart` lists the ones that get small maps, unless a view says otherwise.
+- `regions` has the names in each region, such as `regions: { North: ["1", "2"], South: ["3"] }`. A view with `regions: true` then pulls them apart.
 - **Up to about 500 places and 100,000 points in all works well.** Filters stay fast with more, but loading, resizing, full size and the 508 checker slow down. More than a million points is refused, because it would freeze the page.
 - **Each place needs one entry,** in a list of shapes (a FeatureCollection). Two entries with the same name are refused, so put a place with several parts in one entry, as a MultiPolygon.
 - **It fills areas only,** so points and lines are skipped. It needs longitudes and latitudes, as GeoJSON always has. Simplify very detailed shapes first, because every point is drawn.
@@ -659,7 +663,7 @@ Either one is enough, and the Menus change as soon as an attribute does. Copying
 
 **Full size** makes one chart as large as the window, and draws it again to fit. Filtering by its names, its tooltip, table, Info and Menu all still work. The same button or Escape puts it back, and focus stays on the button. If Info, the Menu or the 508 results are open, the first Escape closes those. When a chart has more than fits, such as a long table or large text, the window scrolls.
 
-**Info** starts with the summary. It also says how to read a distribution and its box plot, a density field, a Sankey chart, a survey, a heat table, a map or a scale without zero, where the numbers come from, who made the shapes on a map, how the numbers were made, whether the chart shortened them, which dates and filters are in use, and whether anything is missing.
+**Info** starts with the summary. It also says how to read a distribution and its box plot, a density field, a Sankey chart, a survey, a heat table, a map or a scale without zero, where the numbers come from, who made the shapes on a map and which regions it's pulled into, how the numbers were made, whether the chart shortened them, which dates and filters are in use, and whether anything is missing.
 
 | Menu choice | What you get |
 | --- | --- |

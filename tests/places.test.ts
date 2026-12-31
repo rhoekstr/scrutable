@@ -1,13 +1,15 @@
 // Where places are: their shapes, how they look from above a globe, and where labels go.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { atlasOf, cameraFor, isPlaces, isTooWide, placesFrom } from "../src/data/places.ts";
+import { atlasOf, cameraFor, isPlaces, isTooWide, placesFrom, whyNotRegions } from "../src/data/places.ts";
 import { splitApart } from "../src/draw/globe.ts";
-import { roomIn } from "../src/draw/map.ts";
+import { isInside, roomIn } from "../src/draw/map.ts";
 import { usStates } from "../src/places/us-states.ts";
 
 const box = (west: number, south: number, east: number, north: number) => [[[west, south], [east, south], [east, north], [west, north], [west, south]]];
 const shapes = (...all: [name: string, coordinates: unknown, more?: object][]) => ({ type: "FeatureCollection", features: all.map(([name, coordinates, more]) => ({ type: "Feature", properties: { name, ...more }, geometry: { type: "Polygon", coordinates } })) });
+/** The states on the main map, without the ones that get small maps. */
+const { places: states, find } = atlasOf(usStates), far = new Set(usStates.apart!.map(find)), near = states.filter(p => !far.has(p)), view = { title: "Map", places: usStates };
 const made = (data: unknown, more = {}) => placesFrom({ data, name: "name", source: "Test", what: "district", ...more });
 
 test("every state is there, by its name, its letters or its number", () => {
@@ -58,6 +60,8 @@ test("your own shapes keep their holes, their codes and their numbers", () => {
   refused(shapes(["A", box(0, 0, 1, 1)]), { name: undefined }, /needs a name/);
   refused(shapes(["A", box(0, 0, 1, 1)]), { also: "code" }, /an also that isn't a list of properties/);
   refused(shapes(["A", box(0, 0, 1, 1)]), { apart: ["B"] }, /apart that aren't in its shapes: B/);
+  refused(shapes(["A", box(0, 0, 1, 1)]), { regions: { North: ["B"] } }, /regions with places that aren't on its map: B/);
+  for (const regions of [["A"], {}, { " ": ["A"] }]) refused(shapes(["A", box(0, 0, 1, 1)]), { regions }, /regions that aren't names with a list/);
   refused(shapes(["A", box(0, 0, 1, 1)], ["a ", box(2, 0, 3, 1)]), {}, /More than one shape is called a/);
 });
 
@@ -98,15 +102,49 @@ test("shapes from somewhere else can't freeze a page, or lose a place without sa
   for (const lines of ["0 0 1e308 0", "0 0 1e999 0", "0 0 x 0"]) assert.throws(() => atlasOf({ ...one, lines }), /more than 1,000,000 points/);
   assert.throws(() => atlasOf({ ...one, places: [{ name: "A", shapes: [[Array(300_000).fill(0)]] }] }), /more than 1,000,000 points/);
   const place = { name: "A", shapes: [[[0]]] };
-  for (const wrong of [{ source: undefined }, { what: 1 }, { each: 0 }, { each: NaN }, { lines: 1 }, { apart: "Alaska" }, { places: [null] }, ...[{ name: 5 }, { code: 5 }, { also: [5] }, { shapes: undefined }, { shapes: [] }, { shapes: [0] }, { shapes: [[[1]]] }].map(part => ({ places: [{ ...place, ...part }] }))]) assert.equal(isPlaces({ ...one, ...wrong }), false, JSON.stringify(wrong));
+  for (const wrong of [{ source: undefined }, { what: 1 }, { each: 0 }, { each: NaN }, { lines: 1 }, { apart: "Alaska" }, { regions: ["A"] }, { regions: {} }, { regions: { "": ["A"] } }, { regions: { North: "A" } }, { regions: { North: [] } }, { places: [null] }, ...[{ name: 5 }, { code: 5 }, { also: [5] }, { shapes: undefined }, { shapes: [] }, { shapes: [0] }, { shapes: [[[1]]] }].map(part => ({ places: [{ ...place, ...part }] }))]) assert.equal(isPlaces({ ...one, ...wrong }), false, JSON.stringify(wrong));
   assert.ok(![null, "x", 5].some(isPlaces));
 });
 
+test("thousands of regions from a file don't freeze a page, and their names are only words", () => {
+  const many = 10_000, names = Array.from({ length: many }, (_, i) => `P${i}`), given = { source: "Test", what: "plot", each: 100, lines: names.map((_, i) => `${(i % 200) * 20 - 2000} ${Math.floor(i / 200) * 20} 10 0 0 10 -10 0 0 -10`).join("|"), places: names.map((name, i) => ({ name, shapes: [[[i]]] })), regions: Object.fromEntries(names.map(name => [`In ${name}`, [name]])) };
+  const { places } = atlasOf(given), timed = (act: () => unknown) => { const from = performance.now(); act(); return performance.now() - from; }, plainly = timed(() => splitApart({ title: "Map", places: given }, places));
+  assert.ok(timed(() => splitApart({ title: "Map", places: given, regions: true }, places)) < 500 + 10 * plainly);
+  // The last place, over and over, would take a look through all the others each time.
+  assert.ok(timed(() => assert.match(whyNotRegions({ All: [...names, ...Array(100_000).fill(names.at(-1))] }, given)!, /more than once/)) < 1000);
+  const odd = JSON.parse('{"__proto__":["P0"],"constructor":["P1"],"<b>":["P2"]}'), split = splitApart({ title: "Map", places: given, regions: odd }, places);
+  assert.deepEqual(places.slice(0, 4).map(split.regionFor), [", __proto__", ", constructor", ", <b>", ""]);
+});
+
 test("data for most of the land shows all of it, and data for a few places stays close to them", () => {
-  const { places, find } = atlasOf(usStates), far = new Set(usStates.apart!.map(find)), near = places.filter(p => !far.has(p)), wide = ({ camera: { box } }: ReturnType<typeof splitApart>) => box.right - box.left;
-  const whole = wide(splitApart("Map", near, usStates)), edges = ["Maine", "Florida", "Washington", "California"].map(find);
-  assert.ok(wide(splitApart("Map", near.filter(p => !edges.includes(p)), usStates)) === whole, "the states at the edges have no data, and still show");
-  assert.ok(wide(splitApart("Map", [find("Ohio")!, find("Indiana")!], usStates)) < whole / 3);
+  const wide = ({ box }: ReturnType<typeof splitApart>) => box.right - box.left;
+  const whole = wide(splitApart(view, near)), edges = ["Maine", "Florida", "Washington", "California"].map(find);
+  assert.ok(wide(splitApart(view, near.filter(p => !edges.includes(p)))) === whole, "the states at the edges have no data, and still show");
+  assert.ok(wide(splitApart(view, [find("Ohio")!, find("Indiana")!])) < whole / 3);
+});
+
+test("regions pulled apart keep their shapes, and none covers another", () => {
+  const together = splitApart(view, near), split = splitApart({ ...view, regions: true }, near);
+  const drawn = near.map(p => ({ region: split.regionFor(p), rings: p.rings.map(ring => ring.map(point => split.atFor(p)(point).slice(0, 2) as [number, number])) }));
+  assert.deepEqual([...new Set(drawn.map(d => d.region))].sort(), [", Midwest", ", Northeast", ", South", ", West"]);
+  for (const { region, rings } of drawn) for (const other of drawn) if (other.region !== region) assert.ok(!other.rings.flat().some(point => isInside(rings[0]!, ...point)), `${other.region} is over ${region}`);
+  // Every point of a region moves the same way, so its shape and size stay.
+  const move = (name: string) => { const p = find(name)!; return p.rings.flat().map(point => { const a = together.atFor(p)(point), b = split.atFor(p)(point); return [b[0] - a[0], b[1] - a[1]].map(n => n.toFixed(9)).join(); }); };
+  assert.equal(new Set([...move("Maine"), ...move("Pennsylvania")]).size, 1); assert.notEqual(move("Maine")[0], move("Texas")[0]);
+  // A view's own regions win, and the places in none of them are a part of their own.
+  const own = splitApart({ ...view, regions: { Coast: ["CA", "Oregon", "53"] } }, near);
+  assert.deepEqual(["Oregon", "Nevada"].map(n => own.regionFor(find(n)!)), [", Coast", ""]);
+  assert.deepEqual(splitApart({ ...view, regions: false }, near).box, together.box);
+});
+
+test("the gap between regions stays small on a map of a few places, and only the regions it shows are named", () => {
+  for (const codes of [["Delaware", "New Jersey"], ["Kansas", "Colorado"], ["Ohio", "Kentucky"]]) {
+    const some = codes.map(name => find(name)!), split = splitApart({ ...view, regions: true }, some), one = splitApart(view, some), gone = some.map(p => { const [x, y] = split.atFor(p)(p.rings[0]![0]!), [u, v] = one.atFor(p)(p.rings[0]![0]!); return [x - u, y - v]; }), size = Math.max(one.box.right - one.box.left, one.box.bottom - one.box.top);
+    const gap = Math.hypot(gone[0]![0]! - gone[1]![0]!, gone[0]![1]! - gone[1]![1]!);
+    assert.ok(gap > size / 100 && gap <= size / 10 * 1.001, `${codes}: ${gap / size}`);
+  }
+  assert.deepEqual(splitApart({ ...view, regions: true }, [find("Kansas")!, find("Colorado")!]).regions, ["Midwest", "West"]);
+  assert.deepEqual(splitApart({ ...view, regions: true }, [find("Georgia")!, find("Florida")!]).regions, [], "one region has no gap");
 });
 
 test("a label goes where it fits, and never outside its place", () => {

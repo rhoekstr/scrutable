@@ -21,7 +21,7 @@ import { heat } from "./heat.ts";
 import { hasLeaders } from "./leaders.ts";
 import { splitApart } from "./globe.ts";
 import { findPlaces, map } from "./map.ts";
-import { atlasOf, isPlaces, type Places } from "../data/places.ts";
+import { atlasOf, isPlaces, isRegions, regionsOf, whyNotRegions, type Places } from "../data/places.ts";
 import { checkAt, readSpots, type LocationColumns, type Spots } from "../data/spots.ts";
 import { dots, settle } from "./dots.ts";
 import { level } from "./level.ts";
@@ -113,6 +113,8 @@ type MapSpec = {
   shade?: string;
   /** Which places get a small map of their own, when they're far from the rest. Without it, the places say. An empty list puts them all on one map. */
   apart?: string[];
+  /** Pulls the regions of a map a little apart, with a gap between them. `true` uses the ones that come with the places, such as the four Census regions of the US. Or name your own, with the places in each: `{ Pacific: ["CA", "OR", "WA"], "New England": ["CT", "ME", "MA", "NH", "RI", "VT"] }`. Places in none of them stay together, as a part of their own. Regions slide away from the middle of the map, so one with others all around it can cover part of a neighbor. */
+  regions?: boolean | Record<string, string[]>;
 };
 /** What goes together on a map: dots, places with shades, or places with the colors of categories. */
 type MapLook = { at: LocationColumns; across?: undefined } | { at?: undefined; shade?: undefined; across?: undefined } | { at?: undefined; shade?: undefined; across: string; scale?: undefined };
@@ -200,6 +202,10 @@ export type Chart = {
   floats?(shown: Settled): boolean;
   /** What would mislead people if the chart didn't say it, such as numbers it can't draw. `drawn` is the same, with the chart's own short numbers, which decide where a scale ends. */
   caveat?(shown: Settled, drawn: Settled): string;
+  /** The regions of a map that are pulled apart, when it shows more than one. */
+  regions?: string[];
+  /** The region a name is in, on a map that pulls them apart. The table and the tooltip then say it too, because the gaps have no names. */
+  regionOf?(name: string): string | undefined;
   /** How to read it, for the Info panel, when it has no words and tables of its own. */
   about?(): string;
   /** True when it has to be drawn again at a new width. */
@@ -307,7 +313,8 @@ function checkHeat({ title, by, across, order, each }: AnyView, table: Table) {
   if (many > MOST_ACROSS) fail(`"${title}" would have ${many} columns, and there's room for ${MOST_ACROSS}. ${order ? "List fewer" : `Use order to say which ones${(namesIn(table, by!)?.length ?? 0) > MOST_ACROSS ? "" : `, or split it by "${across}" and put "${by}" across`}`}.`);
 }
 
-function checkMap({ title, by, value, places: given, at, apart, scale, across, shade }: AnyView, table: Table) {
+function checkMap(view: AnyView, table: Table) {
+  const { title, by, value, places: given, at, apart, regions, scale, across, shade } = view;
   const { spec } = table, parts = partsOf(spec, value)?.length;
   const places = given as Places; // Checked right here, because specs can come from anywhere.
   if (!isPlaces(places)) fail(`"${title}" needs places, the shapes to ${at === undefined ? "fill" : "go behind its dots"}. Use usStates, which comes with Scrutable, or make your own with placesFrom().`);
@@ -317,6 +324,11 @@ function checkMap({ title, by, value, places: given, at, apart, scale, across, s
   if (apart !== undefined && !isList(apart, 0)) fail(`"${title}" has an apart that isn't a list of different names. Use apart: ["...", "..."].`);
   const lost = apart?.filter(name => !atlasOf(places).find(name)) ?? [];
   if (lost.length) fail(`"${title}" puts places apart that aren't on its map: ${list(lost)}. Check how they're written.`);
+  if (regions !== undefined && typeof regions !== "boolean" && !isRegions(regions)) fail(`"${title}" has regions that aren't names with a list of places in each. Use regions: true for the ones that come with the map, or regions: { North: ["...", "..."], South: ["...", "..."] }.`);
+  if (regions === true && !places.regions) fail(`"${title}" asks for regions, and its places don't come with any. Say which places are in each one: regions: { North: ["...", "..."], South: ["...", "..."] }.`);
+  // The ones that come with places are checked too, because a file can have any names.
+  const wrong = whyNotRegions(regionsOf(places, regions), places);
+  if (wrong) fail(`"${title}" has regions with ${wrong}`);
   if (across !== undefined) {
     if (at !== undefined) fail(`"${title}" has dots, and color by category is for filled places. Leave out across, or leave out at.`);
     if (scale !== undefined) fail(`"${title}" has a scale, and its colors are categories. Leave out scale or across.`);
@@ -331,17 +343,17 @@ function checkMap({ title, by, value, places: given, at, apart, scale, across, s
     if (shade === value) fail(`"${title}" uses "${value}" for the size of its dots and their shade. Use two different numbers, or leave out shade.`);
     if (parts === 2) fail(`"${title}" can't size its dots by "${value}", because it's a rate. Use a number that adds up as the value, and the rate as the shade.`);
   }
-  if (at === undefined) { splitApart(title, [...findPlaces(title, by!, names, places).keys()], places, apart); return; } // It refuses places that are too far apart.
+  if (at === undefined) { splitApart(view, [...findPlaces(title, by!, names, places).keys()]); return; } // It refuses places that are too far apart.
   checkAt(title, at, spec);
   if (scale !== undefined && shade === undefined && parts === 1) fail(`"${title}" has a scale, and the size of its dots always starts at zero and ends at the largest number. Leave out scale, or add a shade.`);
 }
 
 /** Finds where a map's dots go, before the table gives up the columns that nothing counts. */
 export function withSpots(view: AnyView, table: Table): AnyView {
-  const { title, by, at, places, apart } = view;
+  const { title, by, at, places } = view;
   if (!at) return view;
   const spots = readSpots(title, table, by!, at, places!);
-  settle(title, spots, places!, apart); // It refuses dots that can't be shown together, while the last dashboard is still there.
+  settle(view, spots); // It refuses dots that can't be shown together, while the last dashboard is still there.
   return { ...view, spots };
 }
 

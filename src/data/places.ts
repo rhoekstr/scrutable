@@ -10,6 +10,8 @@ export type Places = {
   what: string;
   /** The names that get a small map of their own, when others are on the main one. */
   apart?: string[];
+  /** Parts of the whole, such as the South, with the names in each. A map can pull them apart. */
+  regions?: Record<string, string[]>;
   /** How many steps of a line are in one degree. */
   each: number;
   /** Every line, with a "|" between them. Each is steps east and north, and the first ones start from zero. */
@@ -110,10 +112,22 @@ function pointAt(middle: Vector, x: number, y: number): Vector {
 /** Whether places are farther apart than one side of the globe, which is the most a view from above can show. */
 export const isTooWide = (places: Place[], { at } = cameraFor(places)) => places.some(p => p.rings[p.main]!.some(point => !at(point)[2]));
 
+const areWords = (all: unknown): all is string[] => Array.isArray(all) && all.every(word => typeof word === "string");
+/** Names, with a list of places in each. There has to be one, and none can be blank, because Info and a screen reader say them. */
+export const isRegions = (given: unknown): given is Record<string, string[]> => !!given && typeof given === "object" && !Array.isArray(given) && Object.keys(given).length > 0 && Object.entries(given).every(([region, all]) => region.trim() !== "" && areWords(all) && all.length > 0);
+/** The regions a view asks for, which are the ones that come with its places when it only says `true`. */
+export const regionsOf = (places: Places, regions: boolean | Record<string, string[]> | undefined) => (regions === true ? places.regions : regions) || {};
+/** What's wrong with regions, for the end of a message. */
+export function whyNotRegions(regions: Record<string, string[]>, places: Places) {
+  const { find } = atlasOf(places), all = Object.values(regions).flat(), lost: string[] = [], twice: string[] = [], seen = new Set<Place>();
+  for (const name of all) { const home = find(name); if (!home) lost.push(name); else if (seen.has(home)) twice.push(name); else seen.add(home); }
+  return lost.length ? `places that aren't on its map: ${list(lost)}. Check how they're written.` : twice.length ? `${list(twice)} more than once. A place can be in only one region.` : undefined;
+}
+
 /** Whether every part is there and is what it should be, because an app can build places by hand or load them from a file. */
 export function isPlaces(given: unknown): given is Places {
-  const { source, what, apart = [], each, lines, places } = (given ?? {}) as Partial<Places>, areWords = (all: unknown) => Array.isArray(all) && all.every(word => typeof word === "string");
-  if (typeof source !== "string" || typeof what !== "string" || !areWords(apart) || !(each! > 0) || typeof lines !== "string" || !Array.isArray(places)) return false;
+  const { source, what, apart = [], regions, each, lines, places } = (given ?? {}) as Partial<Places>;
+  if (typeof source !== "string" || typeof what !== "string" || !areWords(apart) || regions !== undefined && !isRegions(regions) || !(each! > 0) || typeof lines !== "string" || !Array.isArray(places)) return false;
   const many = lines.split("|").length;
   return places.every(place => areWords([place?.name, place?.code ?? "", ...[place?.also ?? []].flat()]) && Array.isArray(place.shapes) && place.shapes.flat().length > 0
     && place.shapes.every(polygon => Array.isArray(polygon) && polygon.every(Array.isArray)) && place.shapes.flat(2).every(at => Number.isInteger(at) && (at < 0 ? ~at : at) < many));
@@ -122,14 +136,15 @@ export function isPlaces(given: unknown): given is Places {
 type Feature = { properties?: Record<string, unknown> | null; geometry?: { type: string; coordinates?: unknown } | null };
 /** Steps in a degree, for an app's own shapes. One is about 10 cm, so even a city block keeps its corners. */
 const FINE = 1e6;
-/** Makes places from GeoJSON, such as an app's own districts. `name` is the property with each one's name, `code` is one with a short code for its label, and `also` are properties with other ways to write it. `source` says who made the shapes, for the Info panel. `what` is what one of them is called, such as "district". `apart` has the names that get a small map of their own. */
-export function placesFrom({ data, name, code, also = [], source, what, apart }: { data: unknown; name: string; code?: string; also?: string[]; source: string; what: string; apart?: string[] }): Places {
+/** Makes places from GeoJSON, such as an app's own districts. `name` is the property with each one's name, `code` is one with a short code for its label, and `also` are properties with other ways to write it. `source` says who made the shapes, for the Info panel. `what` is what one of them is called, such as "district". `apart` has the names that get a small map of their own. `regions` has the names in each region, for maps that pull them apart. */
+export function placesFrom({ data, name, code, also = [], source, what, apart, regions }: { data: unknown; name: string; code?: string; also?: string[]; source: string; what: string; apart?: string[]; regions?: Record<string, string[]> }): Places {
   const features = (data as { features?: Feature[] } | null)?.features;
   if (!Array.isArray(features)) return fail("placesFrom() needs GeoJSON with a list of features, which is a FeatureCollection. For TopoJSON, change it with topojson-client first.");
   if (typeof source !== "string" || !source.trim() || typeof what !== "string" || !what.trim()) fail(`placesFrom() needs a source, which says who made the shapes, and what one of them is called, such as what: "district".`);
   if (typeof name !== "string" || !name) fail(`placesFrom() needs a name, which is the property with each shape's name, such as name: "DISTRICT".`);
   if (code !== undefined && (typeof code !== "string" || !code)) fail(`placesFrom() has a code that isn't the name of a property. Use code: "...", or leave it out.`);
-  for (const [key, words] of Object.entries({ also, apart })) if (words !== undefined && !(Array.isArray(words) && words.every(w => typeof w === "string"))) fail(`placesFrom() has ${key === "also" ? "an also that isn't a list of properties" : "an apart that isn't a list of names"}. Use ${key}: ["...", "..."].`);
+  for (const [key, words] of Object.entries({ also, apart })) if (words !== undefined && !areWords(words)) fail(`placesFrom() has ${key === "also" ? "an also that isn't a list of properties" : "an apart that isn't a list of names"}. Use ${key}: ["...", "..."].`);
+  if (regions !== undefined && !isRegions(regions)) fail(`placesFrom() has regions that aren't names with a list of places in each. Use regions: { North: ["...", "..."], South: ["...", "..."] }.`);
   const each = FINE, lines: string[] = [], unnamed: number[] = [], add = (ring: Point[]) => {
     const [first, last] = [ring[0]!, ring.at(-1)!], isClosed = first[0] === last[0] && first[1] === last[1], around = 360 * each;
     let x = 0, y = 0, turn = 0;
@@ -157,7 +172,8 @@ export function placesFrom({ data, name, code, also = [], source, what, apart }:
   if (!places.length) fail("There are no polygons in that GeoJSON, so there's nothing to fill.");
   const twice = new Set(places.map(p => p.name).filter((own, i, all) => all.findIndex(o => plain(o) === plain(own)) < i));
   if (twice.size) fail(`More than one shape is called ${list(twice)}. Join the parts of one place into a MultiPolygon, or choose a property that's different for each.`);
-  const made: Places = { source, what, each, lines: lines.join("|"), places, ...(apart && { apart }) }, lost = apart?.filter(own => !atlasOf(made).find(own)) ?? [];
+  const made: Places = { source, what, each, lines: lines.join("|"), places, ...(apart && { apart }), ...(regions && { regions }) }, wrong = regions && whyNotRegions(regions, made), lost = apart?.filter(own => !atlasOf(made).find(own)) ?? [];
   if (lost.length) fail(`placesFrom() puts places apart that aren't in its shapes: ${list(lost)}. Check how they're written.`);
+  if (wrong) fail(`placesFrom() has regions with ${wrong}`);
   return made;
 }

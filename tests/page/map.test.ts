@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
 import type { DashboardSpec } from "../../src/index.ts";
+import { usStates } from "../../src/places/us-states.ts";
 import { axe, failed, SCREENS, start, view } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
@@ -131,6 +132,57 @@ test("the checker doesn't mind how small a place is, and labels are the codes", 
   await page.close();
 });
 
+test("regions can be pulled apart, and each place says which one it's in", async () => {
+  const { page, complaints } = await browser.open("/try"), left = async (name: string) => (await view(page, "Grants").locator(`.place[aria-label^="${name}"] path`).first().boundingBox())!.x, all = { cells: { ...SOME, California: 1, Maine: 2, Washington: 3, Florida: 4 } };
+  await show(page, [MAP], all); const before = await left("Maine") - await left("California");
+  assert.equal(await show(page, [{ ...MAP, regions: true }], all), "");
+  assert.match((await view(page, "Grants").locator('.place[aria-label^="Maine"]').getAttribute("aria-label"))!, /^Maine(, ME)?, Northeast: 2$/);
+  assert.ok(Math.abs(await left("Maine") - await left("California") - before) < before * 0.1, "the whole map still fits");
+  await view(page, "Grants").getByRole("button", { name: /^Info/ }).click();
+  assert.match(await view(page, "Grants").innerText(), /Its regions are pulled apart: Northeast, Midwest, South and West\. Each one keeps its shape/);
+  assert.deepEqual([await failed(page), await axe(page)], [[], []]);
+  for (const [regions, why] of [[["Maine"], /regions that aren't names with a list/], [{}, /regions that aren't names with a list/], [{ "": ["Maine"] }, /regions that aren't names with a list/], [{ North: ["Narnia"] }, /places that aren't on its map: Narnia/], [{ North: ["Maine"], East: ["ME"] }, /ME more than once/]] as const) assert.match(await show(page, [{ ...MAP, regions }]), why);
+  // Places from a file can have regions of their own that don't fit them.
+  assert.match(await show(page, [{ ...MAP, regions: true, places: { ...usStates, regions: { North: ["Narnia"] } } }]), /places that aren't on its map: Narnia/);
+  assert.deepEqual(complaints, []);
+  await page.close();
+});
+
+test("the tooltip, the table and the file say each place's region too, on every kind of map", async () => {
+  const { page } = await browser.open("/try"), rows = (title: string) => view(page, title).locator("table").last().locator("tr").evaluateAll(all => all.map(r => [...(r as HTMLTableRowElement).cells].slice(0, 3).map(c => c.textContent)));
+  await show(page, [{ ...MAP, regions: { Bay: ["MD", "VA"] } }]);
+  await place(page, "Virginia").hover(); assert.match(await view(page, "Grants").locator(".tip").innerText(), /Virginia\s+Grants\s+30\s+Region\s+Bay/);
+  await view(page, "Grants").getByRole("button", { name: /^Table/ }).click();
+  const all = await rows("Grants"); assert.deepEqual(all[0], ["State", "Region", "Grants"]);
+  for (const row of [["Virginia", "Bay", "30"], ["Alaska", "", "50"]]) assert.ok(all.some(r => r.join() === row.join()), JSON.stringify(all));
+  await view(page, "Grants").getByRole("button", { name: /^(Menu|More)/ }).click();
+  const [csv] = await Promise.all([page.waitForEvent("download"), view(page, "Grants").getByRole("button", { name: /Download.*CSV/ }).click()]);
+  assert.match(await readFile((await csv.path())!, "utf8"), /State,Region,Grants[\s\S]*Virginia,Bay,30/);
+  await byKind(page, [{ ...LED, regions: true }]);
+  await place(page, "Texas", "Most").hover(); assert.match(await view(page, "Most").locator(".tip").innerText(), /Region\s+South/);
+  await view(page, "Most").getByRole("button", { name: /^Table/ }).click();
+  const led = await rows("Most"); assert.deepEqual(led[0], ["State", "Region", "Largest"]); assert.ok(led.some(r => r.join() === "Texas,South,Oak"), JSON.stringify(led));
+  await byKind(page); await view(page, "Most").getByRole("button", { name: /^Table/ }).click();
+  assert.deepEqual((await rows("Most"))[0]!.slice(0, 2), ["State", "Largest"], "a map in one piece has no column for it");
+  await page.close();
+});
+
+test("regions from a file are checked, and their names are only words", async () => {
+  const { page, complaints } = await browser.open("/try"), asked: string[] = [], bad = '<img src=x onerror="document.title=1">', from = async (regions: object, hide?: number) => show(page, [{ ...MAP, regions: true, places: { ...usStates, regions } }], { ...(hide && { hide }), cells: { Maine: 3, Texas: 50, Ohio: 60 } });
+  page.on("request", r => asked.push(r.url()));
+  assert.match(await from({ North: ["Narnia"] }), /regions with places that aren't on its map: Narnia/);
+  assert.match(await from({ North: ["Maine"], East: ["ME"] }), /regions with ME more than once/);
+  assert.match(await from({}), /needs places/);
+  assert.equal(await from({ [bad]: ["Maine"], ["\u0001" + "long ".repeat(2000)]: ["Texas"], constructor: ["Ohio"] }, 5), "");
+  const labels = await view(page, "Grants").locator(".place").evaluateAll(all => all.map(p => p.getAttribute("aria-label")!));
+  // A region never says how many a hidden place has.
+  assert.ok(labels.some(l => l.startsWith("Maine") && l.includes(bad) && /: Hidden/i.test(l)) && !labels.some(l => /: 3\b/.test(l)), labels.map(l => l.slice(0, 90)).join("; "));
+  await view(page, "Grants").getByRole("button", { name: /^Info/ }).click();
+  assert.ok((await view(page, "Grants").innerText()).includes(`pulled apart: ${bad}, `));
+  assert.deepEqual([await view(page, "Grants").locator("img").count(), asked, complaints], [0, [], []]);
+  await page.close();
+});
+
 test("a view chooses its small maps, and Info says how to read the shades", async () => {
   const { page } = await browser.open("/try"), frames = view(page, "Grants").locator(".frame");
   await show(page, [MAP]); assert.equal(await frames.count(), 2);
@@ -185,6 +237,17 @@ const byKind = (page: Page, views: object[] = [LED], { rows = ROWS, look, hide, 
   } catch (error) { return (error as Error).message; }
 }, { views, rows, look, hide, isGroups });
 const look = (page: Page, name: string) => place(page, name, "Most").evaluate(p => { const [shape, texture] = p.querySelectorAll("path"); return `${getComputedStyle(shape!).fill} ${texture?.dataset.texture ?? shape!.getAttribute("class")}`; });
+
+test("a map colored by category can pull its regions apart, and keeps its colors and patterns", async () => {
+  const { page, complaints } = await browser.open("/try"), looks = () => view(page, "Most").locator(".place").evaluateAll(all => all.map(p => { const [shape, texture] = p.querySelectorAll("path"); return [getComputedStyle(shape!).fill, texture?.dataset.texture]; }));
+  await byKind(page); const before = await looks();
+  assert.equal(await byKind(page, [{ ...LED, regions: { Middle: ["TX", "IA", "OH"], Edge: ["UT", "ME"] } }]), "");
+  assert.deepEqual(await looks(), before);
+  assert.deepEqual((await view(page, "Most").locator(".place").evaluateAll(all => all.map(p => p.getAttribute("aria-label")))), ["Alaska, AK: Elm, 8", "Iowa, IA, Middle: Pine, 6", "Maine, ME, Edge: No data", "Ohio, OH, Middle: Pine, 7", "Texas, TX, Middle: Oak, 9", "Utah, UT, Edge: Tied"]);
+  await page.evaluate(() => window.board!.filter("kind", ["Pine"]));
+  assert.deepEqual([await failed(page), complaints], [[], []]);
+  await page.close();
+});
 
 test("a place has the color and pattern of its largest category, and says which it is", async () => {
   const { page, complaints } = await browser.open("/try");

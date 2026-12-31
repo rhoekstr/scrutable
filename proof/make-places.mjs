@@ -44,6 +44,13 @@ import type { Places } from "../data/places.ts";
 export const usStates: Places = {
   source: "US Census Bureau, 2017 (us-atlas)", what: "state",
   apart: ["Alaska", "Hawaii", "Puerto Rico", "US Virgin Islands", "Guam", "Northern Mariana Islands", "American Samoa"],
+  // The four regions of the US Census Bureau. The territories aren't in any of them.
+  regions: {
+    Northeast: ["CT", "ME", "MA", "NH", "RI", "VT", "NJ", "NY", "PA"],
+    Midwest: ["IL", "IN", "MI", "OH", "WI", "IA", "KS", "MN", "MO", "NE", "ND", "SD"],
+    South: ["DE", "DC", "FL", "GA", "MD", "NC", "SC", "VA", "WV", "AL", "KY", "MS", "TN", "AR", "LA", "OK", "TX"],
+    West: ["AZ", "CO", "ID", "MT", "NV", "NM", "UT", "WY", "AK", "CA", "HI", "OR", "WA"],
+  },
   each: ${ROUND},
   lines: ${JSON.stringify(lines.join("|"))},
   places: [
