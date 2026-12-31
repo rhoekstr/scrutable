@@ -112,7 +112,7 @@ const noExtent = (): Extent => ({ low: Infinity, high: -Infinity, apart: 0, gaps
 /** Numbers for each answer, a name at a time. The first `many` answers are on the scale, and the rest are apart from it. `answered` adds up the ones on it, for percents. */
 export type Survey = Numbers & { names: string[]; many: number; answered: Float64Array };
 /** Numbers for each column, a name at a time. */
-export type Grid = Numbers & { columns: GridColumn[]; /** What each column of dates is. */ each?: Each; /** How many names have no column. */ leftOut: number; /** While small counts are hidden, whether any number is below zero, hidden ones too. */ isSigned?: boolean };
+export type Grid = Numbers & { columns: GridColumn[]; /** What each column of dates is. */ each?: Each; /** How many names have no column. */ leftOut: number; /** With `across` and small counts hidden, whether the data has any number below zero. The filters don't change it, or it would say which hidden ones are. */ isSigned?: boolean };
 /** A column of dates says which ones it has, and `isPart` when some of them aren't showing or aren't there yet. */
 export type GridColumn = { name: string; from?: string; to?: string; isPart?: boolean };
 export type Flow = {
@@ -212,6 +212,8 @@ export class Answers {
   private moment: number | undefined;
   /** The names each question showed for all of its dates. They stay the same from date to date, so people can follow them. */
   private picked = new Map<string, Picked>();
+  /** Whether each number column has any below zero, looked up once. */
+  private signed: Record<string, boolean> = Object.create(null);
   private isStepping = false;
   private extents: (Extent | undefined)[] | undefined;
 
@@ -389,7 +391,11 @@ export class Answers {
     const { now: totals, span, before } = this.totals[index]!, partsFor = (value: string) => partsOf(this.spec, value)!.map(part => totals.get(part)!);
     const parts = partsFor(q.value), dates = q.eachDate ? this.small.dates.slice(this.from, this.end(q) + 1) : [this.small.dates[this.to]!];
     const projected = q.ahead ? Math.min(this.to - this.from + 1, dates.length) : dates.length;
-    const hidden = this.floor ? this.tooFew(q, [parts, ...(q.also ?? []).filter(a => !a.alone).map(a => partsFor(a.value))], totals.get(this.floor)!, dates.map((_, d) => d < projected ? d * names.length : -1), names.length) : undefined;
+    const hidden = this.floor ? this.tooFew(q, [parts, ...(q.also ?? []).filter(a => !a.alone).flatMap(({ value }) => {
+      // A rate beside an amount it's made from gives away its other part, so that has to be safe by itself too.
+      const own = partsFor(value);
+      return parts.length === 1 && own.length === 2 && own.includes(parts[0]!) ? [own, own.filter(part => part !== parts[0])] : [own];
+    })], totals.get(this.floor)!, dates.map((_, d) => d < projected ? d * names.length : -1), names.length) : undefined;
     // What's expected of a hidden number would say about how large it is.
     if (hidden) for (let d = projected; d < dates.length; d++) hidden.copyWithin(d * names.length, (projected - 1) * names.length, projected * names.length);
     const { items, codes, largerInOthers } = this.choose(q, parts, names, projected, q.ahead ? partsFor(q.ahead) : [], dates.length, hidden, `${index}`);
@@ -507,7 +513,7 @@ export class Answers {
     return {
       dates: [this.small.dates[this.to]!], items, ...totals, largerInOthers, also: [], projected: 1, covers: this.coversOf(q),
       grid: {
-        columns: shown.map(a => joined?.columns[a] ?? { name: all[a]! }), leftOut: wide - shown.length, ...(joined && { each: joined.each }), ...(floor && { isSigned: cells.some(({ sum }) => sum.some(n => n < 0)) }),
+        columns: shown.map(a => joined?.columns[a] ?? { name: all[a]! }), leftOut: wide - shown.length, ...(joined && { each: joined.each }), ...(floor && across && { isSigned: own.some(part => this.signed[part] ??= this.small.numbers[part]!.values.some(n => n < 0)) }),
         ...numbersOf(codes.flatMap(([code]) => shown.map((a): Cell => { const at = code! * wide + a; return thin?.[at] ? GONE : read(cells, [at], 0); }))),
       },
     };

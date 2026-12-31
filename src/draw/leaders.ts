@@ -14,6 +14,8 @@ export const WHY = { empty: "No data", tied: "Tied", gone: "Hidden" };
 /** The largest category in a place, or `why` there isn't one, and then its name says so. */
 export type Leader = { name: string; why?: keyof typeof WHY; at?: number; /** How much of the place's total it is, unless that has no meaning, as with a rate or a number below zero. */ share?: number | undefined };
 const without = (why: keyof typeof WHY): Leader => ({ name: WHY[why], why });
+/** Adding up decimals leaves a little noise, so two numbers that are this close are the same. */
+const NOISE = 1e-12;
 type Given = Pick<Settled, "answer" | "isRate">;
 
 export function leaderOf({ answer: { grid, values: totals, status: known }, isRate }: Given, k: number): Leader {
@@ -24,10 +26,11 @@ export function leaderOf({ answer: { grid, values: totals, status: known }, isRa
     isHidden ||= status[i] === STATUS.hidden;
     if (Number.isNaN(value)) continue;
     sum += value; isAdded &&= value >= 0;
-    if (value === most) isTied = true; else if (value > most) { most = value; at = i; isTied = false; }
+    const gap = value - most, noise = at < 0 ? 0 : NOISE * Math.abs(most);
+    if (gap > noise) { most = value; at = i; isTied = false; } else if (gap >= -noise) isTied = true;
   }
   // The place's total is on the map too, so anyone can work out what the hidden ones add up to. When that's less than the largest, none of them can be larger, and saying so gives nothing away.
-  if (isHidden && (isRate || isSigned || !(totals[k]! - sum < most))) return without("gone");
+  if (isHidden && (isRate || isSigned || !(totals[k]! - sum < most - NOISE * Math.abs(totals[k]!)))) return without("gone");
   return at < 0 ? without("empty") : isTied ? without("tied") : { name: columns[at - start]!.name, at, share: isAdded && totals[k]! > 0 ? most / totals[k]! : undefined };
 }
 export const leadersOf = (now: Given) => now.answer.items.map((_, k) => leaderOf(now, k));

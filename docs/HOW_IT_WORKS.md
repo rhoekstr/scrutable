@@ -65,10 +65,12 @@ This is often called small-number suppression, and it has limits, which are belo
 - two Sankey charts, two surveys or two heat tables that share a column, or two different ones of these. Two heat tables of the same number with the same two columns are fine, whichever way they're turned, but not two that join the same dates differently
 - a heat table that joins its dates, and another chart that covers other dates
 - the totals in a Sankey chart, when its names have only a few bands each or some numbers are missing
-- a `trend`, `lines`, `dual` or `heat` chart with another chart of the same number, when the numbers in one of them have different gaps. Each chart hides dates for the numbers it shows
+- a `trend`, `lines`, `dual` or `heat` chart, or one with two numbers, such as a map with `shade`, with another chart of the same number, when the numbers in one of them have different gaps. Each chart hides dates for the numbers it shows
 - a trend with a total of all its dates, in a few cases that can't be covered, such as a name with only one date
 - a distribution or a density field with a chart that covers other dates, counts something else, or shows how many numbers are missing
 - two columns that hold the same number
+
+A categorical map hides what a heat table with the same `across` does, so it counts as a heat table in this list.
 
 The ends of a distribution's scale also say about where the smallest and largest numbers are, unless those are far from the rest. A first range that starts with "Under", or a last one that ends with "or more", means at least one number is past it. With `below: 2`, only a count of 1 or 0 is hidden.
 
@@ -272,7 +274,7 @@ A categorical map can color each state by the tree planted most there. Each plac
 - **Up to 5 categories get a color of their own,** the ones that lead in the most places. The rest share the look of "Others", because there are only 5 patterns to tell them apart by. It takes up to 13 categories, so join the smallest ones in the data if there are more.
 - **The key filters.** Choose a category there to filter the other charts. This map keeps showing them all, so you can compare. With the keyboard, Tab goes from the map to each category in the key.
 - **Two that are exactly even are "Tied",** in dark gray. A hidden place is pale gray. A place with no numbers at all says "No data".
-- **When small counts are hidden,** a place says "Hidden" if a hidden category could be the largest. If the numbers that do show already rule that out, it has its color as usual. Nothing can rule it out with a rate, or when any number is below zero.
+- **When small counts are hidden,** a place says "Hidden" if a hidden category could be the largest. If the numbers that do show already rule that out, it has its color as usual. Nothing can rule it out with a rate, or when any number in that column is below zero, on any date and whatever the filters.
 - **With a rate, the largest is the highest rate,** and not the most people or things. So a category with very few of them can lead. A rate has no share to show.
 - It can't have dots (`at`). It can't have a `scale` either, because its colors aren't shades. Everything else works as it does on other maps.
 

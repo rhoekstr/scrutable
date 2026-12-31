@@ -3,9 +3,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Answers, STATUS, type Answer } from "../src/data/answer.ts";
 import { table, type TableSpec } from "../src/data/table.ts";
-import { leaderOf, leadersOf, sayLeaders, winsIn } from "../src/draw/leaders.ts";
-import type { Settled, ViewSpec } from "../src/draw/view.ts";
+import { format } from "../src/data/format.ts";
 import type { Places } from "../src/data/places.ts";
+import { WHOLE } from "../src/draw/distribution.ts";
+import { leaderOf, leadersOf, LED, sayLeaders, winsIn } from "../src/draw/leaders.ts";
+import type { Settled, ViewSpec } from "../src/draw/view.ts";
 import { random } from "./made-up.ts";
 
 type Row = [place: string, kind: string, n: number | null];
@@ -64,3 +66,49 @@ export const MIXED: ViewSpec = { ...MAP, at, across: "kind" };
 export const FILLED: ViewSpec = { ...MAP, shade: "share" };
 // @ts-expect-error The colors of categories have no scale.
 export const SCALED: ViewSpec = { ...MAP, across: "kind", scale: { from: 0 } };
+
+test("a map of categories says nothing about hidden numbers that its totals and shown numbers don't", () => {
+  const next = random(17), pick = (n: number) => Math.floor(next() * n), number = { type: "number", format: ",.0f", across: "sum", overTime: "sum" } as const;
+  const hiding: TableSpec = { ...spec, hide: { below: 5, count: "people" }, columns: { ...spec.columns, n: { ...number, label: "Trees" }, people: { ...number, label: "People" } } };
+  type Cell = { month: string; place: string; kind: string; n: number; people: number };
+  const read = (rows: Cell[]) => {
+    const answers = new Answers(table(hiding, Object.fromEntries((["month", "place", "kind", "n", "people"] as const).map(name => [name, rows.map(r => r[name])]))), [{ value: "n", by: "place", across: "kind", grid: {} }], []);
+    answers.all();
+    const answer = answers.filter({ kind: "dates", from: "2026-12", to: "2026-12" })[0]!, now = { answer, isRate: false, format: format(",.0f"), label: "Trees", splits: [{ label: "Place" }, { label: "Kind" }] } as unknown as Settled;
+    return { answer, said: [LED.rows(now, true), LED.rows(now, false), answer.items.map((_, k) => LED.read(now, { d: WHOLE, k, shape: [] })), sayLeaders(now)], found: answer.items.map((_, k) => leaderOf(now, k)) };
+  };
+  let led = 0, moved = 0;
+  for (let t = 0; t < 1500; t++) {
+    // In half of them, some number in another month is below zero. Then nothing hidden can be ruled out, whichever dates show.
+    const isSigned = t % 2 > 0, rows = Array.from({ length: 12 }, (_, i): Cell => ({ month: "2026-12", place: `P${Math.floor(i / 4)}`, kind: "abcd"[i % 4]!, n: pick(12), people: next() < 0.25 ? 1 + pick(4) : 5 + pick(20) }));
+    const all = [...rows, { ...rows[0]!, month: "2026-11", n: isSigned ? -1 : 1 }], was = read(all), wide = was.answer.grid!.columns.length;
+    const other = all.map(r => ({ ...r }));
+    was.answer.items.forEach((item, k) => {
+      const { name } = item as { name: string }, own = other.filter(r => r.month === "2026-12" && r.place === name), leader = was.found[k]!, most = Math.max(...own.map(r => r.n)), first = own.filter(r => r.n === most), gone = own.filter((_, a) => was.answer.grid!.status[k * wide + a] === STATUS.hidden);
+      if (!leader.why) assert.deepEqual(first.map(r => r.kind), [leader.name]); else if (leader.why === "tied") assert.ok(first.length > 1);
+      if (!gone.length) return;
+      if (!leader.why) led++;
+      // The same total, split another way between the hidden ones.
+      const by = isSigned ? 1 + pick(20) : pick(gone[1]!.n + 1);
+      gone[0]!.n += by; gone[1]!.n -= by; if (by) moved++;
+    });
+    assert.deepEqual(read(other).said, was.said, JSON.stringify(rows));
+  }
+  assert.ok(led > 100 && moved > 1000, `${led} and ${moved}`);
+});
+
+test("noise from adding up decimals doesn't make a leader", () => {
+  assert.deepEqual(read(ask([["A", "x", 0.1], ["A", "x", 0.2], ["A", "y", 0.3]])), { A: "tied" });
+  // The hidden ones add up to 0.9, the same as z.
+  const [m, below] = [[0.1, 0.9, 0.9, 0], 5], number = { type: "number", format: ".1f", across: "sum", overTime: "sum" } as const;
+  const answer = new Answers(table({ ...spec, hide: { below, count: "people" }, columns: { ...spec.columns, n: { ...number, label: "Acres" }, people: { ...number, label: "People" } } }, { month: m.map(() => "2026-12"), place: m.map(() => "B"), kind: ["w", "x", "z", "y"], n: m, people: [21, 5, 23, 1] }), [{ value: "n", by: "place", across: "kind", grid: {} }], []).all()[0]!;
+  assert.equal(answer.grid!.status.filter(s => s === STATUS.hidden).length, 2); assert.deepEqual(read(answer), { B: "gone" });
+});
+
+test("a rate that shades dots doesn't give away the other number in it", () => {
+  // Someone who knows how large a dot is and its rate knows both numbers. S has no size, and only a total beside the others would give its hours away.
+  const number = { type: "number", format: ",.0f", across: "sum", overTime: "sum" } as const, hiding: TableSpec = { ...spec, hide: { below: 5, count: "people" }, columns: { ...spec.columns, n: { ...number, label: "Visits" }, hours: { ...number, label: "Hours" }, people: { ...number, label: "People" } }, rates: { r: { label: "Hours for each", format: ".1f", divide: ["hours", "n"] } } };
+  const [plain] = new Answers(table(hiding, { month: Array(3).fill("2026-12"), place: ["S", "T", "U"], kind: Array(3).fill("x"), n: [null, 20, 30], hours: [7, 40, 90], people: [2, 10, 20] }), [{ value: "n", by: "place", also: [{ value: "r" }] }], []).all() as [Answer];
+  const gone = plain.items.flatMap((item, k) => plain.status[k] === STATUS.hidden ? [(item as { name: string }).name] : []);
+  assert.deepEqual(gone.sort(), ["S", "T"]); assert.deepEqual(plain.also[0]!.status, plain.status);
+});

@@ -214,6 +214,35 @@ test("a number with some of it missing says so beside every category, as in a he
   await page.close();
 });
 
+test("names that look like markup, CSS, addresses or formulas are only text", async () => {
+  const { page, complaints } = await browser.open("/try"), asked: string[] = [];
+  page.on("request", r => { if (!/^(blob|data):/.test(r.url())) asked.push(r.url()); });
+  const names = [`"><img src=x onerror="window.hit=1">`, "red;background:url(//example.com/a)", `=HYPERLINK("https://example.com","b")`, "__proto__", "constructor"], states = ["Texas", "Ohio", "Utah", "Iowa", "Idaho"];
+  const rows = states.flatMap((state, i) => names.map((name, j): Row => [state, name, i === j ? 9 : 1]));
+  assert.equal(await byKind(page, [LED, { kind: "bars", title: "Kinds", value: "n", by: "kind" }], { rows, look: { colors: { kind: { [names[1]!]: "#1e6b52", constructor: "#7a3b9a" } } } }), "");
+  for (const [i, state] of states.entries()) assert.ok((await place(page, state, "Most").getAttribute("aria-label"))!.endsWith(`: ${names[i]}, 9`), state);
+  await place(page, "Texas", "Most").hover(); assert.ok((await view(page, "Most").locator(".tip").innerText()).includes(names[0]!));
+  await page.mouse.move(0, 0);
+  for (const name of names) { const button = view(page, "Most").locator(".marks").getByRole("button", { name, exact: true }); await button.press("Enter"); assert.equal(await button.getAttribute("aria-pressed"), "true", name); }
+  await view(page, "Most").getByRole("button", { name: /^Table/ }).click();
+  const save = async (name: string) => { await view(page, "Most").getByRole("button", { name: /^Menu/ }).click(); const [file] = await Promise.all([page.waitForEvent("download"), view(page, "Most").getByRole("button", { name }).click()]); return readFile(await file.path(), "utf8"); };
+  const svg = await save("Download picture (SVG)"), csv = await save("Download numbers (CSV)");
+  assert.match(csv, /'=HYPERLINK/); assert.doesNotMatch(csv, /(^|,)"?=/m);
+  // Only text may have them. A tag or an attribute that does would be more than that.
+  const tags = svg.replace(/<style[\s\S]*?<\/style>/g, "").match(/<[^>]*>/g)!.map(tag => tag.replace(/ aria-label="[^"]*"/g, "")), wrong = tags.filter(tag => /^<(img|image|script|a)\b|example|onerror/.test(tag));
+  assert.deepEqual([wrong, await page.evaluate(() => "hit" in window), await page.evaluate(() => document.querySelector("#charts")!.shadowRoot!.querySelectorAll("img, script").length), asked, complaints], [[], false, 0, [], []]);
+  await page.close();
+});
+
+test("a category or a shade of the wrong type is refused in words", async () => {
+  const { page } = await browser.open("/try");
+  for (const across of ["", null, 0, [], ["kind"], {}, true]) assert.match(await byKind(page, [{ ...LED, across }]), /isn't the name of a column/, JSON.stringify(across));
+  for (const across of ["__proto__", "constructor", "n", "\0"]) assert.match(await byKind(page, [{ ...LED, across }]), /isn't a category or groups column/, across);
+  const at = { latitude: "n", longitude: "n" };
+  for (const shade of ["", null, 0, [], ["r"], {}, true]) assert.match(await byKind(page, [{ ...LED, across: undefined, at, shade }]), /isn't the name of a number/, JSON.stringify(shade));
+  await page.close();
+});
+
 test("choosing a category in the key filters the other charts, and keeps focus", async () => {
   const { page } = await browser.open("/try");
   await byKind(page, [LED, { kind: "number", title: "All", value: "n" }]);
