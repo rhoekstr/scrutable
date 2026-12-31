@@ -12,14 +12,14 @@ import { cornersOf } from "./place.ts";
 import { ROOM, roomFor, steadier, sum, widthsFor, type Piece } from "./rows.ts";
 import { spotFor, type Words } from "./tip.ts";
 import type { AnyView, Chart, Settled } from "./view.ts";
-import { full, keyOf, lower, nameItem, readRange, readValue, sayEnds } from "./words.ts";
+import { full, keyOf, lower, nameItem, readRange, readValue, readWhole, sayEnds } from "./words.ts";
 
 /** What a column is called. */
 const nameOf = ({ name, from }: GridColumn) => from ? readSpan(name) : name;
 /** The numbers of one name, a column at a time. */
 function rowOf({ answer: { grid }, format }: Settled, k: number) {
   const { columns, values, status } = grid!, at = (a: number) => k * columns.length + a, say = (a: number) => readValue(grid!, at(a), format);
-  return { say, value: (a: number) => values[at(a)]!, isGone: (a: number) => status[at(a)] === STATUS.hidden, read: (a: number) => say(a) + (status[at(a)] === STATUS.partial ? " (some missing)" : "") };
+  return { say, value: (a: number) => values[at(a)]!, isGone: (a: number) => status[at(a)] === STATUS.hidden, read: (a: number) => readWhole(grid!, at(a), format) };
 }
 
 export type Shading = { low: number; high: number; isLog: boolean; isCut: [below: boolean, above: boolean] };

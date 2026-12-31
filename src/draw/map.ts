@@ -76,10 +76,10 @@ export function map({ title, kind, by, places, scale: asked, names, apart: own, 
     was?.remove(); textures.delete(name);
     if (ink) { const now = textured(ink.texture, d, false, true); textures.set(name, now); shape.after(now); }
   }
-  /** Each category that has a color, which filters the other charts, and one entry for the rest. */
+  /** Each category that has a color, which filters the other charts, and one entry for the rest. One that's chosen stays, so people can take it back. */
   function drawCategories(now: Settled, wins: Set<string>) {
-    const { kept, ink, pick } = now.splits[1]!, looks = now.answer.grid!.columns.filter(c => wins.has(c.name)).map(({ name }) => ({ name, ink: ink({ name }) })), others = looks.filter(l => l.ink === OTHERS).length;
-    return [...looks.filter(l => l.ink !== OTHERS), ...(others ? [{ name: "", ink: OTHERS }] : [])].map(({ name, ink }) => {
+    const { kept, ink, pick } = now.splits[1]!, looks = now.answer.grid!.columns.filter(c => wins.has(c.name) || kept.has(c.name)).map(({ name }) => ({ name, ink: ink({ name }) })), isOwn = (l: { name: string; ink: Ink }) => l.ink !== OTHERS || kept.has(l.name), others = looks.filter(l => !isOwn(l)).length;
+    return [...looks.filter(isOwn), ...(others ? [{ name: "", ink: OTHERS }] : [])].map(({ name, ink }) => {
       const words = name || `Others (${others})`, button = choices.get(name) ?? choice("mark", name && pick ? () => pick(name) : undefined, tick(), svg("svg", { "aria-hidden": "true", viewBox: "0 0 14 14" }), html("span"));
       choices.set(name, button);
       const box = "M1 1H13V13H1Z", fill = svg("path", { d: box, class: "led" });

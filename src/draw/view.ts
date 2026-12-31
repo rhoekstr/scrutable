@@ -68,7 +68,7 @@ export type ViewSpec = { title: string } & SizeSpec & (
   /** A real table with shaded cells. It has a row for each name in `by`. */
   | { kind: "heat"; by: string; /** Where the shades start and end, and whether each step multiplies. Without it, the numbers decide. */ scale?: Scale } & HeatSpec & Pick<WordSpec, "tooltip">
   /** Places filled with a stronger shade for a larger number, or a dot for each name with `at`. `by` is a category column with the names or codes of the places, or the names of the dots. */
-  | { kind: "map"; by: string; /** Where the shades start and end, and whether each step multiplies. Without it, the numbers decide. A map without shades can't have one. */ scale?: Scale } & MapSpec & Pick<WordSpec, "tooltip">
+  | { kind: "map"; by: string; /** Where the shades start and end, and whether each step multiplies. Without it, the numbers decide. A map without shades can't have one. */ scale?: Scale } & MapSpec & MapLook & Pick<WordSpec, "tooltip">
   | ({ by?: undefined } & Omit<ExtraSpec, "projection"> & SaidSpec & (
     | { kind: "number" }
     /** Half a ring that fills up to the number. */
@@ -114,6 +114,8 @@ type MapSpec = {
   /** Which places get a small map of their own, when they're far from the rest. Without it, the places say. An empty list puts them all on one map. */
   apart?: string[];
 };
+/** What goes together on a map: dots, places with shades, or places with the colors of categories. */
+type MapLook = { at: LocationColumns; across?: undefined } | { at?: undefined; shade?: undefined; across?: undefined } | { at?: undefined; shade?: undefined; across: string; scale?: undefined };
 type ScalesSpec = {
   /** `shared` puts every name on one scale, and `separate` gives each its own. Without this, they share one when all of them can still be read on it. */
   scales?: "shared" | "separate";
@@ -299,7 +301,7 @@ function checkHeat({ title, by, across, order, each }: AnyView, table: Table) {
 }
 
 function checkMap({ title, by, value, places: given, at, apart, scale, across, shade }: AnyView, table: Table) {
-  const { coded, spec } = table, isAmount = partsOf(spec, value)?.length === 1;
+  const { coded, spec } = table, parts = partsOf(spec, value)?.length;
   const places = given as Places; // Checked right here, because specs can come from anywhere.
   if (!isPlaces(places)) fail(`"${title}" needs places, the shapes to ${at === undefined ? "fill" : "go behind its dots"}. Use usStates, which comes with Scrutable, or make your own with placesFrom().`);
   const column = Object.hasOwn(coded, by!) ? coded[by!]! : undefined;
@@ -312,6 +314,7 @@ function checkMap({ title, by, value, places: given, at, apart, scale, across, s
     if (at !== undefined) fail(`"${title}" has dots, and color by category is for filled places. Leave out across, or leave out at.`);
     if (scale !== undefined) fail(`"${title}" has a scale, and its colors are categories. Leave out scale or across.`);
     checkAcross(title, by!, across, table);
+    if (Object.hasOwn(spec.columns, across) && spec.columns[across]!.type === "groups") fail(`"${title}" compares the names in "${across}", a groups column, and a row can be in several of them. Use a category column.`);
     const many = namesIn(table, across)?.length ?? 0;
     if (many > MOST_ACROSS) fail(`"${title}" would compare ${many} names from "${across}" in each place, and there's room for ${MOST_ACROSS}. Join the smallest ones in the data.`);
   }
@@ -319,11 +322,11 @@ function checkMap({ title, by, value, places: given, at, apart, scale, across, s
     if (typeof shade !== "string" || !shade) fail(`"${title}" has a shade that isn't the name of a number. Name a number column or a rate.`);
     if (at === undefined) fail(`"${title}" has shade: "${shade}", which is for dots. A filled map already shades each place by its value, so leave it out.`);
     if (shade === value) fail(`"${title}" uses "${value}" for the size of its dots and their shade. Use two different numbers, or leave out shade.`);
-    if (partsOf(spec, value)?.length === 2) fail(`"${title}" can't size its dots by "${value}", because it's a rate. Use a number that adds up as the value, and the rate as the shade.`);
+    if (parts === 2) fail(`"${title}" can't size its dots by "${value}", because it's a rate. Use a number that adds up as the value, and the rate as the shade.`);
   }
   if (at === undefined) { splitApart(title, [...findPlaces(title, by!, column.names, places).keys()], places, apart); return; } // It refuses places that are too far apart.
   checkAt(title, at, spec);
-  if (scale !== undefined && shade === undefined && isAmount) fail(`"${title}" has a scale, and the size of its dots always starts at zero and ends at the largest number. Leave out scale, or add a shade.`);
+  if (scale !== undefined && shade === undefined && parts === 1) fail(`"${title}" has a scale, and the size of its dots always starts at zero and ends at the largest number. Leave out scale, or add a shade.`);
 }
 
 /** Finds where a map's dots go, before the table gives up the columns that nothing counts. */

@@ -128,6 +128,20 @@ test("choosing a dot's name works like choosing the dot", async () => {
   await page.close();
 });
 
+test("a dot's second number says why it isn't there, and Info says how it's made", async () => {
+  const { page } = await browser.open("/try"), cells = (name: string) => view(page, "Visits").locator("tbody tr", { hasText: name }).locator("th, td").allInnerTexts();
+  // Reno's visits are missing, and Miami's share would divide by zero.
+  await show(page, [{ ...DOTS, value: "members", shade: "share" }], { cities: [["Denver", 39.74, -104.99, 200, 40], ["Miami", 25.76, -80.19, 0, 30], ["Reno", 39.53, -119.81, null, 30]] });
+  assert.equal(await place(page, "Miami").getAttribute("aria-label"), "Miami: 30, Share: Can't divide by 0");
+  await place(page, "Miami").focus(); assert.match(await view(page, "Visits").locator(".tip").innerText(), /Share\s*Can't divide by 0/);
+  assert.match(await view(page, "Visits").innerText(), /Some numbers are missing\./);
+  await view(page, "Visits").getByRole("button", { name: /^Table/ }).click();
+  assert.deepEqual(await cells("Miami"), ["Miami", "30", "Can't divide by 0"]); assert.deepEqual(await cells("Denver"), ["Denver", "40", "20%"]);
+  await view(page, "Visits").getByRole("button", { name: /^Info/ }).click();
+  assert.match(await view(page, "Visits").innerText(), /Members, added up from the rows that match\. Share is members divided by Visits\. Each is added up first\./);
+  await page.close();
+});
+
 test("a second number shades the dots while the first sizes them", async () => {
   const { page, complaints } = await browser.open("/try");
   assert.equal(await show(page, [{ ...DOTS, shade: "share" }]), "");

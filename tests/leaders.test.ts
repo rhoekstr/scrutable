@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { Answers, STATUS, type Answer } from "../src/data/answer.ts";
 import { table, type TableSpec } from "../src/data/table.ts";
 import { leaderOf, sayLeaders, winsIn } from "../src/draw/leaders.ts";
-import type { Settled } from "../src/draw/view.ts";
+import type { Settled, ViewSpec } from "../src/draw/view.ts";
+import type { Places } from "../src/data/places.ts";
 import { random } from "./made-up.ts";
 
 type Row = [place: string, kind: string, n: number | null];
@@ -53,3 +54,13 @@ test("the summary counts places, and says when there are ties", () => {
   assert.deepEqual(winsIn(now), [["x", 2], ["y", 1]]);
   assert.equal(sayLeaders(now), "Largest in the most places: x, in 2 of 4. Then y, in 1. Tied in 1.");
 });
+
+// TypeScript checks these. The messages for them are tested in the browser.
+const MAP = { kind: "map", title: "M", value: "n", by: "place", places: {} as Places } as const, at = { latitude: "lat", longitude: "lon" };
+export const FINE: ViewSpec[] = [MAP, { ...MAP, scale: { from: 0 } }, { ...MAP, across: "kind" }, { ...MAP, at, shade: "share", scale: { from: 0 } }];
+// @ts-expect-error Dots can't be colored by category.
+export const MIXED: ViewSpec = { ...MAP, at, across: "kind" };
+// @ts-expect-error Only dots have a second number.
+export const FILLED: ViewSpec = { ...MAP, shade: "share" };
+// @ts-expect-error The colors of categories have no scale.
+export const SCALED: ViewSpec = { ...MAP, across: "kind", scale: { from: 0 } };

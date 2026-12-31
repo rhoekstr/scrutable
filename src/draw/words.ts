@@ -11,6 +11,9 @@ export function readValue({ values, status }: Numbers, at: number, format: Forma
   return status[at] === STATUS.dividedByZero ? "Can't divide by 0" : status[at] === STATUS.hidden ? "Hidden" : format[isSpoken ? "spoken" : "short"](values[at]!);
 }
 
+/** A number for a tooltip or a table, which also say when some of what's behind it is missing. */
+export const readWhole = (numbers: Numbers, at: number, format: Format) => readValue(numbers, at, format) + (numbers.status[at] === STATUS.partial ? " (some missing)" : "");
+
 /** Which small maps have a scale of their own, and which names aren't on a map, with their numbers. */
 export function sayLost(alone: string[], answer: Answer, format: Format, isThere: (name: string) => boolean) {
   const lost = answer.items.flatMap((item, k) => !isThere(nameItem(item)) ? [`${nameItem(item)}: ${readValue(answer, k, format)}`] : []);
@@ -48,7 +51,7 @@ export function whyEmpty({ values, status, spread, field }: Answer, filtered: bo
 
 /** True when a line breaks because the data has no rows there. It may be missing, or there may never have been any. */
 export const someEmpty = ({ status }: Answer) => status.includes(STATUS.noRows);
-export const someMissing = ({ status, grid }: Answer) => [...status, ...(grid?.status ?? [])].some(s => s === STATUS.partial || s === STATUS.missing);
+export const someMissing = ({ status, grid }: Pick<Answer, "status" | "grid">) => [...status, ...(grid?.status ?? [])].some(s => s === STATUS.partial || s === STATUS.missing);
 const statuses = ({ status, also, earlier, flow, survey, grid }: Answer) => [status, ...[grid, survey, earlier, ...also].flatMap(numbers => numbers ? [numbers.status] : []), ...(flow ? [...flow.stages.map(s => s.status), flow.links.map(l => l.status)] : [])];
 export const someHidden = (answer: Answer) => statuses(answer).some(s => s.includes(STATUS.hidden));
 /** True when this number, or one it's shown beside, is hidden. */

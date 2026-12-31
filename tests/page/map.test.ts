@@ -204,6 +204,16 @@ test("a place has the color and pattern of its largest category, and says which 
   await page.close();
 });
 
+test("a number with some of it missing says so beside every category, as in a heat table", async () => {
+  const { page } = await browser.open("/try");
+  await byKind(page, [LED], { rows: [...ROWS, ["Texas", "Oak", null]] });
+  await place(page, "Texas", "Most").hover();
+  assert.match(await view(page, "Most").locator(".tip").innerText(), /Oak\s*9 \(some missing\)[\s\S]*Pine\s*5(?! \()/);
+  await view(page, "Most").getByRole("button", { name: /^Table/ }).click();
+  assert.deepEqual(await view(page, "Most").locator("tbody tr", { hasText: "Texas" }).locator("th, td").allInnerTexts(), ["Texas", "Oak", "64%", "No data", "9 (some missing)", "5"]);
+  await page.close();
+});
+
 test("choosing a category in the key filters the other charts, and keeps focus", async () => {
   const { page } = await browser.open("/try");
   await byKind(page, [LED, { kind: "number", title: "All", value: "n" }]);

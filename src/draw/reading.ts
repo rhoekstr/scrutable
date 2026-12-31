@@ -11,7 +11,7 @@ import { WHOLE } from "./distribution.ts";
 import type { MarkName, Spot, Words } from "./tip.ts";
 import { sayLine } from "./trend.ts";
 import type { AnyView, Chart, Settled, Shown } from "./view.ts";
-import { full, isHidden, keyOf, listAll, lower, nameBefore, nameItem, readPeriod, readRange, readSource, readValue, sayHidden, someEmpty, someHidden, someMissing, upper, whyEmpty } from "./words.ts";
+import { full, isHidden, keyOf, listAll, lower, nameBefore, nameItem, readPeriod, readRange, readSource, readValue, readWhole, sayHidden, someEmpty, someHidden, someMissing, upper, whyEmpty } from "./words.ts";
 
 /** The filters that are on, in words. `names` and `dates` say whether other columns or the dates are filtered. */
 export type Filtered = { words: string[]; names: boolean; dates: boolean; /** The one date that's showing. */ moment?: string | undefined };
@@ -70,7 +70,7 @@ export class Reading {
     this.empty = whyEmpty(answer, words.length > 0);
     const { sentence } = spec, own = sentence && !this.empty ? fillAll(sentence, eachDate, { shown: this.shown, labelOf: this.labelOf, about: this.about }) : "";
     this.points = this.empty ? "" : own || join(this.chart.summary?.(this.shown), ...this.sayExtras());
-    this.notes = (this.empty ? [this.empty, someHidden(answer) && sayHidden(source)] : [this.chart.caveat?.(this.shown), ...this.sayCaveats(), someMissing(answer) && "Some numbers are missing.", this.hasBreaks && "Some dates have no data.", someHidden(answer) && sayHidden(source)]).filter(note => !!note) as string[];
+    this.notes = (this.empty ? [this.empty, someHidden(answer) && sayHidden(source)] : [this.chart.caveat?.(this.shown), ...this.sayCaveats(), this.hasMissing && "Some numbers are missing.", this.hasBreaks && "Some dates have no data.", someHidden(answer) && sayHidden(source)]).filter(note => !!note) as string[];
     this.caveats = this.notes.join(" ");
   }
 
@@ -127,14 +127,15 @@ export class Reading {
     return status[at] === STATUS.hidden ? "" : this.noted?.at(keyOf(items[at % width]!), dates[Math.floor(at / width)]!) ?? "";
   }
   cell(at: number, isFile: boolean): Cell { const { values, status } = this.shown.answer; return isFile && status[at] !== STATUS.hidden ? full(values[at]!) : this.readCell(at); }
-  readCell(at: number) { const { answer, format, formats } = this.shown; return readValue(answer, at, formats?.[at % formats.length] ?? format) + (answer.status[at] === STATUS.partial ? " (some missing)" : ""); }
+  readCell(at: number) { const { answer, format, formats } = this.shown; return readWhole(answer, at, formats?.[at % formats.length] ?? format); }
   /** What goes beside each number. With many lines, there's no room for whether each one meets the target. */
-  columns(isShared: boolean) {
+  columns(isShared: boolean): Column[] {
     const { answer: { values, items, projected, also }, extras, format, isRate, shade } = this.shown;
-    if (shade) return [{ label: shade.label, cell: (at: number) => also[0]!.values[at]!, write: shade.format.short }];
+    if (shade) return [{ label: shade.label, own: { numbers: also[0]!, format: shade.format }, cell: at => also[0]!.values[at]! }];
     return extraColumns(at => values[at]!, extras, format, at => at >= projected * items.length, isRate).filter(c => !isShared || c.label !== "Target");
   }
-  readColumn({ cell, from, write = this.shown.format.short }: Column, at: number, isFile: boolean): Cell {
+  readColumn({ cell, from, own, write = this.shown.format.short }: Column, at: number, isFile: boolean): Cell {
+    if (own) return isFile && own.numbers.status[at] !== STATUS.hidden ? full(own.numbers.values[at]!) : readWhole(own.numbers, at, own.format);
     const { answer, extras } = this.shown, value = cell(at);
     return typeof value === "string" ? value : Number.isNaN(value) && isHidden(answer, at) ? "Hidden" : isFile ? full(value) : write(value) + (from && extras.isPartial(from, at) ? " (some missing)" : "");
   }
@@ -183,6 +184,8 @@ export class Reading {
     return last?.length === 7 && asOf.startsWith(last) && new Date(Date.parse(asOf) + 864e5).toISOString().startsWith(last);
   }
 
+  /** Whether any number is missing, or part of one. A dot's shade counts too. */
+  private get hasMissing() { const { answer, shade } = this.shown; return someMissing(answer) || !!shade && someMissing(answer.also[0]!); }
   private get hasBreaks() { return this.kind.eachDate && someEmpty(this.shown.answer); }
 
   /** One name's numbers in a sentence, for a small chart. `d` is the place of the date it's on. An app can have its own sentence, which is about the latest date. */
@@ -197,10 +200,10 @@ export class Reading {
   /** Where the number comes from, for the Info panel. */
   info(): [string, string][] {
     const { answer, label, kept, splits } = this.shown, { spec, source } = this;
-    const parts = partsOf(source, spec.value)!, counted = [...parts, ...(spec.along ? partsOf(source, spec.along)! : []), ...(spec.count ? [spec.count] : [])], isLast = counted.some(p => (source.columns[p] as NumberSpec).overTime === "last");
+    const all = spec.values ?? [spec.value, ...(spec.shade ? [spec.shade] : [])], counted = [...all.flatMap(name => partsOf(source, name)!), ...(spec.along ? partsOf(source, spec.along)! : []), ...(spec.count ? [spec.count] : [])], isLast = counted.some(p => (source.columns[p] as NumberSpec).overTime === "last");
     const others = answer.items.find(isOthers), shown = answer.items.length - (others ? 1 : 0), own = splits.filter(s => s.kept.size).map(s => s.label);
     const making = (parts: string[], label: string) => parts.length > 1 ? `${this.labelOf(parts[0]!)} divided by ${this.labelOf(parts[1]!)}. Each is added up first.` : `${label}, added up from the rows that match.`;
-    const made = spec.values?.map(v => { const parts = partsOf(source, v)!; return parts.length > 1 ? `${this.labelOf(v)} is ${lower(making(parts, ""))}` : making(parts, this.labelOf(v)); }).join(" ") ?? making(parts, label);
+    const made = all.length > 1 ? all.map(v => { const parts = partsOf(source, v)!; return parts.length > 1 ? `${this.labelOf(v)} is ${lower(making(parts, ""))}` : making(parts, this.labelOf(v)); }).join(" ") : making(partsOf(source, spec.value)!, label);
     const each = answer.grid?.each, when = each ? ` There's one for each ${each}.${isLast && each !== "date" ? " Things counted at a moment use only the last date in it." : ""}` : KINDS[spec.kind].eachDate ? " There's one for each date." : isLast ? " Things counted at a moment use only the latest date." : " Every date showing is included.";
     const { points } = this, about = this.chart.own ? this.chart.own.about(this.shown) : this.chart.about?.();
     return [
@@ -216,7 +219,7 @@ export class Reading {
       ["Filters in use", (this.filters.join("; ") || "None") + (!own.length ? "." : answer.flow ? ". This chart shows everything the filters on its own columns leave out, too, so you can compare your choices with the rest." : `. This chart ignores its own ${listAll(own)} filter${own.length > 1 ? "s" : ""}, so you can compare your choices with the rest.`)],
       ...(others ? [["Not shown", `${kept.size ? `Your choices and the next largest are shown, ${shown} in all` : `The ${shown} largest are shown`}. The other ${others.others} are added up as "Others".`] as [string, string]] : []),
       ...(source.hide ? [["Small counts", `${sayHidden(source)} When only one is small, the next smallest is hidden too. This is for presentation, and it doesn't protect the data.`] as [string, string]] : []),
-      ["Missing numbers", [someMissing(answer) && "Some are missing. They're left out, and never counted as zero.", this.hasBreaks && "Some dates have no rows in the data, so the line breaks there."].filter(Boolean).join(" ") || "None."],
+      ["Missing numbers", [this.hasMissing && "Some are missing. They're left out, and never counted as zero.", this.hasBreaks && "Some dates have no rows in the data, so the line breaks there."].filter(Boolean).join(" ") || "None."],
     ];
   }
 

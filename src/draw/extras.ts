@@ -1,5 +1,5 @@
 // What a chart can show besides its own numbers: a target, something to compare with, and projections.
-import { isOthers, STATUS, type Answer, type Question } from "../data/answer.ts";
+import { isOthers, STATUS, type Answer, type Numbers, type Question } from "../data/answer.ts";
 import { fail, onlyThese } from "../data/error.ts";
 import { growth, readDate, readGrowth, type Format } from "../data/format.ts";
 import { isUsable } from "../data/table.ts";
@@ -208,7 +208,7 @@ export function sayAhead({ dates, values, projected, items }: Answer, { ranges }
 export const othersIn = ({ compare, before }: Pick<Extras, "compare" | "before">) => [...new Set([compare, before])].flatMap((other, i, all) => other ? [{ ...other, from: i && all[0] ? "before" as const : "compare" as const, isBefore: other === before }] : []);
 
 /** More columns for the table and the CSV file. Numbers are kept as numbers, so a file can have them in full. */
-export type Column = { label: string; /** The setting it comes from, for saying when some of it is missing. */ from?: MarkName; cell(at: number): number | string; write?(value: number): string };
+export type Column = { label: string; /** The setting it comes from, for saying when some of it is missing. */ from?: MarkName; /** Another number of its own, such as the one that shades a map's dots. It's read the way the main one is. */ own?: { numbers: Numbers; format: Format }; cell(at: number): number | string; write?(value: number): string };
 export function extraColumns(value: At, extras: Extras, format: Format, isAhead: (at: number) => boolean, isRate: boolean): Column[] {
   const { min, max, before, ranges } = extras;
   /** Real dates have no range. */

@@ -1,9 +1,8 @@
 // Which category has the largest number in each place, for a map colored by category.
 import { STATUS } from "../data/answer.ts";
-import { WHOLE } from "./distribution.ts";
 import type { Cell } from "./export.ts";
 import type { AnyView, Chart, Settled } from "./view.ts";
-import { full, lower, nameItem, readValue } from "./words.ts";
+import { full, lower, nameItem, readValue, readWhole } from "./words.ts";
 
 /** Whether a map is colored by category. */
 export const hasLeaders = ({ kind, across }: Pick<AnyView, "kind" | "across">) => kind === "map" && across !== undefined;
@@ -50,7 +49,7 @@ export function sayLeaders(now: Settled) {
   return [first && `Largest in the most places: ${first[0]}, in ${first[1]} of ${items.length}.`, others.length > 0 && `Then ${others.join("; ")}${more ? `; and ${more} more` : ""}.`, tied > 0 && `Tied in ${tied}.`].filter(Boolean).join(" ");
 }
 
-/** The table and the tooltip have every category, because the largest can have far less than half. */
+/** The table has every category, and the tooltip has the largest few, because the largest one can have far less than half. */
 export const LED: NonNullable<Chart["own"]> = {
   about: ({ splits, label }) => `Each place has the color and pattern of the ${lower(splits[1]!.label)} with the largest number there, by ${lower(label)}. It can lead with 30% or with 90% and look the same, so the tooltip and the table have the other numbers too.`,
   many: ({ answer: { items } }) => items.length,
@@ -59,12 +58,12 @@ export const LED: NonNullable<Chart["own"]> = {
     const leaders = items.map((_, k) => leaderOf(now, k)), hasShare = leaders.some(l => "name" in l && l.share !== undefined);
     return [[splits[0]!.label, "Largest", ...(hasShare ? ["Its share"] : []), ...columns.map(c => c.name)], ...items.slice(0, most).map((item, k): Cell[] => {
       const leader = leaders[k]!, start = k * columns.length;
-      return [nameItem(item), "name" in leader ? leader.name : WHY[leader.why], ...(hasShare ? ["name" in leader && leader.share !== undefined ? isFile ? full(leader.share) : readShare(leader.share) : ""] : []), ...columns.map((_, a): Cell => isFile && status[start + a] !== STATUS.hidden ? full(values[start + a]!) : readValue(grid!, start + a, format))];
+      return [nameItem(item), "name" in leader ? leader.name : WHY[leader.why], ...(hasShare ? ["name" in leader && leader.share !== undefined ? isFile ? full(leader.share) : readShare(leader.share) : ""] : []), ...columns.map((_, a): Cell => isFile && status[start + a] !== STATUS.hidden ? full(values[start + a]!) : readWhole(grid!, start + a, format))];
     })];
   },
-  read(now, { d, k }) {
+  read(now, { k }) {
     const { answer: { items, grid }, label, format } = now, { columns, values } = grid!, start = k! * columns.length, leader = leaderOf(now, k!), size = (a: number) => Number.isNaN(values[start + a]!) ? -Infinity : values[start + a]!;
-    const all = columns.map((_, a) => a).sort((a, b) => size(b) - size(a) || a - b), shown = d === WHOLE ? all : all.slice(0, MOST_SHOWN), left = all.length - shown.length;
-    return { title: nameItem(items[k!]!), about: "why" in leader ? `${label}. Largest: ${WHY[leader.why]}` : label, lines: shown.map(a => ({ name: columns[a]!.name, value: readValue(grid!, start + a, format), k: a })), more: [..."name" in leader && leader.share !== undefined ? [[`${leader.name}'s share`, readShare(leader.share)] as [string, string]] : [], ...left ? [[`${left} more`, "In the table"] as [string, string]] : []] };
+    const all = columns.map((_, a) => a).sort((a, b) => size(b) - size(a) || a - b), shown = all.slice(0, MOST_SHOWN), left = all.length - shown.length;
+    return { title: nameItem(items[k!]!), about: "why" in leader ? `${label}. Largest: ${WHY[leader.why]}` : label, lines: shown.map(a => ({ name: columns[a]!.name, value: readWhole(grid!, start + a, format), k: a })), more: [..."name" in leader && leader.share !== undefined ? [[`${leader.name}'s share`, readShare(leader.share)] as [string, string]] : [], ...left ? [[`${left} more`, "In the table"] as [string, string]] : []] };
   },
 };

@@ -12,7 +12,7 @@ import { columnsBeside, headBeside, mover, piece, ROOM, steadier, sum, widthsFor
 import { inInk, isPale, RIM, type Texture } from "./texture.ts";
 import { spotFor, type Words } from "./tip.ts";
 import type { AnyView, Chart, Settled } from "./view.ts";
-import { full, keyOf, listAll, lower, nameItem, readValue, upper } from "./words.ts";
+import { full, keyOf, listAll, lower, nameItem, readValue, readWhole, upper } from "./words.ts";
 
 const PERCENT = formatOf(".0%");
 /** The shades of each side, from its end toward the middle, for one answer on a side and up. */
@@ -31,7 +31,7 @@ export function rowOf({ answer, format }: Settled, k: number) {
   return {
     share, sum, isGone, isWhole, isKnown, isNobody, value: (a: number) => values[at(a)]!, status: (a: number) => status[at(a)]!,
     say: (list: number[]) => list.some(isGone) ? "Hidden" : percent(sum(list)),
-    count: (a: number) => readValue({ values, status }, at(a), format) + (status[at(a)] === STATUS.partial ? " (some missing)" : ""),
+    count: (a: number) => readWhole({ values, status }, at(a), format),
     /** The answer the most people gave, or every one of them when there's a tie. None when a number is hidden or missing, because it could be the largest. */
     top() { const most = Math.max(...scale.map(a => share(a) || 0)); return isKnown ? scale.filter(a => share(a) === most) : []; },
   };
