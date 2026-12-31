@@ -1,4 +1,4 @@
 {
-  "compilerOptions": { "strict": true, "noEmit": true, "target": "ES2023", "lib": ["ES2023", "DOM", "DOM.Iterable"], "module": "ESNext", "moduleResolution": "bundler", "types": [], "paths": { "@awrylabs/scrutable": ["../../dist/npm/types/index.d.ts"], "@awrylabs/scrutable/us-states": ["../../dist/npm/types/places/us-states.d.ts"] } },
+  "compilerOptions": { "strict": true, "noEmit": true, "target": "ES2023", "lib": ["ES2023", "DOM", "DOM.Iterable"], "module": "ESNext", "moduleResolution": "bundler", "types": [], "paths": { "@awrylabs/scrutable": ["../../dist/npm/types/index.d.ts"], "@awrylabs/scrutable/*": ["../../dist/npm/types/places/*.d.ts"] } },
   "include": ["."]
 }

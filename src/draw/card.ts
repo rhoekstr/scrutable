@@ -61,7 +61,7 @@ export abstract class Card {
   readonly element: HTMLElement;
   readonly spec: AnyView;
   protected drawn: Element;
-  protected tip?: Tip;
+  protected tip: Tip | undefined;
   protected momentWords = html("span", { class: "soft" });
   /** The date that's marked on it, in words. */
   protected marked = "";
@@ -93,12 +93,10 @@ export abstract class Card {
   redraw() { this.contents.shorten(); this.draw(); this.write(); this.tip?.update(); }
   protected abstract draw(moves?: Moves): void;
 
-  constructor(spec: AnyView, source: TableSpec, { level, player, check, checkAll, say, changed, toggleFull }: Shell, { element: drawn, key, pointed, read, hasFirst }: Drawn) {
+  constructor(spec: AnyView, source: TableSpec, { level, player, check, checkAll, say, changed, toggleFull }: Shell, now: Drawn) {
+    const { element: drawn, key, hasFirst } = now;
     this.spec = spec; this.source = source; this.drawn = drawn; this.key = key; this.tall = HEIGHTS[spec.height ?? "medium"];
-    if (pointed && spec.tooltip !== "none") this.tip = new Tip(drawn, pointed, spec.tooltip === "all", read);
-    else pointed?.slider?.remove();
-
-    drawn.classList.add("chart");
+    this.tip = this.tipFor(this.now = now); // The same one, or coming back to it would give it a second tooltip.
     const id = newId();
     this.tableBox = html("div", { class: "scroll", tabindex: 0, role: "region", "aria-label": `Table: ${spec.title}`, hidden: true }, ...(hasFirst ? [this.firstTable] : []), this.table);
     this.more = button(() => {
@@ -132,6 +130,29 @@ export abstract class Card {
       html("div", { class: "head" }, this.heading, this.tools.bar), this.tools.panels, this.about, drawn, this.tableBox, this.more, html("div", { class: "notes" }, key, this.summary, player?.(this.momentWords)), this.tip?.element);
     this.more.hidden = true;
     this.setTall(this.tall);
+  }
+
+  /** The chart in it now, and the tooltip of every one it has had. */
+  private now: Drawn;
+  private tips = new Map<Drawn, Tip | undefined>();
+  private tipFor(drawn: Drawn) {
+    const { element, pointed, read } = drawn, { tooltip } = this.spec;
+    if (this.tips.has(drawn)) return this.tips.get(drawn);
+    if (tooltip === "none") pointed?.slider?.remove();
+    const tip = pointed && tooltip !== "none" ? new Tip(element, pointed, tooltip === "all", read) : undefined;
+    element.classList.add("chart");
+    this.tips.set(drawn, tip);
+    return tip;
+  }
+  /** Puts another chart in place of the one that's there. */
+  protected swap(next: Drawn) {
+    if (next === this.now) return;
+    this.tip?.close();
+    const tip = this.tipFor(next);
+    next.element.toggleAttribute("hidden", this.showsTable);
+    this.drawn.replaceWith(next.element); if (next.key) this.key?.replaceWith(next.key); if (tip) this.tip?.element.replaceWith(tip.element);
+    this.now = next; this.drawn = next.element; this.key = next.key; this.tip = tip;
+    this.showing = FIRST;
   }
 
   protected get showsTable() { return !this.tableBox.hidden; }

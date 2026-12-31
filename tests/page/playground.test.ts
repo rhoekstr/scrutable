@@ -11,7 +11,7 @@ after(() => browser.stop());
 
 for (const colorScheme of ["light", "dark"] as const) test(`every sample passes both checkers, on a phone and a computer, ${colorScheme}`, async () => {
   const { page, complaints } = await browser.open("/playground/", { colorScheme });
-  for (const width of [1200, 320]) for (const name of ["City jobs", "Staff survey", "Library visits", "Trail repairs", "Tree planting", "Bus service"]) {
+  for (const width of [1200, 320]) for (const name of ["City jobs", "Staff survey", "Library visits", "Trail repairs", "Tree planting", "Community gardens", "Bus service"]) {
     await page.setViewportSize({ width, height: 900 });
     await page.getByRole("radio", { name }).check();
     await page.getByRole("radio", { name }).evaluate(async () => { await new Promise(done => setTimeout(done, 300)); });
@@ -129,6 +129,29 @@ test("a chart that's refused while another is on its way changes nothing", async
   await page.getByRole("button", { name: "Add it" }).click();
   await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelectorAll(".view").length === 6);
   await page.close();
+});
+
+test("a refused chart, or another sample, doesn't lose its turn while the counties load", async () => {
+  const { page, complaints } = await browser.open("/playground/"), count = (many: number) => page.waitForFunction(many => document.querySelector("#charts")!.shadowRoot!.querySelectorAll(".view").length === many, many);
+  await page.route("**/us-counties.js", async route => { await new Promise(done => setTimeout(done, 300)); await route.continue(); });
+  await page.evaluate(() => {
+    const pick = (id: string, value: string) => { const e = document.getElementById(id) as HTMLSelectElement; e.value = value; e.dispatchEvent(new Event("change")); }, add = () => (document.querySelector("#add [type=submit]") as HTMLElement).click();
+    [...document.querySelectorAll<HTMLElement>("#samples label")].find(l => l.textContent!.includes("Community gardens"))!.click();
+    pick("kind", "bars"); add();
+    pick("kind", "overlap"); add();
+  });
+  await count(4);
+  assert.equal(await page.locator("#kind [value=density]").isDisabled(), true, "this sample has only one number");
+  assert.match((await page.locator("#code").textContent())!, /levels: \[usStates, usCounties\]/);
+  assert.match((await page.locator("#said").textContent())!, /a groups column/);
+  await page.close();
+  const { page: other } = await browser.open("/playground/");
+  await other.route("**/us-counties.js", async route => { await new Promise(done => setTimeout(done, 300)); await route.continue(); });
+  await other.getByRole("radio", { name: "Community gardens" }).check(); await other.getByRole("radio", { name: "Trail repairs" }).check();
+  await other.waitForResponse(/us-counties/); await other.waitForTimeout(300);
+  assert.match((await other.locator("#code").textContent())!, /title: "Trail repairs"/); assert.equal(await other.locator("#charts h2").first().textContent(), "Trail repairs");
+  assert.deepEqual(complaints, []);
+  await other.close();
 });
 
 test("the live page protects itself, because its host sends no security rules", async t => {

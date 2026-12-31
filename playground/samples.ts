@@ -6,7 +6,7 @@ import { madeUp, months, random, spec as city } from "../tests/made-up.ts";
 export type Sample = { name: string; title: string; spec: TableSpec; data(): Input; filters: string[]; views: DashboardSpec["views"]; ideas: string[] };
 
 /** One row for each combination of these, in every month. */
-function* every(dates: string[], ...lists: string[][]): Generator<[date: number, ...names: number[]]> {
+function* every(dates: string[], ...lists: unknown[][]): Generator<[date: number, ...names: number[]]> {
   const count = lists.reduce((n, l) => n * l.length, 1);
   for (let d = 0; d < dates.length; d++) for (let i = 0; i < count; i++) {
     let left = i;
@@ -51,6 +51,20 @@ const CITIES: Record<string, [lat: number, lon: number, states: string]> = {
   Lancaster: [40.04, -76.31, "PA NJ DE MD DC VA"], Madison: [43.07, -89.4, "WI MI IL IN OH"], Phoenix: [33.45, -112.07, "AZ NM NV UT"], Ponce: [18.01, -66.61, "PR"], Portland: [45.52, -122.68, "OR WA ID MT"], Sacramento: [38.58, -121.49, "CA"], Shreveport: [32.53, -93.75, "TX OK AR LA"], Tallahassee: [30.44, -84.28, "FL AL MS"],
 };
 const codeOf = new Map(usStates.places.map(p => [p.name, p.code!])), cityFor = (state: string) => Object.entries(CITIES).find(([, [, , states]]) => states.split(" ").includes(codeOf.get(state)!))!;
+/** Cities with gardens, a little inland so that every garden is on land. */
+const TOWNS: [name: string, lat: number, lon: number, many: number][] = [
+  ["Asheville", 35.6, -82.55, 14], ["Raleigh", 35.8, -78.7, 16], ["Charlotte", 35.25, -80.85, 12], ["Atlanta", 33.8, -84.4, 15], ["Nashville", 36.15, -86.8, 9], ["Knoxville", 35.96, -83.92, 7], ["Richmond", 37.5, -77.5, 8], ["Columbus", 40, -83, 10], ["Cleveland", 41.35, -81.6, 7], ["Pittsburgh", 40.45, -80, 9], ["Philadelphia", 40.05, -75.3, 11], ["Albany", 42.65, -73.8, 6], ["Worcester", 42.3, -71.8, 8], ["Indianapolis", 39.8, -86.15, 7], ["Naperville", 41.75, -88.2, 12], ["Madison", 43.07, -89.5, 8], ["Minneapolis", 45, -93.3, 12], ["Des Moines", 41.6, -93.62, 6], ["Kansas City", 39.05, -94.6, 8], ["St. Louis", 38.65, -90.4, 8], ["Little Rock", 34.75, -92.35, 5], ["Dallas", 32.85, -96.85, 13], ["Austin", 30.3, -97.8, 14], ["San Antonio", 29.45, -98.5, 9], ["Oklahoma City", 35.5, -97.5, 6], ["Denver", 39.75, -105, 14], ["Boulder", 40.05, -105.2, 6], ["Albuquerque", 35.1, -106.65, 7], ["Phoenix", 33.5, -112.1, 9], ["Tucson", 32.25, -110.95, 7], ["Salt Lake City", 40.65, -111.9, 7], ["Boise", 43.6, -116.25, 5], ["Spokane", 47.65, -117.4, 5], ["Puyallup", 47.15, -122.25, 9], ["Portland", 45.45, -122.6, 13], ["Eugene", 44.05, -123.1, 5], ["Sacramento", 38.6, -121.4, 11], ["Fresno", 36.75, -119.75, 7], ["Riverside", 33.95, -117.35, 12], ["Orlando", 28.55, -81.45, 9], ["Birmingham", 33.5, -86.85, 6], ["Omaha", 41.25, -96.05, 5], ["Billings", 45.75, -108.55, 3], ["Palmer", 61.6, -149.1, 4], ["Wahiawa", 21.49, -158.02, 3],
+];
+const PLANTS = ["Aster", "Basil", "Clover", "Dill", "Elder", "Fennel", "Ginger", "Hazel", "Iris", "Juniper", "Kale", "Lilac", "Mint", "Nettle", "Oak", "Plum"], RUN_BY = ["Neighbors", "Schools", "Churches", "Cities"];
+function gardens(): Input {
+  const dates = months(24), next = random(77), all = TOWNS.flatMap(([town, lat, lon, many]) => Array.from({ length: many }, (_, i) => {
+    // More of them are close to the middle of town.
+    const spread = town === "Wahiawa" ? 0.03 : 0.28, far = spread * next(), way = 2 * Math.PI * next();
+    return { name: `${PLANTS[i]} Garden, ${town}`, lat: lat + far * Math.sin(way), lon: lon + far * Math.cos(way), by: RUN_BY[Math.floor(next() ** 1.4 * 4)]!, size: 20 + 180 * next() ** 2 };
+  }));
+  const rows = [...every(dates, all)], col = <T>(read: (garden: typeof all[number]) => T) => rows.map(r => read(all[r[1]!]!));
+  return { month: rows.map(r => dates[r[0]]!), garden: col(g => g.name), by: col(g => g.by), lat: col(g => g.lat), lon: col(g => g.lon), hours: rows.map(([d, g]) => Math.round(all[g!]!.size * (1 + 0.7 * Math.sin((d % 12 - 3) / 12 * 2 * Math.PI)) * (0.8 + next() * 0.4) * (1 + d / 80))) };
+}
 function trees(): Input {
   const dates = months(24), next = random(33), rows = [...every(dates, STATES, KINDS_OF_TREE)], size = STATES.map(() => 0.3 + 2.2 * next() ** 2), likes = STATES.map(() => KINDS_OF_TREE.map(() => 0.4 + next()));
   const planted = rows.map(([d, state, tree]) => Math.round(400 * size[state!]! * likes[state!]![tree!]! * (1 + 0.6 * Math.sin((d % 12 - 1) / 12 * 2 * Math.PI)) * (0.8 + next() * 0.4)));
@@ -148,7 +162,7 @@ export const SAMPLES: Sample[] = [
       ] },
       { kind: "multiples", title: "Jobs filled, in each area", by: "area", width: "full", chart: { kind: "trend", value: "filled" } },
     ],
-    ideas: ["Choose a department in any chart that lists them. Every chart changes to match.", "Choose a state on the map to see only the people who grew up there.", "To see two departments together, choose one, then Add another beside the filters. Choose a name again to let it go.",
+    ideas: ["Choose a department in any chart that lists them. Every chart changes to match.", "Choose a state on the map to zoom in to it, and see only the people who grew up there.", "To see two departments together, choose one, then Add another beside the filters. Choose a name again to let it go.",
       "Choose The military in Where people came from. The bands show only those people, through their departments to their hours.",
       "Click a dot in Pay and years worked to read its numbers. Each one is a team far from the rest. With the keyboard, Tab to the chart and hold the right arrow key.",
       "Press Play under a chart over time, and watch the other charts follow. Press it again to stop on a date.",
@@ -221,6 +235,20 @@ export const SAMPLES: Sample[] = [
     ],
     ideas: ["The first map has the four regions of the US Census Bureau, pulled a little apart. The other maps have them together.", "Point at a state to read its number, or choose it, and Kinds of tree shows only its trees.", "With the keyboard, Tab to the map. The arrow keys go to the state beside it, and typing the start of a name goes straight there.", "Pick Pine from the Tree menu, and see which states get a stronger shade.",
       "Choose Pine under Tree planted most in each state, and the other maps show only pines.", "Choose Denver in Trees from each nursery, and see which states its trees went to.", "Alaska, Hawaii and Puerto Rico have small maps of their own, and a line says they aren't to scale.", "In Share still alive, every state is a hexagon of the same size, so Rhode Island is as easy to see as Texas. Alaska, Hawaii and Puerto Rico are at the lower left.", "Press Play under Trees planted each month, and watch the maps change from month to month."],
+  },
+  {
+    name: "Community gardens", title: "Where people garden together", data: gardens, filters: ["by"],
+    spec: {
+      source: "Made-up garden data", asOf: "2026-12-31", date: "month",
+      columns: { month, garden: { type: "category", label: "Garden" }, by: { type: "category", label: "Run by" }, hours: { ...sums, label: "Volunteer hours", format: ",.0f" }, lat: { ...degrees, label: "Latitude" }, lon: { ...degrees, label: "Longitude" } },
+    },
+    views: [
+      // The page adds the counties, which are in a file of their own.
+      { kind: "map", title: "Volunteer hours, from states to gardens", value: "hours", by: "garden", at: { latitude: "lat", longitude: "lon" }, levels: [usStates], width: "full" },
+      { kind: "bars", title: "Hours by who runs the garden", value: "hours", by: "by" },
+      { kind: "trend", title: "Volunteer hours each month", value: "hours" },
+    ],
+    ideas: ["Choose a state, and the map goes into it and shows its counties. Choose a county to see each garden as a dot.", "The names over the map go back up, one step at a time or all the way.", "The other charts follow, so in Texas they're only about gardens in Texas.", "The data only has where each garden is. Scrutable works out its state and county from the shapes.", "Pick Schools from the Run by menu to see only their gardens.", "With the keyboard, Tab to the map, and use the arrow keys and Enter to go in."],
   },
   {
     name: "Bus service", title: "How the buses are doing", data: buses, filters: ["route"],

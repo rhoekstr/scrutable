@@ -1,15 +1,12 @@
 // Where the tiles of a map go.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { atlasOf, isPlaces, placesFrom, type Places } from "../src/data/places.ts";
+import { atlasOf, isInside, placesFrom, type Places } from "../src/data/places.ts";
 import { splitApart } from "../src/draw/globe.ts";
-import { isInside } from "../src/draw/map.ts";
 import type { ViewSpec } from "../src/draw/view.ts";
 import { assign, bordersOf, layoutNames, layoutTiles, listed, TILES } from "../src/draw/tiles.ts";
 import { usStates } from "../src/places/us-states.ts";
 
-/** The US states without their hand-made layout, so where the tiles go is worked out from the shapes. */
-const { tiles: _, ...worked } = usStates;
 const lay = (tiles: typeof TILES[number], places: Places = usStates, names = places.places.map(p => p.name)) => {
   const atlas = atlasOf(places), { drawn, high } = layoutTiles(tiles, places, splitApart({ title: "T", places }, names.map(n => atlas.find(n)!)))(600, 1, 16, () => 0);
   return { high, drawn, spots: new Map([...drawn].map(([place, { box }]) => [place.code ?? place.name, { x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2, wide: box.right - box.left, ...box }] as const)) };
@@ -19,15 +16,16 @@ const far = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.h
 test("every state has a tile of its own, inside the picture, and most neighbors still touch", () => {
   const main = atlasOf(usStates).places.filter(p => !usStates.apart!.includes(p.name)), borders = bordersOf(main);
   assert.equal(borders.length, 107); // 105 pairs of states, and the District of Columbia's two.
-  for (const from of [usStates, worked]) for (const tiles of TILES) {
-    const { spots, high } = lay(tiles, from), all = [...spots.values()], size = all[0]!.wide / 0.94;
+  for (const tiles of TILES) {
+    const { spots, high } = lay(tiles), all = [...spots.values()], size = all[0]!.wide / 0.94;
     assert.equal(all.length, usStates.places.length);
     for (const [i, a] of all.entries()) for (const b of all.slice(i + 1)) assert.ok(far(a, b) > size * 0.99, `${tiles}: two tiles touch`);
     assert.ok(all.every(b => b.left >= 0 && b.right <= 600 && b.top >= 0 && b.bottom <= high), `${tiles}: inside`);
     // Boxes of hexagons in offset rows overlap at their corners, so this looks at the ones right under each other.
     for (const [i, a] of all.entries()) for (const b of all.slice(i + 1)) if (Math.abs(a.x - b.x) < size / 4) assert.ok(a.bottom <= b.top || b.bottom <= a.top, `${tiles}: one tile is over another`);
-    const touching = borders.filter(([a, b]) => far(spots.get(main[a]!.code!)!, spots.get(main[b]!.code!)!) < size * 1.5).length;
-    assert.ok(touching >= 80, `${tiles}: only ${touching} of 107 neighbors are side by side`);
+    const touching = borders.filter(([a, b]) => far(spots.get(main[a]!.code!)!, spots.get(main[b]!.code!)!) < size * 1.01).length;
+    // The best layouts made by hand had 87 with hexagons and 67 with squares.
+    assert.ok(touching >= (tiles === "squares" ? 67 : 90), `${tiles}: only ${touching} of 107 neighbors touch`);
     const at = (code: string) => spots.get(code)!, lower48 = main.map(p => at(p.code!));
     assert.equal(Math.max(...lower48.map(b => b.y)), at("FL").y, `${tiles}: Florida is at the bottom`);
     assert.equal(Math.min(...lower48.map(b => b.y)), at("ME").y, `${tiles}: Maine is at the top`);
@@ -39,12 +37,10 @@ test("every state has a tile of its own, inside the picture, and most neighbors 
 test("a place's tile is in the same spot whether the data has names or codes", () => {
   const { places } = atlasOf(usStates), inOrder = (key: (p: typeof places[number]) => string) => places.map(key).sort();
   // A new copy each time, because the layout is kept for the same places.
-  for (const tiles of TILES) assert.deepEqual(lay(tiles, structuredClone(worked), inOrder(p => p.code!)).spots, lay(tiles, structuredClone(worked), inOrder(p => p.name)).spots, tiles);
+  for (const tiles of TILES) assert.deepEqual(lay(tiles, structuredClone(usStates), inOrder(p => p.code!)).spots, lay(tiles, structuredClone(usStates), inOrder(p => p.name)).spots, tiles);
 });
 
 test("the US states are where people know them to be", () => {
-  const codes = atlasOf(usStates).places.filter(p => !usStates.apart!.includes(p.name)).map(p => p.code!).toSorted();
-  for (const rows of Object.values(usStates.tiles!)) assert.deepEqual(rows.flatMap(row => row.split(" ")).filter(code => code !== ".").toSorted(), codes, "each is there once");
   for (const tiles of TILES) {
     const { spots } = lay(tiles), at = (code: string) => spots.get(code)!, isBeside = (a: string, b: string) => far(at(a), at(b)) < at(a).wide / 0.94 * 1.42;
     for (const [north, south] of [["VA", "NC"], ["KS", "OK"], ["OK", "TX"], ["GA", "FL"], ["ND", "SD"], ["OR", "CA"], ["ME", "NH"], ["WI", "IL"]] as const) assert.ok(at(north).y < at(south).y && isBeside(north, south), `${tiles}: ${north} is above ${south}`);
@@ -52,29 +48,16 @@ test("the US states are where people know them to be", () => {
   }
 });
 
-test("a layout made by hand isn't used when it's missing a place, and refused when it isn't rows of codes", () => {
-  assert.equal(lay("hexagons", { ...usStates, tiles: { hexagons: ["NC SC"], squares: [] } }).spots.size, usStates.places.length);
-  // NC and SC would be apart in the whole country's layout.
-  for (const tiles of TILES) { const { spots } = lay(tiles, usStates, ["NC", "SC"]), [a, b] = [...spots.values()]; assert.ok(far(a!, b!) < a!.wide / 0.94 * 1.01, `${tiles}: two states on their own touch`); }
-  for (const tiles of [{ hexagons: 1, squares: [] }, { hexagons: [] }, null]) assert.equal(isPlaces({ ...usStates, tiles }), false);
-});
-
-test("extra spaces in a layout made by hand move nothing, and never hold a place without a code", () => {
-  const square = (code: string | undefined, i: number) => ({ properties: { name: `P${i}`, ...(code && { code }) }, geometry: { type: "Polygon", coordinates: [[[i, 0], [i + 1, 0], [i + 1, 1], [i, 1], [i, 0]]] } });
-  const own = (codes: (string | undefined)[], rows?: string[]) => lay("squares", { ...placesFrom({ data: { features: codes.map(square) }, name: "name", code: "code", source: "S", what: "ward" }), ...(rows && { tiles: { hexagons: rows, squares: rows } }) }).spots;
-  assert.deepEqual(own(["A", "B", "C"], ["  A   . B ", " .  C"]), own(["A", "B", "C"], ["A . B", ". C"]));
-  assert.deepEqual(own(["A", "B", undefined], ["B  A", "", ""]), own(["A", "B", undefined]), "it's worked out from the shapes");
-  const [a, b] = [...lay("squares", { ...listed(["P", "Q"], "ward"), tiles: { hexagons: [], squares: ["A"] }, places: usStates.places.slice(3, 5).map(p => ({ ...p, code: "A" })), lines: usStates.lines, each: usStates.each }).drawn.values()];
-  assert.notDeepEqual(a!.box, b!.box, "two places with one code have a tile each");
-});
-
-test("no layout that's worked out leaves a gap inland", () => {
+test("no layout leaves a gap inland", () => {
   const inland = usStates.places.map(p => p.name).filter(n => !usStates.apart!.includes(n));
   for (const tiles of TILES) for (const names of [inland, inland.slice(0, 30), inland.slice(10)]) {
-    const all = [...lay(tiles, structuredClone(worked), names).spots.values()], size = all[0]!.wide / 0.94, sides = tiles === "squares" ? 4 : 6;
-    const beside = (x: number, y: number) => all.filter(t => Math.abs(far(t, { x, y }) - size) < size * 0.05).length, isTaken = (x: number, y: number) => all.some(t => far(t, { x, y }) < size * 0.5);
-    const gaps = all.flatMap(({ x, y }) => Array.from({ length: sides }, (_, i) => [x + size * Math.cos(i * 2 * Math.PI / sides), y + size * Math.sin(i * 2 * Math.PI / sides)] as const)).filter(([x, y]) => !isTaken(x, y) && beside(x, y) >= sides - 1);
-    assert.equal(gaps.length, 0, `${tiles}, ${names.length} places`);
+    const all = [...lay(tiles, structuredClone(usStates), names).spots.values()], size = all[0]!.wide / 0.94, sides = tiles === "squares" ? 4 : 6, edge = { left: Math.min(...all.map(t => t.x)), right: Math.max(...all.map(t => t.x)), top: Math.min(...all.map(t => t.y)), bottom: Math.max(...all.map(t => t.y)) };
+    // Goes from tile to empty tile, starting beside the land. One that's closed in never gets out to the edge.
+    const keyOf = (x: number, y: number) => `${Math.round(x / size * 20)},${Math.round(y / size * 20)}`, taken = new Set(all.map(t => keyOf(t.x, t.y)));
+    const beside = (x: number, y: number) => Array.from({ length: sides }, (_, i): [number, number] => [x + size * Math.cos(i * 2 * Math.PI / sides), y + size * Math.sin(i * 2 * Math.PI / sides)]).filter(at => !taken.has(keyOf(...at)));
+    const getsOut = (from: [number, number]) => { const seen = new Set([keyOf(...from)]), next = [from]; for (const [x, y] of next) { if (x < edge.left || x > edge.right || y < edge.top || y > edge.bottom) return true; for (const at of beside(x, y)) if (!seen.has(keyOf(...at))) { seen.add(keyOf(...at)); next.push(at); } } return false; };
+    const closed = all.flatMap(({ x, y }) => beside(x, y)).filter(at => !getsOut(at));
+    assert.equal(closed.length, 0, `${tiles}, ${names.length} places`);
   }
 });
 
@@ -82,7 +65,7 @@ test("places get the spots that move them the least, which trying every way agre
   let seed = 7; const next = () => (seed = seed * 16807 % 2147483647) / 2147483647, spot = (): [number, number] => [next(), next()];
   const ways = (all: number[], many: number): number[][] => many ? all.flatMap(i => ways(all.filter(o => o !== i), many - 1).map(rest => [i, ...rest])) : [[]];
   for (let round = 0; round < 30; round++) {
-    const places = Array.from({ length: 4 }, spot), spots = Array.from({ length: 6 }, spot), { found, total } = assign(places, spots);
+    const places = Array.from({ length: 4 }, spot), spots = Array.from({ length: 6 }, spot), found = assign(places, spots), total = found.reduce((sum, s, i) => sum + (places[i]![0] - spots[s]![0]) ** 2 + (places[i]![1] - spots[s]![1]) ** 2, 0);
     assert.equal(new Set(found).size, 4);
     const best = Math.min(...ways([0, 1, 2, 3, 4, 5], 4).map(way => way.reduce((sum, s, i) => sum + (places[i]![0] - spots[s]![0]) ** 2 + (places[i]![1] - spots[s]![1]) ** 2, 0)));
     assert.ok(Math.abs(total - best) < 1e-9, `${total} and ${best}`);
@@ -120,8 +103,9 @@ test("places share a border along the equator, where rounding can put a point ju
 
 test("the most tiles there can be are laid out in under a second", () => {
   const all = Array.from({ length: 200 }, (_, i) => { const lon = i % 20, lat = Math.floor(i / 20); return { properties: { name: `P${i}` }, geometry: { type: "Polygon", coordinates: [[[lon, lat], [lon + 1, lat], [lon + 1, lat + 1], [lon, lat + 1], [lon, lat]]] } }; });
-  const started = performance.now(); lay("hexagons", placesFrom({ data: { features: all }, name: "name", source: "S", what: "place" }));
-  const took = performance.now() - started; assert.ok(took < 1000, `${Math.round(took)} ms`);
+  // The processor's own time, because other programs can be busy too.
+  const started = process.cpuUsage(); lay("hexagons", placesFrom({ data: { features: all }, name: "name", source: "S", what: "place" }));
+  const { user, system } = process.cpuUsage(started), took = (user + system) / 1000; assert.ok(took < 1000, `${Math.round(took)} ms`);
 });
 
 test("names that aren't places go in order, in even rows, wide enough for the longest", () => {

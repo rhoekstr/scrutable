@@ -1,11 +1,11 @@
 // A map with a dot for each name, where its latitude and longitude say. A larger number covers more area.
 import { STATUS } from "../data/answer.ts";
 import { fail } from "../data/error.ts";
-import { boxOf, cameraFor, type Box } from "../data/places.ts";
-import { homesOf, type Spot, type Spots } from "../data/spots.ts";
+import { around, boxOf, cameraFor, type Box, type Place } from "../data/places.ts";
+import { homesOf, MOST, type Spot, type Spots } from "../data/spots.ts";
 import { circleAt, keyList, px } from "./dial.ts";
 import { measure, remOf, set, svg, write } from "./dom.ts";
-import { framesOf, isOver, landOf, layout, SMALL, SPACED, splitApart } from "./globe.ts";
+import { closer, framesOf, isOver, landOf, layout, SMALL, SPACED, splitApart, zoom, type Drawn } from "./globe.ts";
 import { ramp, sayShades, shadeOf, shader, type Shading } from "./heat.ts";
 import { MOST_MOVING, moveFrom, SHIFT } from "./motion.ts";
 import { cornersOf, edgeOf } from "./place.ts";
@@ -28,7 +28,7 @@ const roundUnder = (n: number) => { const ten = 10 ** Math.floor(Math.log10(n));
 
 /** Which dots can be shown, and how their places are laid out. */
 export function settle(view: AnyView, all: Spots) {
-  const split = splitApart(view, homesOf(all)), { alone, atFor } = split, cameras = new Map(alone.map(p => [p, cameraFor([p]).at])), at = (s: Spot) => (cameras.get(s.home) ?? atFor(s.home))(s.at);
+  const split = splitApart(view, homesOf(all)), { alone, atFor } = split, cameras = new Map(alone.flatMap(({ places }) => { const { at } = cameraFor(places); return places.map(p => [p, at] as const); })), at = (s: Spot) => (cameras.get(s.home) ?? atFor(s.home))(s.at);
   // One place can have parts on both sides of the globe, such as a country and its islands. A dot on the far side has nowhere to go.
   const spots: Spots = new Map([...all].filter(([, spot]) => at(spot)[2]));
   if (!spots.size) fail(`"${view.title}" can't show any of its dots, because they're on the far side of the globe from the rest of their places. Give each part of those places an entry of its own.`);
@@ -37,9 +37,12 @@ export function settle(view: AnyView, all: Spots) {
   return { spots, alone, regionFor: split.regionFor, regionOf: split.regionOf, regions: split.regions, lay: layout({ ...split, box }) };
 }
 
-export function dots(view: AnyView, all: Spots): Chart {
-  const { title, scale: asked } = view, { spots, alone, regionFor, regionOf, regions, lay } = settle(view, all);
-  const { element, picture, parts, nameAt, mark, show } = walker("circle", {
+type Settling = ReturnType<typeof settle>;
+
+export function dots(view: AnyView, given: Spots): Chart {
+  // The dots of a map with levels are only ever shown a part at a time, and all of them could be more than one side of the globe.
+  const { title, scale: asked, zoom: level } = view, whole = level ? undefined : settle(view, given), { spots = given, regionFor = () => "", regionOf = () => undefined, regions = [] } = whole ?? {};
+  const { element, picture, stage, parts, nameAt, mark, show, focusOn, clear } = walker("circle", {
     title, pick: name => shown?.pick?.(name),
     outline(name) { const { at: [x, y], r } = drawn.get(name)!; return circleAt(x, y, r); },
     middles: () => here.map(name => [name, drawn.get(name)!.at]),
@@ -48,7 +51,24 @@ export function dots(view: AnyView, all: Spots): Chart {
   element.classList.add("dots");
   /** The names that aren't filtered out. */
   let here = names;
-  const isIn = (name: string) => !shown!.kept.size || shown!.kept.has(name);
+  /** For a map with levels: the areas it's a closer look at. */
+  let areas: ReadonlySet<string> | undefined;
+  const isInside = (name: string, inside = areas) => !inside || inside.has(spots.get(name)!.home.name), isIn = (name: string) => isInside(name) && (!shown!.kept.size || shown!.kept.has(name));
+  /** The part of the map that shows: all of it, or a closer look at the places of the chosen dots. */
+  function partFor(here: string[], inside = areas) {
+    const id = level || here.length < names.length ? JSON.stringify([[...inside ?? []], here]) : "";
+    // Another filter can leave none of a level's dots, and then it shows where they'd be.
+    if (close.id !== id) close = { id, part: lookAt(here) ?? whole ?? lookAt(names.filter(name => isInside(name, inside))) };
+    return close.part!;
+  }
+  /** A closer look at some dots, when it can show every one of them. */
+  function lookAt(some: string[]) {
+    const part = closer(() => settle(view, new Map(some.map(name => [name, spots.get(name)!]))));
+    return part?.spots.size === some.length ? part : undefined;
+  }
+  let close: { id: string; part: Settling | undefined } = { id: "", part: whole };
+  /** The first place that a closer look is of. */
+  let near: Place | undefined, land = new Map<Place, Drawn>(), room = "", all: { high: number } | undefined;
   let shown: Settled | undefined, shading: Shading | undefined, most = 0, laid = "", order: string[] | undefined;
   /** Each dot's place, its radius, and the room for its name. */
   let drawn = new Map<string, { at: [x: number, y: number]; r: number; room: Box }>(), framed: Box[] = [];
@@ -93,6 +113,11 @@ export function dots(view: AnyView, all: Spots): Chart {
 
   return {
     element, key: key.list, fitsWidth: true,
+    ...(level && { zoom: {
+      boxOf: names => around([...land].flatMap(([place, { box }]) => (names ?? areas)?.has(place.name) ? [box] : [])),
+      move: (moves, was, now) => zoom(moves, stage, was, now), focus: focusOn,
+      canShow(inside) { const all = names.filter(name => isInside(name, inside)); return all.length <= MOST && !!lookAt(all); },
+    } }),
     pointed: {
       find(target, at) {
         if (at && found?.at !== at) found = { at, name: nearest(target, at) };
@@ -105,15 +130,24 @@ export function dots(view: AnyView, all: Spots): Chart {
     },
     draw(now, moves) {
       shown = now;
+      const inside = now.where?.inside.at(-1);
+      if (inside !== areas) { areas = inside; clear(); order = undefined; most = 0; }
       here = names.filter(isIn);
-      const { answer, format, tall, isRate, shade: second } = now, { items, values, status, also } = answer, tones = second ? also[0]!.values : isRate ? values : undefined, tone = second?.format ?? format, rem = remOf(), wide = Math.max(160, element.clientWidth), biggest = isRate ? SAME * rem : Math.min(LARGE * rem, wide / 14), size = [wide, tall, rem].join(), pen = measure(element, false), isLaid = size === laid;
+      const { answer, format, tall, isRate, shade: second } = now, { items, values, status, also } = answer, tones = second ? also[0]!.values : isRate ? values : undefined, tone = second?.format ?? format, rem = remOf(), wide = Math.max(160, element.clientWidth), biggest = isRate ? SAME * rem : Math.min(LARGE * rem, wide / 14), pen = measure(element, false), part = partFor(here), size = [wide, tall, rem].join(), laying = size + close.id, isLaid = laying === laid;
       if (!isLaid) {
-        laid = size;
-        const { drawn: land, cameraOf, small, frames, high } = lay(wide, tall, rem, biggest + EDGE);
-        framed = frames;
-        drawn = new Map(names.map(name => { const { at, home } = spots.get(name)!, [x, y] = cameraOf(home).at(at); return [name, { at: [x, y], r: 0, room: small.get(home)?.box ?? { left: 0, right: wide, top: 0, bottom: high } }]; }));
+        const was = land, isSame = size === room;
+        laid = laying; room = size;
+        all = isSame && all ? all : whole ? whole.lay(wide, tall, rem, biggest + EDGE) : { high: level!.frame.high(wide, tall, rem) };
+        // A closer look is as tall as the whole map, so the card doesn't change its size.
+        const { high } = all, made = part === whole ? all as ReturnType<Settling["lay"]> : part.lay(wide, tall, rem, biggest + EDGE, high), { cameraOf, small, frames } = made;
+        land = made.drawn; framed = frames;
+        element.classList.toggle("close", part !== whole);
+        drawn = new Map(names.filter(name => isInside(name)).map(name => { const { at, home } = spots.get(name)!, [x, y] = cameraOf(home).at(at); return [name, { at: [x, y], r: 0, room: small.get(home)?.box ?? { left: 0, right: wide, top: 0, bottom: high } }]; }));
         picture.setAttribute("viewBox", `0 0 ${px(wide)} ${px(high)}`); picture.style.height = `${px(high)}px`;
-        back.replaceChildren(...framesOf(frames), ...[...land.values()].map(d => landOf(d.path)));
+        back.replaceChildren(...framesOf(frames), ...[...land].map(([place, d]) => landOf(d.path, !!areas && !areas.has(place.name))));
+        const home = part === whole ? undefined : spots.get(here[0]!)?.home, same = home ?? near;
+        if (moves && isSame && same && was.has(same) && land.has(same)) zoom(moves, stage, was.get(same)!.box, land.get(same)!.box);
+        near = home;
       }
       const known = values.reduce((a, v) => Math.max(a, Math.abs(v) || 0), 0);
       if (tones) shading = shadesFor({ ...now, format: tone }, tones);
@@ -121,7 +155,7 @@ export function dots(view: AnyView, all: Spots): Chart {
       const radiusOf = (value: number) => Number.isNaN(value) ? NONE * rem : isRate ? biggest : Math.max(LEAST, most ? biggest * Math.sqrt(Math.abs(value) / most) : 0);
       const isMoving = moves && isLaid && spots.size <= MOST_MOVING, at = new Map(items.map((item, k) => [nameItem(item), k])), valueAt = (name: string) => values[at.get(name) ?? -1] ?? NaN;
       // The order stays, so the same names are written when it can be helped.
-      order ??= names.toSorted((a, b) => (Math.abs(valueAt(b)) || 0) - (Math.abs(valueAt(a)) || 0));
+      order ??= [...drawn.keys()].toSorted((a, b) => (Math.abs(valueAt(b)) || 0) - (Math.abs(valueAt(a)) || 0));
       const befores = new Map(isMoving ? [...parts].filter(([, { group }]) => group.isConnected).map(([name, { shape }]) => { const { r, fill } = getComputedStyle(shape); return [name, { r, fill }] as const; }) : []);
       for (const name of here) {
         const k = at.get(name) ?? -1, value = valueAt(name), dot = drawn.get(name)!, { at: [x, y] } = dot, r = dot.r = radiusOf(value), color = tones?.[k] ?? NaN, shade = Number.isNaN(value) ? "" : shadeOf(color, shading);
@@ -143,6 +177,6 @@ export function dots(view: AnyView, all: Spots): Chart {
     summary({ answer, format, shade }) { const name = (k: number) => nameItem(answer.items[k]!), more = shade && sayEnds(answer.also[0]!, shade.format, name); return sayEnds(answer, format, name) + (more ? ` ${shade.label}. ${more}` : ""); },
     about: () => shown?.isRate ? sayShades(shading) : `A dot covers more area for a larger number.${shown?.shade ? ` Its shade is ${lower(shown.shade.label)}. ${sayShades(shading)}` : ""}${picture.querySelector("circle.under") ? shown?.shade ? " Dots with a dashed edge are below zero." : " Hollow dots are below zero." : ""}`,
     ...(view.regions && { regions, regionOf: (name: string) => { const spot = spots.get(name); return spot && regionOf(spot.home); } }),
-    caveat: ({ answer, format }) => sayLost(alone.map(p => p.name), answer, name => spots.has(name), k => readValue(answer, k, format)),
+    caveat: ({ answer, format, kept, where }) => sayLost(partFor(names.filter(name => isInside(name, where?.inside.at(-1)) && (!kept.size || kept.has(name))), where?.inside.at(-1)).alone.map(a => a.name), answer, name => spots.has(name), k => readValue(answer, k, format)),
   };
 }

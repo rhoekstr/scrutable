@@ -25,7 +25,7 @@ const show = (page: Page, views: object[], { cells = SOME, hide, look, own }: Op
 }, { views, cells, hide, look, own });
 const place = (page: Page, name: string, title = "Grants") => view(page, title).locator(`.place[aria-label^="${name}"]`);
 const now = (page: Page) => page.evaluate(() => document.querySelector("#charts")!.shadowRoot!.activeElement?.getAttribute("aria-label")?.split(/[,:]/)[0]);
-const shade = (page: Page, name: string) => place(page, name).locator("path").getAttribute("data-shade");
+const shade = (page: Page, name: string) => place(page, name).locator("path").first().getAttribute("data-shade");
 
 test("every place has a stronger shade for more, a name, and its number", async () => {
   const { page, complaints } = await browser.open("/try");
@@ -37,21 +37,28 @@ test("every place has a stronger shade for more, a name, and its number", async 
   assert.match(text, /Not to scale: Alaska and Hawaii\./); assert.match(text, /No data/, "the states without a number are there too");
   assert.equal(await view(page, "Grants").locator("[data-summary]").textContent(), "Highest: North Carolina, at 70. Lowest: Maryland, at 10. Not to scale: Alaska and Hawaii.");
   await view(page, "Grants").getByRole("button", { name: /^Info/ }).click();
-  assert.match(await view(page, "Grants").innerText(), /US Census Bureau, 2017/);
+  assert.match(await view(page, "Grants").innerText(), /US Census Bureau, 2025/);
   assert.deepEqual(complaints, []);
   await page.close();
 });
 
-test("choosing a place filters the other charts, and the map keeps every place", async () => {
+test("choosing a place filters the other charts, and zooms the map in to it", async () => {
   const { page } = await browser.open("/try");
   await show(page, [MAP, { kind: "number", title: "All", value: "n" }]);
-  const before = await place(page, "Virginia").locator("path").getAttribute("d");
-  await place(page, "North Carolina").click();
-  assert.match(await view(page, "All").innerText(), /\b70\b/);
-  assert.equal(await place(page, "North Carolina").getAttribute("aria-pressed"), "true");
-  assert.equal(await view(page, "Grants").locator(".place").count(), 7);
-  assert.equal(await place(page, "Virginia").locator("path").getAttribute("d"), before, "nothing moves");
-  await page.keyboard.press("Enter");
+  const card = view(page, "Grants"), wide = async (name: string) => place(page, name).locator("path").evaluate(p => (p as SVGPathElement).getBBox().width), high = async () => (await card.locator(".map > svg").boundingBox())!.height, before = [await wide("Delaware"), await high(), await place(page, "Maryland").locator("path").getAttribute("d")];
+  await place(page, "Delaware").click();
+  assert.match(await view(page, "All").innerText(), /\b40\b/);
+  assert.equal(await place(page, "Delaware").getAttribute("aria-pressed"), "true");
+  assert.ok(await wide("Delaware") > 3 * Number(before[0])); assert.equal(await high(), before[1], "the card stays the same size");
+  assert.match((await place(page, "Maryland").getAttribute("aria-label"))!, /Filtered out/, "its neighbors are still there to choose");
+  assert.equal(await place(page, "Alaska").count(), 0); assert.doesNotMatch(await card.innerText(), /Not to scale/);
+  // A second one brings back only the room it needs, and a small map when it's far away.
+  await page.evaluate(() => window.board.filter("state", ["Delaware", "Alaska"]));
+  assert.match(await card.innerText(), /Not to scale: Alaska\./); assert.equal(await high(), before[1]);
+  await page.evaluate(() => window.board.filter("state", ["Delaware"]));
+  assert.equal(await now(page), "Delaware"); await page.keyboard.press("Enter");
+  assert.deepEqual([await wide("Delaware"), await high(), await place(page, "Maryland").locator("path").getAttribute("d")], before, "everything is back where it was");
+  assert.equal(await card.locator(".place").count(), 7);
   assert.match(await view(page, "All").innerText(), /\b280\b/);
   await page.close();
 });
@@ -212,7 +219,23 @@ test("a tap filters by a place, and says its number", async () => {
     await place(page, name).locator("path").tap(); await page.waitForTimeout(400);
     assert.equal(await place(page, name).getAttribute("aria-pressed"), "true");
     assert.match(await page.locator("#charts .tip:not([hidden])").innerText(), new RegExp(`${name}\\s+Grants\\s+${n}`));
+    await page.evaluate(() => window.board.clear()); // It zoomed in, and the next one is far away.
   }
+  await page.close();
+});
+
+test("with patterns on, a stronger shade has more dots, and numbers below zero have rings", async () => {
+  const { page, complaints } = await browser.open("/try"), cells = { Texas: 70, Ohio: 10, Maine: -70, Utah: 0, Iowa: 40 };
+  await show(page, [MAP], { cells });
+  const dots = (name: string) => place(page, name).locator(".texture"), color = async () => (await page.evaluate(() => window.board.check())).find(r => r.rule === "More than color")!.result;
+  assert.equal(await dots("Texas").count(), 0); assert.equal(await color(), "unknown");
+  await page.evaluate(() => window.board.look({ textures: true }));
+  for (const name of ["Texas", "Ohio", "Maine", "Iowa"]) assert.equal(await dots(name).getAttribute("data-texture"), await shade(page, name));
+  assert.equal(await dots("Utah").count(), 0, "zero has a look of its own");
+  const wide = async (name: string) => Number(await page.locator(`#charts .patterns #texture-${await shade(page, name)}`).getAttribute("width"));
+  assert.ok(await wide("Texas") < await wide("Iowa") && await wide("Iowa") < await wide("Ohio"));
+  assert.equal(await view(page, "Grants").locator(".ramp .texture").count(), 14);
+  assert.deepEqual([await color(), await failed(page), complaints], ["passed", [], []]);
   await page.close();
 });
 

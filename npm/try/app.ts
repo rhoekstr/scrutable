@@ -1,5 +1,8 @@
 // What an app that installs the package would write. It only has to pass the type check, against the package's own types.
-import { dashboard, PALETTES, SpecError, table, type Dashboard, type Look, type Result, type SmallSpec, type Table, type ViewSpec } from "@awrylabs/scrutable";
+import { dashboard, PALETTES, placesFrom, readShapefile, SpecError, table, type Dashboard, type Look, type Result, type SmallSpec, type Table, type ViewSpec } from "@awrylabs/scrutable";
+import { usCongress } from "@awrylabs/scrutable/us-congress";
+import { usCounties } from "@awrylabs/scrutable/us-counties";
+import { usMetroAreas } from "@awrylabs/scrutable/us-metro-areas";
 import { usStates } from "@awrylabs/scrutable/us-states";
 
 const small: SmallSpec = { kind: "gauge", value: "employees", target: { min: 40 } }, look: Look = { font: "Source Sans 3", palette: [...PALETTES.navy.light] };
@@ -8,11 +11,15 @@ const views: ViewSpec[] = [
   { kind: "table", title: "Every department", by: "department", columns: [small, { kind: "number", value: "employees" }] },
   { kind: "multiples", title: "Each department", by: "department", chart: { kind: "trend", value: "employees" } },
   { kind: "map", title: "By state", value: "employees", by: "department", places: usStates, apart: ["Alaska"] },
+  { kind: "map", title: "From states to sites", value: "employees", by: "department", at: { latitude: "lat", longitude: "lon" }, levels: [usStates, usCounties] },
+  ...[usMetroAreas, usCongress].map((places): ViewSpec => ({ kind: "map", title: places.what, value: "employees", by: "department", places })),
 ];
 const city: Table = table({
   source: "City payroll", asOf: "2026-12-31", date: "month",
   columns: { month: { type: "date", label: "Month" }, department: { type: "category", label: "Department" }, employees: { type: "number", label: "Employees", format: ",.0f", across: "sum", overTime: "last" } },
 }, { month: ["2026-12", "2026-12"], department: ["Parks", "Water"], employees: [42, null] });
+
+export const own = async (zip: ArrayBuffer) => placesFrom({ data: await readShapefile(zip), name: "NAME", source: "The city", what: "ward" });
 
 try {
   const board: Dashboard = await dashboard(document.body, { title: "City", table: city, views, look, worker: "/scrutable-worker.js" }), results: Result[] = board.check();

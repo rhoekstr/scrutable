@@ -26,9 +26,15 @@ function settings(views: DashboardSpec["views"]): DashboardSpec {
   return { title: sample.title, table: tables.get(sample)!, filters: sample.filters, look: look(), worker: "scrutable-worker.js", views };
 }
 
+/** The counties are a large file, so they only load for a map that zooms in to them. */
+async function withCounties(views: DashboardSpec["views"]): Promise<DashboardSpec["views"]> {
+  const { usCounties } = await import("scrutable/us-counties");
+  return views.map(v => "levels" in v && v.levels ? { ...v, levels: [usStates, usCounties] } : v);
+}
+
 /** The settings as an app would write them. */
 function showCode() {
-  const write = (o: object) => `{ ${Object.entries(o).map(([k, v]) => `${k}: ${k === "places" ? "usStates" : JSON.stringify(v)}`).join(", ")} }`;
+  const write = (o: object) => `{ ${Object.entries(o).map(([k, v]) => `${k}: ${k === "places" ? "usStates" : k === "levels" ? "[usStates, usCounties]" : JSON.stringify(v)}`).join(", ")} }`;
   get("code").textContent = `const board = await dashboard(document.getElementById("charts"), {
   title: ${JSON.stringify(sample.title)},
   table: ${sample.name.toLowerCase().replace(/ (.)/, (_, c: string) => c.toUpperCase())}, // Made with table(spec, columns)
@@ -42,11 +48,16 @@ ${views.map(v => `    ${write(v)},`).join("\n")}
 }
 
 /** The newest charts asked for. They become `views` once they're on the page, and the ones a refusal leaves out never do. */
-let wanted = views, turn = 0;
+let wanted = views, turn = 0, drawn = 0;
 async function draw(next: typeof views, message: string | (() => string)) {
   const mine = ++turn, before = wanted;
   wanted = next;
-  try { board = await dashboard(get("charts"), settings(next)); } catch (error) {
+  try {
+    const ready = next.some(v => "levels" in v) ? await withCounties(next) : next;
+    if (mine < drawn) return; // Something newer was drawn while the counties were on their way.
+    drawn = mine;
+    board = await dashboard(get("charts"), settings(ready));
+  } catch (error) {
     if ((error as Error).name === "AbortError") return; // Something newer is on its way.
     if (wanted === next) wanted = before;
     said.textContent = error instanceof SpecError ? error.message : "The charts couldn't be drawn. Reload the page to try again.";
@@ -67,8 +78,8 @@ function showSample() {
   const splits = () => all.filter(([, c]) => c.type === "category" || c.type === "groups").map(option);
   by.replaceChildren(...splits()); then.replaceChildren(...splits());
   then.selectedIndex = Math.min(1, then.length - 1); // The same column twice would be refused.
-  // These need two columns to split by.
-  for (const option of kind.options) if (PAIRS.includes(option.value)) option.hidden = option.disabled = then.length < 2;
+  // These need two columns to split by, or two numbers.
+  for (const option of kind.options) if (PAIRS.includes(option.value)) option.hidden = option.disabled = then.length < 2; else if (TWO.includes(option.value)) option.hidden = option.disabled = along.length < 2;
   for (const option of kind.options) if (option.value === "map") option.hidden = option.disabled = !Object.hasOwn(columns, "state");
   if (kind.selectedOptions[0]!.disabled) kind.value = "bars";
   showFields();
@@ -120,7 +131,7 @@ kind.addEventListener("change", showFields); value.addEventListener("change", sh
 adding.addEventListener("submit", event => {
   event.preventDefault();
   if (wanted.length >= MOST_CHARTS) { said.textContent = `That's ${MOST_CHARTS} charts, which is plenty for one page. Choose Start over to clear them.`; return; }
-  const name = (select: HTMLSelectElement) => select.selectedOptions[0]!.text, plain = name(value);
+  const name = (select: HTMLSelectElement) => select.selectedOptions[0]?.text ?? "", plain = name(value);
   const split = { trend: `${plain} over time by ${name(by).toLowerCase()}`, bars: `${plain} by ${name(by).toLowerCase()}`, upright: `${plain} by ${name(by).toLowerCase()}`, change: `${plain}, before and after`, multiples: `${plain} over time, for each ${name(by).toLowerCase()}`, number: plain, gauge: plain, level: `${plain} against the prior year`, overlap: `How ${name(by).toLowerCase()} overlap, by ${plain.toLowerCase()}`, distribution: `${plain}, spread out by ${name(by).toLowerCase()}`, density: `${plain} against ${name(along).toLowerCase()}`, dual: `${plain} and ${name(along).toLowerCase()}`, lines: `${plain} and ${name(along).toLowerCase()} on one scale`, sankey: `${plain}, from ${name(by).toLowerCase()} to ${name(then).toLowerCase()}`, heat: `${plain} in each ${name(by).toLowerCase()}`, map: `${plain} on a map`, names: `${plain}, by ${name(by).toLowerCase()} and ${name(then).toLowerCase()}`, tiles: `${plain}, a tile for each ${name(by).toLowerCase()}` };
   const tiles = TILED.includes(kind.value) && kind.value, chosen = (tiles ? "tiles" : kind.value) as keyof typeof split, onMap = chosen === "map" || tiles && by.value === "state", asked = get<HTMLSelectElement>("zero").value, zero = GROUNDED.includes(chosen) && asked ? { zero: asked === "true" } : {};
   const chart = { kind: chosen === "upright" ? "bars" : chosen === "names" ? "heat" : tiles ? "map" : chosen, title: split[chosen], ...(chosen === "dual" || chosen === "lines" ? { values: [value.value, along.value] } : chosen === "multiples" ? { chart: { kind: "trend", value: value.value, ...zero } } : { value: value.value }), ...(chosen !== "multiples" && zero), ...(chosen === "sankey" ? { stages: [by.value, then.value] } : !WHOLE.includes(chosen) && { by: chosen === "map" ? "state" : by.value }), ...(onMap && { places: usStates }), ...(tiles && { tiles }), ...(chosen === "upright" && { upright: true }), ...(chosen === "names" && { across: then.value }), ...(chosen === "density" && { along: along.value }), ...(chosen === "level" && { earlier: true }), ...size("width", "half"), ...size("height", "medium") } as DashboardSpec["views"][number];

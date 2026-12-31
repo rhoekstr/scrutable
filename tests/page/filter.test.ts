@@ -1,4 +1,4 @@
-// Choosing a name leaves only that name, in every chart.
+// Choosing a name leaves only that name in the charts it helps, and bars keep the rest to compare with.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
@@ -9,6 +9,7 @@ before(async () => { browser = await start(); });
 after(() => browser.stop());
 
 const DEPARTMENTS = ["Fire", "Health", "Libraries", "Housing", "Parks", "Police", "Public works", "Water", "Schools", "Transit"], NAME = "Health";
+const BARS = ["Largest departments"];
 /** Waits until the charts have changed, and gives back what the page says about it. */
 const choose = async (page: Page, names: string[], column = "department") => { await page.evaluate(([column, names]) => window.board.filter(column, names), [column, names] as const); return said(page); };
 /** Every department that any chart shows, by its title. The filters and menus over the charts don't count. */
@@ -18,14 +19,14 @@ const shown = (page: Page) => page.evaluate(names => Object.fromEntries([...docu
   return found.length ? [[v.querySelector("h3")!.textContent!, [...found, ...others]]] : [];
 })), DEPARTMENTS);
 
-test("choosing a name leaves only that one, in every chart that has it", async () => {
+test("choosing a name leaves only that one, except in bars", async () => {
   const { page, complaints } = await browser.open("/playground/", { reducedMotion: "reduce" });
   const before = await shown(page), titles = Object.keys(before);
   assert.ok(titles.length >= 7, titles.join(", "));
   for (const title of ["Pay and years worked, team by team", "Jobs filled, before and after", "Employees in each department", "Where people came from, and the hours they work"]) assert.ok(before[title]!.length > 1, title);
   await view(page, "Largest departments").getByRole("button", { name: /^Health/ }).click();
   await page.locator("#charts [role=status]", { hasText: "Filtered to Health" }).waitFor();
-  assert.deepEqual(await shown(page), Object.fromEntries(titles.map(t => [t, [NAME]])));
+  assert.deepEqual(await shown(page), Object.fromEntries(titles.map(t => [t, BARS.includes(t) ? before[t] : [NAME]])));
   // The Sankey chart has everyone in that department, on both sides.
   assert.equal(await view(page, "Where people came from, and the hours they work").locator(".stages > :nth-child(2) .stage-name").count(), 1);
   assert.deepEqual([await failed(page), complaints], [[], []]);

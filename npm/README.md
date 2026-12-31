@@ -55,7 +55,7 @@ board.showCheck(); // The same results, as a table on the page.
 
 **For large tables,** copy `node_modules/@awrylabs/scrutable/scrutable-worker.js` to your site, and add its address: `worker: "/scrutable-worker.js"`. Counting then runs in the background, so the page doesn't freeze. Copy it again with each new version.
 
-**For a map,** the shapes of the US states are in a file of their own: `import { usStates } from "@awrylabs/scrutable/us-states"`. Without a build tool, copy `us-states.js` to your site too, and import from `"./us-states.js"`.
+**For a map,** each set of shapes is in a file of its own: `import { usStates } from "@awrylabs/scrutable/us-states"`. There are also `us-counties`, `us-metro-areas` and `us-congress`. Without a build tool, copy the file to your site too, and import from `"./us-states.js"`.
 
 **Every setting** is in `GUIDE.md`, which comes with the package.
 
@@ -67,7 +67,8 @@ board.showCheck(); // The same results, as a table on the page.
 - **Likert charts for survey answers:** a small bar for each answer, or bars on both sides of a line (a diverging stacked bar chart). "Not applicable" is counted apart.
 - **Before and after:** a dumbbell chart (or connected dot plot), with two dots for each name and a line between them.
 - **A highlight table** (or heat table): a real table with its cells shaded by value, like a heat map that keeps its numbers, for names over time or two categories at once.
-- **A choropleth map** shades each place by its number, or gives it the color of its largest category: a US state map, or your own shapes as GeoJSON. Each place has its name and number for a screen reader, and arrow keys go from one to the next.
+- **A choropleth map** shades each place by its number, or gives it the color of its largest category. US states, counties, metro areas and congressional districts come with it, or bring your own shapes as GeoJSON or a shapefile. Each place has its name and number for a screen reader, and arrow keys go from one to the next.
+- **A drill-down map** (or zoom map) goes from states to counties to a dot for each location. Your data only needs a latitude and longitude for each one.
 - **A bubble map** puts a dot at each latitude and longitude, sized by its number, or shaded when it's a rate, such as a percent. A second number can set the shade. Every number is in its table too.
 - **Tile maps** (hex maps, or tile grid maps) draw every place the same size, so a small state is as easy to see as a large one.
 - **A table with sparklines** or other small charts, where every small chart also has its value as text. Clicking one opens all of it.
@@ -91,6 +92,6 @@ The charts are tested in Chromium, the browser behind Chrome and Edge. Testing w
 
 ## License
 
-MIT. The built-in Inter font has its own license, in `inter-license.txt`. The shapes of the US states have one too, at the end of `us-states.js`. If you copy `scrutable.js` to your site by hand, copy `inter-license.txt` and `LICENSE` too.
+MIT. The built-in Inter font has its own license, in `inter-license.txt`. The boundaries are from the US Census Bureau. If you copy `scrutable.js` to your site by hand, copy `inter-license.txt` and `LICENSE` too.
 
 Made by [Awry Labs](https://awrylabs.com/scrutable.html).

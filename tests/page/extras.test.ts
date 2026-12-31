@@ -63,7 +63,7 @@ test("one fixed number is put away when filters change what a total covers, and 
   // A bar's target is for each bar, so it stays.
   await show(page, [{ ...bars, value: "n", target: { min: 30 } }]);
   await north(page);
-  assert.match((await says(page))!, /^Only North, with 24\. 0 of 1 bar meets the minimum of 30\.$/);
+  assert.match((await says(page))!, /1 of 2 bars meet the minimum of 30\.$/);
   await page.close();
 });
 

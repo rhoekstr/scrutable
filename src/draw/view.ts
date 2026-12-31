@@ -8,7 +8,7 @@ import { isUsable, type NumberSpec, type Table, type TableSpec } from "../data/t
 import type { AskedScale, Scale } from "../data/shape.ts";
 import { bars } from "./bars.ts";
 import { change } from "./change.ts";
-import { Card, HEIGHTS, type Shell } from "./card.ts";
+import { Card, HEIGHTS, type Drawn, type Shell } from "./card.ts";
 import { density } from "./density.ts";
 import { distribution } from "./distribution.ts";
 import type { Cell, Named } from "./export.ts";
@@ -22,7 +22,7 @@ import { hasLeaders } from "./leaders.ts";
 import { splitApart } from "./globe.ts";
 import { listed, MOST_TILES, TILES, type Tiles } from "./tiles.ts";
 import { findPlaces, map } from "./map.ts";
-import { atlasOf, isPlaces, isRegions, regionsOf, whyNotRegions, type Places } from "../data/places.ts";
+import { insetFor, isPlaces, isRegions, regionsOf, whyNotRegions, type Box, type Places } from "../data/places.ts";
 import { checkAt, readSpots, type LocationColumns, type Spots } from "../data/spots.ts";
 import { dots, settle } from "./dots.ts";
 import { level } from "./level.ts";
@@ -34,6 +34,8 @@ import { Reading, type Filtered } from "./reading.ts";
 import { sankey } from "./sankey.ts";
 import { checkSentence } from "./sentence.ts";
 import type { Pointed, Spot, Words } from "./tip.ts";
+import { trailOf, type Where, type Zoom } from "./levels.ts";
+import { button, html } from "./dom.ts";
 import { MOST_ANSWERS, survey } from "./survey.ts";
 import { trend } from "./trend.ts";
 
@@ -108,7 +110,7 @@ type HeatSpec = {
   each?: Each;
 };
 type MapSpec = {
-  /** The shapes to fill, or the ones behind the dots: `usStates`, which comes with Scrutable, or your own from `placesFrom()`. Only `tiles` work without them. */
+  /** The shapes to fill, or the ones behind the dots: ones that come with Scrutable, such as `usStates`, or your own from `placesFrom()`. Only `tiles` work without them. */
   places?: Places;
   /** Draws every place as a tile of the same size, so a small one is as easy to see as a large one: `hexagons`, `circles` or `squares`. With `places`, each tile is about where its place is. Without them, the names in `by` go in order. There can be 200 at most, and they don't go with `at` or `regions`. */
   tiles?: Tiles;
@@ -122,9 +124,11 @@ type MapSpec = {
   apart?: string[];
   /** Pulls the regions of a map a little apart, with a gap between them. `true` uses the ones that come with the places, such as the four Census regions of the US. Or name your own, with the places in each: `{ Pacific: ["CA", "OR", "WA"], "New England": ["CT", "ME", "MA", "NH", "RI", "VT"] }`. Places in none of them stay together, as a part of their own. Regions slide away from the middle of the map, so one with others all around it can cover part of a neighbor. It doesn't go with `tiles`. */
   regions?: boolean | Record<string, string[]>;
+  /** Shapes to zoom through, the largest first, such as `[usStates, usCounties]`. The map starts filled with the first ones. Choosing a place goes into it and shows the next ones, and after the last ones, there's a dot for each name in `by`. The data only needs `at`, because Scrutable works out which places each location is in. It takes the place of `places`. */
+  levels?: Places[];
 };
 /** What a map is made of: shapes, tiles about where places are, or tiles for names that aren't places. */
-type MapBase = { places: Places; tiles?: undefined } | { places: Places; tiles: Tiles; at?: undefined; regions?: false } | { places?: undefined; tiles: Tiles; at?: undefined; apart?: undefined; regions?: false };
+type MapBase = { levels?: undefined } & ({ places: Places; tiles?: undefined } | { places: Places; tiles: Tiles; at?: undefined; regions?: false } | { places?: undefined; tiles: Tiles; at?: undefined; apart?: undefined; regions?: false }) | { levels: Places[]; at: LocationColumns; places?: undefined; tiles?: undefined; shade?: undefined; scale?: undefined };
 /** What goes together on a map: dots, places with shades, or places with the colors of categories. */
 type MapLook = { at: LocationColumns; across?: undefined } | { at?: undefined; shade?: undefined; across?: undefined } | { at?: undefined; shade?: undefined; across: string; scale?: undefined };
 type ScalesSpec = {
@@ -153,7 +157,7 @@ type WordSpec = {
 };
 
 /** A view with every setting any kind can have, to check or read one without knowing its kind. */
-export type AnyView = SizeSpec & { kind: ViewSpec["kind"]; title: string; value: string; values?: string[]; by?: string; stages?: string[]; answers?: AnswerSpec; sides?: SurveySpec["sides"]; questions?: string[]; upright?: boolean; list?: boolean; boxplot?: boolean; columns?: AnyView[]; chart?: AnyView; scales?: ScalesSpec["scales"]; /** Where the dots of a map are, once they have been found. */ spots?: Spots } & HeatSpec & Partial<MapSpec> & ExtraSpec & WordSpec & SaidSpec & ZeroSpec & Omit<OneSpec, "scale"> & { scale?: Scale; count?: string; along?: string; alongScale?: Scale };
+export type AnyView = SizeSpec & { kind: ViewSpec["kind"]; title: string; value: string; values?: string[]; by?: string; stages?: string[]; answers?: AnswerSpec; sides?: SurveySpec["sides"]; questions?: string[]; upright?: boolean; list?: boolean; boxplot?: boolean; columns?: AnyView[]; chart?: AnyView; scales?: ScalesSpec["scales"]; /** Where the dots of a map are, once they have been found. */ spots?: Spots; /** A view for each level of a map that zooms, and what each one knows of the others. */ steps?: AnyView[]; zoom?: Zoom } & HeatSpec & Partial<MapSpec> & ExtraSpec & WordSpec & SaidSpec & ZeroSpec & Omit<OneSpec, "scale"> & { scale?: Scale; count?: string; along?: string; alongScale?: Scale };
 
 /** A column a chart is split by: which of its names the filters keep, how each looks, and what choosing one does. `isColored` is only about Sankey charts, surveys, and before and after charts. */
 export type Split = { label: string; kept: ReadonlySet<string>; isColored(): boolean; ink(item: Item): Ink; pick?(name: string): void };
@@ -193,6 +197,8 @@ export type Shown = {
   along?: { label: string; format: Format };
   /** The number that shades a map's dots, when another one sets their size. */
   shade?: { label: string; format: Format };
+  /** The part of a map with levels that shows. */
+  where?: Where | undefined;
   /** Called when someone clicks a name. Missing when there's nothing to filter by. */
   pick?: (name: string) => void;
 };
@@ -217,6 +223,8 @@ export type Chart = {
   regions?: string[];
   /** The region a name is in, on a map that pulls them apart. The table and the tooltip then say it too, because the gaps have no names. */
   regionOf?(name: string): string | undefined;
+  /** For a map: moves the picture so that these names, or everything in view, starts from where another box was. */
+  zoom?: MapZoom;
   /** How to read it, for the Info panel, when it has no words and tables of its own. */
   about?(): string;
   /** True when it has to be drawn again at a new width. */
@@ -238,6 +246,16 @@ export type Chart = {
     first?(shown: Settled, isFile: boolean): Named;
     read(shown: Settled, spot: Spot): Words;
   };
+};
+
+export type MapZoom = {
+  /** The box around some of its names, or around the part that shows. */
+  boxOf(names?: ReadonlySet<string>): Box | undefined;
+  move(moves: Moves, was: Box, now: Box): void;
+  /** Gives focus to a name, or to the one that Tab goes to. */
+  focus(name?: string): void;
+  /** Whether it can show a closer look at these areas. */
+  canShow(inside: ReadonlySet<string>): boolean;
 };
 
 const MAKE: Record<Exclude<ViewSpec["kind"], "table" | "multiples">, (spec: AnyView & { groups: string[]; names: string[]; isEach: boolean }) => Chart> = { trend, bars, change, overlap, number, pill, gauge, level, distribution, density, sankey, survey, heat, map: spec => spec.spots ? dots(spec, spec.spots) : map(spec), lines: trend, dual: trend };
@@ -285,6 +303,8 @@ function checkValues({ kind, title, value, values = [] }: AnyView, spec: TableSp
   if (!isDual && other > 0) fail(`"${title}" can't show "${values[other]}" on the same scale as "${values[0]}", because they're in different units. Use dual for two numbers, or a chart for each.`);
 }
 
+/** The most levels a map can zoom through. */
+const MOST_LEVELS = 4;
 /** The most answers on a scale, and apart from it. */
 const MOST_NONE = 2;
 /** Whether it's a list of different names, with this many of them. */
@@ -327,8 +347,16 @@ function checkHeat({ title, by, across, order, each }: AnyView, table: Table) {
 }
 
 function checkMap(view: AnyView, table: Table) {
-  const { title, by, value, at, apart, regions, scale, across, shade, tiles } = view;
+  const { title, by, value, at, apart, regions, scale, across, shade, tiles, levels } = view;
   const { spec } = table, parts = partsOf(spec, value)?.length;
+  if (levels !== undefined) {
+    if (!Array.isArray(levels) || !levels.length || levels.length > MOST_LEVELS || !levels.every(isPlaces)) fail(`"${title}" needs levels: [usStates, usCounties], one to ${MOST_LEVELS} sets of places with the largest first.`);
+    const twice = levels.find((l, i) => levels.findIndex(o => o.what === l.what) < i);
+    if (twice) fail(`"${title}" has two levels called "${twice.what}". Use each kind of place once.`);
+    if (at === undefined) fail(`"${title}" has levels, so it needs at: { latitude: "...", longitude: "..." }, the two number columns that say where each location is.`);
+    for (const [setting, given] of Object.entries({ places: view.places, tiles, across, shade, scale })) if (given !== undefined) fail(`"${title}" has levels and ${setting}. ${setting === "places" ? "The levels are its places" : "A map with levels can't have that"}, so leave out ${setting}.`);
+    view = { ...view, places: levels[0]! };
+  }
   if (tiles !== undefined) {
     if (!TILES.includes(tiles)) fail(`"${title}" has tiles: "${tiles}". Use ${listOf([...TILES])}.`);
     if (at !== undefined) fail(`"${title}" has dots, and tiles take the place of shapes. Leave out tiles, or leave out at.`);
@@ -341,7 +369,7 @@ function checkMap(view: AnyView, table: Table) {
   if (!names) return; // It's refused later, with the ones to choose from.
   if (spec.columns[by!]!.type === "groups") fail(`"${title}" is split by "${by}", a groups column, and a row can be in only one ${isNames ? "tile" : at === undefined ? places.what : "place"}. Use a category column.`);
   if (apart !== undefined && !isList(apart, 0)) fail(`"${title}" has an apart that isn't a list of different names. Use apart: ["...", "..."].`);
-  const lost = apart?.filter(name => !atlasOf(places).find(name)) ?? [];
+  const lost = apart?.filter(name => !insetFor(places, name).length) ?? [];
   if (lost.length) fail(`"${title}" puts places apart that aren't on its map: ${list(lost)}. Check how they're written.`);
   if (regions !== undefined && typeof regions !== "boolean" && !isRegions(regions)) fail(`"${title}" has regions that aren't names with a list of places in each. Use regions: true for the ones that come with the map, or regions: { North: ["...", "..."], South: ["...", "..."] }.`);
   if (regions === true && !places.regions) fail(`"${title}" asks for regions, and its places don't come with any. Say which places are in each one: regions: { North: ["...", "..."], South: ["...", "..."] }.`);
@@ -365,7 +393,7 @@ function checkMap(view: AnyView, table: Table) {
   if (isNames && names.length > MOST_TILES) fail(`"${title}" would have ${names.length} tiles, and there's room for ${MOST_TILES}. Join the smallest ones in the data.`);
   if (isNames) return;
   if (at === undefined) { // Splitting them refuses places that are too far apart.
-    const { shown, alone } = splitApart(view, [...findPlaces(title, by!, names, places, tiles !== undefined).keys()]), many = shown.length + alone.length;
+    const { shown, alone } = splitApart(view, [...findPlaces(title, by!, names, places, tiles !== undefined).keys()]), many = shown.length + alone.flatMap(a => a.places).length;
     if (tiles !== undefined && many > MOST_TILES) fail(`"${title}" would have ${many} tiles, and there's room for ${MOST_TILES}. Use larger places, or fewer.`);
     return;
   }
@@ -377,7 +405,7 @@ function checkMap(view: AnyView, table: Table) {
 export function withSpots(view: AnyView, table: Table): AnyView {
   const { title, by, at, places, tiles } = view;
   if (tiles && !places) return { ...view, places: listed(namesIn(table, by!)!, "name") };
-  if (!at) return view;
+  if (!at || view.levels) return view;
   const spots = readSpots(title, table, by!, at, places!);
   settle(view, spots); // It refuses dots that can't be shown together, while the last dashboard is still there.
   return { ...view, spots };
@@ -385,13 +413,15 @@ export function withSpots(view: AnyView, table: Table): AnyView {
 
 /** Every question a view asks. Small charts ask one for each column. */
 export function questionsFor(view: AnyView, table: Table): Question[] {
-  const { columns, title, kind, by } = view, question = questionFor(kind === "multiples" ? { ...view, columns: undefined } : view, table);
+  const { columns, title, kind, by } = view, { steps, ...asked } = view, question = questionFor(kind === "multiples" ? { ...view, columns: undefined } : asked, table);
+  // Every level asks the same thing, split by its own places.
+  if (steps) return steps.map(step => ({ ...question, by: step.by! }));
   if (!columns) return [question];
   return columns.map(column => {
     const name = column.title, small = { ...column, title: `${title}: ${name}`, by: KINDS[column.kind].by === "always" ? by : undefined };
     for (const setting of ["by", "width", "height", "tooltip", "description", "upright", "questions"] as const) if (column[setting] !== undefined) fail(`"${title}" has ${setting} for "${name}". ${setting === "by" ? `Every small chart is split by the ${kind}'s own by, so leave it out` : "Small charts can't have that, so leave it out"}.`);
     if (["bars", "change", "distribution"].includes(column.kind) && (column.sentence ?? false) !== false) fail(`"${title}" has a sentence for "${name}", and ${KINDS[column.kind].name} can't have one when it's small. Leave it out, or use trend, gauge${kind === "table" ? ", level or number" : " or level"}.`);
-    return { ...questionFor(small, table), by, most: undefined };
+    return { ...questionFor(small, table), by, isCompared: false, most: undefined };
   });
 }
 
@@ -444,7 +474,7 @@ export function questionFor(view: AnyView, table: Table): Question {
     if (!eachDate && main.some((part, i) => part.overTime !== other[i]!.overTime)) fail(`"${view.title}" can't use "${name}" with "${view.value}", because one uses only the latest date and the other adds up every date. Give them the same overTime, or use a trend.`);
   }
   const asked = (scale?: Scale): AskedScale | undefined => view.zero ? { ...scale, zero: true } : scale;
-  return { value: view.value, by: view.by, ...(view.stages && { stages: view.stages }), ...(view.answers && { answers: { ...view.answers, rows: view.questions } }), ...((view.kind === "heat" || hasLeaders(view)) && { across: view.across, grid: { order: view.order, each: view.each, ...(hasLeaders(view) && { isWhole: true }) } }), eachDate: hasDates(view), most: columnsOf(view).length ? most : undefined, ...askFor(view), ...(view.kind === "pill" && { also: [...rate!.divide, rate!.answer!.unknown].map(value => ({ value })) }), ...(view.values && { also: view.values.slice(1).map(value => ({ value, isDrawn: true })) }), ...(view.shade && { also: [{ value: view.shade }] }), ...(takes.includes("count") && { shape: { count: view.count, scale: asked(view.scale), ...(view.along !== undefined && { along: { value: view.along, scale: asked(view.alongScale) } }) } }) };
+  return { value: view.value, by: view.by, isCompared: view.kind === "bars", ...(view.stages && { stages: view.stages }), ...(view.answers && { answers: { ...view.answers, rows: view.questions } }), ...((view.kind === "heat" || hasLeaders(view)) && { across: view.across, grid: { order: view.order, each: view.each, ...(hasLeaders(view) && { isWhole: true }) } }), eachDate: hasDates(view), most: columnsOf(view).length ? most : undefined, ...askFor(view), ...(view.kind === "pill" && { also: [...rate!.divide, rate!.answer!.unknown].map(value => ({ value })) }), ...(view.values && { also: view.values.slice(1).map(value => ({ value, isDrawn: true })) }), ...(view.shade && { also: [{ value: view.shade }] }), ...(takes.includes("count") && { shape: { count: view.count, scale: asked(view.scale), ...(view.along !== undefined && { along: { value: view.along, scale: asked(view.alongScale) } }) } }) };
 }
 
 function checkSettings({ kind, title, value, along, upright, list, boxplot, tooltip, count, scale: anyScale, alongScale, reach, target, compare, earlier, zero }: AnyView) {
@@ -477,6 +507,8 @@ export type Around = Shell & {
   about?: string | undefined;
   /** The columns it's split by, with every group in each. */
   splits: (Omit<Split, "kept" | "label"> & { groups: string[]; names: string[] })[];
+  /** For a map with levels: goes back up to one of them. */
+  goTo?(step: number): void;
   /** How anything that isn't a name looks, such as each of several numbers. */
   ink(item: Item): Ink;
 };
@@ -484,6 +516,7 @@ export type Around = Shell & {
 /** Makes a chart, before it's drawn. `isEach` is for the words of small charts, with one for each name. */
 export const makeChart = (spec: AnyView, groups: string[], names: string[] = [], isEach = false) => MAKE[spec.kind as keyof typeof MAKE]({ ...spec, groups, names, isEach });
 
+type Step = { spec: AnyView; chart: Chart; contents: Reading; drawn: Drawn };
 /** A card with one chart. */
 export class View extends Card {
   protected contents: Reading;
@@ -492,17 +525,56 @@ export class View extends Card {
   /** The date that the other charts show, when there's only one. */
   private moment: string | undefined;
 
+  /** Its chart, or for a map with levels, one for each, and which one shows. */
+  private steps: Step[];
+  private where: Where | undefined;
+  /** The way back up from a closer look. */
+  private trail = html("nav", { class: "trail" });
+  private trailed = "";
+
   constructor(spec: AnyView, table: TableSpec, around: Around) {
-    const chart = makeChart(spec, around.splits[0]?.groups ?? [], around.splits[0]?.names), reading = new Reading(spec, table, chart, around.notes, around.lastReal, around.about);
-    super(spec, table, around, { ...chart, read: spot => reading.describe(spot), hasFirst: !!chart.own?.first });
-    this.chart = chart; this.contents = reading; this.around = around;
+    const steps = (spec.steps ?? [spec]).map((spec, i): Step => {
+      const split = around.splits[spec.zoom ? i : 0], chart = makeChart(spec, split?.groups ?? [], split?.names), contents = new Reading(spec, table, chart, around.notes, around.lastReal, around.about);
+      return { spec, chart, contents, drawn: { ...chart, read: spot => contents.describe(spot), hasFirst: !!chart.own?.first } };
+    }), [{ chart, contents, drawn }] = steps as [Step];
+    super(spec, table, around, drawn);
+    this.chart = chart; this.contents = contents; this.around = around;
+    this.steps = steps;
+    if (!spec.steps) return;
+    this.trail.ariaLabel = `Zoom: ${spec.title}`;
+    drawn.element.before(this.trail);
   }
 
-  /** `kept` is what each of its own columns' filters keep. */
-  show([answer]: [Answer], kept: ReadonlySet<string>[], filtered: Filtered, moves?: Moves) {
-    const { splits, ink } = this.around, all = splits.map(({ isColored, ink, pick }, i): Split => ({ label: specOf(this.source, columnsOf(this.spec)[i]!).label, kept: kept[i]!, isColored, ink, pick }));
-    this.contents.take(answer, filtered, { splits: all, ink: all[0]?.ink ?? ink });
+  /** `kept` is what each of its own columns' filters keep, or for a map with levels, what the one that shows has. */
+  show([answer]: [Answer], kept: ReadonlySet<string>[], filtered: Filtered, moves?: Moves, where?: Where) {
+    const { splits, ink } = this.around, own = where ? [splits[where.step]!] : splits, { spec } = this.steps[where?.step ?? 0]!;
+    const all = own.map(({ isColored, ink, pick }, i): Split => ({ label: specOf(this.source, columnsOf(spec)[i]!).label, kept: kept[i]!, isColored, ink, pick }));
+    const after = where && this.goTo(where);
+    this.contents.take(answer, filtered, { splits: all, ink: all[0]?.ink ?? ink, where });
     this.update(moves);
+    after?.(this.showsTable ? undefined : moves);
+  }
+  canShow(step: number, inside: ReadonlySet<string>) { return !!this.steps[step]?.chart.zoom?.canShow(inside); }
+  /** Puts the chart of another level in the card. What it gives back moves the new one from where the old one was, once it's drawn. */
+  private goTo(where: Where) {
+    const was = this.where, { step } = where, from = was?.step ?? 0, old = this.chart.zoom!, next = this.steps[step]!, names = trailOf(this.steps.map(s => s.spec), where), { activeElement } = this.element.getRootNode() as ShadowRoot;
+    this.where = where;
+    const hadFocus = !!activeElement && this.trail.contains(activeElement), wasOnMap = this.drawn.contains(activeElement);
+    const trailed = JSON.stringify([names, [...where.held]]);
+    if (trailed !== this.trailed) {
+      this.trailed = trailed;
+      this.trail.replaceChildren(html("ol", {}, ...names.map((name, i) => html("li", {}, i === step || where.held.has(i + 1) ? html("span", i === step ? { "aria-current": "true" } : {}, name) : button(() => this.around.goTo!(i), { class: "plain" }, name)))));
+    }
+    if (from === step) return () => { if (hadFocus) this.chart.zoom!.focus(); };
+    // The names in the way are the same place in both: a state that fills the picture, or its shape on the map of states.
+    const isDeeper = step > from, way = isDeeper ? where.inside[from + 1] : was!.inside[step + 1], before = old.boxOf(isDeeper ? way : undefined);
+    this.chart = next.chart; this.contents = next.contents;
+    this.swap(next.drawn);
+    return (moves?: Moves) => {
+      const now = this.chart.zoom!, box = now.boxOf(isDeeper ? undefined : way);
+      if (moves && before && box) now.move(moves, before, box);
+      if (hadFocus || wasOnMap) now.focus(isDeeper ? undefined : [...way!][0]);
+    };
   }
 
   /** For a chart over time. The other charts show this date, so it's marked here. */

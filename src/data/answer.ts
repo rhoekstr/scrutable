@@ -1,6 +1,6 @@
 // Answers each view's question about the table, with the current filters applied.
 import { bridges } from "./bridges.ts";
-import { fail, list, SpecError } from "./error.ts";
+import { fail, isGiven, list, SpecError } from "./error.ts";
 import { checkFilter, keeps, type Filter } from "./filter.ts";
 import { HAS_GAP, HAS_NUMBER, shrink, type SmallTable } from "./shrink.ts";
 import { format } from "./format.ts";
@@ -22,6 +22,8 @@ export type Question = {
   across?: string;
   /** Ask for every name in `by` with every name in `across`, or without that, with every date. `order` says which names to show across. `each` joins dates together. */
   grid?: { order?: string[] | undefined; each?: Each | undefined; /** Whether each number is shown as a share of all the names in `across`. */ isWhole?: boolean };
+  /** Keep showing every name in `by` when some are chosen, so they can be compared with the rest. */
+  isCompared?: boolean | undefined;
   /** One result for each date, instead of one for the whole range. */
   eachDate?: boolean;
   /** Keep this many of the largest, and add the rest up as "Others". */
@@ -316,7 +318,7 @@ export class Answers {
     const isStale = this.questions.map(q => wasMoment && !q.eachDate || [...changed].some(column => column !== wholeOf(q)));
     this.count(isStale.map((stale, i) => stale || !this.totals[i]));
     this.joinRanges();
-    // A filter on what a chart's shares are of changes which ones it shows, but not what it counted.
+    // A filter on a column like that changes which names a chart shows, but not what it counted.
     return this.questions.map((q, i) => isStale[i] || changed.size ? this.answer(q, i) : null);
   }
 
@@ -958,7 +960,7 @@ export class Answers {
     return [...add(heeds, kept.pairs), ...(kept.every ? add(wide, kept.every) : [])];
   }
 
-  /** Picks which names to show, and puts them in order. With `isAll`, the ones someone left out are in it too. */
+  /** Picks which names to show, and puts them in order. With `isAll`, the ones someone left out are in it too. When a chart compares, the chosen ones always have a place. */
   private choose(q: Question, parts: Totals[], names: string[], dates: number, ahead: Totals[], end: number, hidden: Uint8Array | undefined, key: string, isAll = false) {
     const all = names.map((_, code) => code);
     if (!q.by) return { items: [{ name: "" }], codes: [all], largerInOthers: false };
@@ -977,12 +979,12 @@ export class Answers {
       return false;
     };
 
-    const isIn = isAll ? undefined : this.isIn(q.by), present = all.filter(code => (!isIn || isIn(code)) && hasRows(code)).sort(bySize);
+    const isIn = isAll ? undefined : this.isIn(q.by), present = all.filter(code => (!isIn || q.isCompared || isIn(code)) && hasRows(code)).sort((a, b) => (isIn ? Number(isIn(b)) - Number(isIn(a)) : 0) || bySize(a, b));
     // "Others" takes one of the places, so it never stands for a single name.
-    const places = q.most && present.length > q.most ? q.most - 1 : present.length, shown = present.slice(0, places), rest = present.slice(places);
+    const places = q.most && present.length > q.most ? q.most - 1 : present.length, shown = present.slice(0, places).sort(bySize), rest = present.slice(places);
     const picked = this.named(q.by, shown, rest);
     this.picked.set(key, picked);
-    return { ...picked, largerInOthers: canHide && rest.length > 0 };
+    return { ...picked, largerInOthers: rest.some(code => canHide || rank[code]! > rank[shown[0]!]!) };
   }
 }
 
@@ -1115,8 +1117,8 @@ export function joinDates(dates: string[], asked?: Each, all = dates) {
 export const columnsOf = ({ by, stages, answers, across }: { by?: string; stages?: string[]; answers?: { column: string }; across?: string }) => stages ?? [by, answers?.column, across].filter(column => !!column) as string[];
 /** The columns whose pairs a question counts: the stages of a flow, a survey's questions and answers, or both sides of a grid. */
 const stagesOf = (q: Question) => q.stages ?? (q.answers || q.across ? columnsOf(q) : undefined);
-/** The column whose names a question shows as shares of all of them. It still counts everything there, whatever is chosen. */
-const wholeOf = ({ answers, grid, across }: Pick<Question, "answers" | "grid" | "across">) => answers?.column ?? (grid?.isWhole ? across : undefined);
+/** The column a question still counts everything in, whatever is chosen: its names are shown as shares of all of them, or beside each other. */
+const wholeOf = ({ by, isCompared, answers, grid, across }: Question) => isCompared ? by : answers?.column ?? (grid?.isWhole ? across : undefined);
 /** The columns behind a value: itself, or the two halves of a rate. */
 export function partsOf({ columns, rates = {} }: TableSpec, value: string): string[] | undefined {
   if (Object.hasOwn(rates, value)) return rates[value]!.divide;
@@ -1137,7 +1139,7 @@ function columnsFor({ spec, coded }: Table, questions: Question[], filters: stri
     const { value, also = [], ahead, shape } = q;
     for (const column of columnsOf(q)) categories.add(column);
     for (const name of [value, ...also.map(a => a.value), ...(ahead === undefined ? [] : [ahead]), ...(shape?.along ? [shape.along.value] : [])]) {
-      const parts = partsOf(spec, name) ?? fail(`"${name}" isn't a number column or a rate. Choose one of: ${list([...Object.keys(columns).filter(c => columns[c]!.type === "number" && !c.startsWith("\0")), ...Object.keys(rates)])}.`);
+      const parts = partsOf(spec, name) ?? fail(`"${name}" isn't a number column or a rate. Choose one of: ${list([...Object.keys(columns).filter(c => columns[c]!.type === "number" && isGiven(c)), ...Object.keys(rates)])}.`);
       for (const part of parts) {
         numbers.add(part);
         if (shape) continue;
@@ -1159,7 +1161,7 @@ function columnsFor({ spec, coded }: Table, questions: Question[], filters: stri
   }
   if (spec.hide?.count) { numbers.add(spec.hide.count); added.add(spec.hide.count); }
   const usable = Object.keys(coded).filter(c => ["category", "groups"].includes(columns[c]!.type));
-  for (const name of categories) if (!usable.includes(name)) fail(`"${name}" isn't a category or groups column, so views can't split or filter by it. These are: ${list(usable)}.`);
+  for (const name of categories) if (!usable.includes(name)) fail(`"${name}" isn't a category or groups column, so views can't split or filter by it. These are: ${list(usable.filter(isGiven))}.`);
   if (categories.size > 8) throw new SpecError("One dashboard can split and filter by up to 8 columns.");
   return { categories: [...categories], numbers: [...numbers], added: [...added] };
 }

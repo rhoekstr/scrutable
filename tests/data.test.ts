@@ -85,6 +85,18 @@ test("choosing names in a chart leaves only those in it, and in the others", () 
   assert.equal(names(four).at(-1), "others 2", "more than it has room for are still added up");
 });
 
+test("a chart that compares keeps every name, and always has room for the chosen one", () => {
+  const answers = new Answers(table(spec, madeUp(5000, { missing: 0 })), [{ value: "employees", by: "department", isCompared: true, most: 3 }, { value: "employees" }]), [before, all] = answers.all();
+  const largest = names(before!)[0]!, choose = (chosen: string[]) => answers.filter({ kind: "keep", column: "department", names: chosen });
+  const [after, sum] = choose(["Water"]);
+  assert.deepEqual(names(after!).slice(0, 2), [largest, "Water"], "in order of size");
+  assert.equal(total(after!), all!.values[0], "the rest are still counted");
+  assert.equal(after!.values[1], sum!.values[0]);
+  assert.equal(after!.largerInOthers, false);
+  assert.ok(choose(["Water", "Transit"])[0]!.largerInOthers, "the chosen ones took the places of larger ones");
+  assert.deepEqual(choose([])[0], before);
+});
+
 test("a bad filter changes nothing, even beside a good one", () => {
   const answers = new Answers(table(small, input), [{ value: "people", by: "team", eachDate: true, most: 5 }, { value: "people" }]);
   const before = JSON.stringify(answers.all());

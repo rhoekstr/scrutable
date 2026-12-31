@@ -172,7 +172,7 @@ When only some of the numbers behind a point are missing, the line is drawn thro
 
 ## Online: a playground at scrutable.awrylabs.com
 
-Robert asked for it on December 29, and had it put online the same day. It has six made-up samples that anyone can filter, add charts to, recolor and check. It uses the real build, not pictures of it, and follows light and dark mode.
+Robert asked for it on December 29, and had it put online the same day. It has seven made-up samples that anyone can filter, add charts to, recolor and check. It uses the real build, not pictures of it, and follows light and dark mode.
 
 - `.github/workflows/playground.yml` runs every test on each push to `main`, then publishes `dist/playground` to GitHub Pages. If a test fails, the old page stays up.
 - Only those built files are public, and the workflow stops if there's any other file. The repository is private.
@@ -294,13 +294,15 @@ Details chosen while building it:
 - **Lines and before and after charts say when zero is left out,** and a line isn't shaded underneath then. Distributions and density fields only have their scales written beside them.
 - **Two scales, and small charts side by side, decide together.**
 
-### Built: a filter leaves only what was chosen
-In version 1.11.0. Until then, a chart kept every name it's split by, so people could compare. On December 30, Robert tried it and expected to see just the one he chose:
-- **Every chart shows only the chosen names,** and so does the one they were chosen in. In a Sankey chart, that's the name and what goes to and from it.
-- **"Add another" brings in a second name,** because the others aren't there to choose any more.
+### Built: a filter narrows a chart when that helps
+Version 1.11.0 left only the chosen name in every chart. On December 31, Robert set a rule for each kind: if a filter takes away distractions and adds context, the chart filters and zooms in.
+- **Maps zoom in** to the places chosen, with their neighbors around them. The card stays the same size. Maps of dots zoom to the places the dots are in.
+- **Bars don't.** One bar alone says nothing, so the others stay and fade.
+- **Trends, distributions, density fields, before and after charts, heat tables, Sankey charts, donuts, surveys and tables** leave only the chosen names, and fit their scales to them.
+- **Maps made of tiles stay whole.** A larger tile has nothing more to show.
+- **"Add another" brings in a second name,** for the charts that don't have the others any more.
 - **A density field's numbers open with a click,** because they covered the outline and the line that pointing shows.
 - **Shares in a survey and in a categorical map are still of everything there.** Otherwise one answer alone would always be 100%.
-- **The cost:** nothing on screen shows how the chosen name compares with the rest until people let it go.
 
 ### Built: a pass or fail pill, and a 508 check that shows how close it is
 In version 1.13.0. Robert asked for both on December 30:
@@ -311,7 +313,7 @@ In version 1.13.0. Robert asked for both on December 30:
 ### Then: more ways to compare
 - **On hold: a waterfall.** Robert finds the usual drawing hard to read, and wants to think about it more.
 
-### E. Maps, the first five parts built
+### E. Maps, the first six parts built
 In version 1.7.0:
 - **Places filled by a number,** with the heat table's shades.
 - **The US states and territories,** from the Census Bureau, in a file of their own. An app can bring its own places as GeoJSON.
@@ -331,9 +333,14 @@ In version 1.12.0:
 In version 1.14.0:
 - **Tiles** in hexagons, circles or squares, all the same size. They start from where places are on the map, or go in order by name when the data isn't about places.
 
+In version 1.15.0:
+- **A map that goes in,** from states to counties to a dot for each location. Robert set the rule: the data only gives locations, and the areas come from the shapes. They're worked out when the data loads, for the levels the charts use, and kept.
+- **Boundaries in files of their own:** US states, counties, metro areas and congressional districts, all from the Census Bureau, plus a reader for an app's own shapefile.
+- **Every tile layout comes from a rule.** None are made by hand.
+
 Next, one version at a time:
 - **Tiles sized by a number,** and tiles with regions pulled apart, if Robert wants them.
-- **Countries,** once Robert decides whose borders to use, and states or regions in other countries. Nothing smaller.
+- **Countries,** from the UN's official borders. Its files can't be used commercially, so they can't go in a package with the MIT license. Robert will choose between asking the UN and using another source.
 - **The whole world, unrolled.** It's open in the middle and curves away at the left and right edges, and people can spin it. Spinning works from the keyboard too.
 
 ### Rules for all of them
@@ -348,7 +355,7 @@ Next, one version at a time:
 - **What the data shows is the choice of whoever provides it.** An outlier's dot may be a person, and so may a bar with a count of 1. Scrutable draws what it's given, says so in the guide for each kind of chart, and can hide small counts when the table asks it to.
 
 ### For Robert to decide, before the stage that needs it
-- **E: whose boundaries for countries.** The US states use the Census Bureau's. Natural Earth is free to use and covers countries and states, but any set takes a side on disputed borders. The Info panel should name the source.
+- **E: how to get boundaries for countries.** Robert wants the UN's, and its files can't be used commercially. He can ask the UN, or use another source. Natural Earth is free to use, but any set takes a side on disputed borders.
 
 ### The largest unknown, answered
 Rows that match are added up, and that's why it's fast. A distribution or a field needs separate values. Robert expected that working things out ahead of time would be enough, and it is, so the stack stays as it is. Each number gets its place on the scale when the data loads, and a filter only counts places. In a trial with 5 million rows on one thread of one fast Mac, that took 126 ms at load. After a filter, 10 curves took 6 ms, and a field with 3 names and its outliers took 11 ms. The finished charts are in the table under "Speed".

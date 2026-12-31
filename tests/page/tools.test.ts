@@ -30,7 +30,7 @@ test("Info says where the number comes from, and keeps up with the filters", asy
   assert.match(await words(), /The \w+ largest are shown/);
   await page.evaluate(() => window.board.filter("department", ["Parks"]));
   await page.evaluate(() => window.board.filter("job", ["Field"]));
-  assert.equal((await facts())["Filters in use"], "Department: Parks; Kind of job: Field.");
+  assert.equal((await facts())["Filters in use"], "Department: Parks; Kind of job: Field. The other bars stay, to compare with.");
   assert.doesNotMatch(await words(), /Others/, "nothing else is left to add up");
   assert.deepEqual(complaints, []);
   await page.close();
@@ -131,9 +131,8 @@ test("Check 508 covers one chart, and shows its results there", async () => {
   assert.equal(await focusName(page), "508 check: Employees over time");
   const text = (await chart.locator(".panel:not([hidden])").innerText()).replace(/\s+/g, " ");
   assert.match(text, /508 check: 1 fixed, 2 included, \d+ passed\./);
-  assert.match(text, /Accent color Fixed #ffe680 became/);
+  assert.match(text, /Accent color Fixed Learn/);
   assert.doesNotMatch(text, /Fail\b/);
-  assert.match(text, /not the rest of the page/);
   await page.keyboard.press("Escape");
   assert.equal(await focusName(page), "Menu: Employees over time");
   await page.close();

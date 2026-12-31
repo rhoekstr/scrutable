@@ -1,9 +1,9 @@
 // Where places are: their shapes, how they look from above a globe, and where labels go.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { atlasOf, cameraFor, isPlaces, isTooWide, placesFrom, whyNotRegions } from "../src/data/places.ts";
+import { atlasOf, cameraFor, isInside, isPlaces, isTooWide, placesFrom, whyNotRegions } from "../src/data/places.ts";
 import { splitApart } from "../src/draw/globe.ts";
-import { isInside, roomIn } from "../src/draw/map.ts";
+import { roomIn } from "../src/draw/map.ts";
 import { usStates } from "../src/places/us-states.ts";
 
 const box = (west: number, south: number, east: number, north: number) => [[[west, south], [east, south], [east, north], [west, north], [west, south]]];

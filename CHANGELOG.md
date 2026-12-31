@@ -2,6 +2,17 @@
 
 Something new raises the middle number, and a fix raises the last one.
 
+## 1.15.0, December 31, 2026
+
+- **A map that goes from states to counties to dots** (`levels`). Choose a state to see its counties, and a county to see each location in it. The data only needs latitudes and longitudes, because Scrutable works out the areas from the shapes.
+- **US counties, metro areas and congressional districts,** each in a file of its own. The states are now the Census Bureau's 2025 shapes, with more detail.
+- **Your own shapefile:** `readShapefile()` reads the zip that most governments publish, for `placesFrom()`.
+- **Several places can share one small map** (`groups`), such as all of Alaska's counties.
+- **Choosing a place on a map zooms in to it.** Bar charts keep the names that weren't chosen, faded, so there's something to compare with.
+- **Patterns on colors puts dots on shaded maps,** closer together for a stronger shade.
+- **The 508 check shows a result and a score for each rule,** with a link to the standard. The long explanations are gone.
+- **Every tile layout comes from a rule,** including the US states, which used to be laid out by hand.
+
 ## 1.14.2, December 31, 2026
 
 - **Shorter notes** under the 508 results, on the playground and in the guides. The charts work as they did.

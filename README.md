@@ -6,7 +6,7 @@ An app hands over one plain table. Scrutable draws the charts and links their fi
 
 Every chart can say where its numbers came from, and can be saved as a picture or a spreadsheet file.
 
-**Version 1.14.2.** [What changed in each version](CHANGELOG.md). The code is private for now, and the playground is public. The goal is a chart you can read in five seconds. The charts are tested in Chromium, the browser behind Chrome and Edge. Testing with people, including those who use a screen reader every day, is still to come. [The plan](docs/PLAN.md) says what comes next.
+**Version 1.15.0.** [What changed in each version](CHANGELOG.md). The code is private for now, and the playground is public. The goal is a chart you can read in five seconds. The charts are tested in Chromium, the browser behind Chrome and Edge. Testing with people, including those who use a screen reader every day, is still to come. [The plan](docs/PLAN.md) says what comes next.
 
 ![Two linked charts about made-up city jobs: a gauge that shows 94.2% of jobs filled, past a target of 90%, and a line chart of employees over time by department.](playground/share.png)
 
@@ -18,7 +18,8 @@ Every chart can say where its numbers came from, and can be saved as a picture o
 - **Likert charts for survey answers:** a small bar for each answer, or bars on both sides of a line (a diverging stacked bar chart), with neutral across the middle and "Not applicable" counted apart.
 - **Before and after:** a dumbbell chart (also called a dumbbell plot or a connected dot plot), with two dots for each name, a line between them and every number beside it.
 - **A highlight table** (or heat table): a real table with its cells shaded by value, like a heat map that keeps its numbers. It's for names over time or two categories at once, and nothing depends on telling shades apart.
-- **A choropleth map** shades each place by its number, or gives it the color of its largest category. A US state map comes with it, or bring your own shapes as GeoJSON. Every place has its name and number for a screen reader, and arrow keys go from one to the next.
+- **A choropleth map** shades each place by its number, or gives it the color of its largest category. US states, counties, metro areas and congressional districts come with it, or bring your own shapes as GeoJSON or a shapefile. Every place has its name and number for a screen reader, and arrow keys go from one to the next.
+- **A drill-down map** (or zoom map) goes from states to counties to a dot for each location. Your data only needs a latitude and longitude for each one.
 - **A bubble map** puts a dot at each latitude and longitude, sized by its number, or shaded when it's a rate, such as a percent. A second number can set the shade. Every number is in its table too.
 - **Tile maps** (hex maps, or tile grid maps) draw every place the same size, so a small state is as easy to see as a large one.
 - **A table with sparklines,** or with small bars, before and after charts, gauges, levels, distributions or surveys, where every small chart also has its value as text. Clicking one opens all of it, as large as the window.
@@ -60,7 +61,7 @@ Then open http://127.0.0.1:8010 for an example, or http://127.0.0.1:8010/playgro
 
 **Send only data you're willing to show.** Anyone who can open the page can get all of it.
 
-Scrutable isn't on npm yet. Run `npm run build`, then copy `dist/scrutable.js`, `dist/scrutable-worker.js`, `dist/inter-license.txt` and `LICENSE` into your site. The last two are the licenses for the built-in font and for Scrutable. For a map of the US states, copy `dist/us-states.js` too. The page needs an empty `<div id="charts"></div>`, and this in a module script:
+Scrutable isn't on npm yet. Run `npm run build`, then copy `dist/scrutable.js`, `dist/scrutable-worker.js`, `dist/inter-license.txt` and `LICENSE` into your site. The last two are the licenses for the built-in font and for Scrutable. For a map, copy the shapes it uses too, such as `dist/us-states.js`. The page needs an empty `<div id="charts"></div>`, and this in a module script:
 
 ```js
 import { dashboard, table } from "./scrutable.js";
@@ -109,4 +110,4 @@ How it works, and every setting: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 
 ## License
 
-[MIT](LICENSE). The built-in Inter font has its own license, and so do the shapes of the US states. Theirs is inside `us-states.js`.
+[MIT](LICENSE). The built-in Inter font has its own license. The boundaries of US states, counties, metro areas and districts are from the US Census Bureau.

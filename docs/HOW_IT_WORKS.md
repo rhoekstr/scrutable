@@ -12,7 +12,7 @@ A filter goes back to step 3. A mistake in the settings stops with a `SpecError`
 
 ## The table
 
-**Send only data you're willing to show.** Anyone who can open the page can get the data behind its charts, whatever the charts show or hide. Choosing what's safe to share is up to whoever provides the data.
+**Send only data you're willing to show.** Anyone who can open the page can get all of it.
 
 | Setting | What it is |
 | --- | --- |
@@ -93,7 +93,7 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 | `sankey` | `title`, `value`, and `stages`, two to four category or groups columns in order. `value` can't be a rate. See "Follow a total from one column to the next" | A column of names for each stage, with bands between them. Up to 6 names in each. With more names than that, the 5 largest and "Others" |
 | `survey` | `title`, `value`, `by`, the column with the questions, and `answers`. `sides` puts the bars on both sides of a line, and `questions` says which come first. `value` can't be a rate. See "Likert charts for survey answers" | A row for each question, with the share of people who gave each answer. The first 10 questions, and a button for more |
 | `heat` | `title`, `value`, `by`, and `across` for a column for each name in a second category. Without `across`, there's a column for each date. See "Highlight tables: a heat map with its numbers" | A real table with shaded cells. The first 10 names, and a button for more. Up to 13 columns, or more dates if you ask for them |
-| `map` | `title`, `value`, `by`, a category column with places, and `places`, their shapes. `tiles` makes every place the same size, and also works without `places`, for names that aren't on a map. See "Choropleth maps: shade each place by its number" and "Tile maps: give every place the same size" | Places filled with a stronger shade for more, as they look from above a globe. With `across`, each place has the color of its largest category. See "Categorical maps: color each place by its largest category". With `at`, there's a dot for each name instead, and `shade` can add a second number. See "Bubble maps: put a dot at each place, sized by its number" |
+| `map` | `title`, `value`, `by`, a category column with places, and `places`, their shapes. `tiles` makes every place the same size, and also works without `places`, for names that aren't on a map. See "Choropleth maps: shade each place by its number" and "Tile maps: give every place the same size" | Places filled with a stronger shade for more, as they look from above a globe. With `levels`, choosing a place goes in to smaller ones. See "Drill-down maps: go from states to counties to dots". With `across`, each place has the color of its largest category. See "Categorical maps: color each place by its largest category". With `at`, there's a dot for each name instead, and `shade` can add a second number. See "Bubble maps: put a dot at each place, sized by its number" |
 | `number` | `title`, `value` | One number |
 | `gauge` | `title`, `value`. `scale: { from, to }` sets its ends | One number, as half a ring that fills up to it |
 | `level` | `title`, `value`, and `target`, `compare` or `earlier`. `reach` sets how far past the target its ends are | A builder's level. Its bubble shows how far one number is from where it should be |
@@ -224,7 +224,7 @@ A highlight table is a real table with its cells shaded by value, like a heat ma
 
 ### Choropleth maps: shade each place by its number
 
-A choropleth map, or filled map, shades each place by its number, and a larger number gets a stronger shade. A map of the US by state comes with Scrutable, and your own shapes can come from GeoJSON. The shapes are in a file of their own, so a page without a map never loads them. The US states are 40 KB, or 15 KB compressed:
+A choropleth map, or filled map, shades each place by its number, and a larger number gets a stronger shade. A map of the US by state comes with Scrutable, and your own shapes can come from GeoJSON. The shapes are in files of their own, so a page loads only the ones it uses:
 
 ```js
 import { usStates } from "./us-states.js";
@@ -232,16 +232,27 @@ import { usStates } from "./us-states.js";
 { kind: "map", title: "Trees planted in each state", value: "planted", by: "state", places: usStates, width: "full" }
 ```
 
+| File | Shapes | A name can be | Compressed |
+| --- | --- | --- | --- |
+| `us-states.js` | `usStates`: 50 states, the District of Columbia and 5 territories | "North Carolina", "NC" or "37" | 20 KB |
+| `us-counties.js` | `usCounties`: 3,235 counties, and what each state has in their place | "Wake County, North Carolina", "Wake County, NC" or "37183" | 290 KB |
+| `us-metro-areas.js` | `usMetroAreas`: 935 metro and micro areas | "Asheville, NC" or "11700" | 75 KB |
+| `us-congress.js` | `usCongress`: 441 districts of the 119th Congress | "North Carolina, district 11", "NC-11" or "3711" | 46 KB |
+
+All four are from the US Census Bureau, 2025, with simpler outlines. The numbers are the Census Bureau's own. All the counties at once load in under half a second on a fast Mac. Connecticut has its 9 planning regions, and not its 8 old counties. A district below 10 has two digits in its code, such as "NC-01", and a state with one district has "AK-AL".
+
 - **Choose it** when where things are matters. To compare numbers, bars are easier to read, because a large place looks like more even when its number is small. A tile map gives every place the same size.
-- **`by` is a category column with places.** For `usStates`, a name can be "North Carolina", "NC" or its Census number, "37". Capitals don't matter. The number needs both digits, such as "01" for Alabama. It has the 50 states, the District of Columbia, and 5 territories. Two ways to write the same place in one column are refused, because one place can't have two numbers.
+- **`by` is a category column with places.** The table above has the ways to write one. Capitals don't matter, and a Census number needs all of its digits, such as "01" for Alabama. Two ways to write the same place in one column are refused, because one place can't have two numbers.
 - **A name that isn't on the map is never lost.** A line at the bottom has up to three of them with their numbers, and says how many more there are. All of them are in the table.
 - **It's what you'd see from above a globe,** and not a flat map. The view is centered on the places in the data, with 10% to spare around them. So a map of three states shows those three, with their neighbors in outline. When the data covers most of the land, all of it shows.
-- **Far places get a small map of their own:** Alaska, Hawaii and the territories. A line says they aren't to scale. `apart: ["Alaska"]` chooses which ones, and `apart: []` puts them all on one map. A map refuses places that are farther apart than one side of the globe.
+- **Far places get a small map of their own:** Alaska, Hawaii and the territories. A line says they aren't to scale. `apart: ["Alaska"]` chooses which ones. With counties, metro areas or districts, that's everything in Alaska. And `apart: []` puts them all on one map. A map refuses places that are farther apart than one side of the globe.
 - **`regions: true` pulls regions a little apart,** with a gap between them. The US comes with the four Census regions: Northeast, Midwest, South and West. Every region keeps its shape and stays on the same side of the others. They all have one scale, so sizes can still be compared, and the whole map gets a little smaller to make room. It works on maps with `across` and on maps of dots too. A screen reader hears each place's region with its name. The tooltip, the table and the CSV say it too, and Info lists the regions. The names of the regions aren't written on the map.
   - Name your own with the places in each: `regions: { Pacific: ["CA", "OR", "WA"], "New England": ["CT", "ME", "MA", "NH", "RI", "VT"] }`. Places in none of them stay together, as a part of their own. A place can be in only one.
   - Choose regions at the edges of the map, or ones side by side that fill it, as the Census regions do. Each region slides away from the middle of the map, so one with others all around it can cover part of a neighbor. Colorado and Utah on their own would cover part of Nevada.
-- **A place with no number is empty,** and the key says "No data". A hidden one is gray, and the key says "Hidden". When someone chooses a place, the others are empty too, and the key says "Filtered out". Choose one of those to add it.
+- **A place with no number is empty,** and the key says "No data". A hidden one is gray, and the key says "Hidden".
+- **Choosing a place zooms in to it,** with its neighbors around it. They're empty, and the key says "Filtered out". Choose one to add it, or choose the first again to go back. A map made of tiles stays whole, because a tile is as easy to read at any size.
 - **Shades work as they do in a heat table:** 7 of them, with a second color below zero, and a key with both ends.
+- **With patterns on, each shade has dots,** closer together for a stronger one. Below zero, they're rings. The key has them too.
 - **Each place has its letters where they fit,** such as NC. A place without a code has its name, as your data writes it.
 - **By keyboard,** the map is one stop for Tab. The arrow keys go to the place beside this one, Page Up and Page Down go through every name in order, and Home and End go to the first and the last. Typing the start of a name goes straight to it. Space or Enter filters by it, and its tooltip says its number.
 - **A small place can be hard to press,** and Rhode Island can be a few pixels wide. It's easier with the arrow keys, at full size, as a tile, or from a menu, so add `by` to the dashboard's `filters`.
@@ -264,8 +275,43 @@ Then use `places: districts` in the view.
 - `regions` has the names in each region, such as `regions: { North: ["1", "2"], South: ["3"] }`. A view with `regions: true` then pulls them apart.
 - **Up to about 500 places and 100,000 points in all works well.** Filters stay fast with more, but loading, resizing, full size and the 508 checker slow down. More than a million points is refused, because it would freeze the page.
 - **Each place needs one entry,** in a list of shapes (a FeatureCollection). Two entries with the same name are refused, so put a place with several parts in one entry, as a MultiPolygon.
+- `groups` has the names of places that share one small map, such as `groups: { Islands: ["8", "9"] }` with `apart: ["Islands"]`.
 - **It fills areas only,** so points and lines are skipped. It needs longitudes and latitudes, as GeoJSON always has. Simplify very detailed shapes first, because every point is drawn.
-- **Every border is someone's choice.** Scrutable comes with the US states, from the US Census Bureau, and Info always names the source of the shapes.
+- Info always names the source of the shapes.
+
+**A shapefile works too.** Most governments publish boundaries as one, in a zip. `readShapefile()` turns it into GeoJSON:
+
+```js
+import { placesFrom, readShapefile } from "./scrutable.js";
+
+const zip = await (await fetch("wards.zip")).arrayBuffer();
+const wards = placesFrom({ data: await readShapefile(zip), name: "WARD", source: "City of Example, 2026", what: "ward" });
+```
+
+The zip needs one shapefile, with its .shp and .dbf files, and its shapes have to be polygons in degrees (WGS 84 or NAD 83).
+
+### Drill-down maps: go from states to counties to dots
+
+A map with `levels` starts with filled states. Choose one, and it goes in and shows that state's counties. Choose a county, and there's a dot for each location in it. It's also called a zoom map.
+
+```js
+import { usCounties } from "./us-counties.js";
+import { usStates } from "./us-states.js";
+
+{ kind: "map", title: "Volunteer hours", value: "hours", by: "garden", at: { latitude: "lat", longitude: "lon" }, levels: [usStates, usCounties] }
+```
+
+- **The data only needs locations.** `by` has the name of each one, and `at` has the columns with its latitude and longitude, as in a bubble map. Scrutable works out which state and county each one is in from the shapes, and adds them up.
+- **`levels` has one to four sets of places, the largest first.** The map starts at the first and shows dots after the last. So `[usStates]` goes from states to dots, and `[usCounties]` starts with counties. Your own shapes work at any level.
+- **Choosing an area filters every chart,** the same as choosing a name anywhere else. So does going back up.
+- **The names over the map are the way back,** such as "All states › Texas › Travis County". Choose one before the last to go back to it. It's only text when another filter is what leads past it.
+- **Other filters move it too.** When one leaves locations in only one state, the map goes in to that state, and comes back out when the filter is gone. While the dates play, the map stays where it is.
+- **A location outside every shape is still counted,** and a line under the map lists it, such as "Not in any state: Paris".
+- **Areas are worked out once,** when the data loads. That takes less than a second for 20,000 locations on a fast Mac, and 20,000 is the most there can be. New data is worked out again, and another map with the same levels isn't.
+- Each level shades places as other filled maps do, and its dots work as they do in a bubble map. `apart` and `regions` are for the first level.
+- **An area with more than 1,000 locations doesn't open into dots.** Choosing it still filters every chart.
+- `by` and each level count toward the 8 columns that a dashboard can split and filter by.
+- It can't have `places`, `tiles`, `across`, `shade` or `scale`.
 
 ### Tile maps: give every place the same size
 
@@ -284,7 +330,7 @@ import { usStates } from "./us-states.js";
 - **Choose it** when small places matter as much as large ones. The size of a tile says nothing about the size of its place, so when real borders or distances matter, leave out `tiles`.
 - **`tiles` is `"hexagons"`, `"circles"` or `"squares"`.** A hexagon or a circle can have six others beside it, and a square has four. So more neighbors stay together with hexagons and circles.
 - **`by` is a category column.** With `places`, its names are written as they are for any other map.
-- **With `places`, each tile is about where its place is.** Scrutable works out where the tiles go from the shapes, so it works for your own places too. It starts with the land, then moves tiles to bring neighbors side by side. It can't keep all of them together, so a tile map shows roughly where places are, and not their borders. A map of all the US states is laid out by hand instead, because people know that map by heart. The same places always get the same tiles, whatever the numbers are.
+- **With `places`, each tile is about where its place is.** Scrutable works out where the tiles go from the shapes, so it works for your own places too. A rule does it, and no layout is made by hand. It makes every place the same size, lets them push each other aside, and then lines them up with neighbors together and in the right direction. A tile map shows about where places are, and not their borders. The same places always get the same tiles, whatever the numbers are.
 - **When the data covers most of the map,** a place with no data gets an empty tile, apart from the far ones. Otherwise, only the places in the data have tiles.
 - **Far places,** such as Alaska and Hawaii, go together at the lower left. `apart` chooses which ones, the same as on a map of shapes.
 - **A tile has its place's code,** such as NC. A place without a code has its name, which wraps and is cut short with "…" when it still doesn't fit. So give your own places a `code`.
@@ -335,11 +381,11 @@ const visits = table({
 - **People aren't good at judging the size of circles.** So every number is also in words, in the tooltip, in the table and for a screen reader. To compare numbers closely, put bars beside the map.
 - **A rate sets the shade,** and those dots are all one size, because a rate isn't an amount. Shades work as they do on other maps, and `scale` can set them.
 - **`shade` adds a second number.** `value` still sets the size, and `shade: "share"` sets the shade, such as visits by size and the share of people who came back by shade. `value` has to add up, and `shade` can be an amount or a rate. `scale` then sets where the shades start and end. The key, the tooltip, the table and the summary have both numbers. A dot with no number for its shade is the color of the card, which is white in light mode. A dashed edge means the first number is below zero.
-- **`places` are the shapes behind the dots.** Each dot belongs to the place it's in, so a dot in Alaska goes on Alaska's small map. Shapes are simpler than real coasts, so a dot a little outside one still counts: up to about 110 kilometers from Alaska, and less from a smaller state. That can include a city just over a border. It's still drawn where it really is. Some small islands aren't in the US shapes, such as Nantucket and Vieques, so dots there aren't on the map.
+- **`places` are the shapes behind the dots.** Each dot belongs to the place it's in, so a dot in Alaska goes on Alaska's small map. Shapes are simpler than real coasts, so a dot a little outside one still counts: up to about 110 kilometers from Alaska, and less from a smaller state. That can include a city just over a border. It's still drawn where it really is. Some small islands aren't in the shapes of the states, such as Nantucket and Vieques, so dots there aren't on that map.
 - **A dot outside every place is never lost,** and neither is a name with no location, or one on the far side of the globe from the rest of its map. A line at the bottom has up to three of them with their numbers, and says how many more there are. All of them are in the table.
 - **One name is one dot.** Two locations more than about a kilometer apart are refused, such as two cities called Springfield. Write "Springfield, IL" and "Springfield, MO" instead.
 - **Names are written beside the dots where they fit,** up to 40 of them. The largest numbers go first, as they were when the map loaded, so a filter doesn't change which names come first. The others are in the tooltip, the table and what a screen reader hears.
-- **Choosing a dot leaves only that one.** The others go away, and the shapes behind them stay.
+- **Choosing a dot leaves only that one, and zooms in to the place it's in,** such as its state.
 - **Dots can overlap.** Small ones go on top, and people can see through the ones with no shade. Shaded dots are solid, so one can cover part or all of another. The keyboard and the table still reach every dot.
 - **A tap or a click on a dot's name counts,** and so does one just outside a dot, up to about 12 pixels from its edge. The keys are the same as on other maps, and so is what it can't have, such as a target.
 - **Up to 1,000 dots.** With more names, use a larger area, such as cities in place of addresses.
@@ -615,7 +661,7 @@ One dashboard can split and filter by up to 8 columns. Making a second dashboard
 
 ## How it looks
 
-**The font is Inter,** and it's built in, so nothing is fetched and it works offline. It covers Latin letters. Other alphabets use the reader's own font, and so does everything if Inter can't load. It adds 64 KB to the library, or 51 KB compressed. Inter's license lets anyone include it, as long as the license goes along. If you copy `scrutable.js` to your site, publish `inter-license.txt` and Scrutable's own `LICENSE` beside it. The license for the shapes of the US states is inside `us-states.js`.
+**The font is Inter,** and it's built in, so nothing is fetched and it works offline. It covers Latin letters. Other alphabets use the reader's own font, and so does everything if Inter can't load. It adds 64 KB to the library, or 51 KB compressed. Inter's license lets anyone include it, as long as the license goes along. If you copy `scrutable.js` to your site, publish `inter-license.txt` and Scrutable's own `LICENSE` beside it.
 
 **To use your own font,** load it on the page, such as with `@font-face`, and name it: `look: { font: "Your Font" }`. Scrutable never fetches it. Letters it doesn't have come from the reader's own font.
 
@@ -642,7 +688,7 @@ Each chart is a rounded card on a tinted background, two across where there's ro
 - **Or send up to 5 of your own,** such as `palette: ["#0F6E56", "#286EA9"]`. Scrutable's own colors fill in the rest.
 - `PALETTES` gives you every palette's colors before they're adjusted, for a menu of choices. Import it from the same place as `dashboard`.
 - The first color is the accent, unless `accent` says otherwise.
-- **Each color gets darker or lighter until it can be seen,** in light, dark and high contrast. For your own colors, the 508 checker's report says what changed.
+- **Each color gets darker or lighter until it can be seen,** in light, dark and high contrast. For your own colors, the browser's console and `board.check()` say what changed.
 - In `navy` and `gray`, some colors look much alike, and in high contrast some are the same. Each line still has its own marks inside, and its name beside it.
 - **With more names than colors,** two names can share a color. The second one always shows a pattern, even with patterns off. Inside one chart, this happens only in a Sankey chart, which can have 6 names in a column.
 - **A name looks the same in every chart.** When a trend, a donut, a distribution, a density field, a Sankey chart or a categorical map colors its names, bars split by the same column use those colors and patterns too. A name that's only part of "Others" there is gray. When no chart needs colors to tell names apart, every bar is the accent color. `change` uses those colors too, but its dots have no patterns. Without them, it has one color for up and another for down.
@@ -654,7 +700,7 @@ look: { colors: { department: { Fire: "#b3261e", Parks: "#2e7d32" } } }
 ```
 
 - For overlapping groups, use the group's name, such as `courses: { Safety: "#0f6e56" }`.
-- **A color that's hard to see gets darker or lighter,** and so does one that's hard to tell from another you chose. The browser's console and the 508 checker's report both say what changed and why. Give two names exactly the same color to keep them alike.
+- **A color that's hard to see gets darker or lighter,** and so does one that's hard to tell from another you chose. The browser's console and `board.check()` both say what changed and why. Give two names exactly the same color to keep them alike.
 - Names without a color of their own get one from the palette, or gray.
 
 ## Settings for the reader
@@ -663,11 +709,11 @@ look: { colors: { department: { Fire: "#b3261e", Parks: "#2e7d32" } } }
 | --- | --- | --- | --- |
 | **High contrast:** black or white backgrounds, thicker lines, and at least 7 to 1 for text, chart lines and shapes, apart from the shades of heat tables and maps | `contrast: "high"` | `data-contrast="high"` | "Increase contrast" or similar |
 | **Less movement** | `motion: "reduced"` | `data-motion="reduced"` | "Reduce motion" |
-| **Patterns:** tilted lines on each fill color, apart from the dots of `change`, the dots on a map, and the shades of heat tables and maps. Lines always have their own marks inside, and a categorical map always has its patterns, stronger with this | `textures: true` | `data-textures="on"` | No device has this |
+| **Patterns:** tilted lines on each fill color, and dots on shaded maps, closer together for a stronger shade. The dots of `change`, the dots of a bubble map and the shades of heat tables have none. Lines always have their own marks inside, and a categorical map always has its patterns, stronger with this | `textures: true` | `data-textures="on"` | No device has this |
 
 Any one of the three is enough, and none can turn off what another asked for. The charts change as soon as an attribute or the device does, and keep their filters.
 
-**Charts move when they load and when their numbers change.** At first, bars grow, before and after goes from the old number to the new one, distributions stand up from the floor, lines and density fields run across from left to right, a donut opens, a gauge fills, and a level's bubble slides into place. After that, each part shifts from where it was to where it's going. A density field fades to its new shape instead, heat tables and maps fade to their new shades (a categorical map changes at once), and dots on a map grow or shrink. A trend with more than 5,000 points changes at once, because moving that many would stutter. So does a map with more than 120 places or dots. Nothing repeats, and it all stops in under a second. Only the play button goes on for longer, and people start and pause it themselves. With less movement, the finished chart is simply there, and pictures that move are left out of the Menu.
+**Charts move when they load and when their numbers change.** At first, bars grow, before and after goes from the old number to the new one, distributions stand up from the floor, lines and density fields run across from left to right, a donut opens, a gauge fills, and a level's bubble slides into place. After that, each part shifts from where it was to where it's going. A density field fades to its new shape instead, heat tables and maps fade to their new shades (a categorical map changes at once), and dots on a map grow or shrink. A map also slides and grows to the place someone chooses, unless more than 300 places are in view. A trend with more than 5,000 points changes at once, because moving that many would stutter. So does a map with more than 120 places or dots. Nothing repeats, and it all stops in under a second. Only the play button goes on for longer, and people start and pause it themselves. With less movement, the finished chart is simply there, and pictures that move are left out of the Menu.
 
 The page has the finished numbers, words and table from the start, so motion never delays a screen reader, a copy or the 508 checker. Nothing moves in a `number` or `pill` view, and heat tables and maps don't move when they load. Safari can't change a shape this way, so there the lines, donuts and gauges should go straight to their new places.
 
@@ -713,15 +759,16 @@ Each file and copy carries the title, dates, filters and source, and the date th
 ## Filters
 
 - Two choices of the same kind widen the result. Two different kinds narrow it.
-- **Every chart shows only what's chosen,** including the chart it was chosen in. In a Sankey chart, that leaves the chosen name and what goes to and from it.
-- **To add a second name,** choose "Add another" beside the filter, because most charts don't have the other names then. A chosen name keeps its color. Choose it again to let it go.
+- **A chart narrows and zooms in when that helps people see more.** A map goes to the places chosen. A trend, a distribution and a density field fit their scales to what's left. A Sankey chart keeps what goes to and from the name.
+- **Bars keep every name,** because one bar alone says nothing. The chosen one keeps its color, and the others fade.
+- **To add a second name,** choose "Add another" beside the filter, or choose it in a bar chart. A chosen name keeps its color. Choose it again to let it go.
 - **The shares in a survey and in a categorical map are still of everything there,** so one answer or category doesn't become 100%.
 - For groups, choosing "Safety" keeps everyone in Safety. "Safety only" is people in no other group, and "Safety + Training" is people in exactly those two. On the donut, the piece for "Safety only" reads "Safety", with "alone" after its number. Choosing a name that's already kept takes it out. So if Safety is on, choosing "Safety only" leaves the people who are in Safety and another group.
 - Every active filter is listed, with a button that removes it.
 
 ## The 508 checker
 
-**To see the results,** choose "Check 508" in a chart's Menu. It shows a table with a row for each rule. A rule with a number has a bar, and a line halfway along it marks what's needed, in the same place in every row. For movement, less is better, so a bar that stops before the line passes. Every rule has a pill, such as "Pass". What failed comes first. "Show every detail" adds what each check found, and the rule it comes from.
+**To see the results,** choose "Check 508" in a chart's Menu. It shows a table with a row for each rule. A rule with a number has a bar, and a line halfway along it marks what's needed, in the same place in every row. For movement, less is better, so a bar that stops before the line passes. Every rule has a pill, such as "Pass". What failed comes first. "Learn" opens the standard itself. The browser's console says more about anything that failed or isn't known.
 
 The Menu checks one chart. That leaves out zoom, wider text and announcements, which only make sense for the whole dashboard. "Check every chart, and zoom" does all of it. An app can show that table with `board.showCheck()`, or get the results as a list with `board.check()`.
 
@@ -773,7 +820,7 @@ The checker measures what the browser drew, and not a list of colors, so the two
 
 - Anything that's hidden, such as a closed menu, Info panel or tooltip, or a chart while its table is showing. For a closed table, it checks only the caption and headers. Show it, then run `board.check()`. "Check 508" closes the menu and Info first.
 - Whether a control works when you press a key. It only checks that the control can take focus.
-- Whether filled shapes in different colors have labels to tell them apart. When some of them have no pattern of their own either, the result is `unknown`. `textures: true` gives most charts patterns. Some stay `unknown`, such as donuts, before and after charts, and maps of dots or shades.
+- Whether filled shapes in different colors have labels to tell them apart. When some of them have no pattern of their own either, the result is `unknown`. `textures: true` gives most charts patterns. Some stay `unknown`, such as donuts, before and after charts, and maps of dots.
 - The shades of a heat table or a map against the page. They can't all reach 3 to 1. It does check the number in each cell, and the names or letters on a map.
 - The size of places and dots on a map, which can be smaller than 24 by 24 pixels.
 - Valid ARIA.
@@ -795,7 +842,7 @@ The browser tests run in Chromium. They cover ARIA with axe, use the charts by k
 | `src/data` | The table, filters, math and formats | The page |
 | `src/look` | Colors, contrast and styles. The colors are in `theme.ts` and `palettes.ts` | The data |
 | `src/check` | The 508 checker | The data |
-| `src/places` | The shapes of the US states, for `us-states.js`. `proof/make-places.mjs` makes them | The page |
+| `src/places` | The shapes of US states, counties, metro areas and congressional districts, each for a file of its own. `proof/make-places.mjs` makes them from the Census Bureau's files | The page |
 | `src/draw` | Charts, controls, Info and Menu, exports and announcements | The math |
 | `proof` | Pages that show it working | |
 | `npm` | What goes in the npm package, and its README | |

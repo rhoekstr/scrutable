@@ -2,6 +2,8 @@
 export class SpecError extends Error { override name = "SpecError"; }
 export const fail = (message: string): never => { throw new SpecError(message); };
 
+/** Whether a column is the app's own. The ones Scrutable adds start with a null, and messages leave them out. */
+export const isGiven = (column: string) => !column.startsWith("\0");
 export const list = (names: Iterable<string>) => {
   const all = [...names];
   // A few settings more than a dozen are still worth reading. A long list of names isn't.

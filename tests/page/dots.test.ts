@@ -135,6 +135,7 @@ test("choosing a dot's name works like choosing the dot", async () => {
   await view(page, "Visits").locator('.place[aria-label^="Denver:"][aria-pressed=true]').waitFor();
   assert.match(await view(page, "Visits").locator(".tip").innerText(), /Denver/);
   await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelectorAll(".place").length === 1); // Only the chosen one is left.
+  assert.equal(await view(page, "Visits").locator(".frame").count(), 0, "it zooms in to Colorado, so the small maps are gone");
   await page.evaluate(() => window.board.clear()); await place(page, "Miami").waitFor();
   // A tooltip never covers the name of its dot.
   for (const name of ["Anchorage", "Miami", "Seattle"]) {

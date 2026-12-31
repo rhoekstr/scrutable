@@ -8,8 +8,8 @@ const FILES: Record<string, [file: string, type: string]> = {
   "/": ["proof/charts.html", "text/html"], "/speed": ["proof/speed.html", "text/html"], "/try": ["proof/try.html", "text/html"], "/page.css": ["proof/page.css", "text/css"],
   "/playground/": ["dist/playground/index.html", "text/html"], "/playground/page.css": ["dist/playground/page.css", "text/css"],
   "/playground/icon.svg": ["dist/playground/icon.svg", "image/svg+xml"], "/playground/share.png": ["dist/playground/share.png", "image/png"],
-  ...Object.fromEntries(["playground", "scrutable", "scrutable-worker"].map(n => [`/playground/${n}.js`, [`dist/playground/${n}.js`, "text/javascript"]])),
-  ...Object.fromEntries(["scrutable-worker", "charts", "speed", "try"].map(n => [`/${n}.js`, [`dist/${n}.js`, "text/javascript"]])),
+  ...Object.fromEntries(["playground", "scrutable", "scrutable-worker", "us-counties"].map(n => [`/playground/${n}.js`, [`dist/playground/${n}.js`, "text/javascript"]])),
+  ...Object.fromEntries(["scrutable-worker", "charts", "speed", "try", "us-counties", "us-metro-areas", "us-congress"].map(n => [`/${n}.js`, [`dist/${n}.js`, "text/javascript"]])),
 };
 const RULES = "default-src 'none'; script-src 'self'; style-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types scrutable-worker; report-uri /reports";
 

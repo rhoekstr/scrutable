@@ -9,8 +9,6 @@ export const TILES = ["hexagons", "circles", "squares"] as const;
 export type Tiles = typeof TILES[number];
 type Spot = [x: number, y: number];
 
-/** How many rows the land is looked at in, to see where there's room for a tile. */
-const ROWS = 160;
 /** How far down the next row of tiles is, next to how far across the next one is. Hexagons and circles sit between the ones above. */
 const DOWN: Record<Tiles, number> = { hexagons: Math.sqrt(3) / 2, circles: Math.sqrt(3) / 2, squares: 1 };
 const SIX: Spot[] = [[1, 0], [-1, 0], ...[0.5, -0.5].flatMap(x => [Math.sqrt(3) / 2, -Math.sqrt(3) / 2].map((y): Spot => [x, y]))];
@@ -18,22 +16,8 @@ const SIX: Spot[] = [[1, 0], [-1, 0], ...[0.5, -0.5].flatMap(x => [Math.sqrt(3) 
 const WAYS: Record<Tiles, Spot[]> = { hexagons: SIX, circles: SIX, squares: [[1, 0], [-1, 0], [0, 1], [0, -1]] };
 /** The most spots there can be for each place, and how many times longer than wide the picture can be, or wider than long. Without these, small islands far apart would need so many spots that the page runs out of memory. */
 const SPOTS = 8, LONGEST = 10;
-/** How many ways it tries to lay the tiles over the land, each way. Many places take longer, so they get fewer. */
-const triesFor = (many: number) => many > 80 ? 2 : 4;
-
-/** Whether a point is on land. Each row is filled between the lines it crosses, which is far quicker than asking about every point. */
-function landIn(shapes: Spot[][][], { left, right, top, bottom }: Box) {
-  const step = (bottom - top) / ROWS, wide = Math.ceil((right - left) / step), land = new Uint8Array(wide * ROWS);
-  for (const rings of shapes) {
-    const crossed: number[][] = Array.from({ length: ROWS }, () => []);
-    for (const ring of rings) ring.forEach(([ax, ay], i) => {
-      const [bx, by] = ring[(i + 1) % ring.length]!, low = Math.min(ay, by), high = Math.max(ay, by);
-      for (let row = Math.max(0, Math.ceil((low - top) / step - 0.5)); row < ROWS && top + (row + 0.5) * step < high; row++) crossed[row]!.push(ax + (top + (row + 0.5) * step - ay) / (by - ay) * (bx - ax));
-    });
-    crossed.forEach((all, row) => { all.sort((a, b) => a - b); for (let i = 0; i + 1 < all.length; i += 2) land.fill(1, row * wide + Math.max(0, Math.round((all[i]! - left) / step)), row * wide + Math.min(wide, Math.round((all[i + 1]! - left) / step))); });
-  }
-  return { area: land.reduce((sum, on) => sum + on, 0) * step * step, has: ([x, y]: Spot) => { const col = Math.floor((x - left) / step), row = Math.floor((y - top) / step); return col >= 0 && col < wide && row >= 0 && row < ROWS && land[row * wide + col] === 1; } };
-}
+/** How many times it starts again, to keep the best. Many places take longer, so they get fewer. */
+const triesFor = (many: number) => Math.max(4, Math.min(16, Math.round(800 / many)));
 
 /** Gives each place a spot of its own, so that all of them together move the least. There are at least as many spots as places. It's the Hungarian method, which always finds the best answer. */
 export function assign(places: Spot[], spots: Spot[]) {
@@ -58,108 +42,114 @@ export function assign(places: Spot[], spots: Spot[]) {
     do { const before = way[at]!; owner[at] = owner[before]!; at = before; } while (at);
   }
   const found: number[] = new Array(n);
-  let total = 0;
-  for (let j = 1; j <= m; j++) if (owner[j]) { found[owner[j]! - 1] = j - 1; total += cost(owner[j]! - 1, j - 1); }
-  return { found, total };
+  for (let j = 1; j <= m; j++) if (owner[j]) found[owner[j]! - 1] = j - 1;
+  return found;
 }
 
-type Lattice = { across: number; down: number; off: Spot; isOffset: boolean };
-const spotAt = ({ across, down, off: [x, y], isOffset }: Lattice, col: number, row: number): Spot => [(col + x + (isOffset && row % 2 ? 0.5 : 0)) * across, (row + y) * down];
+type Pull = { other: number; x: number; y: number };
+/** The places beside each one, and which way they are. */
+function neighborsOf(middles: Spot[], pairs: [number, number][]) {
+  const near: Pull[][] = middles.map(() => []);
+  for (const [a, b] of pairs) {
+    const x = middles[b]![0] - middles[a]![0], y = middles[b]![1] - middles[a]![1], far = Math.hypot(x, y) || 1;
+    near[a]!.push({ other: b, x: x / far, y: y / far }); near[b]!.push({ other: a, x: -x / far, y: -y / far });
+  }
+  return near;
+}
 
-/** Moves tiles, one at a time or two at once, until no move brings neighbors closer to being side by side, the way they are on land. */
-function settle(at: Spot[], homes: Spot[], pairs: [a: number, b: number, way: Spot][], free: Spot[], ways: Spot[]) {
-  const near: { other: number; wayX: number; wayY: number }[][] = at.map(() => []);
-  for (const [a, b, [x, y]] of pairs) { near[a]!.push({ other: b, wayX: x, wayY: y }); near[b]!.push({ other: a, wayX: -x, wayY: -y }); }
-  // This runs millions of times, so the numbers are in flat arrays, which are several times as fast as pairs.
-  const spots = [...at, ...free], many = at.length, xs = Float64Array.from(spots, s => s[0]), ys = Float64Array.from(spots, s => s[1]), homeXs = Float64Array.from(homes, h => h[0]), homeYs = Float64Array.from(homes, h => h[1]), place = Int32Array.from(at, (_, i) => i), holder = Int32Array.from(spots, (_, s) => s < many ? s : -1);
-  const fromHome = (i: number, spot: number) => HOME * ((xs[spot]! - homeXs[i]!) ** 2 + (ys[spot]! - homeYs[i]!) ** 2);
-  /** How wrong one place would be at a spot. */
-  const wrong = (i: number, spot: number) => {
-    const x = xs[spot]!, y = ys[spot]!;
-    let sum = fromHome(i, spot);
-    for (const { other, wayX, wayY } of near[i]!) { const to = place[other]!; sum += (xs[to]! - x - wayX) ** 2 + (ys[to]! - y - wayY) ** 2; }
+/** Makes every place the same size: small ones push the others away, and neighbors pull together the way they are on the map. `at` is in tiles, and it's changed. */
+function evenOut(at: Spot[], near: Pull[][]) {
+  for (let step = 0; step < STEPS; step++) {
+    const by = at.map((a, i): Spot => {
+      let x = 0, y = 0;
+      for (const n of near[i]!) { x += (at[n.other]![0] - a[0] - n.x) * TOGETHER; y += (at[n.other]![1] - a[1] - n.y) * TOGETHER; }
+      for (const b of at) { const dx = b[0] - a[0], dy = b[1] - a[1], far = Math.hypot(dx, dy); if (far > 0 && far < 1) { x -= dx * (1 / far - 1) * AWAY; y -= dy * (1 / far - 1) * AWAY; } }
+      return [x, y];
+    });
+    at.forEach((a, i) => { a[0] += by[i]![0]; a[1] += by[i]![1]; });
+  }
+}
+/** How many small steps that takes, and how much of the way places go in each one. */
+const STEPS = 60, TOGETHER = 0.12, AWAY = 0.4;
+
+/** What makes a layout worse: each tile between two neighbors, a neighbor in the wrong direction, being far from home, and an empty tile with others around it, for each one past half. */
+const WORSE = { between: 1.5, turned: 2, away: 0.4, gap: 1 };
+/** An empty tile that's closed in looks like a missing place, so a layout without one wins over any with one. */
+const CLOSED = 1000;
+/** How often a move pushes a whole run of tiles along by one, how many moves there are for each place, and how much worse a move can be at first. */
+const PUSHES = 0.6, MOVES = 120, LOOSE = 1.5;
+
+/** The same numbers every time, so a map always looks the same. */
+function chance(seed: number) {
+  let state = seed;
+  return () => { state = (state + 0x6D2B79F5) | 0; let n = Math.imul(state ^ state >>> 15, 1 | state); n = (n + Math.imul(n ^ n >>> 7, 61 | n)) ^ n; return ((n ^ n >>> 14) >>> 0) / 2 ** 32; };
+}
+
+/** Moves tiles around until the layout stops getting better. Worse moves are fine at first and rare at the end (simulated annealing), so it doesn't get stuck. */
+function settle(homes: Spot[], near: Pull[][], spots: Spot[], ways: Spot[], seed: number) {
+  // This runs hundreds of thousands of times, so the numbers are in flat arrays, which are several times as fast. The last spot is off the edge, and nothing can go there.
+  const many = homes.length, sides = ways.length, edge = spots.length, keyOf = (x: number, y: number) => `${Math.round(x * 20)},${Math.round(y * 20)}`, find = new Map(spots.map(([x, y], s) => [keyOf(x, y), s]));
+  const beside = Int32Array.from([...spots.flatMap(([x, y]) => ways.map(([u, v]) => find.get(keyOf(x + u, y + v)) ?? edge)), ...ways.map(() => edge)]), xs = Float64Array.from(spots, s => s[0]), ys = Float64Array.from(spots, s => s[1]);
+  const place = Int32Array.from(assign(homes, spots)), holder = new Int32Array(edge + 1).fill(-1), seen = new Int32Array(edge + 1);
+  place.forEach((s, i) => { holder[s] = i; });
+  const pull = (i: number) => {
+    const x = xs[place[i]!]!, y = ys[place[i]!]!, home = homes[i]!;
+    let sum = WORSE.away * ((x - home[0]) ** 2 + (y - home[1]) ** 2);
+    for (const n of near[i]!) { const s = place[n.other]!, u = xs[s]! - x, v = ys[s]! - y, far = Math.sqrt(u * u + v * v); sum += WORSE.between * (far - 1) + WORSE.turned * (1 - (u * n.x + v * n.y) / far); }
     return sum;
   };
-  // How wrong each place is now, and how many moves there had been when it last looked at every spot.
-  const now = Float64Array.from(at, (_, i) => wrong(i, i)), looked = new Int32Array(many).fill(-1);
-  const again = (i: number) => { now[i] = wrong(i, place[i]!); for (const { other } of near[i]!) now[other] = wrong(other, place[other]!); };
-  let moves = 0;
-  for (let sweep = 0, moved = true; moved && sweep < SWEEPS; sweep++) {
-    moved = false;
-    for (let i = 0; i < many; i++) {
-      if (looked[i] === moves) continue; // Nothing has moved since, so it would find nothing again.
-      looked[i] = moves;
-      for (let to = 0; to < spots.length; to++) {
-        const from = place[i]!, other = holder[to]!;
-        if (to === from) continue;
-        // Being wrong only adds up, so most moves are ruled out by how far they are from home.
-        const most = now[i]! + (other < 0 ? 0 : now[other]!) - 1e-9;
-        if (fromHome(i, to) >= most) continue;
-        place[i] = to; if (other >= 0) place[other] = from;
-        const mine = wrong(i, to);
-        if (mine < most && mine + (other < 0 ? 0 : wrong(other, from)) < most) { holder[to] = i; holder[from] = other; again(i); if (other >= 0) again(other); moves++; moved = true; }
-        else { place[i] = from; if (other >= 0) place[other] = to; }
-      }
-    }
+  const gap = (s: number) => { if (s === edge || holder[s]! >= 0) return 0; let full = 0; for (let k = s * sides; k < (s + 1) * sides; k++) if (holder[beside[k]!]! >= 0) full++; return WORSE.gap * Math.max(0, full - sides / 2); };
+  /** Gaps at two spots and beside them. Each one counts once. */
+  let looks = 0;
+  const gapsAt = (a: number, b: number) => { let sum = 0; looks++; for (const at of [a, b]) for (let k = -1; k < sides; k++) { const s = k < 0 ? at : beside[at * sides + k]!; if (seen[s] !== looks) { seen[s] = looks; sum += gap(s); } } return sum; };
+  const random = chance(seed), pick = (n: number) => Math.floor(random() * n), moves = MOVES * many, run: number[] = [], held: number[] = [];
+  const wrong = () => { let sum = held.at(-1)! < 0 ? gapsAt(run[0]!, run.at(-1)!) : 0; for (const j of held) if (j >= 0) sum += pull(j); return sum; };
+  const put = (s: number, j: number) => { holder[s] = j; if (j >= 0) place[j] = s; };
+  for (let move = 0; move < moves; move++) {
+    const i = pick(many), from = place[i]!, way = pick(sides);
+    run.length = held.length = 0; run.push(from);
+    let to = beside[from * sides + way]!;
+    if (random() < PUSHES) for (; holder[to]! >= 0; to = beside[to * sides + way]!) run.push(to);
+    // To a tile beside this one, or beside a neighbor.
+    else if (near[i]!.length && random() < 0.4) to = beside[place[near[i]![pick(near[i]!.length)]!.other]! * sides + way]!;
+    if (to === edge || to === from) continue;
+    run.push(to);
+    for (const s of run) held.push(holder[s]!);
+    const before = wrong();
+    for (let k = 0; k < run.length; k++) put(run[k]!, held[(k || run.length) - 1]!);
+    const worse = wrong() - before;
+    if (worse > 0 && random() >= Math.exp(-worse / (LOOSE * (1 - move / moves) ** 2))) for (let k = 0; k < run.length; k++) put(run[k]!, held[k]!);
   }
-  // What's left are gaps inland, which no single move can close. Sliding a run of tiles over by one does.
-  const find = new Map(spots.map(([x, y], s) => [keyOf(x, y), s])), beside = ways.map(([x, y]) => Int32Array.from(spots, at => find.get(keyOf(at[0] + x, at[1] + y)) ?? -1));
-  const total = () => { let sum = 0; for (let i = 0; i < many; i++) sum += wrong(i, place[i]!); return sum; }, isGap = (s: number) => holder[s]! < 0 && beside.filter(next => next[s]! >= 0 && holder[next[s]!]! >= 0).length >= ways.length - 1;
-  const back = ways.map(([x, y]) => beside[ways.findIndex(([u, v]) => u === -x && v === -y)]!);
-  /** Moves the next tile along into a gap, again and again, so the gap goes toward the edge, or as far as `end`. It gives back where the gap is then. */
-  const slide = (gap: number, next: Int32Array, end = -1) => {
-    let at = gap;
-    for (let from = next[at]!; at !== end && from >= 0 && holder[from]! >= 0; from = next[at]!) { const i = holder[from]!; place[i] = at; holder[at] = i; holder[from] = -1; at = from; }
-    return at;
-  };
-  for (let sweep = 0, moved = true; moved && sweep < SWEEPS; sweep++) {
-    moved = false;
-    for (let gap = 0; gap < spots.length; gap++) {
-      if (!isGap(gap)) continue;
-      const before = total();
-      let best: Int32Array | undefined, least = Infinity;
-      beside.forEach((next, k) => {
-        // It's judged only once the gap gets to the edge. Sliding the same tiles the other way puts them back.
-        const end = slide(gap, next), sum = isGap(end) ? Infinity : total();
-        if (sum < least) { least = sum; best = next; }
-        slide(end, back[k]!, gap);
-      });
-      if (best && least < before + GAP) { slide(gap, best); moved = true; }
-    }
-  }
-  return { spots: Array.from(place, s => spots[s]!), wrong: total() + GAP * spots.filter((_, s) => isGap(s)).length };
+  let sum = 0;
+  for (let i = 0; i < many; i++) sum += pull(i);
+  for (let s = 0; s < edge; s++) sum += gap(s);
+  // From the edge, through every empty tile there's a way to.
+  const open = new Set(spots.flatMap((_, s) => holder[s]! < 0 && beside.subarray(s * sides, (s + 1) * sides).includes(edge) ? [s] : []));
+  for (const s of open) for (let k = s * sides; k < (s + 1) * sides; k++) { const to = beside[k]!; if (to !== edge && holder[to]! < 0) open.add(to); }
+  sum += CLOSED * (edge - many - open.size);
+  return { wrong: sum, spots: Array.from(place, s => spots[s]!) };
 }
-const keyOf = (x: number, y: number) => `${Math.round(x * 20)},${Math.round(y * 20)}`;
-/** How wrong a gap inland is, next to a tile that's one away from where it should be. */
-const GAP = 12;
-/** How much it matters that a tile is near its place's real middle, next to how much its neighbors matter. */
-const HOME = 0.1;
-/** The most times it goes through every place. It nearly always stops long before. */
-const SWEEPS = 40;
 
-/** Where each place's tile goes, with 1 for the distance between two tiles side by side. `pairs` are the places that share a border. */
+const areaOf = (ring: Spot[]) => Math.abs(ring.reduce((sum, [x, y], i) => { const [u, v] = ring[(i + 1) % ring.length]!; return sum + x * v - u * y; }, 0)) / 2;
+
+/** Where each place's tile goes, with 1 for the distance between two tiles side by side. `pairs` are the places that share a border. It works the same way for any places: they all grow or shrink to one size, and then move as little as they can to line up. */
 export function tileSpots(shapes: Spot[][][], middles: Spot[], pairs: [number, number][], box: Box, tiles: Tiles): Spot[] {
-  const [midX, midY] = middleOf(box), least = Math.max(box.right - box.left, box.bottom - box.top, 1e-7) / LONGEST / 2; // Shapes with no size at all still get some.
-  const left = Math.min(box.left, midX - least), right = Math.max(box.right, midX + least), top = Math.min(box.top, midY - least), bottom = Math.max(box.bottom, midY + least);
-  const land = landIn(shapes, { left, right, top, bottom }), down = DOWN[tiles], many = middles.length, smallest = Math.sqrt((right - left) * (bottom - top) / (SPOTS * many * down));
+  const many = middles.length, across = box.right - box.left, tall = box.bottom - box.top, land = shapes.flat().reduce((sum, ring) => sum + areaOf(ring), 0);
+  // About one tile for each place's share of the land. Shapes with no size at all still get some.
+  const scale = Math.sqrt(many / Math.max(land, across * tall / SPOTS, Math.max(across, tall, 1e-7) ** 2 / LONGEST / SPOTS));
+  const near = neighborsOf(middles, pairs), homes = middles.map(([x, y]): Spot => [(x - box.left) * scale, (y - box.top) * scale]), down = DOWN[tiles];
+  evenOut(homes, near);
+  const { left, right, top, bottom } = boxOf(homes), tries = triesFor(many);
   let best: ReturnType<typeof settle> | undefined;
-  const tries = triesFor(many);
-  for (let i = 0; i < tries; i++) for (let j = 0; j < tries; j++) {
-    const lattice = (across: number): Lattice => ({ across, down: across * down, off: [i / tries - 1, j / tries - 1], isOffset: tiles !== "squares" });
-    const spotsOf = (across: number) => {
-      const made = lattice(across), on: Spot[] = [], off: Spot[] = [];
-      for (let row = 0; row * made.down < bottom - top + 2 * made.down; row++) for (let col = 0; col * across < right - left + 2 * across; col++) { const [x, y] = spotAt(made, col, row); (land.has([left + x, top + y]) ? on : off).push([x, y]); }
-      return { on, off };
-    };
-    // Tiles as large as they can be while there's still one on land for each place.
-    let low = Math.sqrt(land.area / many / down) / 3, high = low * 6;
-    for (let n = 0; n < 14; n++) { const mid = (low + high) / 2; if (mid < smallest || spotsOf(mid).on.length >= many) low = mid; else high = mid; }
-    low = Math.max(low, smallest);
-    const { on, off } = spotsOf(low), sized = ([x, y]: Spot): Spot => [x / low, y / low], homes = middles.map(([x, y]) => sized([x - left, y - top]));
-    // Small islands can have too little land for that, so their tiles can be in the sea too.
-    const isSea = on.length < many, spots = (isSea ? [...on, ...off] : on).map(sized), { found } = assign(homes, spots), taken = new Set(found);
-    const toward = pairs.map(([a, b]): [number, number, Spot] => { const x = homes[b]![0] - homes[a]![0], y = homes[b]![1] - homes[a]![1], far = Math.hypot(x, y) || 1; return [a, b, [x / far, y / far]]; });
-    const made = settle(found.map(s => spots[s]!), homes, toward, [...spots.filter((_, s) => !taken.has(s)), ...(isSea ? [] : off.map(sized))], WAYS[tiles]);
+  for (let i = 0; i < tries; i++) {
+    // Each try starts from tiles that are a little farther along.
+    const x = left + i % 2 / 2, y = top + Math.floor(i / 2) / Math.ceil(tries / 2) * down;
+    let spots: Spot[] = [];
+    for (let room = 1; spots.length < 2 * many; room++) {
+      spots = [];
+      for (let row = -room; row * down < bottom - top + (room + 1) * down; row++) for (let col = -room; col < right - left + room + 1; col++) spots.push([x + col + (tiles !== "squares" && row & 1 ? 0.5 : 0), y + row * down]);
+    }
+    const made = settle(homes, near, spots, WAYS[tiles], i + 1);
     if (!best || made.wrong < best.wrong) best = made;
   }
   return best!.spots;
@@ -238,25 +228,16 @@ export function layoutNames(tiles: Tiles, all: Place[]): LayTiles {
   };
 }
 
-/** Where a layout made by hand puts these places, or nothing when it isn't for exactly these, or puts two in one spot. */
-function givenSpots(tiles: Tiles, places: Places, shown: Place[]) {
-  const isOffset = tiles !== "squares", rows = places.tiles?.[isOffset ? "hexagons" : "squares"] ?? [];
-  const at = new Map(rows.flatMap((row, r) => row.trim().split(/\s+/).map((code, c): [string, Spot] => [code, [c + (isOffset && r % 2 ? 0.5 : 0), r * DOWN[tiles]]])));
-  const spots = shown.map(({ code }) => code ? at.get(code) : undefined);
-  at.delete(".");
-  return spots.every(spot => spot !== undefined) && spots.length === at.size && new Set(spots).size === at.size ? spots : undefined;
-}
-
 /** Where tiles go for these places, so that drawing the same map again doesn't work it out again. */
 const known = new WeakMap<Places, Map<string, Spot[]>>();
 /** Puts places about where they are on the map, with the far ones in a row at the lower left. */
 export function layoutTiles(tiles: Tiles, places: Places, split: Split): LayTiles {
   // In the order the places came in. The data's order is another one when it has codes and not names, and tiles would go somewhere else.
   const inOrder = (some: Place[]) => { const all = new Set(some); return atlasOf(places).places.filter(p => all.has(p)); };
-  const { camera: { at, box: around } } = split, shown = inOrder(split.shown), alone = inOrder(split.alone);
+  const { camera: { at, box: around } } = split, shown = inOrder(split.shown), alone = inOrder(split.alone.flatMap(a => a.places));
   const key = JSON.stringify([tiles, ...shown.map(p => p.name)]), made = known.get(places) ?? new Map<string, Spot[]>();
   known.set(places, made);
-  let spots = made.get(key) ?? givenSpots(tiles, places, shown);
+  let spots = made.get(key);
   if (!spots) {
     // A shape whose points are all in one place has none left, so its tile starts from the middle of the others. Without a number to start from, giving out the spots would never end.
     const box = Number.isFinite(around.left) ? around : { left: 0, right: 0, top: 0, bottom: 0 };

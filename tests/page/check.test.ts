@@ -269,8 +269,10 @@ test("the check says how close each number is, in a table that passes both check
     assert.ok(places.length >= 7 && new Set(places).size === 1 && Math.abs(places[0]! - 50) <= 1, `${name}: ${places}`);
     assert.doesNotMatch(await report.innerText(), /person/i, name);
     assert.deepEqual([await axe(page), complaints], [[], []], name);
-    await report.getByRole("button", { name: "Show every detail" }).click();
-    assert.match(await rows.last().innerText(), /\d\.\d\.\d+ /, "every row can say more");
+    const links = await report.getByRole("link").evaluateAll(all => all.map(a => (a as HTMLAnchorElement).href));
+    assert.equal(links.length, await rows.count(), "every row goes to its standard");
+    assert.ok(links.includes("https://www.w3.org/TR/WCAG22/#contrast-minimum") && links.includes("https://www.w3.org/TR/WCAG22/#name-role-value"), String(links));
+    assert.equal(await report.locator("p").count(), 1, "nothing but the count is in sentences");
     assert.ok(await report.evaluate(e => e.scrollWidth <= e.clientWidth), name);
     assert.deepEqual(await axe(page), [], name);
     await page.evaluate(() => window.board.filter("department", ["Parks"]));
@@ -330,7 +332,7 @@ test("order is really checked: what's read first is shown first", async () => {
 
 test("the results stay when there's less room, and closing them puts focus back", async () => {
   const { page, complaints } = await browser.open("/", { viewport: { width: 1200, height: 900 } });
-  const report = page.locator('#charts [aria-label="508 check of every chart"]'), menu = page.locator("#charts .tools [title=Menu]").first(), detail = report.getByRole("button", { name: "Show every detail" });
+  const report = page.locator('#charts [aria-label="508 check of every chart"]'), menu = page.locator("#charts .tools [title=Menu]").first(), detail = report.getByRole("link", { name: /^Learn/ }).first();
   const focused = () => page.evaluate(() => { const { activeElement } = document.querySelector("#charts")!.shadowRoot!; return activeElement?.getAttribute("title") ?? activeElement?.className ?? ""; });
   const open = async () => { await menu.click(); await page.locator("#charts").getByRole("button", { name: "Check 508", exact: true }).click(); await page.locator("#charts").getByRole("button", { name: "Check every chart, and zoom" }).click(); };
   await open();
@@ -369,11 +371,11 @@ test("the results stay open when a scroll bar takes some room or people zoom in,
   const focused = () => page.evaluate(() => { const { activeElement } = document.querySelector("#charts")!.shadowRoot!; return activeElement && (activeElement.matches(".board") ? "board" : activeElement.textContent); });
   await page.evaluate(() => window.board.showCheck());
   assert.ok(Math.abs((await report.boundingBox())!.y) <= 2, "it starts with its first words, even when it's taller than the window");
-  await report.getByRole("button", { name: "Show every detail" }).focus();
+  await report.getByRole("link", { name: /^Learn/ }).first().focus();
   // The results make the page longer, so on Windows a scroll bar takes 15 pixels as they show. At twice the zoom, half of the window is left.
   for (const [width, height] of [[985, 700], [500, 350]] as const) {
     await page.setViewportSize({ width, height }); await settled();
-    assert.deepEqual([await report.isVisible(), await focused()], [true, "Show every detail"], `${width} pixels wide`);
+    assert.deepEqual([await report.isVisible(), await focused()], [true, "Learn"], `${width} pixels wide`);
   }
   await page.evaluate(() => window.board.filter("c", ["A"]));
   assert.deepEqual([await report.isVisible(), await focused()], [false, "board"], "a filter closes it");
@@ -418,6 +420,7 @@ test("shapes are told apart by their patterns, whatever order they're drawn in",
   assert.deepEqual(await unknown("Bus service", "Every route at a glance", false), ["Pass"], "a line has no inside, so it isn't a second color");
   assert.deepEqual(await unknown("City jobs", "Courses people took", false), ["Not known"]);
   assert.deepEqual(await unknown("City jobs", "Courses people took", true), ["Pass"], "a dot with no pattern doesn't undo its shape's");
-  assert.deepEqual(await unknown("City jobs", "Where employees grew up", true), ["Not known"]);
+  assert.deepEqual(await unknown("City jobs", "Where employees grew up", true), ["Pass"], "a shaded map has dots");
+  assert.deepEqual(await unknown("City jobs", "City nearest to where they grew up", true), ["Not known"]);
   await page.close();
 });

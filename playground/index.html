@@ -37,7 +37,7 @@
 <a class="skip" href="#charts">Skip to the charts</a>
 <header>
   <div class="brand"><h1>Scrutable playground</h1> <a class="home" href="https://awrylabs.com/">by <em>awry</em><strong>Labs</strong></a></div>
-  <p>Scrutable is a JavaScript library for accessible charts that filter each other. It draws line, dual-axis and bar charts, before and after charts, heat tables, maps, gauges, survey charts, Sankey diagrams, density plots and box plots. They work without a mouse, and check themselves against part of WCAG 2.2 AA. There are six samples to try: city jobs, a staff survey, library visits, trail repairs, tree planting and bus service. The data is made up. Scrutable doesn't collect anything, but GitHub hosts this page and records visitors' IP addresses.</p>
+  <p>Scrutable is a JavaScript library for accessible charts that filter each other. It draws line, dual-axis and bar charts, before and after charts, heat tables, maps, gauges, survey charts, Sankey diagrams, density plots and box plots. They work without a mouse, and check themselves against part of WCAG 2.2 AA. There are seven samples to try: city jobs, a staff survey, library visits, trail repairs, tree planting, community gardens and bus service. The data is made up. Scrutable doesn't collect anything, but GitHub hosts this page and records visitors' IP addresses.</p>
 </header>
 <main>
   <div class="top">
@@ -71,7 +71,7 @@
       <!-- These are the first sample's, for readers that don't run scripts. The script puts in each sample's own. -->
       <ul id="ideas">
         <li>Choose a department in any chart that lists them. Every chart changes to match.</li>
-        <li>Choose a state on the map to see only the people who grew up there.</li>
+        <li>Choose a state on the map to zoom in to it, and see only the people who grew up there.</li>
         <li>To see two departments together, choose one, then Add another beside the filters. Choose a name again to let it go.</li>
         <li>Choose The military in Where people came from. The bands show only those people, through their departments to their hours.</li>
         <li>Click a dot in Pay and years worked to read its numbers. Each one is a team far from the rest. With the keyboard, Tab to the chart and hold the right arrow key.</li>
@@ -123,18 +123,25 @@
   <section aria-labelledby="new">
     <details>
       <summary><h2 id="new">What's new</h2></summary>
-      <p>This is version 1.14.2. More is on the way.</p>
+      <p>This is version 1.15.0. More is on the way.</p>
       <ul>
+        <li><time datetime="2026-12-31">December 31, 2026</time>:
+          <ul>
+            <li>A new map goes from states to counties to a dot for each place. The data only needs a latitude and longitude. Pick Community gardens above to try it.</li>
+            <li>Choosing a place on a map zooms in to it, with its neighbors around it. Bar charts keep the other names, so you can compare.</li>
+            <li>Patterns on colors now puts dots on shaded maps, closer together for a stronger shade.</li>
+            <li>The 508 check shows a result and a score for each rule, with a link to the standard.</li>
+          </ul>
+        </li>
         <li><time datetime="2026-12-30">December 30, 2026</time>:
           <ul>
             <li>Maps made of tiles: a hexagon, a circle or a square for each place, all the same size, so Rhode Island is as easy to see as Texas. Tree planting has one for the states. They work for names that aren't on a map too, such as the branches in Library visits, and you can add your own.</li>
-            <li>The 508 check is a table now. Bars show how close each number is to what's needed, such as zoom and contrast. Try it under Check all of it.</li>
             <li>A pill says pass or fail, or yes or no, with an icon and a word. Pick Bus service above to see which routes passed inspection.</li>
             <li>A map can pull its regions a little apart. Pick Tree planting above to see the US in its four Census regions. Each state keeps its shape, and they all have one scale.</li>
-            <li>Choosing a name now leaves only that name, in every chart. Before, some charts kept the others for comparison. Add another, beside the filters, brings in a second one.</li>
+            <li>Choosing a name leaves only that name in most charts. Add another, beside the filters, brings in a second one.</li>
             <li>On a density field, pointing shows the outline and the line through the middle. A click opens the numbers, so they don't cover the chart.</li>
             <li>Scales that leave zero out when it would flatten the changes, and say so. Pick Bus service above and look at "Buses on time each month". When you add a chart that can do without zero, such as a trend, you can choose.</li>
-            <li>Maps, as they look from above a globe: places with a stronger shade for more, places in the color of their largest category, or a dot at each latitude and longitude. They come with the US states, and an app can bring shapes of its own. City jobs has all three, and Tree planting has more.</li>
+            <li>Maps, as they look from above a globe: places with a stronger shade for more, places in the color of their largest category, or a dot at each latitude and longitude. They come with US states, counties, metro areas and congressional districts, and an app can bring shapes of its own. City jobs has all three, and Tree planting has more.</li>
             <li>Heat tables: a real table with a stronger shade for a larger number. The columns are dates, or the names of a second category. City jobs has "Employees in each department" and "Average pay, by department and area", and you can add your own.</li>
             <li>Before and after: two dots for each name, with a line from where it was to where it is now. City jobs has one, called "Jobs filled, before and after", and you can add your own.</li>
             <li>Survey answers, two ways: a small bar for each answer, or bars on both sides of a line. Pick Staff survey above to try both.</li>

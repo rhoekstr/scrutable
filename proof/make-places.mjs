@@ -1,86 +1,104 @@
-// Makes src/places/us-states.ts from the us-atlas package, which has the US Census Bureau's boundaries.
-// Run it only to change them: node proof/make-places.mjs <path to states-10m.json>
+// Makes the files in src/places from the US Census Bureau's boundary files, which are public domain.
+// Run it only to change them: node proof/make-places.mjs <folder with the zips>
+// The zips are at https://www2.census.gov/geo/tiger/GENZ2025/shp/, and FILES has their names.
 import { readFile, writeFile } from "node:fs/promises";
+import { readShapefile } from "../src/data/shapefile.ts";
 
-const KEEP = 0.0012; // Corners that matter less than this many square degrees go, unless a line would be left with too few.
-const CODES = "Alabama AL,Alaska AK,Arizona AZ,Arkansas AR,California CA,Colorado CO,Connecticut CT,Delaware DE,District of Columbia DC,Florida FL,Georgia GA,Hawaii HI,Idaho ID,Illinois IL,Indiana IN,Iowa IA,Kansas KS,Kentucky KY,Louisiana LA,Maine ME,Maryland MD,Massachusetts MA,Michigan MI,Minnesota MN,Mississippi MS,Missouri MO,Montana MT,Nebraska NE,Nevada NV,New Hampshire NH,New Jersey NJ,New Mexico NM,New York NY,North Carolina NC,North Dakota ND,Ohio OH,Oklahoma OK,Oregon OR,Pennsylvania PA,Rhode Island RI,South Carolina SC,South Dakota SD,Tennessee TN,Texas TX,Utah UT,Vermont VT,Virginia VA,Washington WA,West Virginia WV,Wisconsin WI,Wyoming WY,Puerto Rico PR,Guam GU,American Samoa AS,Commonwealth of the Northern Mariana Islands MP,United States Virgin Islands VI";
-const codeOf = new Map(CODES.split(",").map(pair => [pair.slice(0, -3), pair.slice(-2)]));
-const file = JSON.parse(await readFile(process.argv[2], "utf8")), { scale: [sx, sy], translate: [tx, ty] } = file.transform;
-const degrees = file.arcs.map(arc => { let x = 0, y = 0; return arc.map(([dx, dy]) => [(x += dx) * sx + tx, (y += dy) * sy + ty]); });
-
-/** Takes away the corner that makes the smallest triangle, again and again (Visvalingam's way). */
-function simpler(line) {
-  const isRing = line[0][0] === line.at(-1)[0] && line[0][1] === line.at(-1)[1], least = isRing ? 4 : 2, points = [...line];
-  const area = ([ax, ay], [bx, by], [cx, cy]) => Math.abs((bx - ax) * (cy - ay) - (cx - ax) * (by - ay)) / 2 * Math.cos(by * Math.PI / 180);
-  while (points.length > least) {
-    let at = -1, smallest = isRing && points.length <= 6 ? 0 : KEEP;
-    for (let i = 1; i < points.length - 1; i++) { const a = area(points[i - 1], points[i], points[i + 1]); if (a < smallest) { smallest = a; at = i; } }
-    if (at < 0) break;
-    points.splice(at, 1);
-  }
-  return points;
-}
-const ROUND = 100, used = new Set(), sizeOf = ring => { const line = ring.flatMap(a => a < 0 ? degrees[~a].toReversed() : degrees[a]); let sum = 0; line.forEach(([x, y], i) => { const [u, v] = line[(i + 1) % line.length]; sum += x * v - u * y; }); return Math.abs(sum) / 2; };
-const places = file.objects.states.geometries.map(({ properties: { name }, type, arcs, id }) => {
-  const all = (type === "Polygon" ? [arcs] : arcs).map(polygon => ({ polygon, size: sizeOf(polygon[0]) })).sort((a, b) => b.size - a.size);
-  // Very small islands go, unless the place has nothing larger.
-  const polygons = all.filter(({ size }, i) => !i || size > Math.min(0.02, all[0].size * 0.02)).map(p => p.polygon);
-  polygons.flat(2).forEach(a => used.add(a < 0 ? ~a : a));
-  const short = name.replace("Commonwealth of the ", "").replace("United States Virgin", "US Virgin");
-  return { name: short, code: codeOf.get(name), also: [id, ...(short === name ? [] : [name])], polygons };
-}).sort((a, b) => a.name.localeCompare(b.name, "en"));
-const order = [...used].sort((a, b) => a - b), placeOf = new Map(order.map((a, i) => [a, i])), renumber = a => a < 0 ? ~placeOf.get(~a) : placeOf.get(a);
-const lines = order.map(a => { let x = 0, y = 0; return simpler(degrees[a]).map(([lon, lat]) => [Math.round(lon * ROUND), Math.round(lat * ROUND)]).filter(([lon, lat], i, all) => !i || i === all.length - 1 || lon !== all[i - 1][0] || lat !== all[i - 1][1]).flatMap(([lon, lat]) => { const step = [lon - x, lat - y]; x = lon; y = lat; return step; }).join(" "); });
-await writeFile(new URL("../src/places/us-states.ts", import.meta.url), `// Made by proof/make-places.mjs. To change it, change that and run it again.
-/*! State shapes from us-atlas 3.0.1, made from the US Census Bureau's 2017 cartographic boundary files. Its license, which has to stay with it:
-Copyright 2013-2019 Michael Bostock
-
-Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
-
-THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE. */
-import type { Places } from "../data/places.ts";
-
-/** The states, the District of Columbia and the territories of the United States. */
-export const usStates: Places = {
-  source: "US Census Bureau, 2017 (us-atlas)", what: "state",
-  apart: ["Alaska", "Hawaii", "Puerto Rico", "US Virgin Islands", "Guam", "Northern Mariana Islands", "American Samoa"],
+const YEAR = 2025, STATE_CODES = new Map(), short = name => name.replace("Commonwealth of the ", "").replace("United States Virgin", "US Virgin");
+/** `keep` is how much detail stays: corners that matter less than this share of the smallest place beside them go, and never more than `most` square degrees. `round` is steps in a degree. */
+const FILES = [
+  { zip: "state_5m", file: "us-states", constant: "usStates", what: "state", about: "The states, the District of Columbia and the territories of the United States.", keep: 1 / 4000, most: 0.0008, round: 200,
+    read: p => ({ name: short(p.NAME), code: p.STUSPS, also: [p.GEOID, ...(short(p.NAME) === p.NAME ? [] : [p.NAME])] }) },
+  { zip: "county_5m", file: "us-counties", constant: "usCounties", what: "county", about: "The counties of the United States, and what other states have in their place, such as parishes.", keep: 1 / 3000, most: 0.0004, round: 500,
+    read: p => ({ name: `${p.NAMELSAD}, ${short(p.STATE_NAME)}`, code: p.NAME, also: [p.GEOID, `${p.NAMELSAD}, ${p.STUSPS}`], state: p.STUSPS }) },
+  { zip: "cbsa_5m", file: "us-metro-areas", constant: "usMetroAreas", what: "metro area", about: "The metropolitan and micropolitan areas of the United States, which are counties around a city.", keep: 1 / 400, most: 0.002, round: 200,
+    read: p => ({ name: p.NAME, code: p.NAME.split(/[-,/]/)[0], also: [p.GEOID, p.NAMELSAD], state: p.NAME.split(", ")[1] }) },
+  { zip: "cd119_5m", file: "us-congress", constant: "usCongress", what: "congressional district", about: "The districts of the 119th US Congress.", keep: 1 / 400, most: 0.002, round: 200,
+    read: p => { const state = STATE_CODES.get(p.STATEFP), number = p.CD119FP, isWhole = number === "00" || number === "98"; return { name: isWhole ? `${state.name}, at large` : `${state.name}, district ${Number(number)}`, code: `${state.code}-${isWhole ? "AL" : number}`, also: [p.GEOID], state: state.code }; } },
+];
+const APART = { AK: "Alaska", HI: "Hawaii", PR: "Puerto Rico", VI: "US Virgin Islands", GU: "Guam", MP: "Northern Mariana Islands", AS: "American Samoa" };
+const STATES = `
+  apart: [${Object.values(APART).map(name => `"${name}"`).join(", ")}],
   // The four regions of the US Census Bureau. The territories aren't in any of them.
   regions: {
     Northeast: ["CT", "ME", "MA", "NH", "RI", "VT", "NJ", "NY", "PA"],
     Midwest: ["IL", "IN", "MI", "OH", "WI", "IA", "KS", "MN", "MO", "NE", "ND", "SD"],
     South: ["DE", "DC", "FL", "GA", "MD", "NC", "SC", "VA", "WV", "AL", "KY", "MS", "TN", "AR", "LA", "OK", "TX"],
     West: ["AZ", "CO", "ID", "MT", "NV", "NM", "UT", "WY", "AK", "CA", "HI", "OR", "WA"],
-  },
-  // Everyone knows this map by heart, so it's laid out by hand, with neighbors on the right side of each other. Every second row of hexagons is half a tile to the right.
-  tiles: {
-    hexagons: [
-      ". . . . . . . . . ME",
-      ". . . . . . . VT NH .",
-      ". WA MT ND MN . MI NY MA RI",
-      "OR ID WY SD IA WI OH PA CT .",
-      "CA NV UT CO NE IL IN WV NJ .",
-      ". AZ NM KS MO KY VA MD DE .",
-      ". . . . OK AR TN NC DC .",
-      ". . . TX LA MS AL GA SC .",
-      ". . . . . . . FL . .",
-    ],
-    squares: [
-      ". . . . . . . . . . ME",
-      ". . . . . . . . . VT NH",
-      ". WA MT ND MN . . . NY MA RI",
-      "OR ID WY SD IA WI MI OH PA NJ CT",
-      "CA NV UT CO NE IL IN WV MD DE .",
-      ". . AZ NM KS MO KY VA DC . .",
-      ". . . . OK AR TN NC SC . .",
-      ". . . . TX LA MS AL GA . .",
-      ". . . . . . . . FL . .",
-    ],
-  },
-  each: ${ROUND},
-  lines: ${JSON.stringify(lines.join("|"))},
+  },`;
+
+/** Every place in a far state goes in one small map. */
+function groupsOf(all) {
+  const groups = Object.entries(APART).map(([state, name]) => [name, all.filter(p => p.state === state).map(p => p.also[0])]).filter(([, own]) => own.length);
+  return `\n  apart: ${JSON.stringify(groups.map(([name]) => name))},\n  groups: ${JSON.stringify(Object.fromEntries(groups))},`;
+}
+
+const sizeOf = ring => Math.abs(ring.reduce((sum, [x, y], i) => { const [u, v] = ring[(i + 1) % ring.length]; return sum + x * v - u * y; }, 0)) / 2;
+/** Takes away the corner that makes the smallest triangle, again and again (Visvalingam's way). */
+function simpler(line, keep) {
+  const isRing = line[0].join() === line.at(-1).join(), least = isRing ? 4 : 2, points = line.map(([x, y]) => ({ x, y })), scale = Math.cos(line[0][1] * Math.PI / 180);
+  const area = i => { const [a, b, c] = [points[i - 1], points[i], points[i + 1]]; return Math.abs((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)) / 2 * scale; };
+  points.forEach((p, i) => { p.area = i && i < points.length - 1 ? area(i) : Infinity; });
+  while (points.length > least) {
+    let at = 0;
+    for (let i = 1; i < points.length - 1; i++) if (points[i].area < points[at].area) at = i;
+    if (!(points[at].area < keep)) break;
+    const { area: gone } = points[at];
+    points.splice(at, 1);
+    // One beside it never counts for less than the one that went, or a slow curve would go a corner at a time.
+    for (const i of [at - 1, at]) if (i > 0 && i < points.length - 1) points[i].area = Math.max(gone, area(i));
+  }
+  return points.map(({ x, y }) => [x, y]);
+}
+
+for (const { zip, file, constant, what, about, keep, most, round, read } of FILES) {
+  const { features } = await readShapefile(await readFile(`${process.argv[2]}/cb_${YEAR}_us_${zip}.zip`));
+  const all = features.filter(f => f.geometry && !/ZZ$/.test(f.properties.GEOID)).map(({ properties, geometry }) => {
+    const sized = geometry.coordinates.map(polygon => ({ polygon, size: sizeOf(polygon[0]) })).sort((a, b) => b.size - a.size);
+    // Very small islands go, unless the place has nothing larger.
+    return { ...read(properties), size: sized[0].size, polygons: sized.filter(({ size }, i) => !i || size > Math.min(0.02, sized[0].size * 0.02)).map(p => p.polygon) };
+  }).sort((a, b) => a.name.localeCompare(b.name, "en"));
+  if (file === "us-states") for (const { name, code, also: [id] } of all) STATE_CODES.set(id, { name, code });
+
+  // Neighbors have the same corners along their border. A line starts wherever a corner has other corners beside it in another ring, so every border is one line that both share.
+  const beside = new Map(), key = p => p.join(), rings = all.flatMap(p => p.polygons.flat());
+  for (const ring of rings) for (let i = 0; i < ring.length - 1; i++) {
+    const at = key(ring[i]), pair = [key(ring[(i || ring.length - 1) - 1]), key(ring[i + 1])].sort().join(" "), was = beside.get(at);
+    beside.set(at, was === undefined || was === pair ? pair : "");
+  }
+  const lines = [], known = new Map(), cut = (ring, size) => {
+    const open = ring.slice(0, -1), corner = open.findIndex(p => beside.get(key(p)) === "");
+    // A ring that shares all of itself with another, such as a city inside a county, starts from the same corner in both.
+    const first = corner < 0 ? open.reduce((a, p, i) => key(p) < key(open[a]) ? i : a, 0) : corner, turned = [...open.slice(first), ...open.slice(0, first)], parts = [];
+    let line = [turned[0]];
+    for (const p of [...turned.slice(1), turned[0]]) { line.push(p); if (p === turned[0] || beside.get(key(p)) === "") { parts.push(line); line = [p]; } }
+    return parts.map(part => {
+      const words = part.map(key), forward = words.join(" "), back = words.toReversed().join(" "), at = known.get(forward) ?? known.get(back);
+      if (at !== undefined) { lines[at].size = Math.min(lines[at].size, size); return known.has(forward) ? at : ~at; }
+      known.set(forward, lines.length); lines.push({ part, size });
+      return lines.length - 1;
+    });
+  };
+  const places = all.map(({ name, code, also, size, polygons }) => ({ name, code, also, shapes: polygons.map(p => p.map(ring => cut(ring, size))) }));
+  let points = 0;
+  const packed = lines.map(({ part, size }) => {
+    let x = 0, y = 0;
+    const steps = simpler(part, Math.min(most, size * keep)).map(([lon, lat]) => [Math.round(lon * round), Math.round(lat * round)]).filter(([lon, lat], i, all) => !i || i === all.length - 1 || lon !== all[i - 1][0] || lat !== all[i - 1][1]);
+    points += steps.length;
+    return steps.flatMap(([lon, lat]) => { const step = [lon - x, lat - y]; x = lon; y = lat; return step; }).join(" ");
+  });
+  await writeFile(new URL(`../src/places/${file}.ts`, import.meta.url), `// Made by proof/make-places.mjs. To change it, change that and run it again.
+import type { Places } from "../data/places.ts";
+
+/** ${about} */
+export const ${constant}: Places = {
+  source: "US Census Bureau, ${YEAR}", what: "${what}",${file === "us-states" ? STATES : groupsOf(all)}
+  each: ${round},
+  lines: ${JSON.stringify(packed.join("|"))},
   places: [
-${places.map(({ name, code, also, polygons }) => `    { name: ${JSON.stringify(name)}, code: ${JSON.stringify(code)}, also: ${JSON.stringify(also)}, shapes: ${JSON.stringify(polygons.map(p => p.map(ring => ring.map(renumber))))} },`).join("\n")}
+${places.map(p => `    ${JSON.stringify(p)},`).join("\n")}
   ],
 };
 `);
-console.log(lines.length, "lines", lines.reduce((n, l) => n + l.split(" ").length / 2, 0), "points");
+  console.log(file, places.length, "places,", lines.length, "lines,", points, "points");
+}

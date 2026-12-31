@@ -1,7 +1,7 @@
 // Turns a chart on the page into a picture file. It copies what's really drawn, so every kind of chart works the same way.
 // Pictures are drawn straight onto a canvas, so a site doesn't have to loosen its security rules.
 import { isShown, readColor } from "../check/measure.ts";
-import { pattern, TEXTURES, THICK, type Texture } from "./texture.ts";
+import { isDots, markOf, pattern, type Texture } from "./texture.ts";
 import { svg } from "./dom.ts";
 import { toGif } from "./gif.ts";
 
@@ -208,9 +208,9 @@ function paintOne(pen: CanvasRenderingContext2D, m: Mark, tiles: Map<string, Can
 }
 function tilesFor(marks: Mark[], pen: CanvasRenderingContext2D, sharp: number): Map<string, CanvasPattern> {
   return new Map([...texturesIn(marks)].map(([key, { name, color }]) => {
-    const tile = document.createElement("canvas"), small = tile.getContext("2d")!;
-    tile.width = tile.height = TEXTURES[name].wide * sharp;
-    small.scale(sharp, sharp); small.strokeStyle = color; small.lineWidth = THICK; small.stroke(new Path2D(TEXTURES[name].d));
+    const tile = document.createElement("canvas"), small = tile.getContext("2d")!, { d, wide, thick } = markOf(name);
+    tile.width = tile.height = wide * sharp;
+    small.scale(sharp, sharp); small.strokeStyle = color; small.lineWidth = thick; small.lineCap = isDots(name) ? "round" : "butt"; small.stroke(new Path2D(d));
     const made = pen.createPattern(tile, "repeat")!;
     made.setTransform(new DOMMatrix().scale(1 / sharp));
     return [key, made];

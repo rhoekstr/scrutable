@@ -14,7 +14,8 @@ type Walk = {
 type Part<Tag extends "path" | "circle"> = { group: SVGGElement; shape: SVGElementTagNameMap[Tag]; text: SVGTextElement };
 /** `tag` is what kind of shape each one is. */
 export function walker<Tag extends "path" | "circle">(tag: Tag, { title, middles, outline, pick }: Walk) {
-  const picture = svg("svg", { role: "group", "data-walk": true, "aria-label": `Map: ${title}. Use the arrow keys, or type the start of a name.` }), rings = ["halo", "focus"].map(name => svg("path", { class: name, "data-decoration": true })), over = svg("g", {}, ...rings), element = html("div", { class: "map" }, picture);
+  const picture = svg("svg", { role: "group", "data-walk": true, "aria-label": `Map: ${title}. Use the arrow keys, or type the start of a name.` }), rings = ["halo", "focus"].map(name => svg("path", { class: name, "data-decoration": true })), over = svg("g", {}, ...rings), stage = svg("g"), element = html("div", { class: "map" }, picture);
+  picture.append(stage);
   /** In order by name, and the name of each group. */
   const parts = new Map<string, Part<Tag>>(), named = new Map<Element | null, string>();
   let current: string | undefined;
@@ -57,9 +58,13 @@ export function walker<Tag extends "path" | "circle">(tag: Tag, { title, middles
   }
 
   return {
-    element, picture, parts, nameAt,
+    element, picture, /** Everything in the picture, to move it together. */ stage, parts, nameAt,
+    /** Gives focus to one of them, or to the one that Tab goes to. */
+    focusOn(name = current) { if (name !== undefined) goTo(parts.get(name)?.group.isConnected ? name : current!); },
+    /** Forgets them all, for a map of other places. */
+    clear() { parts.clear(); named.clear(); current = undefined; },
     /** Says what one is and whether it's chosen, and makes it the first time. They have to come in order by name. */
-    mark(name: string, said: string, { kept, pick: canPick }: Settled) {
+    mark(name: string, said: string, { kept, pick: canPick }: Settled, opens = false) {
       let part = parts.get(name);
       if (!part) {
         const shape = svg(tag), text = svg("text", { "aria-hidden": "true" }), group = svg("g", { class: "place", tabindex: -1, role: canPick ? "button" : "img" }, shape, text);
@@ -69,13 +74,14 @@ export function walker<Tag extends "path" | "circle">(tag: Tag, { title, middles
       const { group } = part, isChosen = kept.has(name);
       group.classList.toggle("chosen", isChosen);
       set(group, "aria-label", said);
-      if (canPick) set(group, "aria-pressed", String(isChosen));
+      // One that opens the next level isn't a switch that stays on.
+      if (canPick) { if (opens && !isChosen) group.removeAttribute("aria-pressed"); else set(group, "aria-pressed", String(isChosen)); }
       return part;
     },
     /** Puts them in the picture, apart from any that are filtered out. The ones with a higher `level` are over the others. */
     show(back: Element, level: (name: string) => number, isIn = (_: string) => true) {
       const all = [...parts].filter(([name]) => isIn(name)), hadFocus = picture.contains((picture.getRootNode() as ShadowRoot).activeElement), isGone = current === undefined || !isIn(current);
-      arrange(picture, [back, ...all.sort(([a], [b]) => level(a) - level(b)).map(([, p]) => p.group), over]);
+      arrange(stage, [back, ...all.sort(([a], [b]) => level(a) - level(b)).map(([, p]) => p.group), over]);
       if (isGone) { const first = [...parts.keys()].find(isIn); if (first !== undefined) goTo(first, hadFocus); }
       markFocus();
     },

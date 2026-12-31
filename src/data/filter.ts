@@ -1,5 +1,5 @@
 // What people can filter by. Every filter is checked here before anything changes.
-import { fail, list } from "./error.ts";
+import { fail, isGiven, list } from "./error.ts";
 import { isDate, type CodedColumn } from "./table.ts";
 
 export type Filter =
@@ -20,7 +20,7 @@ export function checkFilter(filter: Filter, { dates, coded }: { dates: string[];
   }
   if (filter.kind === "moment") return filter.at === undefined || dates.includes(filter.at) ? filter : fail(`"${filter.at}" isn't one of the table's dates.`);
   const { column, names } = filter;
-  if (!Object.hasOwn(coded, column)) fail(`"${column}" can't be filtered on this dashboard. These can: ${list(Object.keys(coded))}.`);
+  if (!Object.hasOwn(coded, column)) fail(`"${column}" can't be filtered on this dashboard. These can: ${list(Object.keys(coded).filter(isGiven))}.`);
   const known = new Set([...coded[column]!.names, ...groupsIn(coded[column]!)]);
   for (const name of names) if (!known.has(name)) fail(`"${column}" has no "${name}". It has: ${list(known)}.`);
   return { kind: "keep", column, names: [...new Set(names)] };

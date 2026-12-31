@@ -165,17 +165,18 @@ test("a name has the same color and pattern in every chart, before and after a f
       textures: [...view("Largest departments").querySelectorAll<HTMLElement>(".fill")].map(f => f.dataset.texture),
     };
   });
-  const agree = async (many: number) => {
+  const agree = async (many: number, isAll = true) => {
     const { lines, bars, flows, places } = await looks(), named = Object.keys(lines).filter(n => !n.startsWith("Others")), rest = lines[Object.keys(lines).find(n => n.startsWith("Others"))!];
     assert.equal(named.length, many);
     for (const name of named) assert.equal(flows[name], lines[name], name);
-    for (const [name, color] of Object.entries(bars)) assert.equal(color, lines[name] ?? flows[name] ?? places[name] ?? rest, name);
+    for (const [name, color] of Object.entries(bars)) if (isAll || name in lines) assert.equal(color, lines[name] ?? flows[name] ?? places[name] ?? rest, name);
   };
   await agree(4);
   assert.deepEqual((await looks()).textures.slice(0, 5), ["series-1", "series-2", "series-3", "series-4", "series-5"]);
   const fire = (await looks()).lines.Fire;
   await page.evaluate(() => window.board.filter("department", ["Transit", "Fire"]));
-  await agree(2);
+  // Bars keep the other names too, and no other chart has those.
+  await agree(2, false);
   assert.equal((await looks()).lines.Fire, fire, "a filter doesn't change a color that stays");
   assert.deepEqual(await page.evaluate(() => window.board.check().filter(r => r.result === "failed")), []);
   await page.close();
