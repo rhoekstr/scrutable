@@ -8,9 +8,9 @@ export class Full {
   private now?: { view: Card; place?: HTMLElement; done?(): void; under?: Full["now"] };
   /** Stays in sight, because people hear and read what a filter did there. */
   private status: HTMLElement;
-  /** The window and text size it was last drawn for. The observer also calls once as it starts, when nothing has changed. */
+  /** The window and text size it was last drawn for. The observer also calls once as it starts, when nothing has changed. A page can also hide the whole dashboard, such as in tabs, and an open dialog that nobody can see would keep the page from being used. */
   private size = "";
-  private sizes = new ResizeObserver(() => { if (this.size !== this.sizeNow()) this.fit(); });
+  private sizes = new ResizeObserver(() => { if (this.dialog.isConnected && !this.dialog.checkVisibility()) this.closeAll(); else if (this.size !== this.sizeNow()) this.fit(); });
   /** A page that takes the dashboard out and puts it back leaves the dialog open, but Escape no longer closes it. */
   private onKey = (event: KeyboardEvent) => { if (event.key === "Escape" && !this.dialog.matches(":modal")) this.close(); };
 

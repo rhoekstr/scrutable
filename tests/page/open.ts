@@ -46,3 +46,9 @@ export async function axe(page: Page, where = "#charts"): Promise<string[]> {
 }
 /** What the announcement says once the filters have settled. */
 export const said = (page: Page) => page.locator("#charts [role=status]").first().textContent();
+/** Picks one of the playground's samples, on whichever tab it's on. */
+export async function pick(page: Page, name: string) {
+  const choice = page.getByRole("radio", { name, includeHidden: true });
+  if (!await choice.isVisible()) { await page.evaluate(tab => { location.hash = tab; }, (await choice.getAttribute("name"))!); await choice.waitFor(); }
+  await choice.check();
+}

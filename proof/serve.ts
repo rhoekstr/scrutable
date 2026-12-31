@@ -24,7 +24,9 @@ export function serve(port = 0, rules = RULES): Promise<{ server: Server; addres
       const [file, type] = piece ? [`dist${path}`, "text/javascript"] : FILES[path]!, body = await readFile(new URL(`../${file}`, import.meta.url));
       // Only the playground has pictures. The charts must work without being allowed any.
       const own = path === "/playground/" ? rules.replace("default-src 'none'", "default-src 'none'; img-src 'self'") : rules;
-      response.writeHead(200, { "content-type": `${type}; charset=utf-8`, "content-security-policy": own, "x-content-type-options": "nosniff", "cache-control": "no-store" }).end(body);
+      // A browser tells a page how much memory it uses only when it's kept apart from every other page. The speed page asks.
+      const alone = path.startsWith("/speed") || path === "/scrutable-worker.js" ? { "cross-origin-opener-policy": "same-origin", "cross-origin-embedder-policy": "require-corp" } : {};
+      response.writeHead(200, { ...alone, "content-type": `${type}; charset=utf-8`, "content-security-policy": own, "x-content-type-options": "nosniff", "cache-control": "no-store" }).end(body);
     } catch { response.writeHead(500).end(); }
   });
   return new Promise(done => server.listen(port, "127.0.0.1", () => done({ server, reports, address: `http://127.0.0.1:${(server.address() as AddressInfo).port}` })));

@@ -11,9 +11,9 @@ before(async () => { browser = await start(); });
 after(() => browser.stop());
 
 const TWO = { kind: "sankey", title: "First steps", value: "people", stages: ["source", "step"] }, THREE = { kind: "sankey", title: "All the way", value: "people", stages: ["source", "step", "end"] };
-type More = { rows?: number; hide?: object; motion?: "auto" | "reduced"; negative?: boolean };
+type More = { rows?: number; each?: number; hide?: object; motion?: "auto" | "reduced"; negative?: boolean };
 /** People who came from seven places, and what they did. Returns why, when the views are refused. */
-const show = (page: Page, views: object[] = [TWO, THREE], more: More = {}) => page.evaluate(async ({ views, rows = 2000, hide, motion = "reduced", negative }) => {
+const show = (page: Page, views: object[] = [TWO, THREE], more: More = {}) => page.evaluate(async ({ views, rows = 2000, each = 1, hide, motion = "reduced", negative }) => {
   const { table, dashboard } = window.scrutable;
   let seed = 5;
   const next = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296, pick = (names: string[], tilt: number) => Array.from({ length: rows }, () => names[Math.floor(next() ** tilt * names.length)]!);
@@ -21,7 +21,7 @@ const show = (page: Page, views: object[] = [TWO, THREE], more: More = {}) => pa
   try {
     window.board = await dashboard(document.getElementById("charts")!, { title: "Flows", views: views as DashboardSpec["views"], look: { motion },
       table: table({ source: "Test", asOf: "2026-12-31", date: "day", ...(hide && { hide: hide as never }), columns: { day: { type: "date", label: "Day" }, source: category("Heard from"), step: category("First step"), end: category("Outcome"), people: { type: "number", label: "People", format: ",.0f", across: "sum", overTime: "sum" } }, rates: { each: { label: "Each", format: ".1%", divide: ["people", "people"] } } },
-        { day: source.map(() => "2026-12"), source, step: pick(["Asked a question", "Applied online", "Left"], 1.4), end: pick(["Hired", "Turned down", "Still waiting"], 1), people: source.map((_, i) => negative && !i ? -5 : 1) }) });
+        { day: source.map(() => "2026-12"), source, step: pick(["Asked a question", "Applied online", "Left"], 1.4), end: pick(["Hired", "Turned down", "Still waiting"], 1), people: source.map((_, i) => negative && !i ? -5 : each) }) });
     await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
     return "";
   } catch (error) { return (error as Error).message; }
@@ -144,6 +144,34 @@ test("on a narrow screen, three columns become two pictures, and no name is cut"
   boxes.forEach((a, i) => { assert.equal(a.isCut, false); assert.ok(a.bottom - a.top >= 24); for (const b of boxes.slice(i + 1)) assert.ok(a.right <= b.left || b.right <= a.left || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5, "names don't overlap"); });
   await page.setViewportSize({ width: 1100, height: 800 });
   await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelectorAll(".axis").length === 3);
+  await page.close();
+});
+
+test("on a narrow screen, numbers too long for their column are all shortened, and the table has them in full", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 320, height: 800 } }), numbers = () => view(page, "First steps").locator(".stage-name strong").allTextContents();
+  await show(page, [TWO], { each: 49_000 });
+  assert.ok((await numbers()).every(text => /^[\d.]+M$/.test(text)), (await numbers()).join());
+  assert.deepEqual(await failed(page), []);
+  await page.getByRole("button", { name: "Table: First steps" }).click();
+  assert.match((await view(page, "First steps").locator("table").first().textContent())!, /\d,\d{3},\d{3}/);
+  await page.setViewportSize({ width: 1100, height: 800 }); await page.getByRole("button", { name: "Table: First steps" }).click();
+  await page.waitForFunction(() => /\d,\d{3},\d{3}/.test(document.querySelector("#charts")!.shadowRoot!.querySelector(".stage-name strong")!.textContent!));
+  await page.close();
+});
+
+test("numbers fit beside names that are wider than they are, and digits count as wide as they're drawn", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 320, height: 800 } });
+  for (const [each, format] of [[111_111.11, "$,.2f"], [5e6, ",.0f"], [111.11, ",.2f"]] as const) {
+    await page.evaluate(async ({ each, format }) => {
+      const { dashboard, table } = (window as any).scrutable, from = ["Telecommunications", "Extraordinarily", "Parks"].flatMap(n => Array<string>(12).fill(n)), to = from.map((_, i) => ["Administration", "Part"][i % 2]!);
+      const column = (label: string) => ({ type: "category", label });
+      (window as any).board = await dashboard(document.querySelector("#charts"), { title: "Flows", look: { motion: "reduced" }, views: [{ kind: "sankey", title: "Wide names", value: "n", stages: ["from", "to"], width: "full" }],
+        table: table({ source: "Made up", asOf: "2026-12-31", date: "day", columns: { day: { type: "date", label: "Day" }, from: column("From"), to: column("To"), n: { type: "number", label: "Money", format, across: "sum", overTime: "last" } } }, { day: from.map(() => "2026-12"), from, to, n: from.map(() => each) }) });
+    }, { each, format });
+    const cut = await view(page, "Wide names").locator(".stage-name").evaluateAll(all => all.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent));
+    assert.deepEqual(cut, [], format);
+    assert.deepEqual(await failed(page), [], format);
+  }
   await page.close();
 });
 

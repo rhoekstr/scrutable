@@ -48,7 +48,7 @@ button { cursor: pointer; text-align: start; } button:hover { background: var(--
 .menu button { width: 100%; border-color: transparent; }
 .panel { margin-top: .5rem; padding: .75rem 1rem; background: var(--ground); border-radius: .5rem; font-size: .9375rem; overflow-wrap: anywhere; }
 .panel dl { margin: 0 0 .5rem; display: grid; gap: .5rem; } .panel dt { font-weight: 600; } .panel dd { margin: 0; }
-.panel > button { margin-top: .5rem; }
+.panel > button { margin-top: .5rem; } .board > .panel { margin-block: 0 1.25rem; }
 .number { font-size: calc(2.5rem * var(--big, 1)); line-height: 1.2; font-weight: 500; letter-spacing: -.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 /* Yes is tinted, no is solid, and not known is only an outline of dashes, so they differ without their colors. */
 .verdict { display: flex; justify-content: center; font-size: calc(1.5rem * var(--big, 1)); } .pill { display: inline-flex; align-items: center; gap: .375em; max-width: 100%; padding: .1875em .75em .1875em .5em; border: 1.5px solid var(--ink); border-radius: 1em; font-size: .875em; line-height: 1.35; font-weight: 600; text-align: start; white-space: normal; overflow-wrap: anywhere; } .pill > svg { flex: none; width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
@@ -67,8 +67,8 @@ button { cursor: pointer; text-align: start; } button:hover { background: var(--
 .bar .label { overflow-wrap: anywhere; } .bar .track { position: relative; display: block; background: var(--track); border-radius: .25rem; }
 .bar .fill { position: relative; display: block; height: calc(.875rem * var(--tall)); border: ${RIM}px solid var(--rim-series-1); border-radius: .25rem; background: var(--series-1); } .rim { fill: none; stroke-width: ${RIM}; stroke-linejoin: round; pointer-events: none; }
 .bar .goal { position: absolute; inset-block: -.1875rem; width: 3px; margin-inline-start: -1.5px; background: var(--ink); box-shadow: 0 0 0 1px var(--background); }
-/* The marks are thin, so this is what a pointer can hit. */
-.goal::before { content: ""; position: absolute; inset: -.25rem -.375rem; } .upright .goal::before { inset: -.375rem 0; } .hit { fill: none; pointer-events: all; stroke: transparent; stroke-width: 16; }
+/* The marks are thin, so this is what a pointer can hit. Its sides are in pixels, or larger text would push it past the end of the bar. */
+.goal::before { content: ""; position: absolute; inset: -.25rem -4px; } .upright .goal::before { inset: -.375rem 0; } .hit { fill: none; pointer-events: all; stroke: transparent; stroke-width: 16; }
 .bars:not(.upright) .track:has(.fill[hidden]) { height: calc(.875rem * var(--tall)); }
 .bar .amount { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .bars.upright { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .5rem; }

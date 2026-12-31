@@ -9,7 +9,7 @@ await page.goto(`${address}/playground/`);
 await page.waitForFunction(() => "board" in window);
 await page.addStyleTag({ content: `
   body { max-width: none; height: 630px; padding: 2rem 2rem 0; overflow: hidden; }
-  header p, .home, .skip, .top, #said, main > section, #add, footer { display: none; }
+  header p, nav, .home, .skip, .top, #said, #data > section, #add, footer { display: none; }
   h1 { font-size: 2.5rem; margin: 0 0 .5rem; }` });
 await page.locator("h1").evaluate(h => { h.textContent = "Scrutable: accessible charts that filter each other"; });
 // Starts with the gauge and the trend, which say more in a small picture than one number does.

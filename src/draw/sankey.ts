@@ -1,6 +1,6 @@
 // How a total goes from the names in one column to the names in the next. The wider a band, the more it holds.
 import { isOthers, STATUS, type Flow, type Link } from "../data/answer.ts";
-import { format as formatOf } from "../data/format.ts";
+import { fitted, format as formatOf, LONGEST } from "../data/format.ts";
 import { px as n } from "./dial.ts";
 import { arrange, choice, html, linesOf, measure, newId, remOf, svg, tick } from "./dom.ts";
 import type { Cell } from "./export.ts";
@@ -51,26 +51,46 @@ export function sankey({ title, tooltip }: { title: string; tooltip?: "one" | "a
     draw(now, moves) {
       const { answer, splits } = shown = now, flow = answer.flow!, isFirst = !shapes.size, canDraw = !isNegative(flow) && answer.values[0]! > 0;
       const looks = looksIn(now), used = new Set<string>(), sum = answer.values[0]!;
-      const rem = remOf(), wide = Math.max(element.clientWidth, 160), pen = measure(element), plain = measure(element, false), size = (name: keyof typeof SIZE) => SIZE[name] * rem, read = (stage: number, k: number) => readValue(flow.stages[stage]!, k, now.format);
+      const rem = remOf(), wide = Math.max(element.clientWidth, 160), pen = measure(element), plain = measure(element, false), size = (name: keyof typeof SIZE) => SIZE[name] * rem, read = (stage: number, k: number) => readValue(flow.stages[stage]!, k, format);
+      let format = now.format;
       const width = (text: string, weight = 400) => pen(text, size("text"), weight), pad = 2 * size("pad") + 2, side = size("bar") + size("gap");
       const longest = (texts: string[], pen: typeof plain) => pad + Math.max(...texts.map(text => pen(text, size("text"), 600)));
+      /** Digits are all as wide as a zero here, so a number with ones in it needs more room than the letters say. */
+      const zeros = (stage: number, k: number) => read(stage, k).replace(/\d/g, "0");
       /** In a box, the check mark goes beside the number, which is usually shorter, and the heading can be wider than the box. */
-      const textsIn = (stage: number, isBox: boolean) => [...isBox ? [] : [splits[stage]!.label], ...flow.stages[stage]!.items.flatMap((item, k) => isBox ? [nameItem(item), `✓ ${read(stage, k)}`] : [`✓ ${nameItem(item)}`, read(stage, k)])];
-      const end = flow.stages.length - 1, inBoxes = flow.stages.map((_, stage) => textsIn(stage, stage > 0 && stage < end));
-      /** The least room for each column, which is its longest word, and what's left for all of them when the bands have the least they need. */
-      const wordsIn = (texts: string[][]) => texts.map(all => longest(all.flatMap(text => text.startsWith("✓") && !/\p{L}/u.test(text) ? [text] : text.split(" ")), pen)), add = (all: number[]) => all.reduce((a, b) => a + b, 0), roomFor = (row: number[], flows: number) => wide - 2 * side - (row.length - 2) * 2 * boxed - (row.length - 1) * flows;
-      const boxed = size("bar") + BOX.gap * rem, fromBoxes = wordsIn(inBoxes), isStacked = end > 1 && add(fromBoxes) > roomFor(fromBoxes, size("flow"));
-      const texts = isStacked ? flow.stages.map((_, stage) => textsIn(stage, false)) : inBoxes, words = isStacked ? wordsIn(texts) : fromBoxes;
-      const rows = isStacked ? flow.stages.slice(1).map((_, i) => [i, i + 1]) : [flow.stages.map((_, i) => i)];
+      const namesIn = (stage: number, isBox: boolean) => [...isBox ? [] : [splits[stage]!.label], ...flow.stages[stage]!.items.map(item => isBox ? nameItem(item) : `✓ ${nameItem(item)}`)];
+      const numbersIn = (stage: number, isBox: boolean) => flow.stages[stage]!.items.map((_, k) => `${isBox ? "✓ " : ""}${zeros(stage, k)}`);
+      const end = flow.stages.length - 1;
+      const add = (all: number[]) => all.reduce((a, b) => a + b, 0), roomFor = (row: number[], flows: number) => wide - 2 * side - (row.length - 2) * 2 * boxed - (row.length - 1) * flows;
+      const boxed = size("bar") + BOX.gap * rem, mostFor = (row: number[]) => roomFor(row, Math.min(size("flow"), wide * 0.2));
+      const plan = () => {
+        /** The least room for each column, which is its longest word or number, and the least for its numbers alone. */
+        const sizesFor = (boxes: boolean) => flow.stages.map((_, stage) => { const isBox = boxes && stage > 0 && stage < end, names = namesIn(stage, isBox), numbers = numbersIn(stage, isBox); return { texts: [...names, ...numbers], word: longest([...names.flatMap(name => name.split(" ")), ...numbers], pen), number: longest(numbers, pen) }; });
+        const inBoxes = sizesFor(true), isStacked = end > 1 && add(inBoxes.map(c => c.word)) > roomFor(inBoxes.map(c => c.word), size("flow"));
+        const columns = isStacked ? sizesFor(false) : inBoxes, rows = isStacked ? flow.stages.slice(1).map((_, i) => [i, i + 1]) : [flow.stages.map((_, i) => i)];
+        const over = (which: "word" | "number") => Math.max(0, ...rows.map(row => add(row.map(stage => columns[stage]![which])) - mostFor(row)));
+        return { columns, rows, over: over("word"), cut: over("number") };
+      };
+      let planned = plan(), best = format;
+      // A number can't wrap, so where one doesn't fit, they're all shortened, by no more than it helps. A name that doesn't fit can break.
+      for (let longest = LONGEST - 1; planned.over && longest > 3; longest--) {
+        format = fitted(now.format, flow.stages.flatMap(s => [...s.values]), longest);
+        const next = plan();
+        if (next.cut < planned.cut || next.cut === planned.cut && next.over < planned.over) { planned = next; best = format; }
+      }
+      format = best;
+      const { columns: sized, rows } = planned;
       const parts: HTMLElement[] = [];
       let y = 0;
       bands = new Map();
       const drawn = { flows: [] as SVGElement[], bars: [] as SVGElement[] };
       rows.forEach((row, r) => {
-        const heads = row.map(stage => splits[stage]!.label), most = roomFor(row, Math.min(size("flow"), wide * 0.2)), some = roomFor(row, wide * BANDS / (row.length - 1)) / row.length;
+        const heads = row.map(stage => splits[stage]!.label), most = mostFor(row), some = roomFor(row, wide * BANDS / (row.length - 1)) / row.length;
         // A name can wrap to leave more room for the bands, and only breaks in the middle of a word when nothing else fits.
-        const least = row.map(stage => words[stage]!), more = row.map((stage, i) => Math.max(0, Math.min(some, longest(texts[stage]!, plain)) - least[i]!)), spare = most - add(least);
-        const needs = least.map((need, i) => spare < 0 ? need * most / add(least) : need + more[i]! * Math.min(1, spare / (add(more) || 1)));
+        const least = row.map(stage => sized[stage]!.word), more = row.map((stage, i) => Math.max(0, Math.min(some, longest(sized[stage]!.texts, plain)) - least[i]!)), spare = most - add(least);
+        // Numbers can't break at all, so they get their room first.
+        const firm = row.map(stage => sized[stage]!.number), after = most - add(firm);
+        const needs = least.map((need, i) => spare < 0 ? after < 0 ? firm[i]! * most / add(firm) : firm[i]! + (need - firm[i]!) * after / (add(least) - add(firm)) : need + more[i]! * Math.min(1, spare / (add(more) || 1)));
         const flows = roomFor(row, 0) / (row.length - 1) - add(needs) / (row.length - 1);
         const isBox = row.map((_, i) => i > 0 && i < row.length - 1), headed = row.map((_, i) => isBox[i] ? Math.max(needs[i]!, Math.min(needs[i]! + 2 * boxed + flows, longest([heads[i]!], pen))) : needs[i]!);
         const top = y + Math.max(...heads.map((head, i) => linesOf(head, headed[i]! - pad, text => width(text, 600)).length)) * size("line") + size("between");
@@ -160,6 +180,7 @@ export function sankey({ title, tooltip }: { title: string; tooltip?: "one" | "a
       slider.max = String(Math.max(0, flow.links.length - 1));
       slider.style.height = `${n(height)}px`;
       if (isFirst && canDraw) moves?.add(() => () => moveFrom(all, REVEAL, GROW));
+      return format;
     },
     summary({ answer, format, splits }) {
       const flow = answer.flow!, say = format.spoken;

@@ -2,7 +2,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
-import { axe, failed, said, SCREENS, start, view } from "./open.ts";
+import { axe, failed, pick, said, SCREENS, start, view } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
@@ -62,13 +62,13 @@ test("a second name comes from beside the filter, by keyboard, and its color doe
 
 test("a filtered share is still of everything, in a survey and on a map", async () => {
   const { page, complaints } = await browser.open("/playground/", { reducedMotion: "reduce" });
-  await page.getByRole("radio", { name: "Staff survey" }).check();
+  await pick(page, "Staff survey");
   const rows = () => view(page, "What people said, on both sides").locator(".asked > li").evaluateAll(all => all.map(li => li.textContent!));
   await page.locator("#charts h2", { hasText: "What people who work" }).waitFor();
   await choose(page, ["Agree"], "answer");
   assert.ok((await rows()).length > 1);
   for (const row of await rows()) { const [, share] = /(\d+)%/.exec(row)!; assert.ok(Number(share) < 60, row); }
-  await page.getByRole("radio", { name: "Tree planting" }).check();
+  await pick(page, "Tree planting");
   await page.locator("#charts h2", { hasText: "Trees planted" }).waitFor();
   const map = view(page, "Tree planted most in each state"), places = () => map.locator(".place").evaluateAll(all => all.map(p => p.getAttribute("aria-label")!)), before = await places();
   await choose(page, ["Oak"], "tree");

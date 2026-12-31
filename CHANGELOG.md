@@ -2,6 +2,14 @@
 
 A change that breaks code already using Scrutable raises the first number, something new raises the middle one, and a fix raises the last.
 
+## 2.1.0, December 31, 2026
+
+- **The playground has five tabs:** general data, geographies, processes, 508 and technical info. Each kind of data has its own samples, with nearly every kind of chart. Home internet, Help desk and Hiring are new.
+- **The technical tab has real measurements** of sizes, filter times and memory, and can time the device it's on.
+- **A Sankey chart shortens its numbers** when they don't fit beside the bands, such as on a phone. The table still has them in full.
+- **Data with only one date** has no date menus, because there's nothing to choose.
+- **A full-size chart closes** when the page hides its dashboard, such as in tabs. Before, the page couldn't be used until someone pressed Escape.
+
 ## 2.0.0, December 31, 2026
 
 **An app now loads only the charts it uses.** The main import is 90 KB zipped, down from 217.

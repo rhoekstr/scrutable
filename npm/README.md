@@ -91,7 +91,7 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 | `/us-congress` | Congressional districts | 46 KB |
 | `/us-metro-areas` | Metro areas | 75 KB |
 | `/us-counties` | Counties | 291 KB |
-| `/all` | Every chart and the font, without the shapes | 221 KB in all |
+| `/all` | Every chart and the font, without the shapes | 222 KB in all |
 
 Two charts can share some code, and an app loads that once, so together they add less than this.
 

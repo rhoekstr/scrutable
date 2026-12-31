@@ -3,7 +3,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
-import { axe, failed, SCREENS, start } from "./open.ts";
+import { axe, failed, pick, SCREENS, start } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
@@ -58,7 +58,7 @@ test("anything that moves stops when the app, the page or the device asks", asyn
 for (const [name, options] of SCREENS)
   test(`patterns and high contrast pass both checkers in ${name}`, async () => {
     const { page, complaints } = await browser.open("/playground/", options);
-    await page.getByRole("radio", { name: "Trail repairs" }).check();
+    await pick(page, "Trail repairs");
     await page.getByLabel("Patterns on colors").check();
     await page.locator("#charts .piece").first().waitFor();
     for (const high of [false, true]) {
@@ -74,7 +74,7 @@ for (const [name, options] of SCREENS)
 
 test("each color in a donut gets its own pattern, and pictures keep them", async () => {
   const { page, complaints } = await browser.open("/playground/");
-  await page.getByRole("radio", { name: "Trail repairs" }).check();
+  await pick(page, "Trail repairs");
   await page.locator("#charts h3", { hasText: "Why repairs are open" }).waitFor();
   const save = async (kind: string) => {
     await page.getByRole("button", { name: "Menu: Why repairs are open" }).click();

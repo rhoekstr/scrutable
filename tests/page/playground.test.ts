@@ -3,7 +3,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { SAMPLES } from "../../playground/samples.ts";
-import { axe, failed, said, start, view } from "./open.ts";
+import { axe, failed, pick, said, start, view } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
@@ -11,10 +11,11 @@ after(() => browser.stop());
 
 for (const colorScheme of ["light", "dark"] as const) test(`every sample passes both checkers, on a phone and a computer, ${colorScheme}`, async () => {
   const { page, complaints } = await browser.open("/playground/", { colorScheme });
-  for (const width of [1200, 320]) for (const name of ["City jobs", "Staff survey", "Permits", "Library visits", "Trail repairs", "Tree planting", "Community gardens", "Bus service"]) {
+  for (const width of [1200, 320]) for (const { name, title } of SAMPLES) {
     await page.setViewportSize({ width, height: 900 });
-    await page.getByRole("radio", { name }).check();
-    await page.getByRole("radio", { name }).evaluate(async () => { await new Promise(done => setTimeout(done, 300)); });
+    await pick(page, name);
+    await page.waitForFunction(title => document.querySelector("#charts")!.shadowRoot!.querySelector(".title")!.textContent === title, title);
+    await page.waitForTimeout(300);
     assert.equal(await page.evaluate(() => window.board.background), true, "the worker runs");
     assert.deepEqual(await page.evaluate(() => window.board.check().filter(r => r.result === "failed")), [], `${name}, ${width}`);
     assert.deepEqual(await axe(page, "body"), [], `${name}, ${width}`);
@@ -48,7 +49,7 @@ test("light, dark and accent change at once, and keep the filters", async () => 
 test("anyone can add a chart, check it all and start over, by keyboard", async () => {
   const { page, complaints } = await browser.open("/playground/");
   // A sample with one column to split by can't have a Sankey chart.
-  const flow = page.locator("#kind [value=sankey]"), samples = page.locator("#samples input");
+  const flow = page.locator("#kind [value=sankey]"), samples = page.locator("#general input");
   assert.equal(await flow.isDisabled(), false);
   await page.locator("#kind").selectOption("sankey");
   await samples.last().check();
@@ -115,7 +116,7 @@ test("a chart that's refused while another is on its way changes nothing", async
   await page.evaluate(() => {
     const pick = (id: string, value: string) => { const e = document.getElementById(id) as HTMLSelectElement; e.value = value; e.dispatchEvent(new Event("change")); };
     const add = () => (document.querySelector("#add [type=submit]") as HTMLElement).click();
-    [...document.querySelectorAll<HTMLElement>("#samples label")].find(l => l.textContent!.includes("Trail repairs"))!.click();
+    [...document.querySelectorAll<HTMLElement>("#general label")].find(l => l.textContent!.includes("Trail repairs"))!.click();
     pick("kind", "bars"); add();
     pick("kind", "overlap"); pick("by", "trail"); add(); // Refused at once, before the others are drawn.
   });
@@ -136,14 +137,14 @@ test("a refused chart, or another sample, doesn't lose its turn while the counti
   for (const wait of [0, 0, 0, 0, 20, 300]) {
   const { page, complaints } = await browser.open("/playground/"), count = (many: number) => page.waitForFunction(many => document.querySelector("#charts")!.shadowRoot!.querySelectorAll(".view").length === many, many);
   await page.route("**/us-counties.js", async route => { await new Promise(done => setTimeout(done, wait)); await route.continue(); });
+  await page.getByRole("link", { name: "Geographies" }).click(); await page.locator("#geographies").waitFor(); // Its first sample needs the counties too.
   await page.evaluate(() => {
     const pick = (id: string, value: string) => { const e = document.getElementById(id) as HTMLSelectElement; e.value = value; e.dispatchEvent(new Event("change")); }, add = () => (document.querySelector("#add [type=submit]") as HTMLElement).click();
-    [...document.querySelectorAll<HTMLElement>("#samples label")].find(l => l.textContent!.includes("Community gardens"))!.click();
+    [...document.querySelectorAll<HTMLElement>("#geographies label")].find(l => l.textContent!.includes("Community gardens"))!.click();
     pick("kind", "bars"); add();
     pick("kind", "overlap"); add();
   });
-  await count(4);
-  assert.equal(await page.locator("#kind [value=density]").isDisabled(), true, "this sample has only one number");
+  await count(11);
   assert.match((await page.locator("#code").textContent())!, /levels: \[usStates, usCounties\]/);
   assert.match((await page.locator("#said").textContent())!, /a groups column/);
   assert.deepEqual(complaints, []);
@@ -151,15 +152,15 @@ test("a refused chart, or another sample, doesn't lose its turn while the counti
   }
   const { page: other, complaints } = await browser.open("/playground/");
   await other.route("**/us-counties.js", async route => { await new Promise(done => setTimeout(done, 300)); await route.continue(); });
-  await other.getByRole("radio", { name: "Community gardens" }).check(); await other.getByRole("radio", { name: "Trail repairs" }).check();
+  await pick(other, "Community gardens"); await pick(other, "Tree planting");
   await other.waitForResponse(/us-counties/); await other.waitForTimeout(300);
-  assert.match((await other.locator("#code").textContent())!, /title: "Trail repairs"/); assert.equal(await other.locator("#charts h2").first().textContent(), "Trail repairs");
+  assert.match((await other.locator("#code").textContent())!, /title: "Trees planted by state"/); assert.equal(await other.locator("#charts h2").first().textContent(), "Trees planted by state");
   assert.deepEqual(complaints, []);
   await other.close();
   // After a download that failed, choosing the sample again tries again.
   const { page: again } = await browser.open("/playground/");
-  await again.route("**/us-counties.js", route => route.abort()); await again.getByRole("radio", { name: "Community gardens" }).check(); await again.waitForFunction(() => /couldn't be drawn/.test(document.getElementById("said")!.textContent!));
-  await again.unroute("**/us-counties.js"); await again.getByRole("radio", { name: "Trail repairs" }).check(); await again.getByRole("radio", { name: "Community gardens" }).check();
+  await again.route("**/us-counties.js", route => route.abort()); await pick(again, "Community gardens"); await again.waitForFunction(() => /couldn't be drawn/.test(document.getElementById("said")!.textContent!));
+  await again.unroute("**/us-counties.js"); await pick(again, "Tree planting"); await pick(again, "Community gardens");
   await again.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelector("[data-view=map] .trail"));
   await again.close();
 });
@@ -200,9 +201,10 @@ test("the page makes sense to readers that don't run scripts, and its shared pic
 
 test("the long parts start closed, so the charts are near the top, and open by keyboard", async () => {
   const { page } = await browser.open("/playground/", { viewport: { width: 1280, height: 900 } }), all = page.locator("details");
-  assert.deepEqual(await all.locator("h2").allTextContents(), ["Things to try", "What the app writes", "What's new"]);
+  assert.deepEqual(await all.locator("h3").allTextContents(), ["Things to try", "What the app writes", "What's new"]);
   assert.ok((await page.locator("#charts").boundingBox())!.y < 560, "the charts start on the first screen");
   for (const [i, inside] of ["#ideas", "#code", "time"].entries()) {
+    if (i === 2) await page.getByRole("link", { name: "Technical info" }).click();
     const one = all.nth(i), words = one.locator(inside).first();
     assert.equal(await words.isVisible(), false);
     await one.locator("summary").focus(); await page.keyboard.press("Enter"); assert.equal(await words.isVisible(), true);
@@ -247,5 +249,143 @@ test("anyone can add tiles, for the states and for names that aren't on a map", 
   assert.ok(await view(page, "Employees, a tile for each department").locator(".place").count() > 3);
   assert.match(await page.locator("#code").textContent() ?? "", /tiles: "hexagons"/); assert.match(await page.locator("#code").textContent() ?? "", /places: usStates/);
   assert.deepEqual([await failed(page), complaints], [[], []]);
+  await page.close();
+});
+
+test("the tabs work by keyboard, with the Back button and from a link, and keep what was there", async () => {
+  const { page, complaints } = await browser.open("/playground/"), tabs = page.getByRole("navigation", { name: "Playground" }).getByRole("link");
+  const title = (text: string) => page.waitForFunction(text => document.querySelector("#charts")!.shadowRoot!.querySelector(".title")!.textContent === text, text), current = () => page.locator(".tabs [aria-current=page]").innerText();
+  assert.deepEqual(await tabs.allTextContents(), ["General data", "Geographies", "Processes", "508", "Technical info"]);
+  assert.equal(await current(), "General data");
+  await pick(page, "Bus service"); await title("How the buses are doing");
+  await page.locator("#kind").selectOption("number"); await page.getByRole("button", { name: "Add it" }).click();
+  await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelectorAll(".view").length === 9);
+  await tabs.nth(2).focus(); await page.keyboard.press("Enter"); await title("How permits move through the office");
+  assert.deepEqual([await current(), await page.locator("#said").textContent()], ["Processes", "Showing Permits."]);
+  assert.ok(await tabs.nth(2).evaluate(a => a === document.activeElement), "focus stays on the tab");
+  await page.goBack(); await title("How the buses are doing");
+  assert.equal(await page.locator("#charts .view").count(), 9, "the chart that was added is still there");
+  assert.equal(await page.getByRole("radio", { name: "Bus service" }).isChecked(), true);
+  await page.close();
+  const { page: linked } = await browser.open("/playground/#508");
+  await linked.locator("#checked .view").first().waitFor();
+  assert.deepEqual([await linked.locator(".tabs [aria-current=page]").innerText(), await linked.locator("#data").isVisible(), await linked.locator("#charts .view").count()], ["508", false, 0], "only that tab's charts are drawn");
+  assert.deepEqual(complaints, []);
+  await linked.close();
+});
+
+test("an address that isn't a tab's opens the first tab, whatever it says", async () => {
+  for (const hash of ["#%", "#%E0%A4%A", "#constructor", '#"],a[href="x']) {
+    const { page, complaints } = await browser.open(`/playground/${hash}`);
+    assert.equal(await page.locator(".tabs [aria-current=page]").innerText(), "General data", hash);
+    assert.deepEqual(complaints, [], hash);
+    await page.close();
+  }
+});
+
+test("the skip link goes to the charts on the tab that's showing", async () => {
+  for (const [tab, charts] of [["geographies", "charts"], ["508", "checked"], ["technical", "sizes"]]) {
+    const { page } = await browser.open(`/playground/#${tab}`);
+    await page.locator(".skip").focus(); await page.keyboard.press("Enter");
+    assert.deepEqual([await page.evaluate(() => document.activeElement!.id), new URL(page.url()).hash], [charts, `#${tab}`]);
+    await page.evaluate(() => { location.hash = "elsewhere"; }); await page.waitForTimeout(100);
+    assert.equal(await page.locator(".tabs [aria-current=page]").getAttribute("href"), `#${tab}`);
+    await page.close();
+  }
+});
+
+test("a tab whose charts couldn't be drawn tries again, and a slow one says nothing on another tab", async () => {
+  const { page } = await browser.open("/playground/"), tab = (name: string) => page.getByRole("link", { name, exact: true }).click();
+  const said = page.locator("#said"), title = (text: string) => page.waitForFunction(text => document.querySelector("#charts")!.shadowRoot!.querySelector(".title")!.textContent === text, text);
+  await page.route("**/us-counties.js", route => route.abort());
+  await tab("Geographies"); await page.waitForFunction(() => /couldn't be drawn/.test(document.getElementById("said")!.textContent!));
+  await page.unroute("**/us-counties.js"); await page.route("**/us-counties.js", async route => { await new Promise(done => setTimeout(done, 500)); await route.continue(); });
+  await tab("508"); await tab("Geographies"); await tab("508");
+  await title("Homes with internet, county by county");
+  await page.waitForTimeout(100);
+  assert.equal(await said.textContent(), "");
+  // This tab's own charts are the ones that a new color is checked on.
+  await page.getByRole("button", { name: "Try one that's too pale" }).click();
+  assert.match((await said.textContent())!, /^Scrutable fixed it/);
+  await page.close();
+});
+
+for (const width of [1280, 320]) test(`the 508 tab names every rule, and its charts pass, at ${width}`, async () => {
+  const { page, complaints } = await browser.open("/playground/#508", { viewport: { width, height: 900 } });
+  await page.locator("#checked .view").first().waitFor(); await page.waitForTimeout(300);
+  assert.deepEqual(await axe(page, "body"), []);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.getByRole("button", { name: "Check these charts" }).click();
+  const report = page.locator('#checked [aria-label="508 check of every chart"]'); await report.waitFor();
+  assert.deepEqual(await report.getByText("Fail", { exact: true }).count(), 0);
+  // The numbers of the standards in the results are all in the page's own table.
+  const checked = await report.getByRole("link").evaluateAll(all => all.map(a => /\d\.\d\.\d+/.exec(a.getAttribute("aria-label")!)![0])), written = new Set((await page.locator("[aria-labelledby=rules] table a").allTextContents()).map(text => text.split(" ")[0]!));
+  assert.deepEqual([...new Set(checked)].filter(n => !written.has(n)), []);
+  await page.getByRole("button", { name: "Try one that's too pale" }).click();
+  assert.match((await page.locator("#said").textContent())!, /^Scrutable fixed it: #ffe680 became #/, "the message is about the charts on this tab");
+  await page.getByRole("button", { name: "Check these charts" }).click();
+  assert.match(await report.innerText(), /Accent color/);
+  assert.deepEqual(complaints, []);
+  await page.close();
+});
+
+test("the speed page runs without the settings that memory needs", async () => {
+  const { page, complaints } = await browser.open("/speed");
+  const [result] = await page.evaluate(() => (window as unknown as { run(tests: unknown[]): Promise<{ used: number; times: unknown[] }[]> }).run([[2000, "spread", "linked"]]));
+  assert.equal(result!.times.length, 36);
+  assert.ok(Number.isNaN(result!.used), "memory is only measured when it's asked for");
+  assert.deepEqual(complaints, []);
+  await page.close();
+});
+
+test("the technical tab draws its measurements, and times this device", async () => {
+  for (const width of [1280, 320]) {
+    const { page, complaints } = await browser.open("/playground/#technical", { viewport: { width, height: 900 } });
+    await page.locator("#speeds .view").nth(4).waitFor(); await page.waitForTimeout(300);
+    assert.deepEqual(await axe(page, "body"), []);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    if (width === 1280) {
+      // Between a phone and a computer, twice the text puts each bar under its name, with the mark for its target at the very end.
+      await page.setViewportSize({ width: 900, height: 900 }); await page.waitForTimeout(300); assert.deepEqual(await failed(page), []); await page.setViewportSize({ width, height: 900 });
+      await page.getByRole("button", { name: "Time it" }).click();
+      await page.waitForFunction(() => /^On this device, a filter took \d+ milliseconds/.test(document.getElementById("timing")!.textContent!));
+      assert.equal(await page.locator("#timed .view").count(), 3);
+      // A new look reaches every dashboard on the page.
+      await page.getByRole("radio", { name: "Dark" }).check();
+      assert.deepEqual(await page.locator("#sizes, #added, #speeds, #timed").evaluateAll(all => all.map(e => getComputedStyle(e.shadowRoot!.querySelector(".board")!).backgroundColor)), Array(4).fill("rgb(22, 24, 38)"));
+    }
+    assert.deepEqual(complaints, []);
+    await page.close();
+  }
+});
+
+test("going back from a tab with a full-size chart leaves the page usable", async () => {
+  const { page, complaints } = await browser.open("/playground/#508"), tabs = page.getByRole("navigation", { name: "Playground" }).getByRole("link");
+  await tabs.nth(2).click(); await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot?.querySelectorAll(".view").length === 13);
+  await page.getByRole("button", { name: "Full size: Applications waiting now" }).click();
+  await page.goBack(); await tabs.nth(0).click();
+  assert.equal(await page.locator(".tabs [aria-current=page]").innerText(), "General data");
+  assert.deepEqual(complaints, []);
+  await page.close();
+});
+
+test("a tab whose charts couldn't load draws them the next time, and never with another tab's settings", async () => {
+  const { page } = await browser.open("/playground/"), tabs = page.getByRole("navigation", { name: "Playground" }).getByRole("link"), says = (text: string) => page.waitForFunction(text => document.getElementById("said")!.textContent!.startsWith(text), text);
+  await page.route("**/us-counties.js", route => route.abort());
+  await tabs.nth(1).click(); await says("The charts couldn't be drawn.");
+  await tabs.nth(3).click(); await tabs.nth(1).click(); await says("The charts couldn't be drawn.");
+  await page.unroute("**/us-counties.js");
+  await tabs.nth(0).click(); await says("Showing City jobs."); await tabs.nth(1).click(); await says("Showing Home internet.");
+  assert.equal(await page.locator("#charts .view").count(), 13);
+  await page.close();
+});
+
+test("timing stops when its tab is closed, because hidden charts draw nothing", async () => {
+  const { page } = await browser.open("/playground/#technical"), tabs = page.getByRole("navigation", { name: "Playground" }).getByRole("link");
+  await page.locator("#speeds .view").nth(4).waitFor();
+  await page.evaluate(() => { document.getElementById("time")!.click(); document.querySelector<HTMLElement>('.tabs a[href="#508"]')!.click(); });
+  await page.waitForFunction(() => document.getElementById("timing")!.textContent!.startsWith("It stopped"));
+  await tabs.nth(4).click(); assert.equal(await page.locator("#timed .view").count(), 0);
+  await page.getByRole("button", { name: "Time it" }).click(); await page.waitForFunction(() => document.getElementById("timing")!.textContent!.startsWith("On this device"));
   await page.close();
 });

@@ -4,7 +4,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
 import type { Result } from "../../src/index.ts";
-import { axe, SCREENS, start } from "./open.ts";
+import { axe, pick, SCREENS, start } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
@@ -142,8 +142,8 @@ for (const [name, { width, scale, ...more }] of Object.entries(ZOOMS)) test(`eve
   // What a 1,280-pixel window does when it's zoomed: fewer pixels for the page, and each one drawn larger.
   const { page, complaints } = await browser.open("/playground/", { viewport: { width, height: 900 / scale }, deviceScaleFactor: scale });
   if ("text" in more) await page.evaluate(size => { document.documentElement.style.fontSize = size; }, more.text);
-  for (const { title } of SAMPLES) {
-    await page.locator("#samples label", { hasText: SAMPLES.find(s => s.title === title)!.name }).click();
+  for (const { name, title } of SAMPLES) {
+    await pick(page, name);
     await page.waitForFunction(title => document.querySelector("#charts")!.shadowRoot!.querySelector(".title")!.textContent === title, title);
     await page.waitForTimeout(150); // The charts are drawn again once they know their new width.
     assert.deepEqual(await crowded(page), []);
@@ -411,7 +411,7 @@ test("a number never says more than the check knows", async () => {
 test("shapes are told apart by their patterns, whatever order they're drawn in", async () => {
   const { page } = await browser.open("/playground/");
   const unknown = (name: string, title: string, textures: boolean) => page.evaluate(async ([name, title, textures]) => {
-    [...document.querySelectorAll<HTMLElement>("#samples label")].find(l => l.textContent!.includes(name))!.click();
+    [...document.querySelectorAll<HTMLElement>("section .choices label")].find(l => l.textContent!.includes(name))!.click();
     const root = document.querySelector("#charts")!.shadowRoot!;
     for (let i = 0; i < 100 && ![...root.querySelectorAll(".view .name")].some(n => n.textContent === title); i++) await new Promise(done => setTimeout(done, 50));
     if (textures) document.documentElement.dataset.textures = "on"; else delete document.documentElement.dataset.textures;

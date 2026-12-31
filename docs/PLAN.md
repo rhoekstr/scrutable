@@ -174,7 +174,7 @@ When only some of the numbers behind a point are missing, the line is drawn thro
 
 ## Online: a playground at scrutable.awrylabs.com
 
-Robert asked for it on December 29, and had it put online the same day. It has eight made-up samples that anyone can filter, add charts to, recolor and check. It uses the real build, not pictures of it, and follows light and dark mode.
+Robert asked for it on December 29, and had it put online the same day. It has 11 made-up samples that anyone can filter, add charts to, recolor and check. It uses the real build, not pictures of it, and follows light and dark mode.
 
 - `.github/workflows/playground.yml` runs every test on each push to `main`, then publishes `dist/playground` to GitHub Pages. If a test fails, the old page stays up.
 - Only those built files are public, and the workflow stops if there's any other file. The repository is private.
@@ -248,9 +248,15 @@ Robert asked for this on December 31, and it's in version 1.18.0:
 
 ### Built: load only the charts you need
 Robert asked for this on December 31, before the package goes on npm. It's version 2.0.0, because apps have to add a line for each chart they use:
-- **The main import has bars, line charts, single numbers and pills,** with filters, tables, exports and the 508 check. It's 90 KB zipped, and everything together is 221 KB.
+- **The main import has bars, line charts, single numbers and pills,** with filters, tables, exports and the 508 check. It's 90 KB zipped, and everything together is 222 KB.
 - **Every other chart is one line, named after its kind,** and so is the Inter font. A missing one stops with a message that has the line to add.
 - **One line can still bring in everything,** and one file has it all, for pages without a build step.
+
+### Built: a playground with tabs
+Robert asked for this on December 31. It's version 2.1.0:
+- **A tab for each kind of data:** general data, geographies and processes. A tab says how the data is shaped, and doesn't limit the charts. On Geographies, a map leads, and distributions, bars and the rest follow it.
+- **A 508 tab** says what's checked, with the rule, what it needs, and a link to the standard. It has charts to check on the spot.
+- **A Technical info tab** has how to install it, what it works with, and its sizes, filter times and memory, drawn with Scrutable from real measurements. Anyone can time their own device.
 
 ### Built: a play button
 Robert asked for this, and it's in version 1.1.0:

@@ -1,13 +1,13 @@
 // The package in pieces: what the main import has alone, and what each chart's own import adds.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { gzipSync } from "node:zlib";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import type { DashboardSpec } from "../../src/index.ts";
 import { KINDS } from "../../src/draw/kinds.ts";
-import { PARTS, PLACES } from "../../npm/parts.ts";
+import { PARTS } from "../../npm/parts.ts";
+import { sizes } from "../../npm/size.ts";
 import { failed, start } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
@@ -126,18 +126,13 @@ test("a chart looks the same with only its own import as it does with all of the
   } }));
 });
 
-test("the guide and the npm page have the right size for every import", async () => {
-  /** What an app's own build would make from these pieces, zipped. */
-  const size = async (names: string[]) => {
-    const { outputFiles } = await build({ stdin: { contents: ["index", ...names].map((name, i) => `import * as x${i} from "./${name}.js"; globalThis.x${i} = x${i};`).join("\n"), resolveDir: fileURLToPath(new URL("../../dist/modules", import.meta.url)) }, bundle: true, minify: true, format: "esm", target: "es2023", write: false });
-    return gzipSync(outputFiles[0]!.contents).length / 1000;
+test("the guide, the npm page and the playground have the right size for every import", async () => {
+  const real = await sizes(), { sizes: measured } = JSON.parse(await readFile(new URL("../../playground/measured.json", import.meta.url), "utf8")) as { sizes: Record<string, number> };
+  assert.ok(real.index! < 95, `the main import has to stay small, and it's ${real.index!.toFixed(1)} KB`);
+  const isRight = (said: Record<string, number>, where: string) => {
+    assert.deepEqual(Object.keys(said).sort(), Object.keys(real).sort(), where);
+    for (const [name, size] of Object.entries(real)) assert.ok(Math.abs(said[name]! - size) <= Math.max(1, size * 0.03), `${where} says ${name} is ${said[name]} KB, and it's ${size.toFixed(1)}`);
   };
-  const main = await size([]);
-  assert.ok(main < 95, `the main import has to stay small, and it's ${main.toFixed(1)} KB`);
-  const sizes = new Map(await Promise.all([...PARTS, ...PLACES].map(async name => [name, await size([name]) - (name === "all" ? 0 : main)] as const)));
-  for (const file of ["docs/HOW_IT_WORKS.md", "npm/README.md"]) {
-    const said = new Map([...(await readFile(new URL(`../../${file}`, import.meta.url), "utf8")).matchAll(/^\| `(?:@awrylabs\/scrutable|\/([\w-]+))` \| .* \| (\d+) KB/gm)].map(([, name, size]) => [name ?? "index", Number(size)]));
-    assert.deepEqual([...said.keys()].sort(), ["index", ...sizes.keys()].sort(), file);
-    for (const [name, real] of [["index", main] as const, ...sizes]) assert.ok(Math.abs(said.get(name)! - real) <= Math.max(1, real * 0.03), `${file} says ${name} is ${said.get(name)} KB, and it's ${real.toFixed(1)}`);
-  }
+  isRight(measured, "The playground");
+  for (const file of ["docs/HOW_IT_WORKS.md", "npm/README.md"]) isRight(Object.fromEntries([...(await readFile(new URL(`../../${file}`, import.meta.url), "utf8")).matchAll(/^\| `(?:@awrylabs\/scrutable|\/([\w-]+))` \| .* \| (\d+) KB/gm)].map(([, name, size]) => [name ?? "index", Number(size)])), file);
 });

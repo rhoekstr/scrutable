@@ -1,6 +1,6 @@
 {
   "name": "scrutable",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "description": "Accessible JavaScript charts that filter each other. Every chart works from the keyboard and has a real data table. No dependencies.",
   "homepage": "https://scrutable.awrylabs.com",
@@ -8,7 +8,7 @@
   "bugs": "https://github.com/rhoekstr/scrutable/issues",
   "author": "Robert Hoekstra (https://awrylabs.com)",
   "license": "MIT",
-  "keywords": ["accessibility", "a11y", "accessible-charts", "chart", "charts", "dataviz", "data-visualization", "dashboard", "sparkline", "small-multiples", "sankey", "choropleth", "drill-down-map", "bubble-map", "geojson", "shapefile", "wcag", "section-508", "cross-filtering", "crossfilter", "keyboard-navigation", "typescript"],
+  "keywords": ["accessibility", "a11y", "accessible", "accessible-charts", "chart", "charts", "dataviz", "data-visualization", "dashboard", "sparkline", "small-multiples", "sankey", "process-map", "process-flow", "choropleth", "drill-down-map", "bubble-map", "geojson", "shapefile", "wcag", "section-508", "cross-filtering", "crossfilter", "keyboard-navigation", "typescript"],
   "type": "module",
   "engines": {
     "node": ">=22.18"
@@ -22,6 +22,7 @@
     "proof": "npm run build && node proof/serve.ts",
     "share-picture": "npm run build && node proof/share-picture.mjs && npm run build",
     "speed": "npm run build && node proof/speed-run.mjs",
+    "measure": "npm run build && node proof/measure.ts && npm run build",
     "notebook": "npm run build && node proof/notebook-run.mjs"
   },
   "devDependencies": {

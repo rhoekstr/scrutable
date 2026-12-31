@@ -3,7 +3,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
-import { axe, failed, SCREENS, start } from "./open.ts";
+import { axe, failed, pick, SCREENS, start } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
@@ -274,12 +274,12 @@ test("a tooltip is wide enough for its words, and only wraps them when the chart
   /** What's on more than one line in the open tooltip. */
   const wrapped = () => page.evaluate(() => [...document.querySelector("#charts")!.shadowRoot!.querySelectorAll(".tip:not([hidden]) :is(.tip-title, .tip-name, strong, dt, dd)")].filter(e => { const words = document.createRange(); words.selectNodeContents(e); return new Set([...words.getClientRects()].map(r => Math.round(r.top))).size > 1; }).map(e => e.textContent));
   for (const [sample, part, words] of [["Tree planting", '.place[aria-label^="Phoenix"] circle', "Share still alive"], ["Bus service", ".bar", "Minimum"], ["City jobs", '[data-view=level] [data-mark=before]', "Prior Year"]] as const) {
-    await page.getByRole("radio", { name: sample }).check(); await page.locator("#charts h2", { hasText: { "Tree planting": "Trees", "Bus service": "buses", "City jobs": "city" }[sample] }).waitFor();
+    await pick(page, sample); await page.locator("#charts h2", { hasText: { "Tree planting": "Trees", "Bus service": "buses", "City jobs": "city" }[sample] }).waitFor();
     await page.locator(`#charts ${part}`).first().hover();
     assert.match((await page.locator("#charts .tip:not([hidden])").textContent())!, new RegExp(words)); assert.deepEqual(await wrapped(), [], sample);
   }
   // In a narrow chart there isn't room, and nothing goes past its side.
-  await page.setViewportSize({ width: 320, height: 800 }); await page.getByRole("radio", { name: "Tree planting" }).check();
+  await page.setViewportSize({ width: 320, height: 800 }); await pick(page, "Tree planting");
   const dot = page.locator('#charts .place[aria-label^="Phoenix"] circle'); await dot.hover();
   const [left, right] = await page.locator("#charts .tip:not([hidden])").evaluate(t => [t.getBoundingClientRect().left, t.getBoundingClientRect().right]) as [number, number];
   assert.ok(left >= 0 && right <= 320, `${left} to ${right}`);
@@ -288,12 +288,12 @@ test("a tooltip is wide enough for its words, and only wraps them when the chart
 
 test("a tooltip follows what's under the pointer when a filter draws it again", async () => {
   const { page } = await browser.open("/playground/", { hasTouch: true });
-  await page.getByRole("radio", { name: "Trail repairs" }).check();
+  await pick(page, "Trail repairs");
   await page.locator("#charts h3", { hasText: "Why repairs are open" }).waitFor();
   const piece = page.locator("#charts .piece").first();
   await piece.waitFor();
   await piece.scrollIntoViewIfNeeded();
-  const spot = await piece.evaluate(p => { const root = p.getRootNode() as ShadowRoot, box = p.getBoundingClientRect(); for (let x = box.left + 2; x < box.right; x += 3) for (let y = box.top + 2; y < box.bottom; y += 3) if (root.elementFromPoint(x, y) === p) return { x, y }; throw new Error("covered"); });
+  const spot = await piece.evaluate(p => { const root = p.getRootNode() as ShadowRoot, box = p.getBoundingClientRect(); for (let x = box.left + 2; x < box.right; x += 3) for (let y = box.top + 2; y < box.bottom; y += 3) if ([[0, 0], [-6, 0], [6, 0], [0, -6], [0, 6]].every(([a, b]) => root.elementFromPoint(x + a!, y + b!) === p)) return { x, y }; throw new Error("covered"); }); // Well inside it, because a finger isn't exact.
   await page.touchscreen.tap(spot.x, spot.y);
   await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelector(".overlap [aria-pressed=true]"));
   assert.equal(await tip(page).count(), 1);

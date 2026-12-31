@@ -3,7 +3,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
-import { start } from "./open.ts";
+import { pick, start } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
@@ -12,7 +12,7 @@ after(() => browser.stop());
 const MOVING = { reducedMotion: "no-preference" } as const;
 const TRAILS = { sample: "Trail repairs", act: `window.board.filter("reasons", ["Safety"])` }, LIBRARIES = { sample: "Library visits", act: `window.board.filter("time", ["Evening"])` };
 /** The first sample is already moving when the page opens, so it goes away and comes back. */
-const open = async (sample: string) => { const opened = await browser.open("/playground/", MOVING); if (sample === "City jobs") { await opened.page.getByRole("radio", { name: "Staff survey" }).check(); await opened.page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelector("[data-view=survey]")); } await opened.page.getByRole("radio", { name: sample }).check(); await opened.page.waitForFunction(sample => { const root = document.querySelector("#charts")!.shadowRoot!; return root.querySelector(".title")!.textContent !== (sample === "City jobs" ? "" : "Who works for the city") && (sample !== "City jobs" || root.querySelector("[data-view=change]")) && root.getAnimations().length; }, sample); return opened; };
+const open = async (sample: string) => { const opened = await browser.open("/playground/", MOVING); if (sample === "City jobs") { await pick(opened.page, "Staff survey"); await opened.page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelector("[data-view=survey]")); } await pick(opened.page, sample); await opened.page.waitForFunction(sample => { const root = document.querySelector("#charts")!.shadowRoot!; return root.querySelector(".title")!.textContent !== (sample === "City jobs" ? "" : "Who works for the city") && (sample !== "City jobs" || root.querySelector("[data-view=change]")) && root.getAnimations().length; }, sample); return opened; };
 /** Stops everything part of the way along. */
 const stopAt = (page: Page, share: number) => page.evaluate(share => { for (const a of document.querySelector("#charts")!.shadowRoot!.getAnimations()) { a.pause(); a.currentTime = share * Number(a.effect!.getTiming().duration); } }, share);
 const finish = (page: Page) => page.evaluate(() => document.querySelector("#charts")!.shadowRoot!.getAnimations().forEach(a => a.finish()));
@@ -175,7 +175,7 @@ test("nothing moves for people who ask, or behind a table", async () => {
   const moved = (page: Page) => page.evaluate(() => (window as unknown as { moved: number }).moved);
   const { page } = await browser.open("/playground/");
   await count(page);
-  await page.getByRole("radio", { name: "Library visits" }).check();
+  await pick(page, "Library visits");
   await page.locator("#charts .title", { hasText: "How the libraries are used" }).waitFor();
   await act(page, LIBRARIES.act);
   assert.equal(await moved(page), 0);

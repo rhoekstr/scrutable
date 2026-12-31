@@ -190,7 +190,7 @@ class Board {
     });
     this.board = html("div", { class: "board", lang: "en", dir: "ltr", tabindex: -1 },
       html(`h${level}` as "h2", { class: "title" }, spec.title),
-      html("div", { class: "filters", role: "group", "aria-label": "Filters" }, from.label, to.label, ...others, this.active),
+      html("div", { class: "filters", role: "group", "aria-label": "Filters" }, ...(dates.length > 1 ? [from.label, to.label] : []) /* With only one date, there's nothing to choose. */, ...others, this.active),
       this.report, html("div", { class: "views" }, ...this.views.map(v => v.element)),
       html("p", { class: "soft foot" }, `Source: ${readSource(spec.table.spec)}`), this.status, this.full.dialog, patterns());
 

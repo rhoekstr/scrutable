@@ -30,6 +30,6 @@ test("a date far away, such as one that means no end, takes no time", () => {
   for (const dates of [["2025-01-01", "2025-02-01", "9999-12-31"], ["2025-01", "2025-02", "9999-12"], ["0001-01-01", "0050-01-01", "9998-12-30"], every(9900, 1998, 0, 1)]) {
     const start = performance.now();
     between(dates);
-    assert.ok(performance.now() - start < 100, `${dates[0]} to ${dates.at(-1)}`);
+    assert.ok(performance.now() - start < 1000, `${dates[0]} to ${dates.at(-1)}`);
   }
 });

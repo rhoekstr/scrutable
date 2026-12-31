@@ -8,15 +8,15 @@
 :root[data-contrast=high] { --back: light-dark(#ffffff, #000000); --card: light-dark(#ffffff, #000000); --ink: light-dark(#000000, #ffffff); --soft: light-dark(#2b2f3d, #dfe2ee); --rule: light-dark(#14161f, #ffffff); --edge: var(--rule); }
 :root[data-mode=light] { color-scheme: light; } :root[data-mode=dark] { color-scheme: dark; }
 body { margin: 0 auto; max-width: 84rem; padding: 1.5rem 1rem 3rem; background: var(--back); color: var(--ink); font: 1rem/1.5 "Scrutable Inter", system-ui, sans-serif; }
-h1, h2 { font-weight: 500; letter-spacing: -.015em; } h1 { margin: 0; font-size: 1.75rem; line-height: 1.25; } h2 { margin: 0 0 .5rem; font-size: 1.125rem; line-height: 1.35; }
+h1, h2, h3 { font-weight: 500; letter-spacing: -.015em; } h1 { margin: 0; font-size: 1.75rem; line-height: 1.25; } h2, h3 { margin: 0 0 .5rem; font-size: 1.125rem; line-height: 1.35; }
 p, li { max-width: 44rem; text-wrap: pretty; } p { margin: .5rem 0; } ul { margin: 0; padding-inline-start: 1.25rem; }
-section, fieldset { margin: 0; padding: 1rem 1.25rem; background: var(--card); border: 1px solid var(--rule); border-radius: .875rem; min-width: 0; } main > section { margin-block: 1.5rem; }
+section, fieldset { margin: 0; padding: 1rem 1.25rem; background: var(--card); border: 1px solid var(--rule); border-radius: .875rem; min-width: 0; } main > div > section { margin-block: 1.5rem; } .top > section { margin: 0; }
 .skip { position: absolute; inset: -5rem auto auto 1rem; padding: .5rem 1rem; background: var(--ink); color: var(--back); } .skip:focus { inset-block-start: 1rem; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-form { display: grid; gap: 1.5rem; margin-block: 1.5rem; } #setup { margin: 0; }
-.top { display: grid; gap: 1.5rem; margin-block: 1.5rem .5rem; } @media (min-width: 60rem) { #setup { grid-template-columns: 1fr 1fr; } }
+form { display: grid; gap: 1.5rem; margin-block: 1.5rem; } #setup { margin: 0; align-content: start; }
+.top { display: grid; gap: 1.5rem; margin-block: 1.5rem .5rem; } @media (min-width: 60rem) { .top { grid-template-columns: 1fr 1fr; } }
 /* The words are there for anyone who wants them, and the charts stay close to the top. */
-summary { cursor: pointer; margin: -1rem -1.25rem; padding: .75rem 1.25rem; border-radius: .875rem; } summary h2 { display: inline; margin: 0 0 0 .25rem; } summary:hover h2 { text-decoration: underline; } details[open] > summary { margin-bottom: 0; }
+summary { cursor: pointer; margin: -1rem -1.25rem; padding: .75rem 1.25rem; border-radius: .875rem; } summary h3 { display: inline; margin: 0 0 0 .25rem; } summary:hover h3 { text-decoration: underline; } details[open] > summary { margin-bottom: 0; }
 header p { max-width: none; }
 /* A legend sits on its border unless it floats. */
 legend { float: inline-start; width: 100%; margin-bottom: .5rem; padding: 0; font-size: 1.125rem; font-weight: 500; letter-spacing: -.01em; } legend + * { clear: both; }
@@ -27,11 +27,15 @@ button, select, input[type=color] { min-height: 2.25rem; padding: .25rem .75rem;
 button { cursor: pointer; } select { max-width: 100%; } input[type=color] { width: 4rem; padding: .25rem; }
 #said:empty { display: none; }
 /* The charts bring their own cards, on the same background as the page. */
-#charts { min-height: 40rem; margin-inline: -1rem; }
+#charts { min-height: 40rem; } #charts, .board { margin-inline: -1rem; }
 #charts > p { padding: 1rem; margin: 0; }
-.soft { color: var(--soft); font-size: .875rem; }
 pre { margin: 0; padding: 1rem; overflow: auto; background: var(--back); border-radius: .5rem; font: .875rem/1.5 ui-monospace, monospace; }
 /* The same way back to awrylabs.com that the other web apps have. */
 .brand { display: flex; flex-wrap: wrap; gap: .25rem 1rem; align-items: baseline; justify-content: space-between; }
 .home { padding-block: .25rem; color: var(--soft); font-size: .875rem; text-decoration: none; white-space: nowrap; } .home strong { font-weight: 700; } .home:is(:hover, :focus-visible) { color: var(--ink); text-decoration: underline; }
 footer { border-top: 1px solid var(--rule); color: var(--soft); } a:not(.home) { color: inherit; }
+/* The tabs are links in a row. The one that's showing has a line under it and heavier words, so it doesn't take color to see which. */
+.tabs { display: flex; flex-wrap: wrap; gap: 0 .25rem; margin: 1rem 0 0; padding: 0; list-style: none; border-bottom: 1px solid var(--rule); } .tabs a { display: block; padding: .5rem 1rem; border-bottom: 3px solid transparent; color: var(--soft); text-decoration: none; } .tabs a:hover { color: var(--ink); text-decoration: underline; } .tabs a[aria-current] { color: var(--ink); font-weight: 600; border-color: var(--focus); }
+section > fieldset { margin-top: .75rem; padding: 0; border: 0; background: none; } section > fieldset legend { font-size: 1rem; } .over { margin-block: 1.5rem .25rem; }
+.wide { overflow-x: auto; } table { border-collapse: collapse; } th, td { padding: .375rem 1rem .375rem 0; text-align: start; vertical-align: top; border-bottom: 1px solid var(--rule); } th { font-weight: 500; } code { font-family: ui-monospace, monospace; font-size: .875em; } pre code { font-size: inherit; }
+.pair { margin-inline: -1rem; } .pair .board { margin-inline: 0; min-width: 0; } @media (min-width: 60rem) { .pair { display: grid; grid-template-columns: 1fr 1fr; } }

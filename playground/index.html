@@ -37,37 +37,70 @@
 <a class="skip" href="#charts">Skip to the charts</a>
 <header>
   <div class="brand"><h1>Scrutable playground</h1> <a class="home" href="https://awrylabs.com/">by <em>awry</em><strong>Labs</strong></a></div>
-  <p>Scrutable is a JavaScript library for accessible charts that filter each other. It draws line, dual-axis and bar charts, before and after charts, heat tables, maps, gauges, survey charts, Sankey diagrams, process maps, density plots and box plots. They work without a mouse, and check themselves against part of WCAG 2.2 AA. There are eight samples to try: city jobs, a staff survey, permits, library visits, trail repairs, tree planting, community gardens and bus service. The data is made up. Scrutable doesn't collect anything, but GitHub hosts this page and records visitors' IP addresses.</p>
+  <p>Scrutable is a JavaScript library for accessible charts that filter each other. They work without a mouse, and check themselves against part of WCAG 2.2 AA. The data in the samples is made up. Scrutable collects nothing.</p>
+  <!-- These are plain links, so they work by keyboard and with the Back button, and go to the right part when scripts are off. -->
+  <nav aria-label="Playground">
+    <ul class="tabs">
+      <li><a href="#general">General data</a></li>
+      <li><a href="#geographies">Geographies</a></li>
+      <li><a href="#processes">Processes</a></li>
+      <li><a href="#508">508</a></li>
+      <li><a href="#technical">Technical info</a></li>
+    </ul>
+  </nav>
 </header>
 <main>
   <div class="top">
-  <form id="setup">
-    <fieldset>
-      <legend>Pick a sample</legend>
-      <div id="samples" class="choices"></div>
-    </fieldset>
-    <fieldset>
-      <legend>Look</legend>
-      <div class="choices">
-        <label><input type="radio" name="mode" value="auto" checked> Same as my device</label>
-        <label><input type="radio" name="mode" value="light"> Light</label>
-        <label><input type="radio" name="mode" value="dark"> Dark</label>
-      </div>
-      <div class="row">
-        <label class="field">Palette <select id="palette"></select></label>
-        <label class="field">Accent color <input type="color" id="accent" value="#4b3fa6"></label>
-        <button type="button" id="pale">Try one that's too pale</button>
-      </div>
-      <div class="choices more">
-        <label><input type="checkbox" name="contrast"> High contrast</label>
-        <label><input type="checkbox" name="textures"> Patterns on colors</label>
-        <label><input type="checkbox" name="still"> Less movement</label>
-      </div>
-    </fieldset>
-  </form>
+    <section id="general" aria-labelledby="about-general">
+      <h2 id="about-general">Charts that filter each other</h2>
+      <p>Counts and amounts, by group and over time: city jobs, a staff survey, library visits, trail repairs and bus service.</p>
+      <fieldset><legend>Pick a sample</legend><div class="choices"></div></fieldset>
+    </section>
+    <section id="geographies" aria-labelledby="about-geographies">
+      <h2 id="about-geographies">Maps of states, counties and your own places</h2>
+      <p>Data by place, where a map leads and the other charts follow: home internet, tree planting and community gardens.</p>
+      <fieldset><legend>Pick a sample</legend><div class="choices"></div></fieldset>
+    </section>
+    <section id="processes" aria-labelledby="about-processes">
+      <h2 id="about-processes">Process maps: find the bottleneck</h2>
+      <p>Things that go through phases, from a list of when each one arrived: permits, a help desk and hiring.</p>
+      <fieldset><legend>Pick a sample</legend><div class="choices"></div></fieldset>
+    </section>
+    <section id="508" aria-labelledby="about-508">
+      <h2 id="about-508">Check charts against Section 508 and WCAG 2.2 AA</h2>
+      <p>Section 508 says that the US government's websites have to work for people with disabilities. Its standard is WCAG 2.0 AA. Scrutable checks its charts against part of that, and part of WCAG 2.2 AA, and fixes what it can.</p>
+    </section>
+    <section id="technical" aria-labelledby="about-technical">
+      <h2 id="about-technical">How to add Scrutable to a page</h2>
+      <p>How to install Scrutable, how large and how fast it is, and what it works with. The charts here are Scrutable's own.</p>
+    </section>
+    <form id="setup">
+      <fieldset>
+        <legend>Look</legend>
+        <div class="choices">
+          <label><input type="radio" name="mode" value="auto" checked> Same as my device</label>
+          <label><input type="radio" name="mode" value="light"> Light</label>
+          <label><input type="radio" name="mode" value="dark"> Dark</label>
+        </div>
+        <div class="row">
+          <label class="field">Palette <select id="palette"></select></label>
+          <label class="field">Accent color <input type="color" id="accent" value="#4b3fa6"></label>
+          <button type="button" id="pale">Try one that's too pale</button>
+        </div>
+        <div class="choices more">
+          <label><input type="checkbox" name="contrast"> High contrast</label>
+          <label><input type="checkbox" name="textures"> Patterns on colors</label>
+          <label><input type="checkbox" name="still"> Less movement</label>
+        </div>
+      </fieldset>
+    </form>
+  </div>
+  <p id="said" role="status"></p>
+
+  <div id="data">
   <section aria-labelledby="try">
     <details>
-      <summary><h2 id="try">Things to try</h2></summary>
+      <summary><h3 id="try">Things to try</h3></summary>
       <!-- These are the first sample's, for readers that don't run scripts. The script puts in each sample's own. -->
       <ul id="ideas">
         <li>Choose a department in any chart that lists them. Every chart changes to match.</li>
@@ -83,9 +116,6 @@
       </ul>
     </details>
   </section>
-  </div>
-  <p id="said" role="status"></p>
-
   <div id="charts"><p>The charts go here, and they need JavaScript. If they don't appear, reload the page.</p></div>
 
   <form id="add">
@@ -107,45 +137,133 @@
   </form>
 
   <section aria-labelledby="checker">
-    <h2 id="checker">Check all of it</h2>
+    <h3 id="checker">Check all of it</h3>
     <p>Each chart's Menu, under the three dots, can check that chart. This checks the whole dashboard, with zoom, and shows the results above the charts. It can't check everything in Section 508, and testing with people who use a screen reader every day is still to come.</p>
     <button type="button" id="check">Check 508</button>
   </section>
 
   <section aria-labelledby="settings">
     <details>
-      <summary><h2 id="settings">What the app writes</h2></summary>
+      <summary><h3 id="settings">What the app writes</h3></summary>
       <p>These settings make the dashboard above. The colors, summaries, tables, menus and keyboard use come with it.</p>
       <pre tabindex="0" role="region" aria-label="Settings"><code id="code"></code></pre>
     </details>
   </section>
 
+  </div>
+
+  <div id="checks">
+    <section aria-labelledby="live">
+      <h3 id="live">See it check</h3>
+      <p>Choose Check these charts for a result on each rule, and a score where there's a number. Change the look above, or try the color that's too pale, and check again.</p>
+      <button type="button" id="recheck">Check these charts</button>
+    </section>
+    <div id="checked" class="board"></div>
+    <section aria-labelledby="rules">
+      <h3 id="rules">What it checks</h3>
+      <div class="wide" tabindex="0" role="region" aria-label="Rules, in a table">
+      <table>
+        <thead><tr><th scope="col">Rule</th><th scope="col">What it needs</th><th scope="col">WCAG</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Text contrast</th><td>4.5 to 1, or 3 to 1 for large text</td><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum">1.4.3 Contrast</a></td></tr>
+          <tr><th scope="row">Shape contrast, and every color that's chosen</th><td>3 to 1</td><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast">1.4.11 Non-text contrast</a></td></tr>
+          <tr><th scope="row">More than color</th><td>Lines that differ by a pattern too. Shapes without one get Not known, so look at those yourself</td><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/use-of-color">1.4.1 Use of color</a></td></tr>
+          <tr><th scope="row">In words and as a table</th><td>Real text and shapes, and a name, a summary and a data table for every chart</td><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/non-text-content">1.1.1 Non-text content</a></td></tr>
+          <tr><th scope="row">Control names</th><td>A name for each one, which matches the words shown</td><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/name-role-value">4.1.2 Name, role, value</a><br><a href="https://www.w3.org/WAI/WCAG22/Understanding/label-in-name">2.5.3 Label in name</a></td></tr>
+          <tr><th scope="row">Target size</th><td>24 by 24 pixels, apart from places on a map</td><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum">2.5.8 Target size</a></td></tr>
+          <tr><th scope="row">Keyboard</th><td>Every control can be reached, in order, and focus can be seen</td><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/keyboard">2.1.1 Keyboard</a><br><a href="https://www.w3.org/WAI/WCAG22/Understanding/focus-order">2.4.3 Focus order</a><br><a href="https://www.w3.org/WAI/WCAG22/Understanding/focus-visible">2.4.7 Focus visible</a></td></tr>
+          <tr><th scope="row">Reading order and structure</th><td>Read in the order it's shown, with no heading level skipped and no broken labels</td><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships">1.3.1 Info and relationships</a><br><a href="https://www.w3.org/WAI/WCAG22/Understanding/meaningful-sequence">1.3.2 Meaningful sequence</a></td></tr>
+          <tr><th scope="row">Zoom</th><td>Nothing is cut off at 400%, with text twice as large, or with wider spacing</td><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/resize-text">1.4.4 Resize text</a><br><a href="https://www.w3.org/WAI/WCAG22/Understanding/reflow">1.4.10 Reflow</a><br><a href="https://www.w3.org/WAI/WCAG22/Understanding/text-spacing">1.4.12 Text spacing</a></td></tr>
+          <tr><th scope="row">Movement</th><td>Nothing moves by itself for longer than a second</td><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide">2.2.2 Pause, stop, hide</a></td></tr>
+          <tr><th scope="row">Announcements</th><td>One place says what changed after a filter</td><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/status-messages">4.1.3 Status messages</a></td></tr>
+          <tr><th scope="row">Language</th><td>The charts say what language they're in</td><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/language-of-parts">3.1.2 Language of parts</a></td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p>Section 508 doesn't require 1.4.10, 1.4.11, 1.4.12, 2.5.3, 2.5.8 or 4.1.3, because WCAG added them after 2.0.</p>
+    </section>
+    <section aria-labelledby="fixes">
+      <h3 id="fixes">What it fixes</h3>
+      <ul>
+        <li>A color that's too close to its background gets darker or lighter until it passes, and keeps its hue.</li>
+        <li>A control that's too small grows to 24 pixels.</li>
+        <li>If a filter takes away the control you were on, focus goes to the dashboard.</li>
+      </ul>
+      <p>It does this when the charts load and after every change. The results mark what it fixed.</p>
+    </section>
+    <section aria-labelledby="people">
+      <h3 id="people">What people check</h3>
+      <p>Whether the words make sense, how it all works with a screen reader, and the rest of the page. Testing Scrutable with people who use a screen reader every day is still to come.</p>
+    </section>
+    <section aria-labelledby="own">
+      <h3 id="own">Use it on your own page</h3>
+      <p>Everyone can choose Check 508 in a chart's Menu. In code, it's one line:</p>
+      <pre tabindex="0" role="region" aria-label="How to check from code"><code>board.showCheck();             // Shows the results above the charts
+const results = board.check(); // Gives you a list, such as for a test</code></pre>
+    </section>
+  </div>
+
+  <div id="facts">
+    <section aria-labelledby="install">
+      <h3 id="install">Install it</h3>
+      <p>The package isn't on npm yet. Once it is, this gets it:</p>
+      <pre tabindex="0" role="region" aria-label="How to install"><code>npm install @awrylabs/scrutable</code></pre>
+      <p>The main import has bars, line charts, single numbers, pills, filters, tables, downloads and the 508 check. Each other chart is one more line:</p>
+      <pre tabindex="0" role="region" aria-label="How to import"><code>import { dashboard, table } from "@awrylabs/scrutable";
+import "@awrylabs/scrutable/gauge";
+import "@awrylabs/scrutable/map";
+import { usStates } from "@awrylabs/scrutable/us-states";</code></pre>
+      <p>For a page without a build step, one file has every chart: <code>scrutable.js</code>.</p>
+    </section>
+    <section aria-labelledby="works">
+      <h3 id="works">What it works with</h3>
+      <ul>
+        <li><strong>Languages:</strong> JavaScript and TypeScript, with types included. It also works in a Python notebook, as a trial.</li>
+        <li><strong>Frameworks:</strong> any of them, or none. It draws inside one element that you give it.</li>
+        <li><strong>Browsers:</strong> tested in Chromium, the browser behind Chrome and Edge. Safari and Firefox aren't tested yet.</li>
+        <li><strong>Words and letters:</strong> the charts' own words are in English. Yours can be in any language that reads left to right.</li>
+        <li><strong>Strict pages:</strong> it runs with a strict content security policy and Trusted Types, as this page does.</li>
+        <li><strong>Offline:</strong> it works without a connection, needs no other packages, and sends nothing.</li>
+      </ul>
+    </section>
+    <div class="pair"><div id="sizes" class="board"></div><div id="added" class="board"></div></div>
+    <div id="speeds" class="board"></div>
+    <p class="over">Each test drew eight linked charts, warmed up with 12 filters, then timed 36 more. Almost no two rows are alike, so there was next to nothing to add up ahead of time. <span id="most"></span></p>
+    <section aria-labelledby="here">
+      <h3 id="here">Time it on this device</h3>
+      <p>This draws six charts from 200,000 rows, changes 24 filters, and shows how long each one took. Nothing leaves your device.</p>
+      <button type="button" id="time">Time it</button>
+      <p id="timing" role="status"></p>
+    </section>
+    <div id="timed" class="board"></div>
   <section aria-labelledby="new">
     <details>
-      <summary><h2 id="new">What's new</h2></summary>
-      <p>This is version 2.0.0. More is on the way.</p>
+      <summary><h3 id="new">What's new</h3></summary>
+      <p>This is version 2.1.0. More is on the way.</p>
       <ul>
         <li><time datetime="2026-12-31">December 31, 2026</time>:
           <ul>
-            <li>A process map shows how many are in each phase and how long it takes. Pick Permits above, then choose a phase to see its times.</li>
+            <li>The playground has a tab for each kind of data, one about the 508 check, and one with sizes and speeds. Home internet, Help desk and Hiring are new samples.</li>
+            <li>An app loads only the charts it uses, so the smallest one is less than half the size.</li>
+            <li>A process map shows how many are in each phase and how long it takes. Pick Permits, under Processes, then choose a phase to see its times.</li>
             <li>On a density field, pointing opens the numbers and a click only filters. Choose one name to zoom in to it, with its outline and the line through its middle. City jobs has one, called "Pay and years worked, team by team".</li>
-            <li>A new map goes from states to counties to a dot for each place. The data only needs a latitude and longitude. Pick Community gardens above to try it.</li>
+            <li>A new map goes from states to counties to a dot for each place. The data only needs a latitude and longitude. Pick Community gardens, under Geographies, to try it.</li>
             <li>Choosing a place on a map zooms in to it, with its neighbors around it. Bar charts keep the other names, so you can compare.</li>
             <li>Patterns on colors now puts dots on shaded maps, closer together for a stronger shade.</li>
-            <li>The 508 check shows a result and a score for each rule, with a link to the standard.</li>
+            <li>The 508 check shows a result for each rule, a score where there's a number, and a link to the standard.</li>
           </ul>
         </li>
         <li><time datetime="2026-12-30">December 30, 2026</time>:
           <ul>
             <li>Maps made of tiles: a hexagon, a circle or a square for each place, all the same size, so Rhode Island is as easy to see as Texas. Tree planting has one for the states. They work for names that aren't on a map too, such as the branches in Library visits, and you can add your own.</li>
-            <li>A pill says pass or fail, or yes or no, with an icon and a word. Pick Bus service above to see which routes passed inspection.</li>
-            <li>A map can pull its regions a little apart. Pick Tree planting above to see the US in its four Census regions. Each state keeps its shape, and they all have one scale.</li>
+            <li>A pill says pass or fail, or yes or no, with an icon and a word. Pick Bus service to see which routes passed inspection.</li>
+            <li>A map can pull its regions a little apart. Pick Tree planting, under Geographies, to see the US in its four Census regions. Each state keeps its shape, and they all have one scale.</li>
             <li>Choosing a name leaves only that name in most charts. Add another, beside the filters, brings in a second one.</li>
-            <li>Scales that leave zero out when it would flatten the changes, and say so. Pick Bus service above and look at "Buses on time each month". When you add a chart that can do without zero, such as a trend, you can choose.</li>
+            <li>Scales that leave zero out when it would flatten the changes, and say so. Pick Bus service and look at "Buses on time each month". When you add a chart that can do without zero, such as a trend, you can choose.</li>
             <li>Maps, as they look from above a globe: places with a stronger shade for more, places in the color of their largest category, or a dot at each latitude and longitude. They come with US states, counties, metro areas and congressional districts, and an app can bring shapes of its own. City jobs has all three, and Tree planting has more.</li>
             <li>Heat tables: a real table with a stronger shade for a larger number. The columns are dates, or the names of a second category. City jobs has "Employees in each department" and "Average pay, by department and area", and you can add your own.</li>
             <li>Before and after: two dots for each name, with a line from where it was to where it is now. City jobs has one, called "Jobs filled, before and after", and you can add your own.</li>
-            <li>Survey answers, two ways: a small bar for each answer, or bars on both sides of a line. Pick Staff survey above to try both.</li>
+            <li>Survey answers, two ways: a small bar for each answer, or bars on both sides of a line. Pick Staff survey to try both.</li>
             <li>An app can put a chart's main points in its own words, and the numbers in them stay right when people filter. Info on Jobs funded and filled has one.</li>
             <li>Small charts, side by side. A table has a row for each name, with a small trend, bar, gauge or curve in each column. Small multiples show the same chart once for each name. Click one to open all of it. Both are at the end of City jobs.</li>
             <li>Charts over time have a play button at the lower right. A bar goes through the dates, and every other chart shows each date's numbers. With less movement, each press goes forward one date.</li>
@@ -179,6 +297,7 @@
       </ul>
     </details>
   </section>
+  </div>
 </main>
 <footer><p>Made by <a href="https://awrylabs.com/">Awry Labs</a>. <a href="https://awrylabs.com/scrutable.html">About Scrutable</a>. <a href="https://awrylabs.com/scrutable/privacy/">Privacy</a>.</p></footer>
 </body>

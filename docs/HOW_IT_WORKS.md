@@ -44,7 +44,7 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 | `/us-congress` | Congressional districts | 46 KB |
 | `/us-metro-areas` | Metro areas | 75 KB |
 | `/us-counties` | Counties | 291 KB |
-| `/all` | Every chart and the font, without the shapes | 221 KB in all |
+| `/all` | Every chart and the font, without the shapes | 222 KB in all |
 
 **One file with everything** is `scrutable.js`, for a page without a build step. The examples in this guide import from it. In an app that uses npm, import `placesFrom` and `readShapefile` from `@awrylabs/scrutable/map`, `phasesFrom` from `@awrylabs/scrutable/process`, and everything else from `@awrylabs/scrutable`.
 
@@ -114,7 +114,7 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 | Setting | What it is |
 | --- | --- |
 | `title`, `table`, `views` | Required |
-| `filters` | Category or groups columns that get their own menu |
+| `filters` | Category or groups columns that get their own menu. From and To are there whenever the data has more than one date |
 | `look` | `palette`, the colors for lines, bars and pieces: see "Colors". `colors`, the color for each name. `accent`, one color such as `#185FA5`, in place of the palette's first. `font`, one already on the page. `mode`: `light`, `dark` or `auto`, which follows the system. `auto` unless you say otherwise. `contrast`, `motion` and `textures` are under "Settings for the reader" |
 | `worker` | The address of `scrutable-worker.js`, which comes with Scrutable. It has to be on the page's own site. Without it, counting runs in the page, which is fine for small tables |
 | `menu` | What every chart's Menu leaves out, such as `{ downloads: false }`. See "Table, Info and Menu" |
@@ -721,7 +721,7 @@ The table and the CSV have all the numbers, and the summary has the main ones in
 
 **Dates:** `trend`, `lines` and `dual` show every date. So does a `heat` table without `across`, though it may join them. Everything else uses the latest date for `"last"` columns, and adds up every date showing for `"sum"` columns. A rate can have one of each. The line under the title says which dates.
 
-**Long numbers are shortened to fit.** When one would be longer than 10 characters, the chart leaves out decimals first. Upright bars go down to 6 characters, but only when they would have to lie down otherwise. If that isn't enough, it uses thousands, millions, billions or trillions, with up to 2 decimals. Every number in a chart uses the same unit, and the line under the title names it. In a `dual` chart, each number has its own. The table and the tooltip have the numbers in the format you chose, and the CSV has them in full. A picture of the chart has the short ones. Percents are never shortened, and neither is a chart's only number when a far larger target would leave little of it. On a distribution or a density field, only the scales and the middles are shortened, and only when that loses nothing.
+**Long numbers are shortened to fit.** When one would be longer than 10 characters, the chart leaves out decimals first. Upright bars go down to 6 characters, but only when they would have to lie down otherwise. A Sankey chart goes as low as 4 when its numbers don't fit beside the bands. If that isn't enough, it uses thousands, millions, billions or trillions, with up to 2 decimals. Every number in a chart uses the same unit, and the line under the title names it. In a `dual` chart, each number has its own. The table and the tooltip have the numbers in the format you chose, and the CSV has them in full. A picture of the chart has the short ones. Percents are never shortened, and neither is a chart's only number when a far larger target would leave little of it. On a distribution or a density field, only the scales and the middles are shortened, and only when that loses nothing.
 
 **Marks say what they are.** What a chart's marks mean is always in the same place, at the bottom left of its card. A target, a plan or an earlier period is named there, or beside a trend. So is how many are in none of a donut's groups, as "None: 12,538". They have no piece, so choosing those words filters to them. On bars, `change`, a gauge or a level, pointing at a mark gives its name and number, and the dates of an earlier period. On `change`, the mark is the hollow dot.
 
@@ -930,7 +930,7 @@ The browser tests run in Chromium. They cover ARIA with axe, use the charts by k
 | `src/draw` | Charts, controls, Info and Menu, exports and announcements | The math |
 | `proof` | Pages that show it working | |
 | `npm` | What goes in the npm package, and its README | |
-| `playground` | A page for the public to try it on, with made-up data. `npm run build` puts it in `dist/playground`. Each push to `main` runs the tests, then publishes that folder at https://scrutable.awrylabs.com | The inside of Scrutable, apart from the shapes of the states and `phasesFrom()`. It uses the built file |
+| `playground` | A page for the public to try it on, with made-up data. Each kind of data has a tab, and a file in `playground/samples`. `npm run build` puts it in `dist/playground`. Each push to `main` runs the tests, then publishes that folder at https://scrutable.awrylabs.com | The inside of Scrutable, apart from the shapes of the states and `phasesFrom()`. It uses the built file |
 
 To add a kind of chart:
 
@@ -950,5 +950,6 @@ The page, speed and notebook commands need a browser. Get it once with `npx play
 | `npm run test:page` | Tests real pages in Chromium, by keyboard and with axe |
 | `npm run share-picture` | Makes `playground/share.png` again, for links to the playground. Run it when the look changes |
 | `npm run speed` | Times filters on up to 5 million rows |
+| `npm run measure` | Measures the sizes, times and memory on the playground's Technical info tab, and puts them in `playground/measured.json`. The tests say when the sizes are out of date |
 | `npm run notebook` | Runs it in JupyterLab. Needs `jupyterlab`, `anywidget` and `pandas`. Set `JUPYTER` if the `jupyter` command is somewhere else |
 | `npm run types` | Checks types |

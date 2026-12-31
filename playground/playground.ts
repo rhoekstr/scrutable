@@ -1,18 +1,22 @@
 // The playground page. It uses the same built file that an app would, and nothing from inside Scrutable but the shapes of the states.
-import { dashboard, PALETTES, SpecError, table, type Dashboard, type DashboardSpec, type Look, type Table } from "scrutable";
+import { dashboard, PALETTES, SpecError, table, type Dashboard, type DashboardSpec, type Look, type Places, type Table } from "scrutable";
 import { usStates } from "scrutable/us-states";
-import { SAMPLES, type Sample } from "./samples.ts";
+import { COUNTIES, SAMPLES, TABS, type Sample } from "./samples.ts";
+import { showChecked } from "./checks.ts";
+import { showFacts } from "./facts.ts";
 
 const MOST_CHARTS = 24, PALE = "#ffe680";
 const get = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
-const make = <T extends keyof HTMLElementTagNameMap>(tag: T, props: { className?: string; value?: string; type?: string; name?: string } = {}, ...children: (Node | string)[]) => { const e = document.createElement(tag); Object.assign(e, props); e.append(...children); return e; };
+const make = <T extends keyof HTMLElementTagNameMap>(tag: T, props: { value?: string; type?: string; name?: string } = {}, ...children: (Node | string)[]) => { const e = document.createElement(tag); Object.assign(e, props); e.append(...children); return e; };
 const form = get<HTMLFormElement>("setup"), adding = get<HTMLFormElement>("add"), accent = get<HTMLInputElement>("accent"), said = get("said");
 /** A size that isn't the usual one, so the code people see stays short. */
 const size = (name: string, usual: string) => { const { value } = get<HTMLSelectElement>(name); return value === usual ? {} : { [name]: value }; };
 const kind = get<HTMLSelectElement>("kind"), value = get<HTMLSelectElement>("value"), by = get<HTMLSelectElement>("by"), along = get<HTMLSelectElement>("along"), then = get<HTMLSelectElement>("then"), palette = get<HTMLSelectElement>("palette");
 
-let sample = SAMPLES[0]!, views = [...sample.views], board: Dashboard | undefined;
+let sample = SAMPLES[0]!, board: Dashboard | undefined;
 const tables = new Map<Sample, Table>();
+/** Every dashboard on the page, so that a new look reaches all of them. */
+const boards = new Map<string, Dashboard>();
 /** Scrutable's own accent is a little lighter in dark mode, so the page only sends one that someone chose. */
 let ownAccent = false;
 const dark = matchMedia("(prefers-color-scheme: dark)"), contrast = matchMedia("(prefers-contrast: more)");
@@ -21,22 +25,23 @@ function look(): Look {
   return { mode: chosen.get("mode") as Look["mode"], ...(palette.value !== "violet" && { palette: palette.value as Look["palette"] }), ...(ownAccent && { accent: accent.value }), ...(chosen.has("contrast") && { contrast: "high" }), ...(chosen.has("textures") && { textures: true }), ...(chosen.has("still") && { motion: "reduced" }) };
 }
 
-function settings(views: DashboardSpec["views"]): DashboardSpec {
-  if (!tables.has(sample)) tables.set(sample, table(sample.spec, sample.data()));
-  return { title: sample.title, table: tables.get(sample)!, filters: sample.filters, look: look(), worker: "scrutable-worker.js", views };
+const tableOf = (sample: Sample, counties = COUNTIES) => tables.get(sample) ?? tables.set(sample, table(sample.spec, sample.data(counties))).get(sample)!;
+function settings(sample: Sample, views: DashboardSpec["views"], counties?: Places): DashboardSpec {
+  return { title: sample.title, table: tableOf(sample, counties), filters: sample.filters, look: look(), worker: "scrutable-worker.js", views };
 }
 
 /** Everyone waits for the same load, so charts are drawn in the order people asked. Two imports of one file can finish in either order. */
 let counties: Promise<typeof import("scrutable/us-counties")> | undefined;
-/** The counties are a large file, so they only load for a map that zooms in to them. */
-async function withCounties(views: DashboardSpec["views"]): Promise<DashboardSpec["views"]> {
+/** The counties are a large file, so they only load for a map that shows them. */
+const needsCounties = (view: DashboardSpec["views"][number]) => "levels" in view || "places" in view && view.places === COUNTIES;
+async function getCounties(): Promise<Places> {
   const { usCounties } = await (counties ??= import("scrutable/us-counties").catch(error => { counties = undefined; throw error; })); // The next one tries again.
-  return views.map(v => "levels" in v && v.levels ? { ...v, levels: [usStates, usCounties] } : v);
+  return usCounties;
 }
 
 /** The settings as an app would write them. */
 function showCode() {
-  const write = (o: object) => `{ ${Object.entries(o).map(([k, v]) => `${k}: ${k === "places" ? "usStates" : k === "levels" ? "[usStates, usCounties]" : JSON.stringify(v)}`).join(", ")} }`;
+  const write = (o: object) => `{ ${Object.entries(o).map(([k, v]) => `${k}: ${k === "places" ? v === COUNTIES ? "usCounties" : "usStates" : k === "levels" ? "[usStates, usCounties]" : JSON.stringify(v)}`).join(", ")} }`;
   get("code").textContent = `const board = await dashboard(document.getElementById("charts"), {
   title: ${JSON.stringify(sample.title)},
   table: ${sample.name.toLowerCase().replace(/ (.)/, (_, c: string) => c.toUpperCase())}, // Made with table(spec, columns)
@@ -44,30 +49,32 @@ function showCode() {
   look: ${write(look())},
   worker: "scrutable-worker.js",
   views: [
-${views.map(v => `    ${write(v)},`).join("\n")}
+${onPage.map(v => `    ${write(v)},`).join("\n")}
   ],
 });`;
 }
 
-/** The newest charts asked for. They become `views` once they're on the page, and the ones a refusal leaves out never do. */
-let wanted = views, turn = 0, drawn = 0;
-async function draw(next: typeof views, message: string | (() => string)) {
-  const mine = ++turn, before = wanted;
-  wanted = next;
+/** The newest charts asked for, and the sample they're about. They become `onPage` once they're on the page, and the ones a refusal leaves out never do. */
+let wanted: DashboardSpec["views"] = [...sample.views], about = sample, onPage = wanted, turn = 0, drawn = 0;
+async function draw(next: typeof wanted, message: string | (() => string)) {
+  const mine = ++turn, own = sample, before = about === own ? wanted : next; // Another sample's charts can't be drawn from this one's data. Someone can also pick another sample while this one loads.
+  wanted = next; about = own;
   try {
-    const ready = next.some(v => "levels" in v) ? await withCounties(next) : next;
+    const counties = next.some(needsCounties) ? await getCounties() : undefined, ready = counties ? next.map(v => !needsCounties(v) ? v : "levels" in v ? { ...v, levels: [usStates, counties] } : { ...v, places: counties }) as typeof next : next;
     if (mine < drawn) return; // Something newer was drawn while the counties were on their way.
     drawn = mine;
-    board = await dashboard(get("charts"), settings(ready));
+    board = await dashboard(get("charts"), settings(own, ready, counties));
+    boards.set("charts", board);
   } catch (error) {
     if ((error as Error).name === "AbortError") return; // Something newer is on its way.
     if (wanted === next) wanted = before;
-    said.textContent = error instanceof SpecError ? error.message : "The charts couldn't be drawn. Reload the page to try again.";
+    if (isTab(shown)) said.textContent = error instanceof SpecError ? error.message : "The charts couldn't be drawn. Reload the page to try again.";
     return;
   }
-  views = next;
-  Object.assign(window, { board }); // To try from the browser's console.
+  onPage = next;
   showCode();
+  if (!isTab(shown)) return; // Someone went to a tab without these charts while they were being drawn.
+  Object.assign(window, { board }); // To try from the browser's console.
   if (turn === mine) said.textContent = typeof message === "string" ? message : message();
 }
 
@@ -82,18 +89,73 @@ function showSample() {
   then.selectedIndex = Math.min(1, then.length - 1); // The same column twice would be refused.
   // These need two columns to split by, or two numbers.
   for (const option of kind.options) if (PAIRS.includes(option.value)) option.hidden = option.disabled = then.length < 2; else if (TWO.includes(option.value)) option.hidden = option.disabled = along.length < 2;
-  for (const option of kind.options) if (option.value === "map") option.hidden = option.disabled = !Object.hasOwn(columns, "state");
+  for (const option of kind.options) if (option.value === "map") option.hidden = option.disabled = !Object.hasOwn(columns, "state"); else if (option.value === "overlap") option.hidden = option.disabled = !all.some(([, c]) => c.type === "groups");
   if (kind.selectedOptions[0]!.disabled) kind.value = "bars";
   showFields();
   get("ideas").replaceChildren(...[...sample.ideas, "Choose the grid at the top of a chart to see its table, then again for the chart.", "Put the mouse away. Tab moves, Space and Enter choose, and Escape closes a menu."].map(idea => make("li", {}, idea)));
 }
 
-get("samples").append(...SAMPLES.map((s, i) => {
-  const input = make("input", { type: "radio", name: "sample", value: String(i) });
-  input.defaultChecked = i === 0;
-  input.addEventListener("change", () => { sample = s; showSample(); void draw([...s.views], `Showing ${s.name}.`); });
-  return make("label", {}, input, ` ${s.name}`);
-}));
+/** What each tab was showing, so it's still there after a look at another one. */
+const left = new Map<string, { sample: Sample; views: DashboardSpec["views"] }>();
+const isTab = (name: string) => Object.hasOwn(TABS, name);
+for (const [tab, own] of Object.entries(TABS)) {
+  left.set(tab, { sample: own[0]!, views: [...own[0]!.views] });
+  get(tab).querySelector(".choices")!.append(...own.map((s, i) => {
+    const input = make("input", { type: "radio", name: tab, value: s.name });
+    input.defaultChecked = i === 0;
+    input.addEventListener("change", () => { sample = s; showSample(); void draw([...s.views], `Showing ${s.name}.`); });
+    return make("label", {}, input, ` ${s.name}`);
+  }));
+}
+
+const links = [...document.querySelectorAll<HTMLAnchorElement>(".tabs a")];
+/** The charts on the last two tabs are drawn once, even if someone goes away and comes back while they load. */
+const opened = new Map<string, Promise<void>>();
+let shown = "";
+/** The tab in the address, or the first one. An address that isn't a tab's keeps the tab that's showing. It's only compared, so it can say anything. */
+const asked = () => links.some(link => link.hash === location.hash) ? location.hash.slice(1) : location.hash && shown || "general";
+/** The first dashboard on the tab that's showing. */
+const first = () => shown === "508" ? "checked" : shown === "technical" ? "sizes" : "charts";
+async function showTab() {
+  const name = asked(), before = shown;
+  if (name === before) return;
+  shown = name;
+  for (const link of links) {
+    const id = link.hash.slice(1);
+    if (id === name) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current");
+    get(id).hidden = id !== name;
+  }
+  get("data").hidden = !isTab(name); get("checks").hidden = name !== "508"; get("facts").hidden = name !== "technical";
+  said.textContent = "";
+  if (isTab(before)) left.set(before, { sample, views: wanted });
+  if (isTab(name)) {
+    const { sample: own, views } = left.get(name)!;
+    if (own === sample && views === onPage) return void Object.assign(window, { board }); // Nothing else was drawn there since.
+    sample = own;
+    for (const input of get(name).querySelectorAll<HTMLInputElement>("input[type=radio]")) input.checked = input.value === own.name; // A browser can bring back an old choice.
+    showSample();
+    return draw([...views], before && `Showing ${own.name}.`);
+  }
+  if (!opened.has(name)) opened.set(name, (name === "508" ? showChecked : showFacts)(boards, tableOf(SAMPLES[0]!), look));
+  await opened.get(name);
+  if (shown === name) Object.assign(window, { board: boards.get(first()) });
+}
+addEventListener("hashchange", () => { void showTab(); });
+// Following a link inside a page takes focus off it, so this changes the address instead, and the tab keeps its focus.
+document.querySelector(".tabs")!.addEventListener("click", event => {
+  const link = (event.target as Element).closest("a"), { ctrlKey, metaKey, shiftKey } = event as MouseEvent;
+  if (!link || ctrlKey || metaKey || shiftKey) return; // Those open it somewhere else.
+  event.preventDefault();
+  if (link.hash !== location.hash) history.pushState(null, "", link.hash);
+  void showTab();
+});
+// Each tab has its own charts, and the address keeps its tab.
+document.querySelector(".skip")!.addEventListener("click", event => {
+  event.preventDefault();
+  const charts = get(first());
+  charts.scrollIntoView();
+  charts.shadowRoot?.querySelector<HTMLElement>(".board")?.focus({ preventScroll: true });
+});
 
 function changeLook(message = "") {
   const { mode, contrast: asked } = look();
@@ -101,7 +163,7 @@ function changeLook(message = "") {
   // The charts follow this attribute too.
   if (asked === "high" || contrast.matches) document.documentElement.dataset.contrast = "high"; else delete document.documentElement.dataset.contrast;
   if (!ownAccent) accent.value = PALETTES[palette.value as keyof typeof PALETTES][mode === "dark" || mode === "auto" && dark.matches ? "dark" : "light"][0];
-  board?.look({ accent: undefined, palette: undefined, contrast: "auto", textures: false, motion: "auto", ...look() });
+  for (const board of boards.values()) board.look({ accent: undefined, palette: undefined, contrast: "auto", textures: false, motion: "auto", ...look() });
   showCode();
   said.textContent = message;
 }
@@ -114,7 +176,7 @@ accent.addEventListener("input", () => { ownAccent = true; changeLook(); });
 get("pale").addEventListener("click", () => {
   accent.value = PALE; ownAccent = true;
   changeLook();
-  const fix = board?.check().find(r => r.rule === "Accent color" && r.result === "fixed");
+  const fix = boards.get(first())?.check().find(r => r.rule === "Accent color" && r.result === "fixed");
   said.textContent = fix ? `Scrutable fixed it: ${fix.detail}` : `The accent is now ${PALE}, which is easy to see here, so nothing had to change.`;
 });
 
@@ -133,6 +195,7 @@ kind.addEventListener("change", showFields); value.addEventListener("change", sh
 adding.addEventListener("submit", event => {
   event.preventDefault();
   if (wanted.length >= MOST_CHARTS) { said.textContent = `That's ${MOST_CHARTS} charts, which is plenty for one page. Choose Start over to clear them.`; return; }
+  if (kind.value === "lines" && !along.value) { said.textContent = `Nothing else here is in the same unit as ${value.selectedOptions[0]!.text}.`; return; }
   const name = (select: HTMLSelectElement) => select.selectedOptions[0]?.text ?? "", plain = name(value);
   const split = { trend: `${plain} over time by ${name(by).toLowerCase()}`, bars: `${plain} by ${name(by).toLowerCase()}`, upright: `${plain} by ${name(by).toLowerCase()}`, change: `${plain}, before and after`, multiples: `${plain} over time, for each ${name(by).toLowerCase()}`, number: plain, gauge: plain, level: `${plain} against the prior year`, overlap: `How ${name(by).toLowerCase()} overlap, by ${plain.toLowerCase()}`, distribution: `${plain}, spread out by ${name(by).toLowerCase()}`, density: `${plain} against ${name(along).toLowerCase()}`, dual: `${plain} and ${name(along).toLowerCase()}`, lines: `${plain} and ${name(along).toLowerCase()} on one scale`, sankey: `${plain}, from ${name(by).toLowerCase()} to ${name(then).toLowerCase()}`, heat: `${plain} in each ${name(by).toLowerCase()}`, map: `${plain} on a map`, names: `${plain}, by ${name(by).toLowerCase()} and ${name(then).toLowerCase()}`, tiles: `${plain}, a tile for each ${name(by).toLowerCase()}` };
   const tiles = TILED.includes(kind.value) && kind.value, chosen = (tiles ? "tiles" : kind.value) as keyof typeof split, onMap = chosen === "map" || tiles && by.value === "state", asked = get<HTMLSelectElement>("zero").value, zero = GROUNDED.includes(chosen) && asked ? { zero: asked === "true" } : {};
@@ -143,6 +206,5 @@ get("reset").addEventListener("click", () => { void draw([...sample.views], "The
 
 get("check").addEventListener("click", () => { board?.showCheck(); });
 
-showSample();
 changeLook(); // A browser can bring back old choices after a reload.
-await draw(views, "");
+await showTab();
