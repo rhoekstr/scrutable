@@ -13,10 +13,22 @@ test("a name keeps its look while others come and go, and gets it back", () => {
   inks.update([["A", "B", "C"]]);
   assert.deepEqual(["A", "B", "C", "D"].map(n => look(inks, n)), ["series-1", "series-2", "series-3", "others"]);
   inks.update([["C", "D"]]);
-  assert.deepEqual([look(inks, "C"), look(inks, "D")], ["series-3", "series-1"]);
+  assert.deepEqual([look(inks, "C"), look(inks, "D")], ["series-3", "series-4"], "a new name leaves A's color for A");
+  inks.update([["A", "D"]]);
+  assert.deepEqual([look(inks, "A"), look(inks, "D")], ["series-1", "series-4"]);
   inks.update([["C", "B"]]);
   assert.equal(look(inks, "B"), "series-2");
   assert.equal(inks.of({ others: 4 }).color, "others");
+});
+
+test("after a filter lets go, every name has its own color again, even if another had it for a while", () => {
+  const inks = new Inks(), all = [..."ABCDE"], was = () => all.map(n => look(inks, n));
+  inks.update([all]);
+  const first = was();
+  inks.update([["F"]]); const alone = look(inks, "F");
+  inks.update([["A", "F"]]);
+  assert.equal(look(inks, "F"), alone, "a chosen name keeps its color when another joins it"); assert.notEqual(look(inks, "A"), alone);
+  inks.update([all]); assert.deepEqual(was(), first);
 });
 
 test("names in one chart never share a look, even when two charts show more names than there are looks", () => {

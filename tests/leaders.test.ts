@@ -6,7 +6,7 @@ import { table, type TableSpec } from "../src/data/table.ts";
 import { format } from "../src/data/format.ts";
 import type { Places } from "../src/data/places.ts";
 import { WHOLE } from "../src/draw/distribution.ts";
-import { leaderOf, leadersOf, LED, sayLeaders, winsIn } from "../src/draw/leaders.ts";
+import { leaderOf, leadersOf, LED, onlyLed, sayLeaders, winsIn } from "../src/draw/leaders.ts";
 import type { Settled, ViewSpec } from "../src/draw/view.ts";
 import { random } from "./made-up.ts";
 
@@ -52,9 +52,13 @@ test("the share is of the place's total, and only where that has a meaning", () 
 });
 
 test("the summary counts places, and says when there are ties", () => {
-  const answer = ask([["A", "x", 5], ["A", "y", 1], ["B", "x", 5], ["C", "y", 5], ["D", "x", 2], ["D", "y", 2]]), now = { answer, isRate: false } as Settled;
+  const answer = ask([["A", "x", 5], ["A", "y", 1], ["B", "x", 5], ["C", "y", 5], ["D", "x", 2], ["D", "y", 2]]), now = { answer, isRate: false, splits: [{ kept: new Set() }, { kept: new Set() }] } as unknown as Settled;
   assert.deepEqual(winsIn(leadersOf(now)), [["x", 2], ["y", 1]]);
   assert.equal(sayLeaders(now), "Largest in the most places: x, in 2 of 4. Then y, in 1. Tied in 1.");
+  // With one chosen, only its places are left, and its share is still of everything there.
+  const only = onlyLed(now, new Set(["x"])), chosen = { ...now, answer: only, splits: [{ kept: new Set() }, { kept: new Set(["x"]) }] } as unknown as Settled;
+  assert.deepEqual(only.items.map(i => (i as { name: string }).name), ["A", "B"]); assert.equal(leaderOf(chosen, 0).share, 5 / 6);
+  assert.equal(sayLeaders(chosen), "Largest in 2 places: x.");
 });
 
 // TypeScript checks these. The messages for them are tested in the browser.
@@ -74,7 +78,7 @@ test("a map of categories says nothing about hidden numbers that its totals and 
   const read = (rows: Cell[]) => {
     const answers = new Answers(table(hiding, Object.fromEntries((["month", "place", "kind", "n", "people"] as const).map(name => [name, rows.map(r => r[name])]))), [{ value: "n", by: "place", across: "kind", grid: {} }], []);
     answers.all();
-    const answer = answers.filter({ kind: "dates", from: "2026-12", to: "2026-12" })[0]!, now = { answer, isRate: false, format: format(",.0f"), label: "Trees", splits: [{ label: "Place" }, { label: "Kind" }] } as unknown as Settled;
+    const answer = answers.filter({ kind: "dates", from: "2026-12", to: "2026-12" })[0]!, now = { answer, isRate: false, format: format(",.0f"), label: "Trees", splits: [{ label: "Place", kept: new Set() }, { label: "Kind", kept: new Set() }] } as unknown as Settled;
     return { answer, said: [LED.rows(now, true), LED.rows(now, false), answer.items.map((_, k) => LED.read(now, { d: WHOLE, k, shape: [] })), sayLeaders(now)], found: answer.items.map((_, k) => leaderOf(now, k)) };
   };
   let led = 0, moved = 0;

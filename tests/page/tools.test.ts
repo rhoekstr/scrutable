@@ -26,11 +26,12 @@ test("Info says where the number comes from, and keeps up with the filters", asy
   assert.match(first["How it's made"]!, /divided by .+\. Each is added up first\. Things counted at a moment use only the latest date\.$/);
   assert.equal(first["Filters in use"], "None.");
   assert.equal(first.Dates, "As of Dec 2026.");
+  const trend = await open(page, "Employees over time", "Info"), words = async () => (await trend.locator("dl").textContent())!;
+  assert.match(await words(), /The \w+ largest are shown/);
   await page.evaluate(() => window.board.filter("department", ["Parks"]));
   await page.evaluate(() => window.board.filter("job", ["Field"]));
-  assert.equal((await facts())["Filters in use"], "Department: Parks; Kind of job: Field. This chart ignores its own Department filter, so you can compare your choices with the rest.");
-  const trend = await open(page, "Employees over time", "Info");
-  assert.match((await trend.locator("dl").textContent())!, /Your choices and the next largest are shown, 4 in all\. The other 6 are added up as "Others"\./);
+  assert.equal((await facts())["Filters in use"], "Department: Parks; Kind of job: Field.");
+  assert.doesNotMatch(await words(), /Others/, "nothing else is left to add up");
   assert.deepEqual(complaints, []);
   await page.close();
 });

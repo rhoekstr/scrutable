@@ -16,8 +16,8 @@ export type Own = { colors: Record<string, string>; near: number[] };
 /** The looks for one column. There are only as many as people can tell apart, so they go to the names in charts that need them. */
 export class Inks {
   private places = new Map<string, number>();
-  /** Where names that have left used to be, so they get the same look when they come back. */
-  private before = new Map<string, number>();
+  /** The first place each name had, so it gets the same look when it comes back. No two names have the same one here, so a name that a filter brings in doesn't keep another's. */
+  private homes = new Map<string, number>();
   /** Other places for a few names in one chart, by the chart's number, where theirs would look like another name's. */
   private moved = new Map<number, Map<string, number>>();
   own: Own = { colors: {}, near: [] };
@@ -29,7 +29,7 @@ export class Inks {
     // Names that stay choose first, so they keep what they have. If that leaves two alike in one chart, the ones in the most charts choose first.
     const { places } = this, stay = wanted.toSorted((a, b) => Number(places.has(b)) - Number(places.has(a)) || shared(b) - shared(a));
     this.places = this.choose(stay, charts) ?? this.choose(wanted.toSorted((a, b) => shared(b) - shared(a)), charts, true)!;
-    for (const [name, place] of this.places) this.before.set(name, place);
+    for (const [name, place] of this.places) if (!this.homes.has(name) && ![...this.homes.values()].includes(place)) this.homes.set(name, place);
     // Telling names apart in one chart matters more than having the same look in all of them.
     this.moved = new Map(all.map((chart, i) => {
       const patterns = new Set<number>(), moved = new Map<string, number>();
@@ -42,11 +42,13 @@ export class Inks {
   }
   /** Gives each name a place, in this order. Nothing when one has to look like another in its chart, unless `isFinal`. */
   private choose(names: string[], charts: string[][], isFinal = false) {
-    const now = new Map<string, number>();
+    // A new name takes a color that nobody had, while there is one. Then a name that left can come back to its own beside it.
+    const now = new Map<string, number>(), had = new Set([...this.homes.values()].map(colorAt)), isMore = names.some(name => !this.places.has(name)), open = PLACES.filter(p => !this.own.near.includes(colorAt(p)));
     for (const name of names) {
       const beside = charts.filter(c => c.includes(name) && c.length <= MANY).flat().flatMap(n => now.get(n) ?? []), taken = new Set(now.values());
       const isNew = (place: number) => !taken.has(place), hasPattern = (place: number) => !beside.some(b => patternAt(b) === patternAt(place)), hasColor = (place: number) => !beside.some(b => colorAt(b) === colorAt(place));
-      const was = this.before.get(name), all = [...was === undefined ? [] : [was], ...PLACES.filter(p => !this.own.near.includes(colorAt(p))), ...PLACES];
+      // Another name can be in its place, and then it waits until more names come. So the names that are left after a choice don't change.
+      const home = this.homes.get(name), isFree = !names.some(n => n !== name && this.places.get(n) === home), was = isMore && isFree ? home : this.places.get(name) ?? home, all = [...was === undefined ? [] : [was], ...open.filter(p => !had.has(colorAt(p))), ...open, ...PLACES];
       // In one chart, every name has its own pattern, and its own color too while there are enough. With more names than patterns, no two have the same color and pattern.
       const place = all.find(p => isNew(p) && hasPattern(p) && hasColor(p)) ?? all.find(p => isNew(p) && hasPattern(p)) ?? all.find(hasPattern) ?? (isFinal ? all.find(isNew) ?? 0 : undefined);
       if (place === undefined) return;

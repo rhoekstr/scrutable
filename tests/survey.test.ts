@@ -20,14 +20,16 @@ test("every answer counts the same rows as a slow version, whatever the filters 
   const answers = new Answers(make(list), [asks()], ["office"]), chosen: Record<string, string[]> = {};
   let [now] = answers.all() as [Answer], from = 0, to = 2;
   const verify = () => {
-    // Its own filters, on questions and answers, change nothing.
-    const kept = list.filter(r => r.month >= months[from]! && r.month <= months[to]! && (!chosen.office?.length || chosen.office.includes(r.office))), sum = (some: Row[]) => some.reduce((n, r) => n + r.n!, 0);
+    // A filter on its answers leaves the others out, and doesn't change what the shares are of.
+    const passes = (r: Row, column: "office" | "asked") => !chosen[column]?.length || chosen[column].includes(r[column]), said = chosen.said?.length ? chosen.said : SAID;
+    const kept = list.filter(r => r.month >= months[from]! && r.month <= months[to]! && passes(r, "office") && passes(r, "asked")), sum = (some: Row[]) => some.reduce((n, r) => n + r.n!, 0);
     assert.deepEqual(namesOf(now), [...new Set(kept.map(r => r.asked))].sort((a, b) => Number(a.slice(1)) - Number(b.slice(1))), "Q2 comes before Q10");
     namesOf(now).forEach((name, k) => {
       const mine = kept.filter(r => r.asked === name);
       assert.equal(now.values[k], sum(mine));
       assert.equal(now.survey!.answered[k], sum(mine.filter(r => ORDER.includes(r.said))));
-      SAID.forEach((said, a) => assert.equal(now.survey!.values[k * 4 + a], sum(mine.filter(r => r.said === said))));
+      assert.deepEqual(now.survey!.names, said);
+      said.forEach((name, a) => assert.equal(now.survey!.values[k * said.length + a], sum(mine.filter(r => r.said === name))));
     });
   };
   verify();
@@ -91,4 +93,30 @@ test("a small number of people who gave an answer off the scale isn't the total 
   assert.deepEqual([status[0], survey!.answered[0]], [STATUS.known, 63]);
   const small = at(9);
   assert.deepEqual([small.survey!.status[3], small.status[0]], [STATUS.hidden, STATUS.hidden]);
+});
+
+test("with a chart's own filter on, heat tables, categorical maps and a survey don't give each other's small numbers away", () => {
+  const next = random(12), order = ["No", "Maybe", "Yes"], own = { value: "n", by: "asked", answers: { column: "said", order } };
+  const load = (cells: Record<string, number[]>, questions: Question[]) => new Answers(make(Object.entries(cells).flatMap(([asked, counts]) => counts.map((n, a) => row(asked, order[a]!, n))), { below: 5, count: "n" }), questions);
+  let seen = 0;
+  for (let round = 0; round < 300; round++) {
+    const asked = ["A", "B", "C", "D"].slice(0, 2 + Math.floor(next() * 3)), cells = Object.fromEntries(asked.map(name => [name, order.map(() => next() < 0.3 ? 1 + Math.floor(next() * 4) : 5 + Math.floor(next() * 60))])), counts = asked.flatMap(name => cells[name]!);
+    const across = { value: "n", by: "asked", across: "said" }, turned = { value: "n", by: "said", across: "asked" }, answers = load(cells, [own, { ...across, grid: { isWhole: true } }, { ...turned, grid: { isWhole: true } }, { ...across, grid: {} }, { ...turned, grid: {} }]);
+    for (const names of [{ asked: asked.slice(1), said: [] }, { asked: [], said: ["No", "Yes"] }, { asked: asked.slice(0, 1), said: ["Maybe", "Yes"] }]) {
+      const all = answers.filter(...Object.entries(names).map(([column, names]) => ({ kind: "keep" as const, column, names }))) as Answer[], shown = new Set<number>(), sums: number[][] = [];
+      all.forEach((answer, i) => namesOf(answer).forEach((name, k) => {
+        const { grid, survey, status } = answer, columns = grid ? grid.columns.map(c => c.name) : survey!.names, isTurned = i === 2 || i === 4, placeOf = (a: string, b: string) => isTurned ? asked.indexOf(b) * 3 + order.indexOf(a) : asked.indexOf(a) * 3 + order.indexOf(b);
+        columns.forEach((column, a) => { if ((grid ?? survey!).status[k * columns.length + a] !== STATUS.hidden) shown.add(placeOf(name, column)); });
+        // The shares give away the total of everything there.
+        if (i < 3 && status[k] !== STATUS.hidden) sums.push((isTurned ? asked : order).map(other => placeOf(name, other)));
+      }));
+      const gone = counts.flatMap((_, at) => shown.has(at) ? [] : [at]);
+      seen += gone.length;
+      assert.deepEqual(solved(gone, sums).filter(at => counts[at]! < 5), [], JSON.stringify({ cells, names }));
+    }
+  }
+  assert.ok(seen > 1000);
+  // The survey still has everyone's total, so "No" has to stay hidden beside it: 113 minus the 10 and the 100 would be the 3 who said "Yes".
+  const [bars] = load({ A: [10, 100, 3] }, [{ value: "n", by: "said" }, own]).filter({ kind: "keep", column: "said", names: ["No", "Maybe"] });
+  assert.deepEqual(namesOf(bars!).map((name, k) => [name, bars!.status[k] === STATUS.hidden]), [["Maybe", false], ["No", true]]);
 });

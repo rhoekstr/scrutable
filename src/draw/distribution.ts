@@ -61,7 +61,7 @@ export function distribution({ title, boxplot }: { title: string; boxplot?: bool
       },
     },
     draw(shown, moves) {
-      const { answer, format, step, kept, counted } = shown, { items, values } = answer, { axis, steps, starts, below, above, lowest, highest } = answer.spread!, many = stepsIn(axis), isAlone = items.length === 1 && !nameItem(items[0]!);
+      const { answer, format, step, counted } = shown, { items, values } = answer, { axis, steps, starts, below, above, lowest, highest } = answer.spread!, many = stepsIn(axis), isAlone = items.length === 1 && !nameItem(items[0]!);
       const look = looksOf(shown), shares = readShares(answer, format, boxplot), middles = shares.map(s => s.middle), isEven = answer.spread!.isEven;
       lines.hidden = isAlone;
       if (!isAlone) beside(shown, look, k => middles[k]!.text);
@@ -131,7 +131,7 @@ export function distribution({ title, boxplot }: { title: string; boxplot?: bool
       const boxes = parts.map((_, k) => (SPACE.top / 2 + (k + 0.5) * SPACE.box) * rem);
       plot = { shown, places, curves, boxes, look, wide, top: TOP, bottom: floor };
 
-      const { named, go } = startMoving(moves), isQuiet = (k: number) => kept.size > 0 && !kept.has(nameItem(items[k]!));
+      const { named, go } = startMoving(moves);
       /** A line that looks like one name's, and moves on its own. */
       const lineFor = (k: number, what: string, d: string, kind: string) => lineOf(look[k]!, d, kind).map((part, i) => named(`${what} ${i} ${nameItem(items[k]!)}`, part));
       const base = (x1: number, x2: number) => svg("line", { class: "base", "data-decoration": true, x1, x2, y1: floor, y2: floor }), write = (text: string, x: number, y = HEIGHT - 0.375 * rem) => svg("text", { x, y, "text-anchor": "middle" }, text);
@@ -144,13 +144,13 @@ export function distribution({ title, boxplot }: { title: string; boxplot?: bool
           const from = i / POINTS * shares.length, at = Math.max(0, Math.min(shares.length - 1, from - 0.5)), low = Math.floor(at), one = shares[low]!;
           return `${x(first + from).toFixed(1)} ${y(one + ((shares[low + 1] ?? one) - one) * (at - low)).toFixed(1)}`;
         }).join("L");
-        return [...(isAlone ? [named("area", shade("area", `M${x(first).toFixed(1)} ${floor}L${line}L${x(last + 1).toFixed(1)} ${floor}Z`))] : []), ...lineFor(k, "line", `M${line}`, kindOf(isAlone, isQuiet(k))),
+        return [...(isAlone ? [named("area", shade("area", `M${x(first).toFixed(1)} ${floor}L${line}L${x(last + 1).toFixed(1)} ${floor}Z`))] : []), ...lineFor(k, "line", `M${line}`, kindOf(isAlone)),
           // Off the scale, there's no place to mark it. A box plot marks it already.
-          ...(!isEven && !parts.length && step >= 0 && !isOff ? lineFor(k, "middle", `M${x(step).toFixed(1)} ${floor}L${x(step).toFixed(1)} ${curves[k]!(step).toFixed(1)}`, isQuiet(k) ? "middle quiet" : "middle") : [])];
+          ...(!isEven && !parts.length && step >= 0 && !isOff ? lineFor(k, "middle", `M${x(step).toFixed(1)} ${floor}L${x(step).toFixed(1)} ${curves[k]!(step).toFixed(1)}`, "middle") : [])];
       });
       const tails = bars.flatMap((bar, i) => bar ? bar.all.map((b, k) => ({ ...b, k, i, half: bar.thick / 2 })).filter(b => bar.counts[b.k]! > 0) : []).flatMap(({ share, at, half, k, i }) => {
         const height = Math.min(barTop(share), floor - 3), top = height.toFixed(1), d = isAlone ? `M${(at - half).toFixed(1)} ${floor}V${top}H${(at + half).toFixed(1)}V${floor}` : `M${at.toFixed(1)} ${floor}V${top}`, name = nameItem(items[k]!);
-        return [...(isAlone ? [named(`end area ${i}`, shade("area", `${d}Z`))] : []), ...lineFor(k, `end ${i}`, d, kindOf(isAlone, isQuiet(k))),
+        return [...(isAlone ? [named(`end area ${i}`, shade("area", `${d}Z`))] : []), ...lineFor(k, `end ${i}`, d, kindOf(isAlone)),
           ...(share > high * TALLEST ? [named(`cut ${i} ${name}`, svg("path", { class: "cut", d: `M${(at - half - 3).toFixed(1)} ${(height + 0.9 * rem).toFixed(1)}L${(at + half + 3).toFixed(1)} ${(height + 0.6 * rem).toFixed(1)}` }))] : [])];
       });
       const plots = parts.flatMap(({ first, low, middle, high, last }, k) => {

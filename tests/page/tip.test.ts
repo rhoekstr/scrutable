@@ -262,7 +262,7 @@ test("a tooltip that's open doesn't get in the way when the page hides the chart
   assert.equal(await tip(page).count(), 0);
   await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelectorAll(".bar[aria-pressed=true]").length === 1);
   await page.mouse.move(0, 0);
-  await page.locator("#charts .bar").nth(1).hover();
+  await page.locator("#charts .bar").first().hover();
   assert.equal(await tip(page).count(), 1);
   assert.equal(await page.evaluate(() => { let heard = 0; document.addEventListener("keydown", () => heard++); window.board.remove(); document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return heard; }), 1, "the page gets its Escape back");
   assert.deepEqual(complaints, []);

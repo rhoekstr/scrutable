@@ -7,6 +7,7 @@ import type { NumberSpec, TableSpec } from "../data/table.ts";
 import type { Cell } from "./export.ts";
 import { extraColumns, othersIn, readExtras, sayAhead, sayChange, sayCount, sayDates, sayNow, type Column } from "./extras.ts";
 import { KINDS, type Kind } from "./kinds.ts";
+import { hasLeaders } from "./leaders.ts";
 import { WHOLE } from "./distribution.ts";
 import type { MarkName, Spot, Words } from "./tip.ts";
 import { sayLine } from "./trend.ts";
@@ -208,9 +209,9 @@ export class Reading {
 
   /** Where the number comes from, for the Info panel. */
   info(): [string, string][] {
-    const { answer, label, kept, splits } = this.shown, { spec, source } = this;
+    const { answer, label, splits } = this.shown, { spec, source } = this;
     const all = spec.values ?? [spec.value, ...(spec.shade ? [spec.shade] : [])], counted = [...all.flatMap(name => partsOf(source, name)!), ...(spec.along ? partsOf(source, spec.along)! : []), ...(spec.count ? [spec.count] : [])], isLast = counted.some(p => (source.columns[p] as NumberSpec).overTime === "last");
-    const others = answer.items.find(isOthers), shown = answer.items.length - (others ? 1 : 0), own = splits.filter(s => s.kept.size).map(s => s.label);
+    const others = answer.items.find(isOthers), shown = answer.items.length - (others ? 1 : 0), isShare = (!!answer.survey || hasLeaders(spec)) && splits.at(-1)!.kept.size > 0;
     const making = (parts: string[], label: string) => parts.length > 1 ? `${this.labelOf(parts[0]!)} divided by ${this.labelOf(parts[1]!)}. Each is added up first.` : `${label}, added up from the rows that match.`;
     const made = all.length > 1 ? all.map(v => { const parts = partsOf(source, v)!; return parts.length > 1 ? `${this.labelOf(v)} is ${lower(making(parts, ""))}` : making(parts, this.labelOf(v)); }).join(" ") : making(partsOf(source, spec.value)!, label);
     const each = answer.grid?.each, when = each ? ` There's one for each ${each}.${isLast && each !== "date" ? " Things counted at a moment use only the last date in it." : ""}` : KINDS[spec.kind].eachDate ? " There's one for each date." : isLast ? " Things counted at a moment use only the latest date." : " Every date showing is included.";
@@ -225,8 +226,8 @@ export class Reading {
       ["Dates", `${this.period}.`],
       ...(spec.projection ? [["Projections", `Dates after ${readDate(this.lastReal)} are projected. They come with the data, from "${this.labelOf(spec.projection.value)}". Scrutable doesn't work them out.`] as [string, string]] : []),
       ...(this.shown.extras.before ? [["Compared with", `The same dates ${answer.earlier!.years === 1 ? "a year" : `${answer.earlier!.years} years`} earlier: ${readRange(answer.earlier!.from, answer.earlier!.to)}.`] as [string, string]] : []),
-      ["Filters in use", (this.filters.join("; ") || "None") + (!own.length ? "." : answer.flow ? ". This chart shows everything the filters on its own columns leave out, too, so you can compare your choices with the rest." : `. This chart ignores its own ${listAll(own)} filter${own.length > 1 ? "s" : ""}, so you can compare your choices with the rest.`)],
-      ...(others ? [["Not shown", `${kept.size ? `Your choices and the next largest are shown, ${shown} in all` : `The ${shown} largest are shown`}. The other ${others.others} are added up as "Others".`] as [string, string]] : []),
+      ["Filters in use", `${this.filters.join("; ") || "None"}.${isShare ? " The shares are still of everything, so a choice doesn't make its own share 100%." : ""}`],
+      ...(others ? [["Not shown", `The ${shown} largest are shown. The other ${others.others} are added up as "Others".`] as [string, string]] : []),
       ...(source.hide ? [["Small counts", `${sayHidden(source)} When only one is small, the next smallest is hidden too. This is for presentation, and it doesn't protect the data.`] as [string, string]] : []),
       ["Missing numbers", [this.hasMissing && "Some are missing. They're left out, and never counted as zero.", this.hasBreaks && "Some dates have no rows in the data, so the line breaks there."].filter(Boolean).join(" ") || "None."],
     ];

@@ -119,6 +119,10 @@ test("a stronger shade always means a larger number, and the same one from date 
   assert.deepEqual(below, below.toSorted()); assert.ok(shade([-50], under)[0]!.startsWith("shade-2"));
   assert.deepEqual(shadingFor(Float64Array.of(1, 50), format, { to: 30 })!.isCut, [false, true]);
   assert.equal(shadingFor(Float64Array.of(NaN), format), undefined);
+  // One number alone has no range, unless an app gave the scale.
+  const alone = shadingFor(Float64Array.of(31, NaN), format)!;
+  assert.deepEqual([alone.low, alone.high, shadeOf(31, alone), shadeOf(-5, shadingFor(Float64Array.of(-5), format))], [31, 31, "shade-1-4", "shade-2-4"]);
+  assert.deepEqual([shadingFor(Float64Array.of(31), format, { to: 60 })!.high, shadingFor(Float64Array.of(40), format, undefined, alone)], [60, { low: 31, high: 40, isLog: false, isCut: [false, false] }]);
 });
 
 test("a quarter doesn't give away a date that a chart split another way, or not at all, hides", () => {

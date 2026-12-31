@@ -73,14 +73,16 @@ test("a group can't read the same as an intersection", () => {
   assert.throws(() => load([["Safety"], ["Safety only", "Wages"]]), /reads the same as \["Safety"\]/);
 });
 
-test("a chart keeps what was chosen in it, and adds up the rest", () => {
+test("choosing names in a chart leaves only those in it, and in the others", () => {
   const answers = new Answers(table(spec, madeUp(5000, { missing: 0 })), [{ value: "employees", by: "department", most: 3 }, { value: "employees" }]);
   const [first, all] = answers.all(), smallest = "Water";
   assert.equal(names(first!).at(-1), "others 8", "all others take one of the three places");
   assert.equal(total(first!), all!.values[0]);
-  const [after] = answers.filter({ kind: "keep", column: "department", names: [smallest] });
-  assert.ok(names(after!).includes(smallest));
-  assert.equal(total(after!), all!.values[0]);
+  const [after, sum] = answers.filter({ kind: "keep", column: "department", names: [smallest] });
+  assert.deepEqual(names(after!), [smallest]);
+  assert.ok(total(after!) < all!.values[0]!); assert.equal(total(after!), sum!.values[0]);
+  const four = answers.filter({ kind: "keep", column: "department", names: [smallest, "Fire", "Health", "Parks"] })[0]!;
+  assert.equal(names(four).at(-1), "others 2", "more than it has room for are still added up");
 });
 
 test("a bad filter changes nothing, even beside a good one", () => {
@@ -92,7 +94,7 @@ test("a bad filter changes nothing, even beside a good one", () => {
   bad("constructor", ["x"], /can't be filtered/);
   bad("team", ["Aa"], /has no "Aa"/);
   assert.equal(JSON.stringify(answers.all()), before);
-  // The totals reused for a chart's own filter must be from the dates showing now.
+  // An answer has to be from the dates showing now.
   answers.filter({ kind: "dates", from: "2026-02", to: "2026-02" });
   assert.deepEqual(answers.filter({ kind: "keep", column: "team", names: ["A"] })[0]!.dates, ["2026-02"]);
 });

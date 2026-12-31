@@ -33,7 +33,7 @@ export function walker<Tag extends "path" | "circle">(tag: Tag, { title, middles
   picture.addEventListener("keydown", event => {
     const { key } = event, way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[key];
     if (event.altKey || event.ctrlKey || event.metaKey || current === undefined) return;
-    const order = [...parts.keys()], at = order.indexOf(current), turn = (n: number) => order[(n + order.length) % order.length]!, isTyping = !!typed && event.timeStamp - typedAt < 800;
+    const order = [...parts].flatMap(([name, { group }]) => group.isConnected ? [name] : []), at = order.indexOf(current), turn = (n: number) => order[(n + order.length) % order.length]!, isTyping = !!typed && event.timeStamp - typedAt < 800;
     if (key === "Enter" || key === " " && !isTyping) { event.preventDefault(); if (!event.repeat) pick(current); return; }
     let to = way ? beside(current, way[0]!, way[1]!) : key === "Home" ? order[0] : key === "End" ? order.at(-1) : key === "PageDown" ? turn(at + 1) : key === "PageUp" ? turn(at - 1) : undefined;
     if (key.length === 1) {
@@ -72,11 +72,11 @@ export function walker<Tag extends "path" | "circle">(tag: Tag, { title, middles
       if (canPick) set(group, "aria-pressed", String(isChosen));
       return part;
     },
-    /** Puts them in the picture. The ones with a higher `level` are over the others. */
-    show(back: Element, level: (name: string) => number) {
-      const [first] = parts.keys();
-      if (current === undefined && first !== undefined) goTo(first, false);
-      arrange(picture, [back, ...[...parts].sort(([a], [b]) => level(a) - level(b)).map(([, p]) => p.group), over]);
+    /** Puts them in the picture, apart from any that are filtered out. The ones with a higher `level` are over the others. */
+    show(back: Element, level: (name: string) => number, isIn = (_: string) => true) {
+      const all = [...parts].filter(([name]) => isIn(name)), hadFocus = picture.contains((picture.getRootNode() as ShadowRoot).activeElement), isGone = current === undefined || !isIn(current);
+      arrange(picture, [back, ...all.sort(([a], [b]) => level(a) - level(b)).map(([, p]) => p.group), over]);
+      if (isGone) { const first = [...parts.keys()].find(isIn); if (first !== undefined) goTo(first, hadFocus); }
       markFocus();
     },
   };

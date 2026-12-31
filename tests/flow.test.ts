@@ -17,7 +17,7 @@ const read = (r: Row, column: string) => column === "tags" ? nameOf(r.tags) : r[
 const about = (a: number, b: number) => Math.abs(a - b) < 1e-6;
 
 /** Every number in an answer, against rows added up one at a time. */
-function check(answer: Answer, value: "people" | "hires", list: Row[], keep: (r: Row) => boolean, isOn: boolean) {
+function check(answer: Answer, value: "people" | "hires", list: Row[]) {
   const { stages, links } = answer.flow!, sum = (some: Row[]) => some.reduce((n, r) => n + r[value]!, 0), shown = stages.map(s => new Set(s.items.flatMap(i => isOthers(i) ? [] : [i.name])));
   const isIn = (r: Row, stage: number, k: number) => { const item = stages[stage]!.items[k]!, name = read(r, stages[stage]!.column); return isOthers(item) ? !shown[stage]!.has(name) : item.name === name; };
   assert.ok(about(answer.values[0]!, sum(list)));
@@ -32,8 +32,6 @@ function check(answer: Answer, value: "people" | "hires", list: Row[], keep: (r:
     if (!link) continue;
     seen++;
     assert.ok(about(link.value, sum(mine)));
-    assert.equal(link.part === undefined, !isOn);
-    if (isOn) assert.ok(about(link.part!.value, sum(mine.filter(keep))));
   }
   assert.equal(seen, links.length);
 }
@@ -43,9 +41,9 @@ test("flows count the same rows as a slow version, whatever the filters are", ()
   const answers = new Answers(make(rows), questions, ["from"]), all = answers.all();
   const months = [...new Set(rows.map(r => r.month))].sort();
   const verify = (found: Answer[], chosen: Record<string, string[]>, from = 0, to = 11) => found.forEach((answer, i) => {
-    const own = questions[i]!.stages!, passes = (r: Row, columns: string[]) => columns.every(c => !chosen[c]?.length || (c === "tags" ? chosen[c]!.some(t => t === nameOf(r.tags) || r.tags.includes(t)) : chosen[c]!.includes(read(r, c))));
-    const list = rows.filter(r => (i === 0 ? r.month === months[to] : r.month >= months[from]! && r.month <= months[to]!) && passes(r, ["from", "step", "tags"].filter(c => !own.includes(c))));
-    check(answer, values[i]!, list, r => passes(r, own), own.some(c => chosen[c]?.length));
+    const passes = (r: Row) => ["from", "step", "tags"].every(c => !chosen[c]?.length || (c === "tags" ? chosen[c]!.some(t => t === nameOf(r.tags) || r.tags.includes(t)) : chosen[c]!.includes(read(r, c))));
+    const list = rows.filter(r => (i === 0 ? r.month === months[to] : r.month >= months[from]! && r.month <= months[to]!) && passes(r));
+    check(answer, values[i]!, list);
   });
   verify(all, {});
   const now = [...all], chosen: Record<string, string[]> = {};
@@ -66,7 +64,7 @@ test("when every pair has rows, a flow with small counts hidden can't be worked 
       const { stages, links } = flow!, shown = stages.map(s => new Set(s.items.flatMap(i => isOthers(i) ? [] : [i.name])));
       const isIn = (r: Row, stage: number, k: number) => { const item = stages[stage]!.items[k]!, name = read(r, stages[stage]!.column); return isOthers(item) ? !shown[stage]!.has(name) : item.name === name; };
       const behind = (l: typeof links[number]) => list.filter(r => isIn(r, l.stage, l.from) && isIn(r, l.stage + 1, l.to)).length;
-      for (const link of links) { assert.equal(link.part, undefined); if (behind(link) < below) assert.deepEqual([link.value, link.status], [NaN, STATUS.hidden]); }
+      for (const link of links) if (behind(link) < below) assert.deepEqual([link.value, link.status], [NaN, STATUS.hidden]);
       stages.forEach((s, stage) => s.items.forEach((_, k) => {
         for (const mine of [links.filter(l => l.stage === stage && l.from === k), links.filter(l => l.stage === stage - 1 && l.to === k)]) {
           const gone = mine.filter(l => l.status === STATUS.hidden);
@@ -90,15 +88,17 @@ test("missing numbers in a flow are never zero", () => {
 test("when filters keep only missing numbers of a flow, it says so, and not 0", () => {
   const row = (from: string, step: string, hires: number | null): Row => ({ month: "2026-12", from, step, tags: [], people: 1, hires });
   const answers = new Answers(make([row("F1", "S1", 5), row("F1", "S1", null), row("F2", "S1", null), row("F2", "S2", 7), row("F1", "S2", null)]), [{ value: "hires", stages: ["from", "step"] }]);
-  const [{ flow }] = answers.filter({ kind: "keep", column: "from", names: ["F2"] }) as [Answer], part = (from: string, to: string) => flow!.links.find(l => [[l.stage, l.from, from], [l.stage + 1, l.to, to]].every(([s, k, name]) => (flow!.stages[s as number]!.items[k as number] as { name: string }).name === name))!.part!;
-  assert.deepEqual([part("F2", "S1"), part("F2", "S2"), part("F1", "S1")], [{ value: NaN, status: STATUS.missing }, { value: 7, status: STATUS.known }, { value: 0, status: STATUS.known }]);
+  const [{ flow }] = answers.filter({ kind: "keep", column: "from", names: ["F2"] }) as [Answer], names = (stage: number) => flow!.stages[stage]!.items.map(i => (i as { name: string }).name);
+  assert.deepEqual([names(0), names(1)], [["F2"], ["S2", "S1"]], "nothing of F1 is left");
+  assert.deepEqual(flow!.links.map(l => [l.to, l.value, l.status]), [[0, 7, STATUS.known], [1, NaN, STATUS.missing]]);
 });
 
-test("with small counts hidden, one choice doesn't give away the name that was chosen", () => {
+test("with small counts hidden, choosing a small name shows none of its numbers", () => {
   const list = Object.entries({ "A X": 1, "A Y": 1, "B X": 5, "B Y": 5, "C X": 10, "C Y": 10, "D X": 15, "D Y": 15 }).flatMap(([names, many]) => Array.from({ length: many }, (): Row => ({ month: "2026-12", from: names[0]!, step: names[2]!, tags: [], people: 1, hires: 1 })));
-  const answers = new Answers(make(list, { below: 5 }), [{ value: "hires", stages: ["from", "step"], most: 6 }]), [{ values, flow }] = answers.filter({ kind: "keep", column: "from", names: ["A"] }) as [Answer], { values: names } = flow!.stages[0]!;
-  assert.equal(values[0], 62);
-  assert.ok(names.filter(Number.isNaN).length > 1, "someone else is hidden too, or the rest would leave only A");
+  const answers = new Answers(make(list, { below: 5 }), [{ value: "hires", stages: ["from", "step"], most: 6 }]), [{ values, flow }] = answers.filter({ kind: "keep", column: "from", names: ["A"] }) as [Answer];
+  assert.deepEqual([...values, ...flow!.stages.flatMap(s => [...s.values]), ...flow!.links.map(l => l.value)], Array(6).fill(NaN));
+  // Beside a name that isn't small, their total would say what A is, so both are hidden.
+  assert.deepEqual([...answers.filter({ kind: "keep", column: "from", names: ["A", "D"] })[0]!.flow!.stages[0]!.values], [NaN, NaN]);
 });
 
 test("hidden flows aren't given away by several names together", () => {
@@ -148,7 +148,7 @@ test("with thousands of names, what loads also takes every filter", () => {
   assert.equal(all.values[0], many * 2);
   answers.filter({ kind: "keep", column: "from", names: ["F1"] });
   const [now] = answers.filter({ kind: "dates", from: "2026-12", to: "2026-12" });
-  assert.equal(now!.values[0], many);
+  assert.equal(now!.values[0], 2, "both rows of F1 are in December");
 });
 
 test("hiding small counts refuses more names than it can check", () => {

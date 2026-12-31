@@ -66,6 +66,8 @@ test("pointing at a dot says whose it is, and it's really far from the rest", as
   assert.ok(await dots.count() >= 10, `${await dots.count()}`);
   const box = (await dots.first().boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  assert.equal(await page.locator("#charts .tip:not([hidden])").count(), 0, "it waits for a click");
+  await page.mouse.down(); await page.mouse.up();
   const words = (await page.locator("#charts .tip:not([hidden])").textContent())!;
   assert.match(words, /^(Main|Hill|River)Far from the restPay\$[\d,]+Years worked[\d.]+$/);
   assert.equal(await page.locator("#charts .ring").count(), 1);
@@ -91,8 +93,8 @@ test("an outline says how many are really inside, how far it goes and its slope,
     assert.ok(Math.abs(steep - 1500) < 250, slope);
     for (const words of [share!, `$${steep.toLocaleString("en-US")}`.slice(1), low!.slice(1), high!.slice(1)]) assert.ok(said.split(`${name}: `)[1]!.includes(words), `${words} in ${said}`);
   }
-  await one.locator(".tools button[aria-label^=Table]").click();
-  await one.locator(".line-name", { hasText: "Main" }).hover();
+  await one.locator(".tools button[aria-label^=Table]").press("Enter");
+  await one.locator(".line-name", { hasText: "Main" }).focus();
   assert.ok((await page.locator("#charts .tip:not([hidden])").textContent())!.includes(`In the outline${rows.find(r => r[0] === "Main")![2]}`));
   await page.getByRole("button", { name: "Menu: Pay by branch", exact: true }).click();
   const waiting = page.waitForEvent("download");
@@ -103,6 +105,14 @@ test("an outline says how many are really inside, how far it goes and its slope,
   await show(page, VIEWS, { hide: { below: 5 } });
   assert.doesNotMatch((await one.locator("[data-summary]").textContent())!, /goes up by/);
   assert.match((await one.locator("[data-summary]").textContent())!, /the outline .*holds about \d+%/);
+  await page.close();
+});
+
+test("a click that opens every name's numbers leaves the outline the pointer is on", async () => {
+  const { page } = await browser.open("/try"); assert.equal(await show(page, [{ ...VIEWS[3]!, tooltip: "all" }]), "");
+  const picture = view(page, "Pay by branch").locator(".trend > svg"), centers = page.locator("#charts .center.on");
+  await picture.hover(); assert.equal(await centers.count(), 1);
+  await picture.click(); assert.deepEqual([await page.locator("#charts .tip:not([hidden])").count(), await centers.count()], [1, 1]);
   await page.close();
 });
 
@@ -406,7 +416,7 @@ test("two dots in one place say how many they are", async () => {
   const { page } = await browser.open("/try", { viewport: { width: 1100, height: 900 } });
   await draw(page, [crowd], { size: [...Array.from({ length: 600 }, (_, i) => 100 + i * 37 % 60), 900, 900], age: [...Array.from({ length: 600 }, (_, i) => i * 13 % 20), 35, 35] });
   const box = (await view(page, "Crowd").locator(".trend path.far").last().boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   assert.match((await page.locator("#charts .tip:not([hidden])").textContent())!, /How many2$/);
   await page.close();
 });

@@ -223,7 +223,7 @@ test("names that look like markup, CSS, addresses or formulas are only text", as
   for (const [i, state] of states.entries()) assert.ok((await place(page, state, "Most").getAttribute("aria-label"))!.endsWith(`: ${names[i]}, 9`), state);
   await place(page, "Texas", "Most").hover(); assert.ok((await view(page, "Most").locator(".tip").innerText()).includes(names[0]!));
   await page.mouse.move(0, 0);
-  for (const name of names) { const button = view(page, "Most").locator(".marks").getByRole("button", { name, exact: true }); await button.press("Enter"); assert.equal(await button.getAttribute("aria-pressed"), "true", name); }
+  for (const name of names) { const button = view(page, "Most").locator(".marks").getByRole("button", { name, exact: true }); await button.press("Enter"); assert.equal(await button.getAttribute("aria-pressed"), "true", name); await button.press("Enter"); await page.waitForFunction(() => !document.querySelector("#charts")!.shadowRoot!.querySelector("[aria-pressed=true]")); }
   await view(page, "Most").getByRole("button", { name: /^Table/ }).click();
   const save = async (name: string) => { await view(page, "Most").getByRole("button", { name: /^Menu/ }).click(); const [file] = await Promise.all([page.waitForEvent("download"), view(page, "Most").getByRole("button", { name }).click()]); return readFile(await file.path(), "utf8"); };
   const svg = await save("Download picture (SVG)"), csv = await save("Download numbers (CSV)");
@@ -246,10 +246,12 @@ test("a category or a shade of the wrong type is refused in words", async () => 
 test("choosing a category in the key filters the other charts, and keeps focus", async () => {
   const { page } = await browser.open("/try");
   await byKind(page, [LED, { kind: "number", title: "All", value: "n" }]);
-  const pine = view(page, "Most").locator(".marks").getByRole("button", { name: "Pine" }), was = await look(page, "Texas");
+  const pine = view(page, "Most").locator(".marks").getByRole("button", { name: "Pine" }), was = await look(page, "Ohio");
   await pine.focus(); await page.keyboard.press("Enter");
   await view(page, "All").getByText("22", { exact: true }).first().waitFor();
-  assert.equal(await pine.getAttribute("aria-pressed"), "true"); assert.equal(await look(page, "Texas"), was, "this map keeps every category, to compare");
+  assert.equal(await pine.getAttribute("aria-pressed"), "true"); assert.equal(await look(page, "Ohio"), was, "its color stays");
+  assert.match(await look(page, "Texas"), / out$/);
+  assert.deepEqual(await view(page, "Most").locator(".place").evaluateAll(all => all.map(p => p.getAttribute("aria-label"))), ["Alaska, AK: Filtered out", "Iowa, IA: Pine, 6", "Maine: Filtered out", "Ohio, OH: Pine, 7", "Texas, TX: Filtered out", "Utah, UT: Filtered out"]);
   assert.equal(await page.evaluate(() => document.querySelector("#charts")!.shadowRoot!.activeElement?.textContent?.includes("Pine")), true);
   await page.close();
 });
@@ -267,7 +269,7 @@ test("a chosen category stays in the key when it no longer leads anywhere", asyn
   await byKind(page, [LED], { rows: [["Alaska", "Elm", 9, "2026-11"], ["Alaska", "Oak", 2, "2026-12"], ["Texas", "Oak", 5, "2026-12"]] });
   const elm = view(page, "Most").locator(".marks").getByRole("button", { name: "Elm" });
   await elm.click(); await page.evaluate(() => window.board.dates("2026-12", "2026-12"));
-  await view(page, "Most").locator('.place[aria-label="Alaska, AK: Oak, 2"]').waitFor();
+  await view(page, "Most").locator('.place[aria-label="Alaska, AK: Filtered out"]').waitFor();
   assert.equal(await elm.getAttribute("aria-pressed"), "true"); await elm.click(); await elm.waitFor({ state: "detached" });
   await page.close();
 });

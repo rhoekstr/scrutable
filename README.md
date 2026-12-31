@@ -6,7 +6,7 @@ An app hands over one plain table. Scrutable draws the charts and links their fi
 
 Every chart can say where its numbers came from, and can be saved as a picture or a spreadsheet file.
 
-**Version 1.10.0.** [What changed in each version](CHANGELOG.md). The code is private for now, and the playground is public. The goal is a chart you can read in five seconds, and that hasn't been tested with people. Nobody who uses a screen reader every day has tested it either. [The plan](docs/PLAN.md) says what comes next.
+**Version 1.11.0.** [What changed in each version](CHANGELOG.md). The code is private for now, and the playground is public. The goal is a chart you can read in five seconds, and that hasn't been tested with people. Nobody who uses a screen reader every day has tested it either. [The plan](docs/PLAN.md) says what comes next.
 
 ![Two linked charts about made-up city jobs: a gauge that shows 94.2% of jobs filled, past a target of 90%, and a line chart of employees over time by department.](playground/share.png)
 
@@ -14,7 +14,7 @@ Every chart can say where its numbers came from, and can be saved as a picture o
 
 - **Charts:** a trend (line chart), several numbers on one scale (multi-line chart), two numbers with a scale each (dual-axis chart), bars across or upright (column chart), single numbers, a gauge chart (or KPI gauge), a level, and an overlap donut, which works like a Venn diagram with numbers. The level shows how far one number is from its target, like the bubble in a builder's level. It can do some of the work of a bullet chart.
 - **How numbers are spread out:** a distribution (a density plot), instead of a histogram, with a box plot (box-and-whisker plot) over it if you like, and a density field, which is a 2D density plot that keeps the outliers as dots. It's for when a scatter plot would have too many points to read (overplotting). A density field also describes its shape in words and in a table.
-- **How things flow:** a Sankey chart (also called a Sankey diagram or flow diagram, and close to an alluvial diagram) follows a total from the names in one column to the names in the next. Choosing a name shows its share of every band, all the way across.
+- **How things flow:** a Sankey chart (also called a Sankey diagram or flow diagram, and close to an alluvial diagram) follows a total from the names in one column to the names in the next. Choosing a name leaves only what goes to and from it, all the way across.
 - **Likert charts for survey answers:** a small bar for each answer, or bars on both sides of a line (a diverging stacked bar chart), with neutral across the middle and "Not applicable" counted apart.
 - **Before and after:** a dumbbell chart (also called a dumbbell plot or a connected dot plot), with two dots for each name, a line between them and every number beside it.
 - **A highlight table** (or heat table): a real table with its cells shaded by value, like a heat map that keeps its numbers. It's for names over time or two categories at once, and nothing depends on telling shades apart.
@@ -23,7 +23,7 @@ Every chart can say where its numbers came from, and can be saved as a picture o
 - **A table with sparklines,** or with small bars, before and after charts, gauges, levels, distributions or surveys, where every small chart also has its value as text. Clicking one opens all of it, as large as the window.
 - **Small multiples** (also called a trellis chart, or faceted or panel charts): the same small chart, once for each name.
 - **Your layout:** each chart can be a third, half or all of a row wide, and short, medium or tall. People can make any chart as large as the window.
-- **Linked filters:** choosing a name in one chart filters the others.
+- **Linked filters:** choosing a name in one chart filters every chart to it.
 - **A play button** on charts over time, such as line charts (an animated line chart). A bar moves through the dates, and every other chart shows that date's numbers.
 - **Comparisons:** targets, plans, the same dates a year earlier (year-over-year), and projections with confidence ranges.
 - **A zero baseline when it helps:** a line chart's scale starts at zero unless that would flatten the changes. The chart says when zero is left out (a truncated y-axis), and you can choose.

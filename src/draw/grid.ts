@@ -15,7 +15,7 @@ import { cornersOf } from "./place.ts";
 import { Reading, type Filtered } from "./reading.ts";
 import { canShare, SMALL, together, type Ends } from "./small.ts";
 import type { Pointed, Spot, Words } from "./tip.ts";
-import { headline, sideNames } from "./survey.ts";
+import { headline, mainOf } from "./survey.ts";
 import { DOT, nearest } from "./trend.ts";
 import { makeChart, type AnyView, type Split } from "./view.ts";
 import { middleOf, WHOLE } from "./distribution.ts";
@@ -167,7 +167,7 @@ export class Grid extends Card {
   }
   /** What a column's numbers are, when its title doesn't say it all. */
   private aboutColumn({ title, reading }: Column) {
-    const { label } = reading.shown, about = reading.shows(false), { kind, sides } = reading.spec, { survey } = reading.shown.answer, what = survey ? sides ? sideNames(survey, sides)[1] : "Most common answer" : kind === "distribution" ? "Middle" : kind === "level" ? "Distance to target" : "", rest = title === label ? about.slice(label.length).replace(/^[,.] /, "") : about;
+    const { label } = reading.shown, about = reading.shows(false), { kind, sides } = reading.spec, { survey } = reading.shown.answer, what = survey ? mainOf(survey, sides)?.name ?? "Most common answer" : kind === "distribution" ? "Middle" : kind === "level" ? "Distance to target" : "", rest = title === label ? about.slice(label.length).replace(/^[,.] /, "") : about;
     return `${what && `${what}. `}${upper(rest)}`;
   }
 

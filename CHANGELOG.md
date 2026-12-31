@@ -2,12 +2,23 @@
 
 Something new raises the middle number, and a fix raises the last one.
 
+## 1.11.0, December 30, 2026
+
+- **Choosing a name leaves only that name, in every chart.** Before, a chart split by department kept the other departments, faded or not, when someone chose one. Now it shows just the chosen one, and so does the chart it was chosen in. In a Sankey chart, that leaves the name and what goes to and from it.
+- **"Add another"** is beside each filter, to bring in a second name.
+- **Shares in a survey and in a categorical map are still of everything there.** One answer on its own doesn't become 100%.
+- **On a density field, pointing shows the outline and the line through the middle, and a click opens the numbers.** Both opened at once before, and the numbers covered the chart.
+- **Before and after charts, and surveys with two sides, give names only the room they need.** The rest goes to the chart.
+- **Choosing a dot on a map takes the other dots away.** On other maps, the places that aren't chosen are still there, and say "Filtered out".
+- **A shaded map or heat table with one number left** shows only that number in its key. Before, it showed a range just around it.
+- **A name gets its own color back** after filters come and go. Before, two names could trade colors.
+
 ## 1.10.0, December 30, 2026
 
 - **A scale leaves zero out when it would flatten the changes,** and the chart says so. Before, a line from 85% to 93% looked almost flat. This is new for trends, charts of several numbers, charts with two scales and small trends. Zero stays when the changes are easy to see with it.
 - **You can choose** (`zero`): `true` always has zero on the scale, and `false` lets the scale go without it. It works on trends, charts of several numbers, charts with two scales, before and after charts, distributions, density fields, and the small ones. Bars and other charts that people read by size always start at zero.
 - **Before and after charts keep zero when the changes are easy to see with it.** They never added it before.
-- **Tooltips are as wide as their words.** They wrapped short names before, even with room to spare. Now words only wrap when the chart has no room.
+- **Tooltips are as wide as their words.** They wrapped short names before, even with room to spare. Now words wrap only when there are a lot of them, or when the chart has no room.
 - **Names on a map of dots stay apart** when a reader spaces letters out.
 - **The playground opens with maps.** City jobs has all three kinds, linked to its other charts. The long parts, such as "Things to try", start closed, so the charts are closer to the top.
 

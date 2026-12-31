@@ -45,10 +45,13 @@ export function dots({ title, places, scale: asked, apart }: AnyView, all: Spots
   const { element, picture, parts, nameAt, mark, show } = walker("circle", {
     title, pick: name => shown?.pick?.(name),
     outline(name) { const { at: [x, y], r } = drawn.get(name)!; return circleAt(x, y, r); },
-    middles: () => [...drawn].map(([name, { at }]) => [name, at]),
+    middles: () => here.map(name => [name, drawn.get(name)!.at]),
   }), back = svg("g", { "aria-hidden": "true" });
   const key = keyList(), shadesFor = shader(asked), isSteady = steadier(), names = [...spots.keys()].sort((a, b) => a.localeCompare(b, "en"));
   element.classList.add("dots");
+  /** The names that aren't filtered out. */
+  let here = names;
+  const isIn = (name: string) => !shown!.kept.size || shown!.kept.has(name);
   let shown: Settled | undefined, shading: Shading | undefined, most = 0, laid = "", order: string[] | undefined;
   /** Each dot's place, its radius, and the room for its name. */
   let drawn = new Map<string, { at: [x: number, y: number]; r: number; room: Box }>(), framed: Box[] = [];
@@ -59,8 +62,8 @@ export function dots({ title, places, scale: asked, apart }: AnyView, all: Spots
   function nearest(target: Element, at: { x: number; y: number }) {
     const name = nameAt(target), onScreen = picture.getScreenCTM();
     if (name !== undefined || !onScreen || !picture.contains(target)) return name;
-    const { x, y } = new DOMPoint(at.x, at.y).matrixTransform(onScreen.inverse()), all = [...drawn].map(([name, { at: [u, v], r }]) => ({ name, far: Math.hypot(u - x, v - y) - r }));
-    const best = all.reduce((a, b) => b.far < a.far ? b : a);
+    const { x, y } = new DOMPoint(at.x, at.y).matrixTransform(onScreen.inverse()), all = here.map(name => { const { at: [u, v], r } = drawn.get(name)!; return { name, far: Math.hypot(u - x, v - y) - r }; });
+    const best = all.reduce<{ name?: string; far: number }>((a, b) => b.far < a.far ? b : a, { far: Infinity });
     return best.far * onScreen.a <= NEAR ? best.name : undefined;
   }
   // A press near a dot gives it focus, as one on it does. Focus would go to the page otherwise, and close the tooltip.
@@ -73,16 +76,16 @@ export function dots({ title, places, scale: asked, apart }: AnyView, all: Spots
 
   /** Writes names beside their dots, as long as they're clear of every other dot and name. */
   function label(rem: number, pen: ReturnType<typeof measure>) {
-    const taken: Box[] = [], all = [...drawn], high = SMALL * rem, written = new Set<string>();
-    for (const name of order!.slice(0, MOST_LABELS)) {
+    const taken: Box[] = [], all = here.map(name => [name, drawn.get(name)!] as const), high = SMALL * rem, written = new Set<string>();
+    for (const name of order!.filter(isIn).slice(0, MOST_LABELS)) {
       const { text } = parts.get(name)!, { at: [x, y], r, room } = drawn.get(name)!, wide = pen(name, high, 700), spread = high * SPACED * name.length / 2, off = r + rem / 4;
       const spot = [[x + off + wide / 2, y], [x - off - wide / 2, y], [x, y - off - high / 2], [x, y + off + high / 2]].find(([mx, my]) => {
-        const box = { left: mx! - wide / 2, right: mx! + wide / 2, top: my! - high / 2, bottom: my! + high / 2 };
-        if (box.left < room.left || box.right > room.right || box.top < room.top || box.bottom > room.bottom || taken.some(t => isOver(t, { ...box, left: box.left - spread, right: box.right + spread }))) return false;
+        const box = { left: mx! - wide / 2, right: mx! + wide / 2, top: my! - high / 2, bottom: my! + high / 2 }, spaced = { ...box, left: box.left - spread, right: box.right + spread };
+        if (box.left < room.left || box.right > room.right || box.top < room.top || box.bottom > room.bottom || taken.some(t => isOver(t, spaced))) return false;
         // A name from the large map would look like it's about a small one.
         if (framed.some(f => f !== room && isOver(f, box))) return false;
         if (all.some(([other, o]) => other !== name && Math.hypot(Math.max(box.left - o.at[0], 0, o.at[0] - box.right), Math.max(box.top - o.at[1], 0, o.at[1] - box.bottom)) < o.r + 1)) return false;
-        taken.push({ ...box, left: box.left - spread, right: box.right + spread });
+        taken.push(spaced);
         return true;
       });
       if (!spot) continue;
@@ -105,6 +108,7 @@ export function dots({ title, places, scale: asked, apart }: AnyView, all: Spots
     },
     draw(now, moves) {
       shown = now;
+      here = names.filter(isIn);
       const { answer, format, tall, isRate, shade: second } = now, { items, values, status, also } = answer, tones = second ? also[0]!.values : isRate ? values : undefined, tone = second?.format ?? format, rem = remOf(), wide = Math.max(160, element.clientWidth), biggest = isRate ? SAME * rem : Math.min(LARGE * rem, wide / 14), size = [wide, tall, rem].join(), pen = measure(element, false), isLaid = size === laid;
       if (!isLaid) {
         laid = size;
@@ -121,8 +125,8 @@ export function dots({ title, places, scale: asked, apart }: AnyView, all: Spots
       const isMoving = moves && isLaid && spots.size <= MOST_MOVING, at = new Map(items.map((item, k) => [nameItem(item), k])), valueAt = (name: string) => values[at.get(name) ?? -1] ?? NaN;
       // The order stays, so the same names are written when it can be helped.
       order ??= names.toSorted((a, b) => (Math.abs(valueAt(b)) || 0) - (Math.abs(valueAt(a)) || 0));
-      const befores = new Map(isMoving ? [...parts].map(([name, { shape }]) => { const { r, fill } = getComputedStyle(shape); return [name, { r, fill }] as const; }) : []);
-      for (const name of names) {
+      const befores = new Map(isMoving ? [...parts].filter(([, { group }]) => group.isConnected).map(([name, { shape }]) => { const { r, fill } = getComputedStyle(shape); return [name, { r, fill }] as const; }) : []);
+      for (const name of here) {
         const k = at.get(name) ?? -1, value = valueAt(name), dot = drawn.get(name)!, { at: [x, y] } = dot, r = dot.r = radiusOf(value), color = tones?.[k] ?? NaN, shade = Number.isNaN(value) ? "" : shadeOf(color, shading);
         const { shape } = mark(name, `${name}: ${k < 0 ? "No data" : readValue(answer, k, format)}${second && k >= 0 ? `, ${second.label}: ${readValue(also[0]!, k, tone)}` : ""}`, now), before = befores.get(name);
         for (const [key, n] of [["cx", x], ["cy", y], ["r", r]] as const) set(shape, key, px(n));
@@ -132,7 +136,7 @@ export function dots({ title, places, scale: asked, apart }: AnyView, all: Spots
       }
       label(rem, pen);
       // Small dots go over large ones, so none of them is covered.
-      show(back, name => -drawn.get(name)!.r);
+      show(back, name => -drawn.get(name)!.r, isIn);
       const icon = (name: string, r: number) => { const made = svg("svg", { "aria-hidden": "true", viewBox: `${-r - 1} ${-r - 1} ${2 * r + 2} ${2 * r + 2}` }, svg("circle", { class: name, r: px(r) })); made.style.width = made.style.height = `${px(2 * r + 2)}px`; return made; };
       // Only sizes that this format writes exactly, or a dot would be next to a number it doesn't have the size of.
       const top = !isRate && known > 0 ? roundUnder(most) : 0, next = roundUnder(Math.max(top / 4, format.step)), sizes = [top, next].filter((n, i) => n >= format.step * (1 - 1e-9) && (!i || n < top));

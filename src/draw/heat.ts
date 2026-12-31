@@ -23,13 +23,15 @@ export function rowOf({ answer: { grid }, format }: Settled, k: number) {
 }
 
 export type Shading = { low: number; high: number; isLog: boolean; isCut: [below: boolean, above: boolean] };
+/** A filter can leave one number, and then there's nothing for it to be stronger or paler than. */
+const isOne = ({ low, high }: Pick<Shading, "low" | "high">) => low === high;
 /** Whether there are numbers on both sides of zero. */
 const hasBoth = ({ low, high }: Pick<Shading, "low" | "high">) => low < 0 && high > 0;
 /** Where the shades start and end. It's logarithmic when one that isn't would leave nearly everything pale. With numbers on both sides of zero, each side goes as far as the other. */
 export function shadingFor(values: Float64Array, format: Format, scale?: Scale, was?: Shading): Shading | undefined {
   const known = values.filter(v => !Number.isNaN(v));
   if (!known.length) return;
-  const { edges, isLog, isCut } = axisFor(known, format, scale), ends = { low: edges[0]!, high: edges.at(-1)! }, far = Math.max(-ends.low, ends.high), { low, high } = hasBoth(ends) ? { low: -far, high: far } : ends, isOff: Shading["isCut"] = hasBoth(ends) ? [known.some(v => v < low), known.some(v => v > high)] : isCut;
+  const { edges, isLog, isCut } = axisFor(known, format, scale), isAlone = scale?.from === undefined && scale?.to === undefined && known.every(v => v === known[0]), ends = isAlone ? { low: known[0]!, high: known[0]! } : { low: edges[0]!, high: edges.at(-1)! }, far = Math.max(-ends.low, ends.high), { low, high } = hasBoth(ends) ? { low: -far, high: far } : ends, isOff: Shading["isCut"] = hasBoth(ends) ? [known.some(v => v < low), known.some(v => v > high)] : isCut;
   // From date to date, it only gets longer, so a pale shade never turns into a strong one for the same number.
   if (!was || was.isLog !== isLog) return { low, high, isLog, isCut: isOff };
   return { low: Math.min(was.low, low), high: Math.max(was.high, high), isLog, isCut: [isOff[0] || was.isCut[0], isOff[1] || was.isCut[1]] };
@@ -44,15 +46,17 @@ export function shader(asked?: Scale) {
     return shading;
   };
 }
+const MIDDLE = Math.ceil(SHADES / 2);
 /** The name of a number's shade, from the palest to the strongest. Below zero, there's another color. Nothing at zero, when there are numbers on both sides of it. */
 export function shadeOf(value: number, shading: Shading | undefined): string {
   if (!shading || Number.isNaN(value) || hasBoth(shading) && !value) return "";
+  if (isOne(shading)) return `shade-${value < 0 ? 2 : 1}-${MIDDLE}`;
   const { low, high, isLog } = shading, isBoth = hasBoth(shading), read = isLog ? Math.log : Number, isUnder = high <= 0 || isBoth && value < 0;
   const share = isBoth ? Math.abs(value) / high : value <= low ? 0 : (read(value) - read(low)) / (read(high) - read(low));
   return `shade-${isUnder ? 2 : 1}-${Math.min(SHADES, Math.max(1, Math.ceil((high <= 0 ? 1 - share : share) * SHADES)))}`;
 }
 /** What the shades mean, for the Info panel. */
-export const sayShades = (shading: Shading | undefined) => !shading ? "" : (hasBoth(shading) ? "A stronger shade is farther from zero, with one color above it and another below." : shading.high <= 0 ? "A stronger shade is farther below zero." : "A stronger shade is a larger number.") + (shading.isLog ? " Each shade covers numbers that are several times the ones before, so small numbers can be told apart too." : "");
+export const sayShades = (shading: Shading | undefined) => !shading || isOne(shading) ? "" : (hasBoth(shading) ? "A stronger shade is farther from zero, with one color above it and another below." : shading.high <= 0 ? "A stronger shade is farther below zero." : "A stronger shade is a larger number.") + (shading.isLog ? " Each shade covers numbers that are several times the ones before, so small numbers can be told apart too." : "");
 
 type Row = { item: HTMLElement; name: HTMLElement; text: HTMLElement; cells: Piece[] };
 const cell = (): Piece => { const what = html("span", { class: "what" }), amount = html("strong"); return { element: html("td", { role: "cell", "data-decoration": true }, what, amount), what, amount }; };
@@ -172,7 +176,7 @@ export function heat({ title, scale: asked, across }: AnyView): Chart {
 /** The shades in order, with the numbers they start and end at. */
 export function ramp(shading: Shading, format: Format, name = ""): HTMLLIElement {
   const { low, high, isCut } = shading, one = (side: number) => Array.from({ length: SHADES }, (_, i) => `shade-${side}-${i + 1}`), wide = 10;
-  const shades = hasBoth(shading) ? [...one(2).reverse(), ...one(1)] : high <= 0 ? one(2).reverse() : one(1), box = { y: 1, height: 12 };
+  const isAlone = isOne(shading), shades = isAlone ? [shadeOf(low, shading)] : hasBoth(shading) ? [...one(2).reverse(), ...one(1)] : high <= 0 ? one(2).reverse() : one(1), box = { y: 1, height: 12 };
   const icon = svg("svg", { class: "ramp", "aria-hidden": "true", viewBox: `0 0 ${shades.length * wide} 14` }, ...shades.map((shade, i) => { const part = svg("rect", { ...box, x: i * wide, width: wide, "data-decoration": true }); part.style.fill = `var(--${shade})`; return part; }), svg("rect", { ...box, x: 0.5, width: shades.length * wide - 1, class: "ramp-edge" }));
-  return html("li", { class: "shades" }, html("span", { class: name ? "" : "said" }, `${name || "Shades"}: `), html("span", {}, format.short(low) + (isCut[0] ? " or less" : "")), icon, html("span", { class: "said" }, " to "), html("span", {}, format.short(high) + (isCut[1] ? " or more" : "")));
+  return html("li", { class: "shades" }, html("span", { class: name ? "" : "said" }, `${name || "Shades"}: `), html("span", {}, format.short(low) + (isCut[0] ? " or less" : "")), icon, ...(isAlone ? [] : [html("span", { class: "said" }, " to "), html("span", {}, format.short(high) + (isCut[1] ? " or more" : ""))]));
 }

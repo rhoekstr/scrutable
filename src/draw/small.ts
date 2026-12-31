@@ -111,18 +111,18 @@ const DRAWN: Record<Exclude<SmallSpec["kind"], "number">, Small> = {
   },
   survey: {
     ends(shown, k, { sides }) {
-      return reachOf(rowOf(shown, k), shown.answer.survey!.many, sides);
+      return reachOf(rowOf(shown, k), shown.answer.survey!, sides);
     },
     least: 0, // Shares are always on one scale.
     draw({ shown, k, wide, high, rem, ends: [low, top], sides, named }) {
-      const { many } = shown.answer.survey!, row = rowOf(shown, k), looks = looksOf(shown), filled = (a: number, ink: Ink, d: string) => inInk(ink, d).map((part, i) => named(`${a} ${i}`, part)), size = top - low;
+      const survey = shown.answer.survey!, { many } = survey, row = rowOf(shown, k), looks = looksOf(shown), filled = (a: number, ink: Ink, d: string) => inInk(ink, d).map((part, i) => named(`${a} ${i}`, part)), size = top - low;
       if (!row.isWhole || !size) return [];
       if (sides) {
         const tall = Math.min(BAR * rem, high - 2 * EDGE), y = (high - tall) / 2, x = (v: number) => EDGE + (v - low) / size * (wide - 2 * EDGE), middle = `M${px(x(0))} ${px(y - 3)}V${px(y + tall + 3)}`;
-        return [...spansOf(row, many, sides).flatMap(([from, to], a) => to > from ? filled(a, looks[a]!, round(x(from), y, Math.max(3, x(to) - x(from)), tall, 1)) : []), svg("path", { class: "limit thin", d: middle })];
+        return [...spansOf(row, survey, sides).flatMap(([from, to], a) => to > from ? filled(a, looks[a]!, round(x(from), y, Math.max(3, x(to) - x(from)), tall, 1)) : []), svg("path", { class: "limit thin", d: middle })];
       }
       const step = (wide - 2 * EDGE) / many, bar = Math.min(step * 0.7, 1.5 * rem), floor = high - EDGE, tops = row.top();
-      return [...sidesOf(many).all.flatMap(a => { const tall = row.share(a) / size * (floor - EDGE); return tall > 0 ? filled(a, inkAt(shown, looks, tops, a), round(EDGE + step * a + (step - bar) / 2, floor - Math.max(3, tall), bar, Math.max(3, tall), 1)) : []; }),
+      return [...sidesOf(survey).all.flatMap(a => { const tall = row.share(a) / size * (floor - EDGE); return tall > 0 ? filled(a, inkAt(shown, looks, tops, a), round(EDGE + step * a + (step - bar) / 2, floor - Math.max(3, tall), bar, Math.max(3, tall), 1)) : []; }),
         svg("path", { class: "base", d: `M${EDGE} ${floor}H${wide - EDGE}`, "data-decoration": true })];
     },
   },

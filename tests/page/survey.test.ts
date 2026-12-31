@@ -61,7 +61,7 @@ test("bars that stand up all start from the same line, and the most common answe
   await page.close();
 });
 
-test("choosing a question or an answer filters the other charts, and this one keeps showing everything", async () => {
+test("choosing a question or an answer leaves only those, and the shares stay of everyone who answered", async () => {
   const { page } = await browser.open("/try");
   await show(page, [EACH, SIDES, { kind: "number", title: "One", value: "n" }]);
   const one = view(page, "One").locator(".number");
@@ -70,10 +70,14 @@ test("choosing a question or an answer filters the other charts, and this one ke
   await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelector(".number")!.textContent === "150");
   await view(page, "Sides").getByRole("button", { name: "No response" }).click();
   await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelector(".number")!.textContent === "50");
-  assert.deepEqual(await amounts(page, "Each", 1), ["5%", "10%", "20%", "40%", "25%", "7"]);
+  assert.equal(await view(page, "Each").locator(".asked > li").count(), 1);
+  assert.deepEqual(await amounts(page, "Each", 0), ["50"]);
   assert.equal(await view(page, "Each").getByRole("button", { name: "No response", pressed: true }).count(), 1);
   await view(page, "Each").getByRole("button", { name: "Info" }).click();
-  assert.match(await view(page, "Each").locator(".panel").first().innerText(), /ignores its own Question and answer filters/);
+  assert.match(await view(page, "Each").locator(".panel").first().innerText(), /Only the answers someone chose are drawn/);
+  await page.evaluate(names => window.board.filter("said", names), ["Agree"]);
+  await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelector(".number")!.textContent === "10");
+  assert.deepEqual(await amounts(page, "Each", 0), ["10%"], "not 100%"); assert.deepEqual(await amounts(page, "Sides", 0), ["10%"]);
   await page.close();
 });
 
@@ -153,6 +157,16 @@ test("no answer is the most common one while a hidden number could be", async ()
   await page.close();
 });
 
+test("a small survey's number is for the answers its heading names, with sides or not", async () => {
+  const { page } = await browser.open("/try");
+  await show(page, [{ ...SMALL, by: "asked" }], { said: { A: [20, 10, 10, 20, 40, 9] } });
+  const cells = () => view(page, "Small").locator("button.cell .amount").allInnerTexts(), names = answers.order.slice(0, 2);
+  await page.evaluate(names => window.board.filter("said", names), names);
+  assert.deepEqual(await cells(), ["30%", "30%"]);
+  for (const head of (await view(page, "Small").locator("thead th").allInnerTexts()).slice(1)) assert.match(head, new RegExp(`${names[0]} or ${names[1]}`, "i"));
+  await page.close();
+});
+
 test("odd data says so", async () => {
   const { page } = await browser.open("/try");
   await show(page, [EACH, SIDES], { said: { Loss: [-5, 10, 10, 10, 10, 1], Nobody: [0, 0, 0, 0, 0, 9], Gap: [null, 10, 10, 10, 10, 1] } });
@@ -188,6 +202,15 @@ test("a small survey's tooltip is about its own row", async () => {
     await page.waitForFunction(name => document.querySelector("#charts")!.shadowRoot!.querySelector(".tip:not([hidden]) .tip-title")?.textContent === name, name);
     assert.match((await view(page, "Small").locator(".tip").innerText()).replace(/\s+/g, " "), all);
   }
+  await page.close();
+});
+
+test("a small survey's number is about the answers its heading names, with a filter or without", async () => {
+  const { page } = await browser.open("/try"), column = async (c: number) => { const table = view(page, "Small").locator("table").first(); return [(await table.locator("thead th").nth(c).innerText()).split(/\n+/)[1]!.split(".")[0], (await table.locator("tbody tr").first().locator("td").nth(c - 1).locator(".amount").innerText()).trim()]; };
+  assert.equal(await show(page, [SMALL], { filters: ["office", "said"] }), "");
+  assert.deepEqual([await column(1), await column(2)], [["Agree", "38%"], ["Most common answer", "25%"]]);
+  await page.evaluate(() => window.board.filter("said", ["Agree", "Strongly agree"]));
+  assert.deepEqual([await column(1), await column(2)], [["Agree or strongly agree", "38%"], ["Agree or strongly agree", "38%"]]);
   await page.close();
 });
 

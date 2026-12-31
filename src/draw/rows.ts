@@ -25,9 +25,11 @@ export function roomFor(element: Element, names: string[], shortest: number) {
 export const sum = (all: number[]) => all.reduce((a, b) => a + b, 0);
 /** The first number goes before the marks, and the others after. `isStacked` says there isn't room for that. `shortest` is the least room for a name, in rem, and a name with a long word gets more. */
 export function columnsBeside(element: Element, names: string[], heads: string[], amounts: string[][], shortest = ROOM.name) {
-  const rem = remOf(), least = widthsFor(element, heads, amounts), name = roomFor(element, names, shortest), px = (n: number) => `${n}px`;
+  const rem = remOf(), pen = measure(element, false), least = widthsFor(element, heads, amounts), name = roomFor(element, names, shortest), px = (n: number) => `${n}px`;
   const wide = element.clientWidth, rest = wide - sum(least) - (heads.length + 1) * ROOM.gap * rem, isStacked = rest < name + ROOM.track * rem;
-  return { isStacked, /** How wide the marks' column is. */ marks: isStacked ? wide : Math.min(rest * 1.75 / 2.75, rest - name), columns: `minmax(${px(name)}, 1fr) ${px(least[0]!)} minmax(0, 1.75fr) ${least.slice(1).map(px).join(" ")}` };
+  // The names get what the longest one needs, with its check mark, so the marks are close to them. Long names wrap instead of taking the room from the marks, and so do names whose letters a reader spaces out.
+  const named = Math.ceil(Math.max(name, Math.min(rest / 2.75, Math.max(0, ...names.map(text => pen(text, rem, 500))) + 2.25 * rem)));
+  return { isStacked, /** How wide the marks' column is. */ marks: isStacked ? wide : rest - named, columns: `${px(named)} ${px(least[0]!)} minmax(0, 1fr) ${least.slice(1).map(px).join(" ")}` };
 }
 /** Every row says what its numbers are, so these are only to look at. */
 export function headBeside(heads: Element, [first, ...rest]: string[]) {

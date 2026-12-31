@@ -284,3 +284,17 @@ test("a contour holds exactly the cells above its level, and always closes", () 
   }
   assert.deepEqual(contours([0, 0, 0, 0], 2, 2, 0), []);
 });
+
+test("with small counts hidden, choosing a name doesn't move the ranges, or two sets of them would show what's between", () => {
+  const next = random(17), names = ["A", "B", "C"];
+  for (let round = 0; round < 40; round++) {
+    const rows = names.flatMap(name => { const middle = 20 + next() * 60, wide = 5 + next() * 30; return Array.from({ length: 20 + Math.floor(next() * 60) }, () => [name, Math.max(0, middle + (next() + next() - 1) * wide)] as const); });
+    const answers = new Answers(table({ source: "Test", asOf: "2026-12-31", date: "month", hide: { below: 5 }, columns: { month: { type: "date", label: "Month" }, team: { type: "category", label: "Team" }, pay: { type: "number", label: "Pay", format: ",.0f", across: "none", overTime: "last" } } },
+      { month: rows.map(() => "2026-01"), team: rows.map(r => r[0]), pay: rows.map(r => r[1]) }), [{ value: "pay", by: "team", shape: {} }]);
+    const { starts } = answers.all()[0]!.spread!;
+    for (const name of names) {
+      const [now] = answers.filter({ kind: "keep", column: "team", names: [name] });
+      assert.deepEqual([now!.items, now!.spread!.starts], [[{ name }], starts]);
+    }
+  }
+});

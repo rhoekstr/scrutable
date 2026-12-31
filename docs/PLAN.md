@@ -37,7 +37,7 @@ Can it be fast enough on a slower computer, and can linked charts be clear and u
 - **Keep only what the views use.** Drop unused columns, then add up rows that match on everything that's left.
 - **Sort by date once.** A date filter then becomes a start and an end, and "the latest month" becomes one short stretch of rows.
 - **Mark which filters each row fails.** Changing one filter rewrites only its own mark.
-- **Skip views that can't have changed,** such as the chart that was just clicked.
+- **Don't count again what can't have changed,** such as a survey when someone chooses one of its answers.
 - **Count in a background worker,** or in the page where workers aren't allowed.
 
 ### 508 checker
@@ -217,7 +217,7 @@ Robert's list from December 30, in the order to build it. Each stage ends with s
 ### Built: C. The shape of the data
 - **A distribution:** a real curve of how values spread. It isn't bars with another name.
 - **A field:** where two numbers meet, drawn as shaded density for up to three categories. Only outliers are single dots. The goal is the trend and the outliers, and not every dot.
-- **A field is only shading and outliers.** Center lines and outlines on top of each other were hard to read, so they show when someone points at a name. Each name's shading has its pattern, so color isn't the only thing that tells them apart.
+- **A field is only shading and outliers.** Center lines and outlines on top of each other were hard to read, so they show when someone points at a name or its shading. Each name's shading has its pattern, so color isn't the only thing that tells them apart.
 - **A field's outline in words and in a table.** It gives the share really inside the outline, how far it goes, a slope, and where most of the outliers are. "Others" has no slope. This is what a screen reader gets in place of the shading.
 - **With small counts hidden,** a field draws no dots, and every chart of the same number joins the same small ranges. Otherwise, comparing two charts could give a small count away.
 - **Robert's requests along the way:**
@@ -231,7 +231,7 @@ Robert's list from December 30, in the order to build it. Each stage ends with s
 
 ### Built: D. Flows
 - **A Sankey chart,** from one category to the next, for two to four columns. Each column shows up to 6 names, and the smallest are grouped as "Others". Names in the columns between the first and last are in a box of their color.
-- **Choosing a name follows it across.** The darker part of each band is what the filters keep, so people see where one group goes, beside everyone else.
+- **Choosing a name follows it across.** Only that name is left in its column, with what goes to and from it.
 - **Names and numbers are always in the same place,** beside their bars. On a phone, each pair of columns gets its own picture.
 - **Not built:** a list of links with a "from" and a "to", which could go in circles or skip a column. The table is one row for each thing, and this chart reads it across.
 
@@ -293,6 +293,19 @@ Details chosen while building it:
 - **Bars, donuts, Sankey bands and surveys always start at zero,** because people read their size.
 - **Lines and before and after charts say when zero is left out,** and a line isn't shaded underneath then. Distributions and density fields only have their scales written beside them.
 - **Two scales, and small charts side by side, decide together.**
+
+### Built: a filter leaves only what was chosen
+In version 1.11.0. Until then, a chart kept every name it's split by, so people could compare. On December 30, Robert tried it and expected to see just the one he chose:
+- **Every chart shows only the chosen names,** and so does the one they were chosen in. In a Sankey chart, that's the name and what goes to and from it.
+- **"Add another" brings in a second name,** because the others aren't there to choose any more.
+- **A density field's numbers open with a click,** because they covered the outline and the line that pointing shows.
+- **Shares in a survey and in a categorical map are still of everything there.** Otherwise one answer alone would always be 100%.
+- **The cost:** nothing on screen shows how the chosen name compares with the rest until people let it go.
+
+### Next: a pass or fail pill, and a 508 check that shows how close it is
+Robert asked for both on December 30, after 1.10.0:
+- **A pill for a yes or no answer,** such as pass or fail. It takes true, false or nothing, and a label. It has an icon and a word, so nothing depends on color. "Not known" never counts as a yes.
+- **The 508 check as a table of bars with targets,** such as how far it zooms, the lowest contrast and the smallest control. Rules without a number get a pill. What only a person can test says so.
 
 ### Then: more ways to compare
 - **On hold: a waterfall.** Robert finds the usual drawing hard to read, and wants to think about it more.

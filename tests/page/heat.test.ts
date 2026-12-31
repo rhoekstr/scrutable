@@ -54,7 +54,7 @@ test("dates are joined to fit, and one that isn't whole says so", async () => {
   await page.close();
 });
 
-test("choosing a name filters the other charts, both ways, and it keeps every row and column itself", async () => {
+test("choosing names leaves only their row and column, and choosing them again brings the rest back", async () => {
   const { page } = await browser.open("/try");
   await show(page, [JOBS, { kind: "number", title: "All", value: "n" }]);
   const chart = view(page, "Jobs"), before = await grid(page);
@@ -63,6 +63,9 @@ test("choosing a name filters the other charts, both ways, and it keeps every ro
   assert.equal(await chart.getByRole("button", { name: "Driver" }).getAttribute("aria-pressed"), "true");
   await chart.getByRole("button", { name: "North" }).click();
   assert.match(await view(page, "All").innerText(), /\b20\b/);
+  assert.deepEqual(await grid(page), [["Area", "Driver"], ["North", "20"]]);
+  for (const name of ["Driver", "North"]) await chart.getByRole("button", { name, pressed: true }).click();
+  await view(page, "All").getByText("210", { exact: true }).first().waitFor();
   assert.deepEqual(await grid(page), before);
   await page.close();
 });

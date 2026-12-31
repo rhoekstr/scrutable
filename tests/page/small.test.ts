@@ -124,7 +124,8 @@ test("menus and marks say what's really chosen", async () => {
   assert.deepEqual(await settled("3"), { menu: "Safety", on: ["Safety + Training", "Safety only"], total: "3" });
   await page.locator("#charts .bar", { hasText: "Safety only" }).click();
   assert.deepEqual(await settled("2"), { menu: "Safety + Training", on: ["Safety + Training"], total: "2" });
-  await page.locator("#charts .bar", { hasText: "Wages only" }).click();
+  await page.getByRole("button", { name: /^Add another/ }).click();
+  await page.getByRole("combobox", { name: /^Add another/ }).selectOption("Wages"); await page.getByRole("button", { name: "Add", exact: true }).click();
   assert.deepEqual(await settled("6"), { menu: "2 chosen", on: ["Safety + Training", "Wages only"], total: "6" });
   await menu.selectOption("");
   assert.deepEqual(await settled("15"), { menu: "All", on: [], total: "15" });
@@ -259,26 +260,17 @@ test("a line breaks only where data is missing, and its marks never do", async (
   await page.close();
 });
 
-test("lines nobody chose are thinner", async () => {
-  const { page } = await browser.open("/try"), months = ["2026-01", "2026-02", "2026-03"], twice = [...months, ...months];
-  const lines = () => page.locator("#charts .trend > svg .path").evaluateAll(all => all.map(p => getComputedStyle(p).strokeWidth));
-  await show(page, { data: { month: twice, c: [...months.map(() => "A"), ...months.map(() => "B")], n: [1, 2, 3, 2, 3, 4] }, views: [{ ...trend, by: "c" }], filters: ["c"] });
-  await page.evaluate(() => window.board.filter("c", ["A"]));
-  assert.deepEqual((await lines()).sort(), ["2.5px", "4.5px"]);
-  await page.close();
-});
-
-test("a Sankey chart's kept part is never more than the whole, and says when some is missing", async () => {
+test("a filtered Sankey chart isn't drawn below zero, and says when some is missing", async () => {
   const { page } = await browser.open("/try"), flow = { kind: "sankey", title: "Flow", value: "n", stages: ["c", "r", "g"] } satisfies DashboardSpec["views"][number], rest = { c: ["A", "A", "B", "B"], r: ["X", "X", "X", "Y"], g: [["P"], ["Q"], ["Q"], ["P"]] };
   await show(page, { data: { ...rest, n: [10, -4, 6, 6] }, views: [flow] });
   assert.ok(await page.locator("#charts .flow").count() > 0);
-  await page.evaluate(() => window.board.filter("g", ["P only"]));
-  assert.equal(await page.locator("#charts .flow").count(), 0, "10 of 6 can't be drawn");
+  await page.evaluate(() => window.board.filter("g", ["Q only"]));
+  assert.equal(await page.locator("#charts .flow").count(), 0, "-4 can't be drawn");
   assert.match((await page.locator("#charts [data-summary]").textContent())!, /below zero/);
   await show(page, { data: { ...rest, r: ["X", "Y", "X", "Y"], n: [5, null, 3, 2] }, views: [flow] });
   await page.evaluate(() => window.board.filter("c", ["A"]));
   await page.locator("#charts .stage-name", { hasText: "A" }).first().hover();
-  assert.match((await page.locator("#charts .tip:not([hidden])").textContent())!, /Kept by the filters5 \(some missing\)/);
+  assert.match((await page.locator("#charts .tip:not([hidden])").textContent())!, /^A.*5 \(some missing\)/);
   await page.close();
 });
 

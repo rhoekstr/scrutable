@@ -58,26 +58,26 @@ test("the keyboard hears every flow, in the order and words of the table", async
     const rows = await one.locator("tbody tr").evaluateAll(all => all.map(r => [...(r as HTMLTableRowElement).cells].map(c => c.textContent!)));
     const flows = rows.filter(r => r[0] !== "Total" && r[1] !== "Total"), plain = (name: string) => name.replace(/^(Heard from|First step|Outcome): /, "");
     assert.equal(flows.length, last + 1);
-    flows.forEach(([from, to, people, kept], i) => { for (const words of [`${plain(from!)} to ${plain(to!)}`, `People: ${people}`, ...(kept ? [`Kept by the filters: ${kept}`] : [])]) assert.ok(heard[i]!.includes(words), `${words} in ${heard[i]}`); });
-    assert.equal(rows[0]!.length, title === "All the way" ? 4 : 3, "only a chart that shows the filtered column says what's kept");
+    flows.forEach(([from, to, people], i) => { for (const words of [`${plain(from!)} to ${plain(to!)}`, `People: ${people}`]) assert.ok(heard[i]!.includes(words), `${words} in ${heard[i]}`); });
+    if (title === "All the way") assert.deepEqual([...new Set(flows.map(r => r[1]!).filter(to => to.startsWith("Outcome")))], ["Outcome: Hired"], "only the chosen outcome is left");
   }
   await page.close();
 });
 
-test("choosing a name keeps focus, and follows its people all the way across", async () => {
+test("choosing a name keeps focus, and leaves only what goes to and from it", async () => {
   const { page } = await browser.open("/try");
   await show(page);
   const chart = view(page, "All the way"), email = chart.getByRole("button", { name: /^Email/ });
   await email.focus(); await page.keyboard.press("Enter");
   await page.locator("#charts [role=status]", { hasText: "Filtered to Email" }).waitFor();
   assert.deepEqual([await email.getAttribute("aria-pressed"), await email.evaluate(e => (e.getRootNode() as ShadowRoot).activeElement === e)], ["true", true]);
-  // Everyone who heard by email is in the darker parts of both steps.
-  const total = await chart.locator(".flow.part").evaluateAll(all => { const sums: Record<string, number> = {}; for (const p of all) { const n = p.getAttribute("d")!.match(/-?[\d.]+/g)!.map(Number), step = String(Math.round(n[0]!)); sums[step] = (sums[step] ?? 0) + n.at(-1)! - n[1]!; } return Object.values(sums); });
+  const bands = () => chart.locator(".flow").evaluateAll(all => { const sums: Record<string, number> = {}; for (const p of all) { const n = p.getAttribute("d")!.match(/-?[\d.]+/g)!.map(Number), step = String(Math.round(n[0]!)); sums[step] = (sums[step] ?? 0) + n.at(-1)! - n[1]!; } return Object.values(sums); }), total = await bands();
+  assert.equal(await chart.locator(".stages > :first-child .stage-name").count(), 1);
   assert.equal(total.length, 2);
   assert.ok(Math.abs(total[0]! - total[1]!) < 0.5, `as tall in both steps: ${total}`);
   await page.keyboard.press("Enter");
   await page.locator("#charts [role=status]", { hasText: "Showing all" }).waitFor();
-  assert.equal(await chart.locator(".flow.part").count(), 0);
+  assert.ok(await chart.locator(".stages > :first-child .stage-name").count() > 1);
   await page.close();
 });
 

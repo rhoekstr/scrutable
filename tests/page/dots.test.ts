@@ -119,6 +119,8 @@ test("choosing a dot's name works like choosing the dot", async () => {
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await view(page, "Visits").locator('.place[aria-label^="Denver:"][aria-pressed=true]').waitFor();
   assert.match(await view(page, "Visits").locator(".tip").innerText(), /Denver/);
+  await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelectorAll(".place").length === 1); // Only the chosen one is left.
+  await page.evaluate(() => window.board.clear()); await place(page, "Miami").waitFor();
   // A tooltip never covers the name of its dot.
   for (const name of ["Anchorage", "Miami", "Seattle"]) {
     await place(page, name).locator("circle").hover(); await view(page, "Visits").locator(".tip", { hasText: name }).waitFor();
@@ -278,7 +280,7 @@ test("a dot on the far side of the globe is listed, and not drawn at the edge", 
 test("a tap near a dot keeps its tooltip when another dot had focus", async () => {
   const { page } = await browser.open("/try", { hasTouch: true, viewport: { width: 390, height: 800 } });
   await show(page);
-  await place(page, "Denver").locator("circle").tap(); await page.waitForTimeout(300);
+  await place(page, "Denver").focus();
   const box = (await place(page, "Miami").locator("circle").boundingBox())!;
   await page.touchscreen.tap(box.x - 10, box.y + box.height / 2); await page.waitForTimeout(400);
   assert.equal(await place(page, "Miami").getAttribute("aria-pressed"), "true"); assert.equal(await now(page), "Miami");

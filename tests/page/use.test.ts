@@ -29,11 +29,18 @@ test("filter, combine, remove and read the table by keyboard alone", async () =>
   const parks = await page.locator("#charts .number").first().textContent();
   assert.notEqual(parks, all);
 
-  await tabTo(page, /^Water/);
+  // Only Parks is left in the charts, so the others are beside the filter.
+  await page.locator("#charts select").first().focus();
+  await tabTo(page, /^Add another: Department/);
+  await page.keyboard.press("Enter");
+  assert.equal((await focused(page)).tag, "SELECT");
+  await page.keyboard.type("Water");
+  await tabTo(page, /^Add$/);
   await page.keyboard.press("Space");
   await settle(page, /^Filtered to Parks, Water\./);
   const number = (s: string | null) => Number(s!.replace(/\D/g, ""));
   assert.ok(number(await page.locator("#charts .number").first().textContent()) > number(parks), "a second choice of the same kind widens the result");
+  assert.match((await focused(page)).name, /^Add another/, "focus goes back to where it started");
 
   await page.locator("#charts select").first().focus();
   await tabTo(page, /^Remove filter: Department: Parks, Water/);

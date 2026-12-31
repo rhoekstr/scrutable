@@ -58,7 +58,7 @@ test("every number matches DuckDB after each of 100 random filters, including Ot
     for (const [i, q] of questions.entries()) {
       const answer = current[i]!, shown = answer.items.flatMap(item => isOthers(item) ? [] : [item.name]);
       const where = [`month between '${from}' and '${to}'`];
-      for (const [column, wanted] of chosen) if (wanted.length && column !== q.by) where.push(column === "courses"
+      for (const [column, wanted] of chosen) if (wanted.length) where.push(column === "courses"
         ? `(${wanted.map(w => `courses like '%${w}%'`).join(" or ")})` : `${column} in (${wanted.map(w => `'${w}'`)})`);
       const key = !q.by ? "''" : `case when ${q.by} in (${shown.map(n => `'${n}'`).concat("''")}) then ${q.by} else 'others' end`;
       // Something counted at a moment uses only the last date.
@@ -80,7 +80,7 @@ test("every number matches DuckDB after each of 100 random filters, including Ot
       checkOrder(answer, q, chosen.get(q.by ?? "") ?? []);
     }
   }
-  assert.ok(compared > 10000 && others > 1000, `${compared} compared, ${others} of them Others`);
+  assert.ok(compared > 7000 && others > 500, `${compared} compared, ${others} of them Others`);
 });
 
 /** Largest first, and nothing in "Others" is larger, unless people's own choices pushed it out. */

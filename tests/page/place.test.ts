@@ -16,6 +16,7 @@ async function sweep(page: Page, scope: string, blocks: ScrollLogicalPosition[])
   const parts = page.locator(`${scope} :is(${PARTS})`), wrong: string[] = [];
   let tried = 0;
   for (let i = 0; i < await parts.count(); i++) for (const block of blocks) {
+    const isDensity = await parts.nth(i).evaluate(p => !!p.closest("[data-view=density]"));
     const spots = await parts.nth(i).evaluate((part, block) => {
       part.scrollIntoView({ block, behavior: "instant" });
       const root = part.getRootNode() as ShadowRoot, { left, top, width, height } = part.getBoundingClientRect(), found: [number, number][] = [];
@@ -29,6 +30,7 @@ async function sweep(page: Page, scope: string, blocks: ScrollLogicalPosition[])
     for (const [x, y] of spots) {
       await page.evaluate(() => document.dispatchEvent(new PointerEvent("pointerdown"))); // Closes the last one at once.
       await page.mouse.move(1, 1); await page.mouse.move(x, y);
+      if (isDensity) { if (await parts.nth(i).evaluate(p => !!p.closest("button") || p.matches("button"))) continue; await page.mouse.down(); await page.mouse.up(); } // It waits for a click. A name's click filters.
       const said = await parts.nth(i).evaluate((part, [x, y]) => {
         const root = part.getRootNode() as ShadowRoot, tip = root.querySelector(".tip:not([hidden])"), name = `${part.closest("[data-view]")!.getAttribute("data-view")} ${part.classList} "${part.textContent!.trim().slice(0, 24)}" at ${Math.round(x)}, ${Math.round(y)}`;
         if (!tip) return `${name}: nothing opened`;
@@ -93,6 +95,7 @@ test("sliding along a chart either way, the pop-up stays off the place it's abou
       for (let i = 6; i < 40; i++) { // The scale's numbers are before that.
         const x = box.x + box.width * (way > 0 ? i : 45 - i) / 40;
         await page.mouse.move(x, box.y + box.height * 0.55);
+        if (kind === "density") { await page.mouse.down(); await page.mouse.up(); }
         const at = await page.evaluate(([x, y, kind]) => {
           const tip = document.querySelector("#charts")!.shadowRoot!.querySelector(`[data-view=${kind}] .tip:not([hidden])`), t = tip?.getBoundingClientRect();
           return t && { words: tip!.textContent!, away: Math.hypot(Math.max(t.left - x, 0, x - t.right), Math.max(t.top - y, 0, y - t.bottom)) };

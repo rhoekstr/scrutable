@@ -49,7 +49,7 @@ This is often called small-number suppression, and it has limits, which are belo
 
 - `hide: { below: 5, count: "employees" }` hides every number that comes from fewer than 5 employees, including 0. That covers averages, targets and plans too, and it follows the filters. `below` is 2 or more. `count` is a number column. Without it, each row you send counts as one, so set it if your rows are already totals.
 - **Counts add up over dates too.** On a number that adds up every date, one person with a row for each month counts as 12 in a year. To count people, use a column with `overTime: "last"`.
-- **The hidden numbers on a date have to reach the floor together.** If they don't, the next smallest is hidden too, and so on. Otherwise, anyone could subtract the others from the total and see them at a glance. The names someone has chosen in a chart are treated the same way, because the other charts add up only those. A survey, a Sankey chart, a heat table with `across` and a categorical map don't do that for every pair of names.
+- **The hidden numbers on a date have to reach the floor together.** If they don't, the next smallest is hidden too, and so on. Otherwise, anyone could subtract the others from the total and see them at a glance. The names someone has chosen are treated the same way, because the charts add up only those. A survey, a Sankey chart, a heat table with `across` and a categorical map don't do that for every pair of names.
 - Charts split by the same column hide the same names on the same date, except while the play button shows one date. A heat table or a categorical map can hide more than the others do. When another view adds up the dates a trend shows, even as a target or a comparison, a name with a hidden date usually has a second one hidden. "Others" is hidden when it would give away the names in it.
 - A projection is hidden when the latest real number is.
 - Hidden names come after the rest, in alphabetical order, so their order doesn't say which is larger. "Others" is still last. While the play button shows one date, names keep the order they had for all of the dates.
@@ -59,6 +59,7 @@ This is often called small-number suppression, and it has limits, which are belo
 **Hiding is for presentation, and it doesn't protect the data.** The numbers are still in the page for anyone who looks at its code. Someone can also subtract, by comparing any of these. A categorical map has the same numbers as a heat table with `across`, so it counts as one here:
 
 - two sets of filters, or a chart before and after choosing a name that was in "Others"
+- a Sankey chart before and after choosing a name in it, because the totals of the other names change. That can show how large a hidden band is
 - charts split by different columns, such as departments and the divisions they're in
 - one date at a time, with the play button or a filter on dates, and the total for all of them. One date hides only what's small on that date, even where a trend hides more
 - a Sankey chart, a survey or a heat table with any other chart that's filtered by its names
@@ -173,7 +174,7 @@ A small chart has only its marks and one number: the latest for a trend, the mid
 - **A column's `title`** is its number's label unless you give it another. Two columns can't have the same title.
 - **The charts in a column share a scale when all of them can be read on it.** Otherwise each has its own, and the column's heading says so. Without headings, such as on a phone, a note at the lower left does. Names that aren't showing yet count too. Bars with no target or comparison always share, because a bar alone on its own scale is always full. Surveys share too, unless you ask for separate scales. `scales: "shared"` or `scales: "separate"` on the view decides for every column, apart from distributions, which always share.
 - **Every name gets a row,** and none are added up as "Others". The first 10 show, and a button shows 50 more at a time. The first column puts them in order.
-- **A name is a button that filters the other charts.** A small chart is a button that opens it, apart from a plain `number`. Bars, `change` and surveys open with all of the names on this page of the table, so they can be compared. Every other kind opens with the one name.
+- **A name is a button that filters every chart,** and this one too. A small chart is a button that opens it, apart from a plain `number`. Bars, `change` and surveys open with all of the names on this page of the table, so they can be compared. Every other kind opens with the one name.
 - **On a phone,** or in a narrow card, each row becomes a short list with the name of each column beside its chart.
 - **The table view and the CSV** have every column's numbers. A trend has its first and last. The whole chart's own table has all of its dates.
 
@@ -215,7 +216,7 @@ A highlight table is a real table with its cells shaded by value, like a heat ma
 - **With numbers on both sides of zero, there are two colors.** Each gets stronger away from zero, and zero has no shade.
 - **A few numbers far from the rest don't stretch the shades.** The scale stops before them, they get the last shade, and the key says "or more" or "or less". When the numbers are too far apart for that, the scale is logarithmic. That's chosen once, from the first numbers it shows, so a filter never changes it. `scale` sets its ends or `log` yourself, as it does for a distribution.
 - **The strongest shade stops where its number would get hard to read,** at a contrast of 4.5 to 1, or 7 to 1 in high contrast. The shades themselves can't all reach 3 to 1 against the page, which is why the numbers are never left out.
-- **Names filter the other charts,** in the rows and across the top. The heat table keeps all of them.
+- **Names filter every chart, and this one too,** in the rows and across the top. Only the chosen rows or columns are left.
 - **Give it a whole row when it has more than about 6 columns,** with `width: "full"`. When the columns don't fit, such as on a phone or in half a row, each name has its own block of cells, and each cell says what it is. The names that go across are then buttons under the blocks.
 - **By keyboard,** Tab goes to each name, across the top and then down the side, and Space or Enter filters by it. A name at the side opens a tooltip with its whole row. There's no slider, because every number is already in the table.
 - It can't have a target, a comparison, a projection, a description or a sentence of its own, and it can't be a small chart.
@@ -235,7 +236,7 @@ import { usStates } from "./us-states.js";
 - **A name that isn't on the map is never lost.** A line at the bottom has up to three of them with their numbers, and says how many more there are. All of them are in the table.
 - **It's what you'd see from above a globe,** and not a flat map. The view is centered on the places in the data, with 10% to spare around them. So a map of three states shows those three, with their neighbors in outline. When the data covers most of the land, all of it shows.
 - **Far places get a small map of their own:** Alaska, Hawaii and the territories. A line says they aren't to scale. `apart: ["Alaska"]` chooses which ones, and `apart: []` puts them all on one map. A map refuses places that are farther apart than one side of the globe.
-- **A place with no number is empty,** and the key says "No data". A hidden one is gray, and the key says "Hidden".
+- **A place with no number is empty,** and the key says "No data". A hidden one is gray, and the key says "Hidden". When someone chooses a place, the others are empty too, and the key says "Filtered out". Choose one of those to add it.
 - **Shades work as they do in a heat table:** 7 of them, with a second color below zero, and a key with both ends.
 - **Each place has its letters where they fit,** such as NC. A place without a code has its name, as your data writes it.
 - **By keyboard,** the map is one stop for Tab. The arrow keys go to the place beside this one, Page Up and Page Down go through every name in order, and Home and End go to the first and the last. Typing the start of a name goes straight to it. Space or Enter filters by it, and its tooltip says its number.
@@ -272,7 +273,7 @@ A categorical map can color each state by the tree planted most there. Each plac
 - **Choose it** to see where each category leads. **It hides by how much:** a category can lead with 30% or with 90%, and the map looks the same. So the tooltip and the table have its share, and the numbers for the others. The tooltip stops at the 6 largest, and the table has them all. To compare the numbers themselves, use a heat table with the same `across`.
 - **A category has the same color here as in every other chart,** and the look's `colors` can choose it. Each one has a pattern too, so nothing depends on color. The patterns are quiet, and `textures: true` or high contrast makes them stronger.
 - **Up to 5 categories get a color of their own,** the ones that lead in the most places. The rest share the look of "Others", because there are only 5 patterns to tell them apart by. It takes up to 13 categories, so join the smallest ones in the data if there are more.
-- **The key filters.** Choose a category there to filter the other charts. This map keeps showing them all, so you can compare. With the keyboard, Tab goes from the map to each category in the key.
+- **The key filters.** Choose a category there, and the map shows only the places where it's the largest. The others say "Filtered out". Its share is still of everything in that place, so it doesn't become 100%. With the keyboard, Tab goes from the map to each category in the key.
 - **Two that are exactly even are "Tied",** in dark gray. A hidden place is pale gray. A place with no numbers at all says "No data".
 - **When small counts are hidden,** a place says "Hidden" if a hidden category could be the largest. If the numbers that do show already rule that out, it has its color as usual. Nothing can rule it out with a rate, or when any number in that column is below zero, on any date and whatever the filters.
 - **With a rate, the largest is the highest rate,** and not the most people or things. So a category with very few of them can lead. A rate has no share to show.
@@ -306,6 +307,7 @@ const visits = table({
 - **A dot outside every place is never lost,** and neither is a name with no location, or one on the far side of the globe from the rest of its map. A line at the bottom has up to three of them with their numbers, and says how many more there are. All of them are in the table.
 - **One name is one dot.** Two locations more than about a kilometer apart are refused, such as two cities called Springfield. Write "Springfield, IL" and "Springfield, MO" instead.
 - **Names are written beside the dots where they fit,** up to 40 of them. The largest numbers go first, as they were when the map loaded, so a filter doesn't change which names come first. The others are in the tooltip, the table and what a screen reader hears.
+- **Choosing a dot leaves only that one.** The others go away, and the shapes behind them stay.
 - **Dots can overlap.** Small ones go on top, and people can see through the ones with no shade. Shaded dots are solid, so one can cover part or all of another. The keyboard and the table still reach every dot.
 - **A tap or a click on a dot's name counts,** and so does one just outside a dot, up to about 12 pixels from its edge. The keys are the same as on other maps, and so is what it can't have, such as a target.
 - **Up to 1,000 dots.** With more names, use a larger area, such as cities in place of addresses.
@@ -341,7 +343,7 @@ A total or an average can hide a lot. These two charts look at each row's own nu
 
 - **Choose a distribution** for one number about each person or thing, and **a density field** for two numbers about each, when there are too many to draw.
 - **A distribution** (a density plot, or KDE, and an alternative to a histogram) shows where most of the numbers are, and the middle one, or median. Every curve holds the same area, so a small group's shape is as easy to see as a large one's. The table has the counts.
-- **A density field** (a 2D density plot or density contour plot, in place of a crowded scatter plot) shows how two numbers go together. The stronger the shade, the more rows are there. The lightest part holds about 97% or more of the rows on the scale. Point at a name to see an outline around about half of its rows, where they're closest together, and a line through the middle of them. When many rows are in one place, such as at zero, the outline goes around all of it, so it can hold far more than half. The table, Info and the tooltip on a name say how many really are inside the outline. With high contrast on, the outlines always show. The rows farthest outside the shading are dots, up to 40 for each name. When two of them are in the same place, one dot stands for both, and its tooltip says how many there are. Shading the crowd and keeping the outliers as dots is an idea close to [Splatterplots](https://doi.org/10.1109/TVCG.2013.65), by Adrian Mayorga and Michael Gleicher (2013).
+- **A density field** (a 2D density plot or density contour plot, in place of a crowded scatter plot) shows how two numbers go together. The stronger the shade, the more rows are there. The lightest part holds about 97% or more of the rows on the scale. Point at a name or its shading to see an outline around about half of its rows, where they're closest together, and a line through the middle of them. When many rows are in one place, such as at zero, the outline goes around all of it, so it can hold far more than half. The table and Info say how many really are inside the outline, and so does the tooltip on a name, which opens with the keyboard. With high contrast on, the outlines always show. The rows farthest outside the shading are dots, up to 40 for each name. When two of them are in the same place, one dot stands for both, and its tooltip says how many there are. Shading the crowd and keeping the outliers as dots is an idea close to [Splatterplots](https://doi.org/10.1109/TVCG.2013.65), by Adrian Mayorga and Michael Gleicher (2013).
 
 | Setting | What it does |
 | --- | --- |
@@ -350,7 +352,7 @@ A total or an average can hide a lot. These two charts look at each row's own nu
 | `alongScale` | The same, for `along` in a density field |
 | `zero: true` | Always has zero on the scale, or on both scales of a density field. They're never logarithmic then |
 | `boxplot: true` | Adds a box plot over a distribution, one for each curve |
-| `tooltip: "none"` | Turns off the tooltip and the keyboard slider |
+| `tooltip: "none"` | Turns off the tooltip and the keyboard slider. On a density field, pointing then shows no outline either |
 
 - **A density field in words:** the first of its two tables has a row for each name, with the share of its rows that are inside the outline, how far the outline goes each way, a slope, and its outliers. The slope is such as "About +$530, fairly closely", and the heading says what it's for, such as each 1 or each 10 more in years worked. It's the middle one of the slopes between many pairs of points (the Theil-Sen estimator), so a few far ones don't pull it. The words after it come from Kendall's tau, which runs from 0, for no pattern, to 1, when the two numbers always go up together, or one always goes down as the other goes up. It's "closely" from 0.5, "fairly closely" from 0.3, and "loosely" from 0.1.
 - **Outliers in words:** how many dots each name has, and where most of them are, such as "10, most with higher years worked". It names a side when more than two thirds are past the outline's end there. When a name has 40, there may be more, so it says "the 40 farthest".
@@ -379,13 +381,13 @@ A Sankey chart shows how a total splits up, and how the parts mix again. It's al
 - **Choose a Sankey chart** when what matters is how two or more categories go together, such as which departments hire from which places. To compare sizes, bars are easier to read.
 - **Every column holds the same total,** split another way. The wider a band, the more goes from one name to the next. `stages` says which columns, and in what order.
 - **It reads each row across,** so every row needs a name in each of those columns. It isn't for a list of links with a "from" and a "to", where a name can come back later.
-- **Choose a name to follow it.** The darker part of each band is what the filters keep, from the first column to the last. The rest stays, in a lighter color, so people can compare. The table and the tooltip say how much is kept.
+- **Choose a name to follow it.** Only that name is left in its column, with what goes to and from it, from the first column to the last.
 - **A name between two columns is in a box of its color,** with a bar on each side, so it reads as the label of that step. On a narrow screen each pair of columns is on its own, and there's nothing in between.
 - **One column's names have colors,** and the others are gray, so two names never look related because they share a color. It's the column that has colors in another kind of chart, or that the look's `colors` names. Without either, it's one that as many of the Sankey charts as possible share, or else the first. If two of the columns have colors for those reasons, both keep them.
 - **The numbers are always under the names,** and a name takes more lines when it's long. When three or four columns don't fit, such as on a phone, each pair is drawn on its own, one under the other.
 - **By keyboard,** Tab goes to each name, and Space or Enter chooses it. After the names comes a slider that goes through every band. `tooltip: "all"` lists all of a name's bands when people point at it, and `"none"` turns off the tooltip and the slider.
-- **With small counts hidden,** a band that comes from too few isn't drawn, and the table says "Hidden". Others are hidden with it when the names' totals would give it away, except in the cases listed under "Hide small counts". Choosing a name then marks only the bands that touch it, because how much of the others is theirs could be a small count.
-- If any number is below zero, or part of a band turns out larger than all of it because some rows are, there are no bands, only the names, the table and a line that says why.
+- **With small counts hidden,** a band that comes from too few isn't drawn, and the table says "Hidden". Others are hidden with it when the names' totals would give it away, except in the cases listed under "Hide small counts".
+- If any number is below zero, there are no bands, only the names, the table and a line that says why.
 - It can't have a target, a comparison or a description.
 
 ### Likert charts for survey answers
@@ -423,10 +425,10 @@ table({
 - **`none` lists one or two answers that aren't on the scale,** such as "Not applicable" or "No response". They have their own number, which is a count, and percents leave them out. An answer in the data that isn't in `order` or `none` is refused, so nothing is left out without anyone knowing.
 - **Each side is named for the words its answers share,** such as "Agree". When they share none, it lists them. For other names, use a pair: `sides: ["Unhappy", "Happy"]`. The first is for the first half of `order`.
 - **Questions are in order by name,** with "Q2" before "Q10". To put some first, use `questions: ["...", "..."]`.
-- **Choosing a question or an answer filters the other charts.** This one ignores both choices, so people can compare. It still follows every other filter.
+- **Choosing a question or an answer filters every chart, and this one too.** Only the chosen answers are drawn. Their shares are still of everyone who answered, so one answer doesn't become 100%.
 - **With `sides`, each side has its own color,** and it gets paler toward the middle. Without `sides`, the most common answer has the strongest color, and the others are pale gray. If the answers have colors in another chart, or in the look's `colors`, they keep those here. When only some do, the rest are gray, as they are there.
 - **By keyboard,** Tab goes to each question and each answer, and Space or Enter chooses it. Tab also goes to a slider, where the arrow keys move through every answer to every question and say how many people gave it. `tooltip: "none"` turns off the tooltip and the slider.
-- **It works as a small chart,** in a `table` or `multiples`. There, it adds up the answers to every question, so leave out `by` and `questions`. The number beside it is the share on the second side, or for the most common answer.
+- **It works as a small chart,** in a `table` or `multiples`. There, it adds up the answers to every question, so leave out `by` and `questions`. The number beside it is the share on the second side, or for the most common answer. With `sides`, when someone chooses answers, it's the share who gave one of those.
 
 ```js
 { kind: "table", title: "Each office", by: "office", columns: [
@@ -452,6 +454,7 @@ What it says about a trend is true of `lines` and `dual` too, but they can't hav
 
 `description: "note"` adds words from a `text` or `category` column. **They show only when every row behind a mark has the same ones,** because there's no honest way to pick. For bars, `change` and donuts, that means every row with that name. For a trend, it's every row with that name on that date. Filters don't change it. A hidden number has no description. The table and the CSV have the words too.
 
+- **On a density field, a tooltip waits for a click,** because it would cover what pointing there shows: an outline and a line through the middle. A name's own click filters. With the keyboard, it opens as usual.
 - **By keyboard,** Tab to a bar or a name and its tooltip opens. Unless the tooltip is `"none"`, a trend with more than one date also has a slider over its lines, which is invisible until it has focus. The arrow keys move it a date at a time, Home and End go to the first and last, and it says every line's number.
 - **By touch,** tap or slide sideways. Tapping somewhere else closes it. A tap on a bar or a name filters by it too.
 - **It opens right beside what it's about, and never over it.** When someone moves along a trend or up and down a list of bars, it stays out of the way. If there's no room beside something tall on a phone, it only keeps clear of the finger.
@@ -503,6 +506,8 @@ Charts over time (`trend`, `lines` and `dual`, a `heat` table of dates, and smal
 
 ### Zero baseline: choose whether a scale starts at zero
 
+**When the scale of a line chart or a before and after chart leaves zero out, the chart says so:** "The scale doesn't start at zero." Bars, donuts, Sankey charts and surveys always start at zero. Only charts that people read by position can leave it out: lines, before and after charts, distributions and density fields.
+
 A scale that starts at zero shows how large a change is next to the whole number. But when every number is far from zero, such as 85% to 93%, it also flattens the line until nobody can see the change. So Scrutable keeps zero while people can still see the changes, and leaves it out when they can't. Leaving it out is often called a truncated y-axis.
 
 ```js
@@ -519,7 +524,7 @@ A scale that starts at zero shows how large a change is next to the whole number
 | `distribution`, `density` | The data reaches it, or nearly does. `zero: false` does the same. `zero: true` always adds it, both ways in a density field |
 
 - **It decides once,** from the data that's showing when the dashboard loads. A `change` chart with nothing earlier to compare with decides when it first has something. After that, zero doesn't come and go as people filter, so a filter can still leave a flat line.
-- **A line or a `change` chart says so when zero is left out:** "The scale doesn't start at zero." With several scales, it says whether that's all of them, some or one, and a chart with two scales says which. Info adds that changes look larger than they would with it. A line has no shading under it then, because people read shading as an amount. Distributions and density fields don't say it, but their scales are always written beside them.
+- **A line or a `change` chart says so when zero is left out:** "The scale doesn't start at zero." With several scales, it says whether that's all of them, some or one, and a chart with two scales says which. Info adds that changes look larger than they would with it. A line has no shading under it then, because people read shading as an amount. Distributions and density fields don't say it. People read their shape, and not how far a mark is from zero, and their scales are always written beside them.
 - **`zero: false` doesn't cut anything off.** When the numbers are near zero or on both sides of it, the scale can still have it.
 - **`zero: true` can't go with a `scale` that leaves zero out,** or with a logarithmic one, which can't show zero. They're refused together.
 - **Small charts decide together.** They leave zero out when more than half of them would be flat, so that they can be compared. The whole chart that opens from one does the same as the small one. Put `zero` in the column, or in the `chart` of small multiples.
@@ -675,7 +680,9 @@ Each file and copy carries the title, dates, filters and source, and the date th
 ## Filters
 
 - Two choices of the same kind widen the result. Two different kinds narrow it.
-- A chart ignores filters on what it's split by, and marks what was chosen. A Sankey chart, a survey, a heat table and a categorical map do that for all of their columns, and a Sankey chart also shows how much of each band the filters keep. So two charts split by department both keep showing the other departments, and the other charts change.
+- **Every chart shows only what's chosen,** including the chart it was chosen in. In a Sankey chart, that leaves the chosen name and what goes to and from it.
+- **To add a second name,** choose "Add another" beside the filter, because most charts don't have the other names then. A chosen name keeps its color. Choose it again to let it go.
+- **The shares in a survey and in a categorical map are still of everything there,** so one answer or category doesn't become 100%.
 - For groups, choosing "Safety" keeps everyone in Safety. "Safety only" is people in no other group, and "Safety + Training" is people in exactly those two. On the donut, the piece for "Safety only" reads "Safety", with "alone" after its number. Choosing a name that's already kept takes it out. So if Safety is on, choosing "Safety only" leaves the people who are in Safety and another group.
 - Every active filter is listed, with a button that removes it.
 
@@ -727,7 +734,7 @@ The browser tests run only in Chromium. They cover ARIA with axe, use the charts
 - It runs under a strict content security policy, with no inline code or styles. The worker needs `worker-src 'self'`.
 - With Trusted Types, allow the policy `scrutable-worker`. If the worker can't start within 5 seconds, crashes, or comes from a different build than the page, counting moves to the page and `background` is false. A page with two copies of Scrutable can only use the policy once, so the second copy counts in the page.
 - **Anyone who opens a page can read every row sent to it.** Filter or add up private data on the server first.
-- A dashboard that would need more than 20 million totals is refused, with a message. For each chart, that's its names, times its dates if it's a trend or a heat table of dates, times the columns it adds up. A distribution counts about 480 places for each name, and a density field about 6,000. A Sankey chart, a survey, a heat table with `across` or a categorical map counts every pair of names that some row has, twice over, and two columns next to each other can't have more than 20 million possible pairs. Group columns with thousands of names first. A rate uses two columns, and targets, comparisons and projections from columns count too. A dashboard is also refused with more than 10,000 dates, counting projected ones, or 10,000 names in a menu.
+- A dashboard that would need more than 20 million totals is refused, with a message. For each chart, that's its names, times its dates if it's a trend or a heat table of dates, times the columns it adds up. A distribution counts about 480 places for each name, and a density field about 6,000. A Sankey chart, a survey, a heat table with `across` or a categorical map counts every pair of names that some row has, and two columns next to each other can't have more than 20 million possible pairs. Group columns with thousands of names first. A rate uses two columns, and targets, comparisons and projections from columns count too. A dashboard is also refused with more than 10,000 dates, counting projected ones, or 10,000 names in a menu.
 
 ## The code
 

@@ -23,6 +23,8 @@ export type Pointed = {
   find(target: Element, place: Point | undefined, isAll: boolean): Spot | undefined;
   /** Marks the spot on the chart, or takes the mark away. */
   mark?(spot?: Spot): void;
+  /** For a chart that shows more of itself where the pointer is, which the box would cover. So the box waits for a click. Without a target, the pointer has left. */
+  hover?(target?: Element, at?: Point): void;
   /** Moves along the dates. It's the keyboard's way to every number. */
   slider?: HTMLInputElement;
   /** A sample of the line, to go beside its name. */
@@ -49,21 +51,33 @@ export class Tip {
   /** What Escape closed. It stays closed until people move to something else. */
   private closed = "";
   private showing = "";
+  /** A press on something without a number, such as a place that's filtered out. If the press brings it back, the box opens. */
+  private pressed?: { target: Element; place: Point } | undefined;
   private described?: Element;
 
   constructor(chart: Element, at: Pointed, isAll: boolean, read: (spot: Spot) => Words) {
     this.chart = chart; this.at = at; this.isAll = isAll; this.read = read;
     const point = (event: Event) => {
-      const { clientX: x, clientY: y } = event as PointerEvent;
-      this.open(event.target as Element, { x, y });
+      const { clientX: x, clientY: y } = event as PointerEvent, target = event.target as Element, place = { x, y }, isPress = event.type === "pointerdown";
+      this.pressed = isPress && !at.find(target, place, isAll) ? { target, place } : undefined;
+      if (at.hover) {
+        at.hover(target, place);
+        // A name's own click filters. Anywhere else, a click opens the box, which stays while people are on what it's about.
+        const spot = isPress && target.closest("button") ? undefined : at.find(target, place, isAll);
+        if (!isPress || !spot) { if (spot && keyOf(spot) === this.showing) this.stay(); else if (!this.closing) this.closeSoon(); return; }
+        this.closed = ""; // A click asks for it, even after Escape.
+      }
+      this.open(target, place);
     };
     chart.addEventListener("pointermove", point);
     chart.addEventListener("pointerdown", point);
     // A finger that lifts isn't moving on. For touch, tapping anywhere else closes it.
-    const leave = (event: Event) => { if ((event as PointerEvent).pointerType !== "touch") this.closeSoon(); };
+    const leave = (event: Event) => { if ((event as PointerEvent).pointerType !== "touch") { this.pressed = undefined; at.hover?.(); this.closeSoon(); } };
     chart.addEventListener("pointerleave", leave);
+    // A finger that scrolls the page, or a mouse that's dragged away, didn't choose anything.
+    chart.addEventListener("pointercancel", () => { this.pressed = undefined; });
     this.element.addEventListener("pointerleave", leave);
-    this.element.addEventListener("pointerenter", () => clearTimeout(this.closing));
+    this.element.addEventListener("pointerenter", () => this.stay());
     chart.addEventListener("focusin", event => { if (!quiet.isOn && (event.target as Element).matches(":focus-visible")) this.open(event.target as Element); });
     // A press opens it before focus moves to the same thing.
     chart.addEventListener("focusout", event => { if (!this.from?.place || !chart.contains((event as FocusEvent).relatedTarget as Node | null)) this.close(); });
@@ -73,7 +87,7 @@ export class Tip {
   private open(target: Element, place?: Point) {
     const spot = this.at.find(target, place, this.isAll || target === this.at.slider);
     if (!spot) { this.closeSoon(); return; }
-    clearTimeout(this.closing);
+    this.stay();
     const key = keyOf(spot);
     // It holds still while people stay on the same thing, or the pointer could never reach it.
     if (key === this.closed || key === this.showing && !this.element.hidden && !!place === !!this.from?.place) return;
@@ -108,14 +122,16 @@ export class Tip {
   }
 
   close() {
-    clearTimeout(this.closing);
+    this.stay();
     this.closed = "";
     if (this.element.hidden) return;
     this.element.hidden = true; this.from = undefined;
     this.at.mark?.(); this.describe();
     document.removeEventListener("keydown", this.escape, true); document.removeEventListener("pointerdown", this.outside, true);
   }
-  private closeSoon() { clearTimeout(this.closing); this.closing = window.setTimeout(() => this.close(), LINGER); }
+  /** Stops it from closing soon. `closing` is 0 when nothing is going to close it. */
+  private stay() { clearTimeout(this.closing); this.closing = 0; }
+  private closeSoon() { this.stay(); this.closing = window.setTimeout(() => this.close(), LINGER); }
   /** Works wherever focus is, because the pointer may have opened it. */
   private escape = (event: KeyboardEvent) => {
     if (event.key !== "Escape") return;
@@ -123,11 +139,15 @@ export class Tip {
     this.close();
     this.closed = this.showing;
   };
-  private outside = (event: Event) => { const path = event.composedPath(); if (!path.includes(this.chart) && !path.includes(this.element)) this.close(); };
+  private outside = (event: Event) => { const path = event.composedPath(); if (!path.includes(this.chart) && !path.includes(this.element)) { this.close(); this.at.hover?.(); } };
 
   /** After the chart is drawn again, for the new numbers. */
   update() {
     this.tell();
+    const { pressed } = this;
+    this.pressed = undefined;
+    const back = pressed?.target.isConnected && this.at.find(pressed.target, pressed.place, this.isAll);
+    if (back) { this.stay(); this.closed = ""; this.from = pressed; this.show(back); return; }
     if (this.element.hidden) return;
     if (!this.chart.checkVisibility()) { this.close(); return; } // Nothing has a place while the page hides the charts.
     const { target: was, place } = this.from!;

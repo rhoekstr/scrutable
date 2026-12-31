@@ -86,7 +86,7 @@ export function trend({ title, kind, zero, isEach }: { title: string; kind: stri
       },
     },
     draw(shown, moves) {
-      const { answer, format, formats, kept, extras, label: meaning } = shown;
+      const { answer, format, formats, extras, label: meaning } = shown;
       const { dates, items, values, projected } = answer, width = items.length, last = projected - 1, isAlone = width === 1 && !nameItem(items[0]!), look = looksOf(shown);
 
       /** The names and their numbers on one date. */
@@ -140,10 +140,10 @@ export function trend({ title, kind, zero, isEach }: { title: string; kind: stri
       const over = svg("g", { "data-grow": "across" },
         // The largest line is drawn last, so it's on top.
         ...items.map((_, k) => k).reverse().flatMap(k => {
-          const up = (v: number) => y(v, k), { path, dots } = trace(answer, k, x, up, 0, projected), quiet = kept.size > 0 && !kept.has(nameItem(items[k]!));
+          const up = (v: number) => y(v, k), { path, dots } = trace(answer, k, x, up, 0, projected);
           const later = projected < dates.length ? trace(answer, k, x, up, last, dates.length) : { path: "", dots: [] };
           const drawn = [path, later.path].flatMap((d, i) => {
-            const parts = d ? lineOf(i && isAlone ? { ...look[k]!, inside: AHEAD } : look[k]!, d, kindOf(isAlone, quiet)) : [];
+            const parts = d ? lineOf(i && isAlone ? { ...look[k]!, inside: AHEAD } : look[k]!, d, kindOf(isAlone)) : [];
             return parts.map((part, j) => named(`line ${i} ${j} ${keyOf(items[k]!)}`, part));
           });
           return [...drawn, ...[...dots, ...later.dots].map(([cx, cy], i) => {
@@ -209,13 +209,13 @@ export function datesBetween(dates: string[], x: (d: number) => number, room: (d
   }
   return [];
 }
-/** The newest number on a line, and how it changed. `name` starts the sentence. */
+/** The newest number on a line, and how it changed. `name` starts the sentence. A line on its own isn't the highest of anything, such as the one a filter leaves. */
 export function sayLine({ dates, items, values, status, largerInOthers, projected }: Answer, k: number, format: Format, name = "") {
   const width = items.length, last = projected - 1, start = readDate(dates[0]!), end = readDate(dates[last]!), now = values[last * width + k]!, before = values[k]!;
   if (status[last * width + k] === STATUS.hidden) return `The number for ${end} is hidden.`;
   if (Number.isNaN(now)) return `There is no data for ${end}.`;
   const change = !last || Number.isNaN(before) ? "" : now === before ? `, the same as in ${start}` : `, ${now > before ? "up" : "down"} from ${format.spoken(before)} in ${start}`;
-  return `${!name ? "" : nameItem(items[k]!) !== name ? `${name}: ` : `${name} is highest${largerInOthers || status.subarray(last * width, projected * width).includes(STATUS.hidden) ? " of those shown" : ""}, with `}${format.spoken(now)} in ${end}${change}.`;
+  return `${!name ? "" : width === 1 || nameItem(items[k]!) !== name ? `${name}: ` : `${name} is highest${largerInOthers || status.subarray(last * width, projected * width).includes(STATUS.hidden) ? " of those shown" : ""}, with `}${format.spoken(now)} in ${end}${change}.`;
 }
 
 /** What a chart with names beside it is made of. The slider lies over the picture, and shows only when it has focus. The arrow keys, Home and End move it. */
@@ -302,8 +302,8 @@ export function placesFor(dates: string[], left: number, right: number) {
 export const nearest = (many: number, far: (i: number) => number) => { let best = 0; for (let i = 1; i < many; i++) if (far(i) < far(best) || Number.isNaN(far(best))) best = i; return best; };
 
 export const shade = (kind: string, d: string) => svg("path", { class: kind, "data-decoration": true, d });
-/** A line on its own is thinner, because it has no other lines to be told from. So is one that wasn't chosen. */
-export const kindOf = (isAlone: boolean, isQuiet: boolean) => isAlone ? "path only" : isQuiet ? "path quiet" : "path";
+/** A line on its own is thinner, because it has no other lines to be told from. */
+export const kindOf = (isAlone: boolean) => isAlone ? "path only" : "path";
 /** A line, and the marks inside it. */
 export function lineOf({ color, inside }: LineLook, d: string, kind = "path") {
   const line = svg("path", { class: kind, d });

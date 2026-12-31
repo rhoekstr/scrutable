@@ -18,7 +18,7 @@ import { Full } from "./full.ts";
 import { Grid, only } from "./grid.ts";
 import { Inks, MAIN } from "./inks.ts";
 import { KINDS } from "./kinds.ts";
-import { coloredIn, hasLeaders } from "./leaders.ts";
+import { coloredIn, hasLeaders, onlyLed } from "./leaders.ts";
 import { Moves, settle } from "./motion.ts";
 import { Player } from "./player.ts";
 import { hasDates, questionsFor, readView, View, withSpots, type AnyView, type ViewSpec } from "./view.ts";
@@ -121,6 +121,10 @@ class Board {
   private opened?: { view: View; show(moves?: Moves): void } | undefined;
   /** The columns people can filter by. */
   private coded: Record<string, CodedColumn> = {};
+  /** The filter that someone is adding another name to. */
+  private adding: string | undefined;
+  /** The filters in the list over the charts, to know when it has to change. */
+  private listed = "";
   /** The filters that are on. The menus, buttons and charts all follow this. */
   private chosen = new Map<string, Set<string>>();
   private range: { from: string; to: string };
@@ -164,8 +168,7 @@ class Board {
     const from = menu("From", months, () => this.moveDates("from")), to = menu("To", months, () => this.moveDates("to"));
     this.from = from.select; this.to = to.select;
     const others = menus.map(column => {
-      const coded = this.coded[column]!, names = coded.members ? groupsIn(coded) : coded.names;
-      const { select, label } = menu(columns[column]!.label, [["", "All"], ...names.map((n): [string, string] => [n, n])], () => this.quietly(this.keep(column, select.value ? [select.value] : [])));
+      const { select, label } = menu(columns[column]!.label, [["", "All"], ...this.namesIn(column).map((n): [string, string] => [n, n])], () => this.quietly(this.keep(column, select.value ? [select.value] : [])));
       // Stands for a choice the menu doesn't list, such as two names at once.
       this.menus.set(column, { select, extra: html("option", { value: " " }) });
       return label;
@@ -308,6 +311,8 @@ class Board {
     const { from, to } = this.allDates;
     return this.range.from === from && this.range.to === to ? "" : readRange(this.range.from, this.range.to);
   }
+  /** The names people can choose from: a column's groups, or its categories. */
+  private namesIn(column: string) { const coded = this.coded[column]!; return coded.members ? groupsIn(coded) : coded.names; }
   /** Every filter that's on, in words, with what turns it off. */
   private get filtersOn() {
     const { columns } = this.spec.table.spec, { rangeText } = this;
@@ -383,8 +388,11 @@ class Board {
     const { views } = this.spec, namesIn = (items: Item[]) => items.flatMap(item => isOthers(item) ? [] : [item.name]);
     /** How the names in a chart over time look. Another chart can need new colors on a new date, and then its lines have to change too. */
     const looksIn = (view: AnyView, i: number) => isStep && view.by && hasDates(view) && KINDS[view.kind].tellsApart ? JSON.stringify(this.answers[i]![0]!.items.map(item => this.inks.get(view.by!)!.of(item, i))) : "", looks = views.map(looksIn);
+    const isRate = ({ value }: AnyView) => Object.hasOwn(this.spec.table.spec.rates ?? {}, value);
+    // It counts every category, so its shares are of them all, and then shows only the chosen ones.
+    const shown = this.answers.map((answers, i) => { const view = views[i]!, kept = hasLeaders(view) && this.keptIn(view.across!); return kept && kept.size ? [onlyLed({ answer: answers[0]!, isRate: isRate(view) }, kept)] : answers; });
     // A place that isn't on the map doesn't use up a color.
-    const leaders = views.map((view, i) => hasLeaders(view) ? coloredIn({ answer: this.answers[i]![0]!, isRate: Object.hasOwn(this.spec.table.spec.rates ?? {}, view.value) }, atlasOf(view.places!)) : []);
+    const leaders = views.map((view, i) => hasLeaders(view) ? coloredIn({ answer: shown[i]![0]!, isRate: isRate(view) }, atlasOf(view.places!)) : []);
     for (const [column, inks] of this.inks) inks.update(views.map((view, i) => {
       const { kind, by } = view, { items, flow } = this.answers[i]![0]!;
       // The smallest ones share the look of "Others".
@@ -395,7 +403,7 @@ class Board {
       return kind === "overlap" ? groupsIn(this.coded[by!]!).map(group => nameGroups([group])) : namesIn(items);
     }));
     this.numberInks.update(views.map(({ values = [] }) => values.map(v => specOf(this.spec.table.spec, v).label)));
-    this.answers.forEach((answers, i) => {
+    shown.forEach((answers, i) => {
       const own = columnsOf(views[i]!), eachDate = hasDates(views[i]!);
       if (!isStep || !eachDate || looksIn(views[i]!, i) !== looks[i]) this.views[i]!.show(answers as [Answer], own.map(column => this.keptIn(column)), this.filtered(own, filters), moves);
       if (eachDate) (this.views[i] as View).follow(this.moment, moves);
@@ -438,11 +446,37 @@ class Board {
       select.append(extra);
       select.value = extra.value;
     }
-    const hadFocus = this.active.contains(this.root.activeElement);
-    const buttons = this.filtersOn.map(({ words, off }) => button(() => this.quietly(off()), { "aria-label": `Remove filter: ${words}` }, `${words} ✕`));
-    if (buttons.length > 1) buttons.push(button(() => this.quietly(this.clear()), { class: "plain" }, "Clear all"));
-    this.active.replaceChildren(...(buttons.length ? buttons : [html("span", { class: "soft" }, `Showing all.${this.spec.views.some(v => columnsOf(v).length) ? " Choose a name in a chart to filter." : ""}`)]));
-    if (hadFocus) (buttons[0] ?? this.from).focus();
+    const { filtersOn } = this;
+    if (!this.chosen.has(this.adding!)) this.adding = undefined;
+    // Going from date to date doesn't change these, and someone may be choosing another name.
+    const listed = JSON.stringify([this.adding, this.rangeText, [...this.chosen].map(([column, names]) => [column, ...names])]);
+    if (this.listed === listed) return;
+    this.listed = listed;
+    const old = this.root.activeElement, hadFocus = this.active.contains(old), picked = this.active.querySelector("select")?.value;
+    const buttons = filtersOn.map(({ words, off }) => button(() => this.quietly(off()), { "aria-label": `Remove filter: ${words}` }, `${words} ✕`));
+    const parts = filtersOn.flatMap(({ column }, i) => [buttons[i]!, ...(column === undefined ? [] : this.adderFor(column))]);
+    if (buttons.length > 1) parts.push(button(() => this.quietly(this.clear()), { class: "plain" }, "Clear all"));
+    this.active.replaceChildren(...(parts.length ? parts : [html("span", { class: "soft" }, `Showing all.${this.spec.views.some(v => columnsOf(v).length) ? " Choose a name in a chart to filter." : ""}`)]));
+    if (hadFocus || picked !== undefined) this.carryOver(hadFocus ? old! : undefined, picked, buttons[0]);
+  }
+
+  /** The list is made again when any filter changes, so what someone was doing in it stays: the name they picked, and what had focus. */
+  private carryOver(old: Element | undefined, picked: string | undefined, first: HTMLElement | undefined) {
+    const now = [...this.active.querySelectorAll<HTMLElement>("select, button")], select = this.active.querySelector("select"), isSame = (e: Element) => e.tagName === old!.tagName && e.getAttribute("aria-label") === old!.getAttribute("aria-label") && (e === select || e.textContent === old!.textContent);
+    if (select && [...select.options].some(o => o.value === picked)) select.value = picked!;
+    if (old) (now.find(isSame) ?? first ?? this.from).focus();
+  }
+
+  /** The charts show only what's chosen, so the names that aren't are here. They come with a button of their own, because a menu can change with each press of an arrow key. */
+  private adderFor(column: string): HTMLElement[] {
+    const chosen = this.chosen.get(column)!, left = this.namesIn(column).filter(n => !chosen.has(n)), { label } = this.spec.table.spec.columns[column]!;
+    // Making a list of more than a menu can have would freeze the page.
+    if (!left.length || left.length > MOST_CHOICES) return [];
+    /** Only one of these is open at a time. */
+    const show = (open: string | undefined) => { this.adding = open; this.showFilters(); (open === undefined ? [...this.active.querySelectorAll<HTMLElement>("[data-add]")].find(b => b.dataset.add === column) : this.active.querySelector("select"))?.focus(); };
+    if (this.adding !== column) return [button(() => show(column), { class: "plain", "data-add": column, "aria-label": `Add another: ${label}` }, "Add another")];
+    const select = html("select", { "aria-label": `Add another: ${label}` }, ...left.map(n => html("option", { value: n }, n)));
+    return [html("span", { class: "adding" }, select, button(() => { this.quietly(this.keep(column, [...chosen, select.value])); show(undefined); }, {}, "Add"), button(() => show(undefined), { class: "plain" }, "Cancel"))];
   }
 
   /** Longer words can take room from a chart at full size. */

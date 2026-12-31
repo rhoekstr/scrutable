@@ -73,7 +73,7 @@ export function map({ title, by, places, scale: asked, names, apart: own, across
     if (hasLabel) { text.style.fill = ink ? `var(--on-${ink.color})` : ""; text.style.setProperty("--halo", color); }
     if (was && ink) retexture(was, ink.texture, d); else if (ink) shape.after(textured(ink.texture, d, false, true)); else was?.remove();
   }
-  /** Each category that has a color, which filters the other charts, and one entry for the rest. One that's chosen stays, so people can take it back. */
+  /** Each category that has a color, which filters every chart, and one entry for the rest. One that's chosen stays, so people can take it back. */
   function drawCategories(now: Settled, wins: Set<string>, inkOf: (item: Item) => Ink) {
     const { kept, pick } = now.splits[1]!, all = now.answer.grid!.columns.filter(c => wins.has(c.name) || kept.has(c.name)), own = all.filter(c => inkOf(c) !== OTHERS || kept.has(c.name)), others = all.length - own.length;
     return [...own, ...(others ? [{ others }] : [])].map((item: Item) => {
@@ -116,9 +116,9 @@ export function map({ title, by, places, scale: asked, names, apart: own, across
       for (const [place, name] of sorted) {
         const made = drawn.get(place);
         if (!made) continue;
-        const k = at.get(name) ?? -1, value = values[k] ?? NaN, leader = leaders[k], spot = labels.get(place), label = spot ? labelFor(place) : "", [x, y] = spot ?? [0, 0];
-        const { shape: path, text } = mark(name, `${name}${label && label !== name ? `, ${label}` : ""}: ${k < 0 ? "No data" : leader ? sayLeader(now, leader) : readValue(answer, k, format)}`, now), shade = shadeOf(value, shading), before = befores.get(name);
-        set(path, "d", made.path); set(path, "data-shade", shade); set(path, "class", leader ? leader.why ?? "led" : status[k] === STATUS.hidden ? "gone" : Number.isNaN(value) ? "empty" : "");
+        const k = at.get(name) ?? -1, isOut = k < 0 && (isLed && now.splits[1]!.kept.size > 0 || kept.size > 0 && !kept.has(name)), value = values[k] ?? NaN, leader = leaders[k], spot = labels.get(place), label = spot ? labelFor(place) : "", [x, y] = spot ?? [0, 0];
+        const { shape: path, text } = mark(name, `${name}${label && label !== name ? `, ${label}` : ""}: ${k < 0 ? isOut ? WHY.out : WHY.empty : leader ? sayLeader(now, leader) : readValue(answer, k, format)}`, now), shade = shadeOf(value, shading), before = befores.get(name);
+        set(path, "d", made.path); set(path, "data-shade", shade); set(path, "class", isOut ? "out" : leader ? leader.why ?? "led" : status[k] === STATUS.hidden ? "gone" : Number.isNaN(value) ? "empty" : "");
         const isWon = leader && !leader.why;
         if (isWon) wins.add(leader.name);
         if (isLed) paint(name, made.path, isWon ? inkOf(leader) : undefined, !!label); else path.style.fill = shade ? `var(--${shade})` : "";

@@ -130,12 +130,12 @@ test("charts share a scale while all of them can be read on it, and say so when 
   await page.close();
 });
 
-test("a name filters the other charts, and the table keeps every row", async () => {
+test("a name filters every chart, and the table with it", async () => {
   const { page } = await browser.open("/try");
   await show(page, [ALL, { kind: "number", title: "One", value: "n" }]);
   await view(page, "All").getByRole("button", { name: "South", exact: true }).click();
   await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelector("[data-view=number] .number")!.textContent === "168");
-  assert.equal(await view(page, "All").locator("tbody tr").count(), 4);
+  assert.equal(await view(page, "All").locator("tbody tr").count(), 1);
   assert.equal(await view(page, "All").locator("[aria-pressed=true].cell-name").innerText(), "✓ South");
   assert.match((await said(page))!, /Filtered to South/);
   await page.close();

@@ -70,7 +70,7 @@ const results = board.check(); // What passed, what was fixed, what failed, and 
 - **A bubble map** puts a dot at each latitude and longitude, sized by its number, or shaded when it's a rate, such as a percent. A second number can set the shade. Every number is in its table too.
 - **A table with sparklines** or other small charts, where every small chart also has its value as text. Clicking one opens all of it.
 - **Small multiples** (also called a trellis chart, or faceted or panel charts): the same small chart, once for each name.
-- **Linked filters:** choosing a name in one chart filters the others.
+- **Linked filters:** choosing a name in one chart filters every chart to it.
 - **A play button** on charts over time (an animated line chart), which moves every chart through the dates.
 - **Comparisons:** targets, plans, year-over-year, and projections with confidence ranges.
 - **A zero baseline when it helps:** a line chart's scale starts at zero unless that would flatten the changes. The chart says when zero is left out (a truncated y-axis), and you can choose.

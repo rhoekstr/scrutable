@@ -9,7 +9,7 @@ import { linesOf, measure, newId, remOf, svg } from "./dom.ts";
 import type { Cell } from "./export.ts";
 import { GROW, moveFrom, REVEAL, SHIFT } from "./motion.ts";
 import { pattern, type Texture } from "./texture.ts";
-import { spotFor } from "./tip.ts";
+import { spotFor, type Spot } from "./tip.ts";
 import { across as lineAlong, DOT, dotsAt, kindOf, looksOf, lineOf, nearest, plotFor, shade, within, type LineLook } from "./trend.ts";
 import type { Chart, Shown } from "./view.ts";
 import { lower, nameItem } from "./words.ts";
@@ -38,7 +38,10 @@ function shaded({ color, pattern, texture }: Paint, d: string, kind: string) {
 export function density({ title }: { title: string }): Chart {
   const { element, picture, lines, slider, cover, beside } = plotFor(`Ranges and outliers: ${title}`), key = keyList();
   const id = newId();
-  let plot: { shown: Shown; x(step: number): number; y(step: number): number; dots: { x: number; y: number }[]; look: LineLook[]; paints: Paint[]; centers: Map<number, SVGElement>; wide: number; top: number; bottom: number } | undefined, slot: SVGElement | undefined, isOnly = false;
+  slider.id = newId(); picture.dataset.twin = slider.id; // A click opens the box, and so does the slider.
+  let plot: { shown: Shown; x(step: number): number; y(step: number): number; dots: { x: number; y: number }[]; look: LineLook[]; paints: Paint[]; centers: Map<number, SVGElement>; wide: number; top: number; bottom: number } | undefined, slot: SVGElement | undefined, isOnly = false, hovered: number | undefined, opened: Spot | undefined;
+  /** A name's outline and the line through its middle only show for one name at a time, so the shading is easy to see. One crowd on its own has no name to point at. */
+  const showCenters = () => { const on = opened && isOnly ? 0 : opened?.k ?? hovered; for (const [k, center] of plot?.centers ?? []) center.classList.toggle("on", k === on); };
 
   return {
     element, key: key.list,
@@ -59,11 +62,15 @@ export function density({ title }: { title: string }): Chart {
         const spot = spotAt(d, x(starts[d]!), x(starts[d + 1]!), top, bottom, "column");
         return isAll || !at ? spot : { ...spot, k: nearest(answer.items.length, k => Math.abs(y(middles[(k * ranges + d) * 3 + 1]!) - at.y)) };
       },
+      hover(target, place) {
+        const spot = target && this.find(target, place, false);
+        hovered = spot && (isOnly ? 0 : spot.k);
+        showCenters();
+      },
       mark(spot) {
-        slot?.remove(); slot = undefined;
+        slot?.remove(); slot = undefined; opened = spot;
         if (!plot) return;
-        // A name's center only shows while someone points at it, so the shading is easy to see. One crowd on its own has no name to point at.
-        for (const [k, center] of plot.centers) center.classList.toggle("on", !!spot && (spot.d === WHOLE ? spot.k === k : isOnly));
+        showCenters();
         if (!spot || spot.d === WHOLE) return;
         const { shown: { answer }, x, y, dots, look, top, bottom } = plot, { starts, middles } = answer.field!, ranges = starts.length - 1;
         if (spot.d >= ranges) { const { x, y } = dots[spot.d - ranges]!; slot = svg("circle", { class: "ring", "data-decoration": true, cx: x, cy: y, r: DOT + 2 }); picture.append(slot); return; }
@@ -73,7 +80,7 @@ export function density({ title }: { title: string }): Chart {
       },
     },
     draw(shown, moves) {
-      const { answer, format, along, kept, label } = shown, { items, values, status } = answer, field = answer.field!, across = stepsIn(field.x), up = stepsIn(field.y), isAlone = items.length === 1 && !nameItem(items[0]!);
+      const { answer, format, along, label } = shown, { items, values, status } = answer, field = answer.field!, across = stepsIn(field.x), up = stepsIn(field.y), isAlone = items.length === 1 && !nameItem(items[0]!);
       const look = looksOf(shown), paints = items.map((item, k): Paint => ({ color: look[k]!.color, texture: shown.ink(item).texture, pattern: `${id}-${k}` })), centers = new Map<number, SVGElement>();
       lines.hidden = isOnly = isAlone;
       if (!isAlone) beside(shown, look, k => status[k] === STATUS.hidden ? "Hidden" : shown.counted!.format.short(values[k]!), k => swatch(paints[k]!));
@@ -94,14 +101,14 @@ export function density({ title }: { title: string }): Chart {
       const wasDrawn = !!plot;
       plot = { shown, x, y, dots, look, paints, centers, wide, top: TOP, bottom: floor };
 
-      const crowds = crowdsOf(answer), shapes = items.flatMap((item, k) => {
-        const crowd = crowds[k], quiet = kept.size > 0 && !kept.has(nameItem(item));
+      const crowds = crowdsOf(answer), shapes = items.flatMap((_, k) => {
+        const crowd = crowds[k];
         if (!crowd?.bands[0]!.length) return [];
         const trace = (loops: [number, number][][]) => loops.map(loop => `M${loop.map(([a, b]) => `${x(a).toFixed(1)} ${y(b).toFixed(1)}`).join("L")}Z`).join("");
         const bands = crowd.bands.flatMap(loops => shaded(paints[k]!, trace(loops), "band"));
         const outline = lineOf(look[k]!, trace(crowd.outline.loops), "outline");
         const middle = lineAlong(crowd.middle.map((step, i) => [x(i + 0.5), 0, step]), y);
-        const line = lineOf(look[k]!, middle, kindOf(isAlone, quiet)), mine = field.far.flatMap((far, i) => {
+        const line = lineOf(look[k]!, middle, kindOf(isAlone)), mine = field.far.flatMap((far, i) => {
           if (far.k !== k) return [];
           const dot = svg("path", { class: "far", d: MARKS[k % MARKS.length]!, transform: `translate(${dots[i]!.x.toFixed(1)} ${dots[i]!.y.toFixed(1)})` });
           dot.style.fill = look[k]!.color;
@@ -133,7 +140,7 @@ export function density({ title }: { title: string }): Chart {
       return [answer.status.includes(STATUS.hidden) && "Some names are hidden.", sum > 0 && `${counted!.format.spoken(sum)} ${sum === 1 ? "is" : "are"} off the scale.`, hasMissing && "Some are missing one of the numbers, so they're left out."].filter(Boolean).join(" ");
     },
     own: {
-      about: ({ answer: { items, field } }) => `The shade is stronger where there are more. Point at ${items.length > 1 ? "a name" : "it"} to see a thin outline around about half of them${field!.isEven ? "" : ", and a line through the middle"}. The table has how many are really inside.${field!.far.length ? ` Dots are the ones farthest from the rest, up to ${MOST_FAR}${items.length > 1 ? " for each name" : ""}.` : ""}${items.length > 1 ? " Every name is as dark as the others, however many it has." : ""}${field!.x.isLog || field!.y.isLog ? " Where the scale's numbers multiply, each step is several times the one before." : ""}`,
+      about: ({ answer: { items, field } }) => `The shade is stronger where there are more. Point at ${items.length > 1 ? "a name or its shading" : "it"} to see a thin outline around about half of them${field!.isEven ? "" : ", and a line through the middle"}. Click the chart to see its numbers there. The table has how many are really inside.${field!.far.length ? ` Dots are the ones farthest from the rest, up to ${MOST_FAR}${items.length > 1 ? " for each name" : ""}.` : ""}${items.length > 1 ? " Every name is as dark as the others, however many it has." : ""}${field!.x.isLog || field!.y.isLog ? " Where the scale's numbers multiply, each step is several times the one before." : ""}`,
       made: ({ counted, label, along, answer: { items, field: { isEven } = {} } }) => `Each row is put in its place by its ${lower(along!.label)} and ${lower(label)}${counted!.isNamed ? `, and counts once for each of its ${lower(counted!.label)}` : ""}. The shading is smoothed. The table has the counts.${isEven ? "" : " A slope is the middle of the slopes between pairs of points, so a few far ones don't pull it."}${!isEven && items.some(isOthers) ? ' "Others" has none, because it mixes names that may each go their own way.' : ""}`,
       first: (shown, isFile) => ({ name: "Outlines", rows: crowdRows(shown, isFile) }),
       many: ({ answer }) => answer.field!.starts.length - 1 + answer.field!.far.length,
