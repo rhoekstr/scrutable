@@ -2,7 +2,7 @@
 import { isOthers, STATUS, type Flow, type Link } from "../data/answer.ts";
 import { fitted, format as formatOf, LONGEST } from "../data/format.ts";
 import { px as n } from "./dial.ts";
-import { arrange, choice, html, linesOf, measure, newId, remOf, svg, tick } from "./dom.ts";
+import { arrange, choice, html, linesOf, measure, newId, remOf, svg, tick, widthOf } from "./dom.ts";
 import type { Cell } from "./export.ts";
 import { OTHERS } from "./inks.ts";
 import { GROW, moveFrom, REVEAL, SHIFT } from "./motion.ts";
@@ -51,7 +51,7 @@ export function sankey({ title, tooltip }: { title: string; tooltip?: "one" | "a
     draw(now, moves) {
       const { answer, splits } = shown = now, flow = answer.flow!, isFirst = !shapes.size, canDraw = !isNegative(flow) && answer.values[0]! > 0;
       const looks = looksIn(now), used = new Set<string>(), sum = answer.values[0]!;
-      const rem = remOf(), wide = Math.max(element.clientWidth, 160), pen = measure(element), plain = measure(element, false), size = (name: keyof typeof SIZE) => SIZE[name] * rem, read = (stage: number, k: number) => readValue(flow.stages[stage]!, k, format);
+      const rem = remOf(), wide = Math.max(widthOf(element), 160), pen = measure(element), plain = measure(element, false), size = (name: keyof typeof SIZE) => SIZE[name] * rem, read = (stage: number, k: number) => readValue(flow.stages[stage]!, k, format);
       let format = now.format;
       const width = (text: string, weight = 400) => pen(text, size("text"), weight), pad = 2 * size("pad") + 2, side = size("bar") + size("gap");
       const longest = (texts: string[], pen: typeof plain) => pad + Math.max(...texts.map(text => pen(text, size("text"), 600)));

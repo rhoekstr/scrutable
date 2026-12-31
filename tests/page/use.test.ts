@@ -112,3 +112,21 @@ test("no matches says so", async () => {
   assert.match((await said(page))!, /^Filtered to Clerical; Wages; Jan 2022\. Employees: No data\./);
   await page.close();
 });
+
+test("a filter lays the page out a few times, however many charts there are", async () => {
+  const { page } = await browser.open("/try"), session = await page.context().newCDPSession(page);
+  await session.send("Performance.enable");
+  const layouts = async () => (await session.send("Performance.getMetrics")).metrics.find(m => m.name === "LayoutCount")!.value;
+  await page.evaluate(async () => {
+    const { dashboard, table } = window.scrutable, all = Array.from({ length: 400 }, (_, i) => i);
+    const made = table({ source: "T", asOf: "2026-12", date: "m", columns: { m: { type: "date", label: "Month" }, c: { type: "category", label: "Kind" }, n: { type: "number", label: "Count", format: ",.0f", across: "sum", overTime: "sum" } } },
+      { m: all.map(i => `2026-${String(i % 12 + 1).padStart(2, "0")}`), c: all.map(i => ["A", "B", "C"][i % 3]!), n: all });
+    window.board = await dashboard(document.getElementById("charts")!, { title: "T", table: made, views: Array.from({ length: 30 }, (_, i) => ({ kind: "trend" as const, title: `N ${i}`, value: "n", by: "c" })) });
+  });
+  await page.waitForTimeout(500);
+  const before = await layouts();
+  await page.evaluate(async () => { await window.board.filter("c", ["A"]); await new Promise(done => setTimeout(done, 700)); });
+  const many = await layouts() - before;
+  assert.ok(many <= 12, `it was ${many} times`);
+  await page.close();
+});

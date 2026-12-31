@@ -89,7 +89,7 @@ function showSample() {
   then.selectedIndex = Math.min(1, then.length - 1); // The same column twice would be refused.
   // These need two columns to split by, or two numbers.
   for (const option of kind.options) if (PAIRS.includes(option.value)) option.hidden = option.disabled = then.length < 2; else if (TWO.includes(option.value)) option.hidden = option.disabled = along.length < 2;
-  for (const option of kind.options) if (option.value === "map") option.hidden = option.disabled = !Object.hasOwn(columns, "state"); else if (option.value === "overlap") option.hidden = option.disabled = !all.some(([, c]) => c.type === "groups");
+  for (const option of kind.options) if (option.value === "map") option.hidden = option.disabled = !Object.hasOwn(columns, "state"); else if (option.value === "overlap") option.hidden = option.disabled = !all.some(([, c]) => c.type === "groups"); else if (option.value === "change") option.hidden = option.disabled = sample.hasPriorYear === false;
   if (kind.selectedOptions[0]!.disabled) kind.value = "bars";
   showFields();
   get("ideas").replaceChildren(...[...sample.ideas, "Choose the grid at the top of a chart to see its table, then again for the chart.", "Put the mouse away. Tab moves, Space and Enter choose, and Escape closes a menu."].map(idea => make("li", {}, idea)));

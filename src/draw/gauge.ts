@@ -1,7 +1,7 @@
 // Half a ring that fills up to the number, with its target and the earlier period marked on it.
 import type { Format } from "../data/format.ts";
 import { endLabels, keyList, limit, marked, markIcon, marksOf, pointer, px, roundUp, sayMark } from "./dial.ts";
-import { html, measure, remOf, svg } from "./dom.ts";
+import { html, measure, remOf, svg, widthOf } from "./dom.ts";
 import { GROW, moveFrom, SHIFT } from "./motion.ts";
 import { figure } from "./number.ts";
 import { findMark } from "./tip.ts";
@@ -48,7 +48,7 @@ export function gauge({ scale = {} }: { scale?: Scale }): Chart {
       now = undefined;
       if (!numbers.length) return;
 
-      const rem = remOf(), wide = Math.min(Math.max(element.clientWidth, 160), WIDEST * shown.tall * rem), big = Math.max(Math.min(1, shown.tall), wide / WIDEST / rem), outer = wide / 2 - EDGE * rem, hole = outer - THICK * big * rem;
+      const rem = remOf(), wide = Math.min(Math.max(widthOf(element), 160), WIDEST * shown.tall * rem), big = Math.max(Math.min(1, shown.tall), wide / WIDEST / rem), outer = wide / 2 - EDGE * rem, hole = outer - THICK * big * rem;
       words.style.setProperty("--big", String(big));
       const { first, last } = endsOf(numbers, scale, format), turn = (v: number) => Math.PI * (Math.min(Math.max((v - first) / (last - first), 0), 1) - 1), zero = Math.min(Math.max(0, first), last);
       const at = pointOn(), ring = ringPart(outer, hole, CORNER * big * rem);

@@ -3,7 +3,7 @@ import { STATUS, type Survey } from "../data/answer.ts";
 import { format as formatOf } from "../data/format.ts";
 import { keyList } from "./dial.ts";
 import { spotFor, WHOLE, type Words } from "./tip.ts";
-import { arrange, choice, html, remOf, svg, tick, write, writePair } from "./dom.ts";
+import { arrange, choice, html, remOf, svg, tick, widthOf, write, writePair } from "./dom.ts";
 import type { Cell } from "./export.ts";
 import { MAIN, OTHERS, type Ink } from "./inks.ts";
 import { MOST_MOVING } from "./motion.ts";
@@ -120,7 +120,7 @@ export function survey({ title, sides }: AnyView): Chart {
   /** Whether each answer's column has room for its words, and how wide every column is. */
   const columnsFor = (names: string[], heads: string[], amounts: string[][], many: number) => {
     if (sides) return columnsBeside(element, names, heads, amounts);
-    const rem = remOf(), wide = element.clientWidth, least = widthsFor(element, heads, amounts), name = Math.max(ROOM.name * rem, wide * 0.24), px = (n: number) => `${n.toFixed(1)}px`;
+    const rem = remOf(), wide = widthOf(element), least = widthsFor(element, heads, amounts), name = Math.max(ROOM.name * rem, wide * 0.24), px = (n: number) => `${n.toFixed(1)}px`;
     const each = Math.max(...least.slice(0, many), 2.5 * rem), apart = least.slice(many);
     return { isStacked: wide < name + many * each + sum(apart) + heads.length * ROOM.gap * rem, columns: `${px(name)} repeat(${many}, minmax(0, 1fr)) ${apart.map(px).join(" ")}` };
   };

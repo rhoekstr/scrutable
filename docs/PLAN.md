@@ -97,7 +97,7 @@ Those 8 bar charts split by 5 columns, so some share their totals. With 8 differ
 
 **A heat table opened to 400 names is slower than its goal.** With 100,000 rows of data, a filter takes about 45 to 110 ms there, and the goal is 50. It's for someone who pressed "Show more" until the end, and it starts with 10. Skipping rows that aren't on screen (`content-visibility`) would fix the time, but Chromium then leaves most of them out of what screen readers get, so don't.
 
-Not measured: a real laptop, Safari or Firefox. If a real laptop misses 300 ms, splitting the dates across several workers cut the counting to about a quarter in a trial, but it adds a lot of code.
+Not measured: a real laptop, Safari or Firefox. Version 2.1.0 was checked in Safari on a simulated iPhone, where every playground sample drew, filtered and passed the 508 check, but its speed wasn't measured. If a real laptop misses 300 ms, splitting the dates across several workers cut the counting to about a quarter in a trial, but it adds a lot of code.
 
 ## Built: an info button and a menu on every chart
 

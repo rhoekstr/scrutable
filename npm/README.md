@@ -125,7 +125,7 @@ You need a map with streets, or a scatter plot with every dot.
 
 ## Testing
 
-The charts are tested in Chromium, the browser behind Chrome and Edge. Testing with people who use a screen reader every day is still to come.
+The charts are tested in Chromium, the browser behind Chrome and Edge, and version 2.1.0 was checked in Safari on a simulated iPhone. Testing with people who use a screen reader every day is still to come.
 
 ## License
 

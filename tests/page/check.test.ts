@@ -100,6 +100,20 @@ test("each kind of problem is caught by its own rule", async () => {
   await page.close();
 });
 
+test("shapes that are still growing from nothing don't stop the check", async () => {
+  const { page, complaints } = await browser.open("/playground/");
+  await pick(page, "Bus service");
+  // Each one is as flat as a line, right behind some of its picture's words.
+  const flat = await page.evaluate(() => [...document.querySelector("#charts")!.shadowRoot!.querySelectorAll("svg text")].flatMap(text => {
+    const y = Number(text.getAttribute("y")) - 4, still = { transform: "scaleY(0)", transformOrigin: `0 ${y}px` };
+    return [...text.closest("svg")!.querySelectorAll("path, rect, circle")].map(shape => shape.animate([still, still], 1e6));
+  }).length);
+  assert.ok(flat > 0);
+  assert.ok((await check(page)).length > 10);
+  assert.deepEqual(complaints, []);
+  await page.close();
+});
+
 test("checking leaves the page and the focus as they were", async () => {
   const { page } = await browser.open();
   await page.locator("#charts .bar").nth(3).focus();

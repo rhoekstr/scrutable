@@ -389,3 +389,9 @@ test("timing stops when its tab is closed, because hidden charts draw nothing", 
   await page.getByRole("button", { name: "Time it" }).click(); await page.waitForFunction(() => document.getElementById("timing")!.textContent!.startsWith("On this device"));
   await page.close();
 });
+
+test("before and after is offered only where there's a year before", async () => {
+  const { page } = await browser.open("/playground/"), isOffered = () => page.locator("#kind option[value=change]").evaluate(option => !(option as HTMLOptionElement).disabled);
+  for (const { name, hasPriorYear } of SAMPLES) { await pick(page, name); await page.waitForFunction(name => document.getElementById("said")!.textContent!.includes(name) || name === "City jobs", name); assert.equal(await isOffered(), hasPriorYear !== false, name); }
+  await page.close();
+});

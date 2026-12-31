@@ -4,7 +4,7 @@ import { fail, list } from "../data/error.ts";
 import { areasIn, noneOf } from "../data/areas.ts";
 import { around, atlasOf, boxOf, isInside, middleOf, type Box, type Place, type Places } from "../data/places.ts";
 import { keyList, px } from "./dial.ts";
-import { choice, html, measure, remOf, set, svg, tick, write } from "./dom.ts";
+import { choice, html, measure, remOf, set, svg, tick, widthOf, write } from "./dom.ts";
 import { closer, framesOf, isOver, landOf, layout, SMALL, SMALLER, SPACED, splitApart, zoom, type Drawn, type Inset, type Split } from "./globe.ts";
 import { coloredIn, leaderOf, leadersOf, LED, sayLeader, sayLeaders, WHY } from "./leaders.ts";
 import { MOST_MOVING, moveFrom, SHIFT } from "./motion.ts";
@@ -171,7 +171,7 @@ export function map(view: AnyView & { names: string[] }): Chart {
     },
     draw(now, moves) {
       shown = now;
-      const { answer, format, kept, tall } = now, { items, values, status } = answer, rem = remOf(), wide = Math.max(160, element.clientWidth), isNew = !parts.size;
+      const { answer, format, kept, tall } = now, { items, values, status } = answer, rem = remOf(), wide = Math.max(160, widthOf(element)), isNew = !parts.size;
       const areas = now.where?.inside[level?.at ?? 0], { inside } = areas ? partIn(areas) : {}, { chosen, id, split: close } = closeTo(kept, areas), size = JSON.stringify([wide, tall, rem]), next = size + id, isLaid = next !== laid;
       const isHere = (place: Place) => !inside || inside.has(place.name);
       if (isLaid) {

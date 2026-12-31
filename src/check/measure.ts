@@ -62,7 +62,8 @@ export function measurer() {
     if (!shapes.length) return [page];
     return [0.1, 0.5, 0.9].map(part => shapes.reduce<RGB | undefined>((back, shape) => {
       const color = readColor(getComputedStyle(shape).fill), place = shape.getScreenCTM();
-      if (!back || !place || !shape.isPointInFill(new DOMPoint(box.left + box.width * part, box.top + box.height / 2).matrixTransform(place.inverse()))) return back;
+      // While a shape grows from nothing, nothing is on it, and it has no way back to its own places.
+      if (!back || !place || !(place.a * place.d - place.b * place.c) || !shape.isPointInFill(new DOMPoint(box.left + box.width * part, box.top + box.height / 2).matrixTransform(place.inverse()))) return back;
       return color && over(color.rgb, color.alpha * fade(shape), back);
     }, page));
   };

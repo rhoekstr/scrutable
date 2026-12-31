@@ -6,6 +6,8 @@ export type Sample = {
   name: string; title: string; spec: TableSpec; filters: string[]; views: DashboardSpec["views"]; ideas: string[];
   /** The counties are there only when a view uses them. */
   data(counties: Places): Input;
+  /** False when the data covers a year or less, so nothing can be compared with the year before. */
+  hasPriorYear?: false;
 };
 
 /** Stands in for the counties in a sample's views until the page has loaded them, because they're in a large file of their own. */

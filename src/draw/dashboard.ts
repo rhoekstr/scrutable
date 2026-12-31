@@ -11,7 +11,7 @@ import { STYLE } from "../look/style.ts";
 import { makeTheme, type Look, type Mode } from "../look/theme.ts";
 import type { Card, Shell } from "./card.ts";
 import { checkTable, sayChecks } from "./checked.ts";
-import { button, html, remOf } from "./dom.ts";
+import { button, drawAll, html, remOf } from "./dom.ts";
 import { Full } from "./full.ts";
 import type { Grid } from "./grid.ts";
 import { Inks, MAIN } from "./inks.ts";
@@ -286,7 +286,7 @@ class Board {
     const own = columnsOf(spec), view = new View(spec, table, { ...this.shellFor(spec.title, isOverTime(spec)), about: isWhole ? undefined : name, splits: own.map(column => this.splitFor(column, i)), ink: () => split.ink({ name }) });
     const show = (moves?: Moves) => {
       const answer = this.answers[i]![c]!, grid = this.views[i] as Grid, others = this.filtersOn.filter(f => f.column !== by).map(f => f.words);
-      view.show([partOf(this.spec.views[i]!.kind)!.grid!.only(answer, isWhole ? grid.shownNames : [name], !isWhole)], own.map(column => this.keptIn(column)), this.filtered(isWhole ? own : [by!], isWhole ? this.filtersOn.map(f => f.words) : [`${label}: ${name}`, ...others]), moves);
+      view.show([partOf(this.spec.views[i]!.kind)!.grid!.only(answer, isWhole ? grid.shownNames : [name], !isWhole)], own.map(column => this.keptIn(column)), this.filtered(isWhole ? own : [by!], isWhole ? this.filtersOn.map(f => f.words) : [`${label}: ${name}`, ...others]), moves).draw();
       if (KINDS[spec.kind].eachDate) view.follow(this.moment, moves);
     };
     this.views[i]!.leave();
@@ -445,11 +445,11 @@ class Board {
       return kind === "overlap" ? groupsIn(this.coded[by!]!).map(group => nameGroups([group])) : namesIn(items);
     }));
     this.numberInks.update(views.map(({ values = [] }) => values.map(v => specOf(this.spec.table.spec, v).label)));
-    shown.forEach((answers, i) => {
+    drawAll(() => shown.map((answers, i) => {
       const own = columnsOf(views[i]!), eachDate = hasDates(views[i]!);
-      if (!isStep || !eachDate || looksIn(views[i]!, i) !== looks[i]) this.views[i]!.show(answers as [Answer], own.map(column => this.keptIn(column)), this.filtered(own, filters), moves, wheres[i]);
-      if (eachDate) (this.views[i] as View).follow(this.moment, moves);
-    });
+      const next = !isStep || !eachDate || looksIn(views[i]!, i) !== looks[i] ? this.views[i]!.show(answers as [Answer], own.map(column => this.keptIn(column)), this.filtered(own, filters), moves, wheres[i]) : undefined;
+      return { ...next, draw: () => { next?.draw(); if (eachDate) (this.views[i] as View).follow(this.moment, moves); } };
+    }));
     this.opened?.show(moves);
     this.full.update();
     if (moves) requestAnimationFrame(() => { if (!this.board.hasAttribute("data-still")) moves.start(); });

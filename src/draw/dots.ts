@@ -4,7 +4,7 @@ import { fail } from "../data/error.ts";
 import { around, boxOf, cameraFor, type Box, type Place } from "../data/places.ts";
 import { homesOf, MOST, type Spot, type Spots } from "../data/spots.ts";
 import { circleAt, keyList, px } from "./dial.ts";
-import { measure, remOf, set, svg, write } from "./dom.ts";
+import { measure, remOf, set, svg, widthOf, write } from "./dom.ts";
 import { closer, framesOf, isOver, landOf, layout, SMALL, SPACED, splitApart, zoom, type Drawn } from "./globe.ts";
 import { ramp, sayShades, shadeOf, shader, type Shading } from "./shades.ts";
 import { MOST_MOVING, moveFrom, SHIFT } from "./motion.ts";
@@ -133,7 +133,7 @@ export function dots(view: AnyView, given: Spots): Chart {
       const inside = now.where?.inside.at(-1);
       if (inside !== areas) { areas = inside; clear(); order = undefined; most = 0; }
       here = names.filter(isIn);
-      const { answer, format, tall, isRate, shade: second } = now, { items, values, status, also } = answer, tones = second ? also[0]!.values : isRate ? values : undefined, tone = second?.format ?? format, rem = remOf(), wide = Math.max(160, element.clientWidth), biggest = isRate ? SAME * rem : Math.min(LARGE * rem, wide / 14), pen = measure(element, false), part = partFor(here), size = [wide, tall, rem].join(), laying = size + close.id, isLaid = laying === laid;
+      const { answer, format, tall, isRate, shade: second } = now, { items, values, status, also } = answer, tones = second ? also[0]!.values : isRate ? values : undefined, tone = second?.format ?? format, rem = remOf(), wide = Math.max(160, widthOf(element)), biggest = isRate ? SAME * rem : Math.min(LARGE * rem, wide / 14), pen = measure(element, false), part = partFor(here), size = [wide, tall, rem].join(), laying = size + close.id, isLaid = laying === laid;
       if (!isLaid) {
         const was = land, isSame = size === room;
         laid = laying; room = size;

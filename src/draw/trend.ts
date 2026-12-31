@@ -1,6 +1,6 @@
 import { isOthers, STATUS, type Answer } from "../data/answer.ts";
 import { exactly, readDate, type Format } from "../data/format.ts";
-import { arrange, choice, html, remOf, svg, tick, writePair } from "./dom.ts";
+import { arrange, choice, html, remOf, svg, tick, widthOf, writePair } from "./dom.ts";
 import type { Extras } from "./extras.ts";
 import { moveFrom, partsThatMove, SHIFT, type Moves } from "./motion.ts";
 import { textured } from "./texture.ts";
@@ -57,6 +57,15 @@ export function trend({ title, kind, zero, isEach }: { title: string; kind: stri
   /** Marks the date the other charts show. */
   const now = nowBar();
   let follow: Chart["follow"];
+  /** Writes the names and their numbers on one date. */
+  const readAt = (shown: Shown, d: number) => {
+    read = d;
+    const { answer, format, formats, extras, label } = shown, isAlone = isOnly(answer), key = explain(answer, extras, format, label, isAlone, d);
+    lines.hidden = isAlone && !key.length;
+    lines.querySelectorAll(".key").forEach(old => old.remove());
+    if (!isAlone) beside(shown, looksOf(shown), k => readValue(answer, d * answer.items.length + k, formats?.[k] ?? format));
+    lines.append(...key);
+  };
 
   return {
     element,
@@ -85,22 +94,12 @@ export function trend({ title, kind, zero, isEach }: { title: string; kind: stri
         picture.append(guide = svg("g", {}, svg("line", { class: "guide", "data-decoration": true, x1: at, x2: at, y1: top, y2: bottom }), ...dotsAt(look, spot.k, at, k => y(values[spot.d * items.length + k]!, k))));
       },
     },
+    names(shown) { readAt(shown, shown.at ?? shown.answer.projected - 1); return picture; },
     draw(shown, moves) {
-      const { answer, format, formats, extras, label: meaning } = shown;
-      const { dates, items, values, projected } = answer, width = items.length, last = projected - 1, isAlone = width === 1 && !nameItem(items[0]!), look = looksOf(shown);
+      const { answer, format, formats, extras } = shown;
+      const { dates, items, values, projected } = answer, width = items.length, last = projected - 1, isAlone = isOnly(answer), look = looksOf(shown);
 
-      /** The names and their numbers on one date. */
-      const readAt = (d: number) => {
-        read = d;
-        const key = explain(answer, extras, format, meaning, isAlone, d);
-        lines.hidden = isAlone && !key.length;
-        lines.querySelectorAll(".key").forEach(old => old.remove());
-        if (!isAlone) beside(shown, look, k => readValue(answer, d * width + k, formats?.[k] ?? format));
-        lines.append(...key);
-      };
-      readAt(shown.at ?? last);
-
-      const rem = remOf(), TOP = SPACE.top * rem, BOTTOM = SPACE.bottom * rem, HEIGHT = SPACE.height * shown.tall * rem, given = Math.max(picture.clientWidth, 160), scales = scalesOf(shown), ticks = scales[0]!, high = ticks.at(-1)!, low = ticks[0]!;
+      const rem = remOf(), TOP = SPACE.top * rem, BOTTOM = SPACE.bottom * rem, HEIGHT = SPACE.height * shown.tall * rem, given = Math.max(widthOf(picture), 160), scales = scalesOf(shown), ticks = scales[0]!, high = ticks.at(-1)!, low = ticks[0]!;
       const room = (text: string) => text.length * LETTER * rem, write = (longest?: number) => scales.map((all, i) => { const usual = formats?.[i] ?? format; return all.map((longest ? exactly(usual, all, longest) : usual).short); });
       const sides = (names: string[][]) => { const [left, end = 6] = names.map(all => Math.max(...all.map(room)) + 8) as [number, number?]; return { left, end }; };
       // Two scales can take most of a narrow screen, so their numbers get shorter there. If that isn't enough, the picture shrinks to fit.
@@ -167,7 +166,7 @@ export function trend({ title, kind, zero, isEach }: { title: string; kind: stri
       const show = (at: number | undefined, moves?: Moves) => now.show(at === undefined ? undefined : { x: x(at), top: TOP, bottom: HEIGHT - BOTTOM, dots: look.map(({ color }, k) => ({ color, y: y(values[at * width + k]!, k) })) }, moves);
       picture.append(now.element);
       show(shown.at);
-      follow = (at, moves) => { readAt(at ?? last); show(at, moves); };
+      follow = (at, moves) => { readAt(shown, at ?? last); show(at, moves); };
     },
     floats,
     caveat(now, drawn) { const all = isEach ? [] : scalesOf(drawn), which = all.flatMap((ticks, k) => isOff(ticks) ? [k] : []); return off = sayOff(which.length, all.length, isDual ? nameItem(now.answer.items[which[0] ?? 0]!) : ""); },
@@ -272,6 +271,8 @@ export const dotsAt = (look: LineLook[], only: number | undefined, cx: number | 
   if (Number.isNaN(cy) || only !== undefined && only !== k) return [];
   return [inColor(svg("circle", { class: "spot", "data-decoration": true, cx, cy, r: DOT }), color)];
 });
+/** Whether it's one line without a name, so it needs no list of names. */
+export const isOnly = ({ items }: Answer) => items.length === 1 && !nameItem(items[0]!);
 export const looksOf = ({ answer: { items }, ink }: Shown): LineLook[] => items.map(item => { const { color, inside } = ink(item); return { color: `var(--${color})`, inside }; });
 /** A short piece of a line, to go beside its name. */
 const piece = (look: LineLook, kind?: string) => lineOf(look, "M1 6.5H27", kind);

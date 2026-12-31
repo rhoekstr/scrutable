@@ -59,7 +59,7 @@ function flow({ seed, many, unit, item: label, from, asOf, phases, kinds, groups
 function sample({ name, title, items, idea, ...made }: Flow & { name: string; title: string; items: string; idea: string }): Sample {
   const { unit, phases } = made, Unit = capital(unit), many = items.toLowerCase(), [one, kind, group] = [made.item, made.kinds.label, made.groups.label].map(word => word.toLowerCase());
   return {
-    name, title, filters: ["phase", "kind", "group"], ...flow(made),
+    name, title, filters: ["phase", "kind", "group"], hasPriorYear: false, ...flow(made),
     views: [
       { kind: "process", title: `Where ${many} are, and how long each phase takes`, by: "phase", order: phases.map(p => p.name), width: "full" },
       { kind: "distribution", title: `${Unit} for each ${one}`, value: "time", per: "item", width: "half" },

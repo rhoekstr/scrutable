@@ -4,12 +4,12 @@ import { exactly, readGrowth, type Format } from "../data/format.ts";
 import { rangesFrom, stepOf, stepsIn, valueAt, type Scale } from "../data/shape.ts";
 import { endsWith, smooth, widthFor } from "../data/smooth.ts";
 import { keyList } from "./dial.ts";
-import { measure, remOf, svg } from "./dom.ts";
+import { measure, remOf, svg, widthOf } from "./dom.ts";
 import type { Cell } from "./export.ts";
 import { openFrom, partsThatMove, riseFrom } from "./motion.ts";
 import { readBetween, readRangeOf, readStep, roundStep, ticksFor, zoomer } from "./steps.ts";
 import { spotFor, WHOLE } from "./tip.ts";
-import { dotsAt, kindOf, lineOf, looksOf, nearest, plotFor, sampleOf, shade, within, type LineLook } from "./trend.ts";
+import { dotsAt, isOnly, kindOf, lineOf, looksOf, nearest, plotFor, sampleOf, shade, within, type LineLook } from "./trend.ts";
 import type { Chart, Shown } from "./view.ts";
 import { lower, nameItem } from "./words.ts";
 
@@ -63,11 +63,15 @@ export function distribution({ title, boxplot, scale: asked, zero }: { title: st
         picture.prepend(slot);
       },
     },
+    names(shown) {
+      const { answer, format } = shown;
+      lines.hidden = isOnly(answer);
+      if (!lines.hidden) { const shares = readShares(answer, format, boxplot); beside(shown, looksOf(shown), k => shares[k]!.middle.text); }
+      return picture;
+    },
     draw(shown, moves) {
-      const { answer, format, step, counted } = shown, { items, values } = answer, { axis, steps, starts, below, above, lowest, highest } = answer.spread!, many = stepsIn(axis), isAlone = items.length === 1 && !nameItem(items[0]!);
+      const { answer, format, step, counted } = shown, { items, values } = answer, { axis, steps, starts, below, above, lowest, highest } = answer.spread!, many = stepsIn(axis), isAlone = isOnly(answer);
       const look = looksOf(shown), shares = readShares(answer, format, boxplot), middles = shares.map(s => s.middle), isEven = answer.spread!.isEven;
-      lines.hidden = isAlone;
-      if (!isAlone) beside(shown, look, k => middles[k]!.text);
       const mark = svg("line", { class: "middle", x1: 0, x2: 0, y1: -6, y2: 6 }), icon = svg("svg", { "aria-hidden": "true", viewBox: "-7 -7 14 14" }, mark);
       mark.style.stroke = isAlone ? look[0]!.color : "var(--others)";
       // A line would say exactly where the middle is, and so would a box.
@@ -77,7 +81,7 @@ export function distribution({ title, boxplot, scale: asked, zero }: { title: st
         { words: isAlone ? `Middle half: ${only.low.text} to ${only.high.text}` : "Middle half", icon: boxIcon("M-7 -5H7V5H-7Z") },
         { words: isAlone ? `Middle 90%: ${only.first.text} to ${only.last.text}` : "Middle 90%", icon: boxIcon("M-7 -4V4M-7 0H7M7 -4V4") }]]);
 
-      const rem = remOf(), over = parts.length ? (parts.length * SPACE.box + SPACE.over) * rem : 0, TOP = SPACE.top * rem + over, BOTTOM = SPACE.bottom * rem, HEIGHT = SPACE.height * shown.tall * rem + over, wide = Math.max(picture.clientWidth, 160), floor = HEIGHT - BOTTOM, size = 0.8125 * rem;
+      const rem = remOf(), over = parts.length ? (parts.length * SPACE.box + SPACE.over) * rem : 0, TOP = SPACE.top * rem + over, BOTTOM = SPACE.bottom * rem, HEIGHT = SPACE.height * shown.tall * rem + over, wide = Math.max(widthOf(picture), 160), floor = HEIGHT - BOTTOM, size = 0.8125 * rem;
       picture.style.height = `${HEIGHT}px`;
       const width = measure(picture), side = SPACE.side * rem, total = (list: number[]) => list.reduce((a, b) => a + b, 0);
       // Numbers too far from the rest get one bar past the end of the scale. Without any there, there's no bar, and the curves get its room.

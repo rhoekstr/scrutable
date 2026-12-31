@@ -55,9 +55,26 @@ export function linesOf(text: string, room: number, width: (text: string) => num
   return lines;
 }
 
+/** The page's text size, the charts' font and how wide each one is, while `drawAll` draws. */
+let text: { rem: number; font?: string; widths: Map<Element, number> } | undefined;
+/** Draws many charts, and asks for sizes only once. Asking after each chart would make the browser lay out the whole page again each time.
+ * `prepare` writes whatever changes how wide a chart is, and gives back what to measure and how to draw it. */
+export function drawAll(prepare: () => { sized?: Element; draw(): void }[]) {
+  text = { rem: remOf(), widths: new Map() };
+  try {
+    const all = prepare();
+    for (const { sized } of all) if (sized) text.widths.set(sized, sized.clientWidth);
+    for (const { draw } of all) draw();
+  } finally { text = undefined; }
+}
+/** How wide something is, in pixels, without its borders. */
+export const widthOf = (element: Element) => text?.widths.get(element) ?? element.clientWidth;
+const fontOf = (like: Element) => text?.font || getComputedStyle(like).fontFamily;
+
 /** Says how wide text will be, in pixels. It leaves room for people who space letters and words wider, as WCAG 1.4.12 lets them. */
 export function measure(like: Element, isSpaced = true) {
-  const pen = document.createElement("canvas").getContext("2d")!, font = getComputedStyle(like).fontFamily || "sans-serif";
+  const pen = document.createElement("canvas").getContext("2d")!, font = fontOf(like) || "sans-serif";
+  if (text) text.font = font;
   return (text: string, size: number, weight = 400) => {
     pen.font = `${weight} ${size}px ${font}`;
     return pen.measureText(text).width + (isSpaced ? size * (0.12 * text.length + 0.16 * (text.split(" ").length - 1)) : 0);
@@ -67,7 +84,7 @@ export function measure(like: Element, isSpaced = true) {
 /** While the 508 checker moves focus through every control, nothing pops up. Hundreds of pop-ups would freeze the page. `isWalking` is for its way through a map, where the ring stays on the first place, because moving it to a thousand others takes seconds. */
 export const quiet = { isOn: false, isWalking: false };
 /** The page's text size, in pixels. */
-export const remOf = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
+export const remOf = () => text?.rem ?? parseFloat(getComputedStyle(document.documentElement).fontSize);
 
 let made = 0;
 export const newId = () => `scrutable-${++made}`;

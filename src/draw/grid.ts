@@ -85,7 +85,7 @@ export class Grid extends Card {
     this.names = [...new Set(answers.flatMap(a => a.items.flatMap(item => isOthers(item) ? [] : [item.name])))];
     this.marked = filtered.moment === undefined ? "" : readDate(filtered.moment);
     this.momentWords.textContent = this.marked;
-    this.update(moves);
+    return { draw: () => this.update(moves) };
   }
 
   /** The names on this page of them. */

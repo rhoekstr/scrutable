@@ -1,6 +1,6 @@
 // A process map: a box for each phase, in order, with a line from each one to the next. How tall and how wide a box is are two numbers of its own.
 import { keyList } from "./dial.ts";
-import { arrange, choice, html, measure, remOf, svg, tick, write } from "./dom.ts";
+import { arrange, choice, html, measure, remOf, svg, tick, widthOf, write } from "./dom.ts";
 import { cornersOf } from "./place.ts";
 import { mover, paint, sum, type Piece } from "./rows.ts";
 import { RIM } from "./texture.ts";
@@ -51,7 +51,7 @@ export function process({ title }: { title: string }): Chart {
       const eachOf = (k: number) => extent?.each?.get(names[k]!), mostOf = (k: number, i: number) => Math.max(0, eachOf(k)?.highs[i] ?? 0);
       const formats = [format, shade!.format], amounts = items.map((_, k) => [readValue(answer, k, format), readValue(second, k, shade!.format)] as const);
       // All the asking comes before any change, or the browser would lay out the page twice.
-      const rem = remOf(), pen = measure(element), icon = 1.25 * rem, wide = element.clientWidth, gap = SIZE.gap * rem;
+      const rem = remOf(), pen = measure(element), icon = 1.25 * rem, wide = widthOf(element), gap = SIZE.gap * rem;
       const pad = SIZE.pad * rem, named = names.map(name => Math.max(...name.split(" ").map(word => pen(word, SIZE.small * rem, 600))) + pad), numbered = amounts.map((both, k) => Math.max(...[...both, ...(eachOf(k) ? formats.flatMap((f, i) => [f.short(mostOf(k, i)), ...sayGaps(eachOf(k)!, f)]) : [])].map(a => icon + pen(a.replace(/\d/g, "0"), rem, 600))) + pad);
       const least = named.map((name, k) => Math.ceil(Math.max(name, numbered[k]!)));
       const room = wide - gap * (items.length - 1), isStacked = sum(least) > room;

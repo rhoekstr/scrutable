@@ -2,6 +2,12 @@
 
 A change that breaks code already using Scrutable raises the first number, something new raises the middle one, and a fix raises the last.
 
+## 2.1.1, December 31, 2026
+
+- **Pages with many charts are faster.** With 100 charts and a million rows, a filter takes about a third less time. The browser now lays the page out a few times for each filter, instead of once or more for each line chart.
+- **The 508 check no longer stops with an error** when a shape is still growing from nothing.
+- **The playground** offers "Before and after" only when a sample has an earlier year.
+
 ## 2.1.0, December 31, 2026
 
 - **The playground has five tabs:** general data, geographies, processes, 508 and technical info. Each kind of data has its own samples, with nearly every kind of chart. Home internet, Help desk and Hiring are new.

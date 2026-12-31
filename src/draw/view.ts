@@ -198,6 +198,8 @@ export type Chart = {
   element: Element;
   /** Says what its marks are. It goes in the same place in every chart, at the bottom left. */
   key?: HTMLElement;
+  /** Writes the names beside the picture, which decide how wide it is, and gives back the picture. It comes before `draw`. */
+  names?(shown: Shown): Element;
   /** `moves` collects what should move. Without it, everything is simply where it belongs. It gives back the format it used, if it had to shorten numbers more. */
   draw(shown: Shown, moves?: Moves): Format | void;
   /** For a chart over time: marks the date the other charts show, or takes the mark away. */
@@ -404,14 +406,14 @@ export class View extends Card {
     drawn.element.before(this.trail);
   }
 
-  /** `kept` is what each of its own columns' filters keep, or for a map with levels, what the one that shows has. */
+  /** Takes new numbers, and gives back how to draw them. `kept` is what each of its own columns' filters keep, or for a map with levels, what the one that shows has. */
   show([answer]: [Answer], kept: ReadonlySet<string>[], filtered: Filtered, moves?: Moves, where?: Where) {
     const { splits, ink } = this.around, own = where ? [splits[where.step]!] : splits, { spec } = this.steps[where?.step ?? 0]!;
     const all = own.map(({ isColored, ink, pick }, i): Split => ({ label: specOf(this.source, columnsOf(spec)[i]!).label, kept: kept[i]!, isColored, ink, pick }));
     const after = where && this.goTo(where);
     this.contents.take(answer, filtered, { splits: all, ink: all[0]?.ink ?? ink, where });
-    this.update(moves);
-    after?.(this.showsTable ? undefined : moves);
+    const sized = this.name();
+    return { sized, draw: () => { this.isNamed = true; this.update(moves); after?.(this.showsTable ? undefined : moves); } };
   }
   canShow(step: number, inside: ReadonlySet<string>) { return !!this.steps[step]?.chart.zoom?.canShow(inside); }
   /** Puts the chart of another level in the card. What it gives back moves the new one from where the old one was, once it's drawn. */
@@ -451,9 +453,13 @@ export class View extends Card {
 
   /** Only the chart shortens long numbers. The table, the tooltip, the files and the sentences have them as they were asked for. */
   protected draw(moves?: Moves) {
-    const { drawn, short } = this.contents;
-    this.contents.short = this.chart.draw({ ...drawn, tall: this.tall, most: this.showing, at: this.momentPlace }, moves) ?? short;
+    if (!this.isNamed) this.name();
+    this.isNamed = false;
+    this.contents.short = this.chart.draw(this.toDraw, moves) ?? this.contents.short;
   }
+  private isNamed = false;
+  private name() { return this.chart.names ? this.chart.names(this.toDraw) : this.chart.element; }
+  private get toDraw(): Shown { return { ...this.contents.drawn, tall: this.tall, most: this.showing, at: this.momentPlace }; }
 
   override get spoken() { return this.contents.spoken; }
   protected override get pages() { return super.pages || !!this.chart.hasPages; }

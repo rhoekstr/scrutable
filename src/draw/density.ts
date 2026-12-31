@@ -5,13 +5,13 @@ import { endsIn, placeOf, rangesFrom, stepsIn, valueAt, type Part, type Scale } 
 import { crowdRows, crowdsOf, pairsOf, readInside, sayCrowds } from "./crowd.ts";
 import { keyList } from "./dial.ts";
 import { readBetween, readRangeOf, readStep, roundStep, ticksFor, zoomer } from "./steps.ts";
-import { html, linesOf, measure, newId, remOf, svg } from "./dom.ts";
+import { html, linesOf, measure, newId, remOf, svg, widthOf } from "./dom.ts";
 import type { Cell } from "./export.ts";
 import { GROW, moveFrom, REVEAL, SHIFT } from "./motion.ts";
 import { middleOf } from "./place.ts";
 import { pattern, type Texture } from "./texture.ts";
 import { spotFor } from "./tip.ts";
-import { across as lineAlong, DOT, dotsAt, kindOf, lineOf, looksOf, nearest, plotFor, shade, within, type LineLook } from "./trend.ts";
+import { across as lineAlong, DOT, dotsAt, isOnly, kindOf, lineOf, looksOf, nearest, plotFor, shade, within, type LineLook } from "./trend.ts";
 import type { Chart, Shown } from "./view.ts";
 import { lower, nameItem } from "./words.ts";
 
@@ -38,7 +38,7 @@ function shaded({ color, pattern, texture }: Paint, d: string, kind: string) {
 
 export function density({ title, outline, middle, scale, alongScale, zero }: { title: string; outline?: boolean; middle?: boolean; scale?: Scale; alongScale?: Scale; zero?: boolean }): Chart {
   const { element, picture, lines, slider, cover, beside } = plotFor(`Ranges and outliers: ${title}`), key = keyList();
-  const id = newId(), zoomX = zoomer(alongScale, zero), zoomY = zoomer(scale, zero);
+  const id = newId(), paintsOf = (shown: Shown) => looksOf(shown).map(({ color }, k): Paint => ({ color, texture: shown.ink(shown.answer.items[k]!).texture, pattern: `${id}-${k}` })), zoomX = zoomer(alongScale, zero), zoomY = zoomer(scale, zero);
   let plot: { shown: Shown; x(step: number): number; y(step: number): number; dots: { x: number; y: number }[]; /** The ranges on the chart, and then the dots. */ stops: number[]; look: LineLook[]; paints: Paint[]; wide: number; top: number; bottom: number } | undefined, slot: SVGElement | undefined;
   /** Outlines and middle lines on top of each other are hard to read, so unless an app says otherwise, they only show when there's one name. */
   const shows = (setting: boolean | undefined, items: Answer["items"]) => setting ?? items.length === 1;
@@ -86,13 +86,16 @@ export function density({ title, outline, middle, scale, alongScale, zero }: { t
         picture.append(slot);
       },
     },
+    names(shown) {
+      const { answer: { values, status }, counted } = shown;
+      lines.hidden = isOnly(shown.answer);
+      if (!lines.hidden) { const paints = paintsOf(shown); beside(shown, looksOf(shown), k => status[k] === STATUS.hidden ? "Hidden" : counted!.format.short(values[k]!), k => swatch(paints[k]!)); }
+      return picture;
+    },
     draw(shown, moves) {
-      const { answer, format, along, label } = shown, { items, values, status } = answer, field = answer.field!, isOne = items.length === 1, isAlone = isOne && !nameItem(items[0]!);
-      const look = looksOf(shown), paints = items.map((item, k): Paint => ({ color: look[k]!.color, texture: shown.ink(item).texture, pattern: `${id}-${k}` }));
-      lines.hidden = isAlone;
-      if (!isAlone) beside(shown, look, k => status[k] === STATUS.hidden ? "Hidden" : shown.counted!.format.short(values[k]!), k => swatch(paints[k]!));
-
-      const rem = remOf(), wide = Math.max(picture.clientWidth, 160), letters = 0.8125 * rem, width = measure(picture), room = (text: string) => width(text, letters);
+      const { answer, format, along, label } = shown, { items } = answer, field = answer.field!, isOne = items.length === 1, isAlone = isOnly(answer);
+      const look = looksOf(shown), paints = paintsOf(shown);
+      const rem = remOf(), wide = Math.max(widthOf(picture), 160), letters = 0.8125 * rem, width = measure(picture), room = (text: string) => width(text, letters);
       // A long name for a direction takes more lines, and the picture gets taller to make room.
       const [upName, overName] = [label, along!.label].map(name => linesOf(name, wide, text => width(text, letters, 600))) as [string[], string[]], LINE = SPACE.line * rem, more = [upName, overName].map(l => (l.length - 1) * LINE) as [number, number];
       const TOP = SPACE.top * rem + more[0], HEIGHT = SPACE.height * shown.tall * rem + more[0] + more[1], floor = HEIGHT - SPACE.bottom * rem - more[1];

@@ -935,7 +935,7 @@ The browser tests run in Chromium. They cover ARIA with axe, use the charts by k
 To add a kind of chart:
 
 1. Give it a type in `ViewSpec` in `src/draw/view.ts`, and say what it can do in `KINDS` in `src/draw/kinds.ts`.
-2. Draw it in a file of its own in `src/draw`.
+2. Draw it in a file of its own in `src/draw`. Ask how wide it is with `widthOf()`, so the page is laid out once for all the charts. When a list beside the picture changes how wide it is, write the list in `names()`.
 3. Add it in `src/parts/<kind>.ts` with `addPart()`, along with its styles, its checks and its small version. `Part` in `src/draw/parts.ts` says what each piece is for.
 4. List it in `src/parts/all.ts` and `npm/parts.ts`, in the table of imports here and in `npm/README.md`, and with an example in `tests/page/parts.test.ts`. The tests say if one is missing.
 

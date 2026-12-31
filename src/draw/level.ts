@@ -1,7 +1,7 @@
 // A builder's level. The bubble sits between the lines when the number is where it should be, and drifts away as it misses.
 import type { Format } from "../data/format.ts";
 import { circleAt, endLabels, keyList, limit, marked, markIcon, marksOf, pointer, px, roundUp, sayMark } from "./dial.ts";
-import { html, measure, remOf, svg } from "./dom.ts";
+import { html, measure, remOf, svg, widthOf } from "./dom.ts";
 import { distance, judge, showChange } from "./extras.ts";
 import { GROW, moveFrom, SHIFT } from "./motion.ts";
 import { figure } from "./number.ts";
@@ -61,7 +61,7 @@ export function level({ reach }: { reach?: number }): Chart {
       if (!target) return;
       const [least, most] = target;
 
-      const rem = remOf(), wide = Math.min(Math.max(element.clientWidth, 160), WIDEST * Math.max(1, shown.tall) * rem), big = Math.max(Math.min(1, shown.tall), Math.min(shown.tall, wide / WIDEST / rem * 2)), tall = TALL * big * rem, r = BUBBLE * big * rem, round = tall / 2, left = round + 1, right = wide - left;
+      const rem = remOf(), wide = Math.min(Math.max(widthOf(element), 160), WIDEST * Math.max(1, shown.tall) * rem), big = Math.max(Math.min(1, shown.tall), Math.min(shown.tall, wide / WIDEST / rem * 2)), tall = TALL * big * rem, r = BUBBLE * big * rem, round = tall / 2, left = round + 1, right = wide - left;
       const past = pastFor(shown, 0, target, reach), first = least - past, last = most + past, place = (v: number) => left + (v - first) / (last - first) * (right - left);
       const before = marks.find(m => m.isBefore), start = before ? place(before.at) : wide / 2, gap = r + 3;
       const x = bubbleAt(shown, 0, target, place, gap, r);

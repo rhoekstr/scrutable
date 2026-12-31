@@ -1,5 +1,5 @@
 // What charts with a row for each name share: numbers on both sides of the marks, in columns that line up, or one under the other when there's no room.
-import { html, measure, remOf, write } from "./dom.ts";
+import { html, measure, remOf, widthOf, write } from "./dom.ts";
 import type { Ink } from "./inks.ts";
 import type { Settled } from "./view.ts";
 import { GROW, moveFrom, SHIFT, type Moves } from "./motion.ts";
@@ -32,7 +32,7 @@ export const sum = (all: number[]) => all.reduce((a, b) => a + b, 0);
 /** The first number goes before the marks, and the others after. `isStacked` says there isn't room for that. `shortest` is the least room for a name, in rem, and a name with a long word gets more. */
 export function columnsBeside(element: Element, names: string[], heads: string[], amounts: string[][], shortest = ROOM.name) {
   const rem = remOf(), pen = measure(element, false), least = widthsFor(element, heads, amounts), name = roomFor(element, names, shortest), px = (n: number) => `${n}px`;
-  const wide = element.clientWidth, rest = wide - sum(least) - (heads.length + 1) * ROOM.gap * rem, isStacked = rest < name + ROOM.track * rem;
+  const wide = widthOf(element), rest = wide - sum(least) - (heads.length + 1) * ROOM.gap * rem, isStacked = rest < name + ROOM.track * rem;
   // The names get what the longest one needs, with its check mark, so the marks are close to them. Long names wrap instead of taking the room from the marks, and so do names whose letters a reader spaces out.
   const named = Math.ceil(Math.max(name, Math.min(rest / 2.75, Math.max(0, ...names.map(text => pen(text, rem, 500))) + 2.25 * rem)));
   return { isStacked, /** How wide the marks' column is. */ marks: isStacked ? wide : rest - named, columns: `${px(named)} ${px(least[0]!)} minmax(0, 1fr) ${least.slice(1).map(px).join(" ")}` };
