@@ -20,7 +20,7 @@ import { KINDS, kindsThat, listOf, refuse, SETTINGS, type Kind } from "./kinds.t
 import { heat } from "./heat.ts";
 import { findPlaces, map, splitApart } from "./map.ts";
 import { atlasOf, isPlaces, type Places } from "../data/places.ts";
-import { checkAt, readSpots, type At, type Spots } from "../data/spots.ts";
+import { checkAt, homesOf, readSpots, type LocationColumns, type Spots } from "../data/spots.ts";
 import { dots } from "./dots.ts";
 import { level } from "./level.ts";
 import type { Moves } from "./motion.ts";
@@ -65,7 +65,7 @@ export type ViewSpec = { title: string } & SizeSpec & (
   | { kind: "survey"; by: string; /** Which names in `by` come first, in order. Without it, they're in order by name. */ questions?: string[] } & SurveySpec & Pick<WordSpec, "tooltip">
   /** A real table with shaded cells. It has a row for each name in `by`. */
   | { kind: "heat"; by: string; /** Where the shades start and end, and whether each step multiplies. Without it, the numbers decide. */ scale?: Scale } & HeatSpec & Pick<WordSpec, "tooltip">
-  /** Places filled with a stronger shade for a larger number. `by` is a category column with their names or codes. */
+  /** Places filled with a stronger shade for a larger number. `by` is a category column with their names or codes. With `at`, it's a dot for each name in `by` instead. */
   | { kind: "map"; by: string; /** Where the shades start and end, and whether each step multiplies. Without it, the numbers decide. */ scale?: Scale } & MapSpec & Pick<WordSpec, "tooltip">
   | ({ by?: undefined } & Omit<ExtraSpec, "projection"> & SaidSpec & (
     | { kind: "number" }
@@ -104,7 +104,7 @@ type MapSpec = {
   /** Their shapes: `usStates`, which comes with Scrutable, or your own from `placesFrom()`. */
   places: Places;
   /** Draws a dot for each name in `by`, in place of filling shapes. It names the two number columns with where each one is, in degrees. A number that adds up sets how large a dot is, and a rate sets its shade. */
-  at?: At;
+  at?: LocationColumns;
   /** Which places get a small map of their own, when they're far from the rest. Without it, the places say. An empty list puts them all on one map. */
   apart?: string[];
 };
@@ -207,7 +207,7 @@ export type Chart = {
   };
 };
 
-const MAKE: Record<Exclude<ViewSpec["kind"], "table" | "multiples">, (spec: AnyView & { groups: string[]; names: string[] }) => Chart> = { trend, bars, change, overlap, number, gauge, level, distribution, density, sankey, survey, heat, map: spec => spec.at ? dots(spec) : map(spec), lines: trend, dual: trend };
+const MAKE: Record<Exclude<ViewSpec["kind"], "table" | "multiples">, (spec: AnyView & { groups: string[]; names: string[] }) => Chart> = { trend, bars, change, overlap, number, gauge, level, distribution, density, sankey, survey, heat, map: spec => spec.spots ? dots(spec, spec.spots) : map(spec), lines: trend, dual: trend };
 
 /** A view as the rest of Scrutable reads it. With several numbers, the first is its value. */
 export function readView(view: ViewSpec, table: TableSpec): AnyView {
@@ -301,7 +301,13 @@ function checkMap({ title, by, value, places: given, at, apart, scale }: AnyView
 }
 
 /** Finds where a map's dots go, before the table gives up the columns that nothing counts. */
-export const withSpots = (view: AnyView, table: Table): AnyView => view.at ? { ...view, spots: readSpots(view.title, table, view.by!, view.at, view.places!) } : view;
+export function withSpots(view: AnyView, table: Table): AnyView {
+  const { title, by, at, places, apart } = view;
+  if (!at) return view;
+  const spots = readSpots(title, table, by!, at, places!);
+  splitApart(title, homesOf(spots), places!, apart); // It refuses dots that are too far apart, while the last dashboard is still there.
+  return { ...view, spots };
+}
 
 /** Every question a view asks. Small charts ask one for each column. */
 export function questionsFor(view: AnyView, table: Table): Question[] {

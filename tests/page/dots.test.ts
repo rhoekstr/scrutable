@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
 import type { DashboardSpec } from "../../src/index.ts";
+import { placesFrom } from "../../src/data/places.ts";
 import { axe, failed, SCREENS, start, view } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
@@ -57,7 +58,8 @@ test("small dots are over large ones, and names stay clear of dots and of each o
     const over = await view(page, "Visits").locator(".map").evaluate(map => {
       const words = [...map.querySelectorAll<SVGTextElement>(".place text")].filter(t => t.textContent).map(t => ({ name: t.textContent!, box: t.getBoundingClientRect() })), dots = [...map.querySelectorAll(".place")].map(p => ({ name: p.getAttribute("aria-label")!.split(":")[0]!, box: p.querySelector("circle")!.getBoundingClientRect() }));
       const hits = words.flatMap(({ name, box }) => dots.filter(d => { const r = d.box.width / 2, x = d.box.left + r, y = d.box.top + r; return d.name !== name && Math.hypot(Math.max(box.left - x, 0, x - box.right), Math.max(box.top + box.height / 4 - y, 0, y - box.bottom + box.height / 4)) < r - 1; }).map(d => `${name} on ${d.name}`));
-      return { many: words.length, hits };
+      const crossed = words.flatMap(({ name, box }, i) => words.slice(i + 1).filter(({ box: b }) => box.left < b.right - 1 && b.left < box.right - 1 && box.top + box.height / 4 < b.bottom - b.height / 4 && b.top + b.height / 4 < box.bottom - box.height / 4).map(w => `${name} on ${w.name}`));
+      return { many: words.length, hits: [...hits, ...crossed] };
     });
     assert.ok(over.many > 0); assert.deepEqual(over.hits, []);
   }
@@ -99,6 +101,7 @@ test("a rate shades dots of one size, and the others have a look of their own", 
   const { page } = await browser.open("/try");
   await show(page, [{ ...DOTS, value: "share" }], { hide: 25 });
   const [york, newark, anchorage] = await Promise.all(["New York", "Newark", "Anchorage"].map(name => dot(page, name)));
+  const [low, high] = await Promise.all(["New York", "Newark"].map(name => place(page, name).locator("circle").evaluate(c => getComputedStyle(c).fill))); assert.notEqual(low, high, "33% and 90% have their own shades");
   assert.equal(york!.r, newark!.r); assert.ok(anchorage!.r < york!.r, "a hidden one is small");
   const text = await view(page, "Visits").innerText(); assert.match(text, /25%[\s\S]*90%[\s\S]*Hidden/);
   assert.match((await place(page, "Seattle").getAttribute("aria-label"))!, /hidden|fewer/i);
@@ -109,7 +112,7 @@ test("a rate shades dots of one size, and the others have a look of their own", 
   await page.close();
 });
 
-test("a filter by another column changes sizes and never moves a dot", async () => {
+test("new dates change the numbers and never move a dot, and a new width does", async () => {
   const { page } = await browser.open("/try", { reducedMotion: "no-preference" }); await show(page, [DOTS, { kind: "trend", title: "Over time", value: "n" }], { look: { motion: "auto" } });
   const before = await dot(page, "Denver"); await page.evaluate(() => window.board!.dates("2026-12", "2026-12")); await page.waitForTimeout(700);
   const after = await dot(page, "Denver"); assert.deepEqual([after.cx, after.cy], [before.cx, before.cy]);
@@ -130,12 +133,23 @@ test("what can't be drawn is refused with a reason", async () => {
   await page.close();
 });
 
+test("dots too far apart are refused before the dashboard that's there goes away", async () => {
+  const { page } = await browser.open("/try"), square = (name: string, x: number) => ({ type: "Feature", properties: { name }, geometry: { type: "Polygon", coordinates: [[[x, 0], [x + 10, 0], [x + 10, 10], [x, 10], [x, 0]]] } });
+  const places = placesFrom({ data: { features: [square("Here", 0), square("There", 170)] }, name: "name", source: "Test", what: "area" }), cities: City[] = [["Near", 5, 5, 1], ["Far", 5, 175, 2]];
+  assert.equal(await show(page), "");
+  assert.match(await show(page, [{ ...DOTS, places }], { cities }), /more of the globe than one side can show/);
+  assert.equal(await view(page, "Visits").locator(".place").count(), 6);
+  assert.equal(await show(page, [{ ...DOTS, places, apart: ["There"] }], { cities }), "");
+  await page.close();
+});
+
 test("its picture has the dots and the land, and it passes the checks on every screen", async () => {
   const { page } = await browser.open("/try");
   await show(page, [DOTS, { ...DOTS, title: "Share", value: "share" }]);
   await view(page, "Visits").getByRole("button", { name: /^Menu/ }).click();
   const [file] = await Promise.all([page.waitForEvent("download"), view(page, "Visits").getByRole("button", { name: /Download picture \(SVG/ }).click()]), svg = await readFile(await file.path(), "utf8");
   assert.match(svg, /Seattle/); assert.ok(svg.split("<path").length > 50);
+  assert.ok(svg.match(/a[\d.]+ [\d.]+ 0 1 0/g)!.length >= 12, "each of the 6 dots is two arcs");
   for (const [look] of [[{}], [{ mode: "dark", contrast: "high" }], [{ contrast: "high" }]] as const) {
     await show(page, [DOTS, { ...DOTS, title: "Share", value: "share" }], { look }); await page.waitForTimeout(100);
     assert.deepEqual(await failed(page), []); assert.deepEqual(await axe(page), []);

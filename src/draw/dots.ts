@@ -1,7 +1,7 @@
 // A map with a dot for each name, where its latitude and longitude say. A larger number covers more area.
 import { STATUS } from "../data/answer.ts";
-import type { Place } from "../data/places.ts";
-import type { Spots } from "../data/spots.ts";
+import type { Box, Place } from "../data/places.ts";
+import { homesOf, type Spots } from "../data/spots.ts";
 import { keyList, px } from "./dial.ts";
 import { measure, remOf, svg } from "./dom.ts";
 import { framesOf, landOf, layout } from "./globe.ts";
@@ -21,13 +21,12 @@ const LEAST = 3, NEAR = 12;
 /** The most names written on a map, largest numbers first. */
 const MOST_LABELS = 40;
 
-type Box = { left: number; right: number; top: number; bottom: number };
 const isOver = (a: Box, b: Box) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 /** The largest round number that's no more than this one. */
 const roundUnder = (n: number) => { const ten = 10 ** Math.floor(Math.log10(n)); return [5, 2, 1].find(m => m * ten <= n * (1 + 1e-9))! * ten; };
 
-export function dots({ title, places, scale: asked, apart, spots: given }: AnyView): Chart {
-  const spots = given as Spots, homes = new Set([...spots.values()].map(s => s.home)), split = splitApart(title, [...homes], places!, apart), { alone } = split, lay = layout(split);
+export function dots({ title, places, scale: asked, apart }: AnyView, spots: Spots): Chart {
+  const split = splitApart(title, homesOf(spots), places!, apart), { alone } = split, lay = layout(split);
   type Part = { group: SVGGElement; dot: SVGCircleElement; text: SVGTextElement; at: [x: number, y: number]; r: number };
   const { element, picture, parts, nameAt, add, show } = walker<Part>({
     title, pick: name => shown?.pick?.(name),

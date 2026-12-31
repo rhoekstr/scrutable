@@ -6,7 +6,7 @@ Something new raises the middle number, and a fix raises the last one.
 
 - **Dots on a map** (`at`): a dot for each name, where its latitude and longitude say. A number that adds up sets its size, and a rate sets its shade. Names are written beside the dots where they fit.
 - **A map shows all of the land when its data covers most of it.** A few states with no data were cut off at the edge before.
-- **A click on empty land leaves focus where it was,** and the same goes for the space around a donut.
+- **A click on empty land no longer puts focus on the whole map,** and the same goes for the space around a donut.
 
 ## 1.7.0, December 30, 2026
 

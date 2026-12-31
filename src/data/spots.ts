@@ -4,9 +4,12 @@ import { atlasOf, dot, onGlobe, sized, viewFrom, type Place, type Places, type V
 import type { NumberSpec, Table } from "./table.ts";
 
 /** The number columns with each row's latitude and longitude, in degrees. */
-export type At = { latitude: string; longitude: string };
+export type LocationColumns = { latitude: string; longitude: string };
 /** Where each name is, and the place it's in. Names that aren't in any place, or have no location, aren't here. */
 export type Spots = Map<string, { at: Vector; home: Place }>;
+
+/** The places that have a dot. */
+export const homesOf = (spots: Spots) => [...new Set([...spots.values()].map(spot => spot.home))];
 
 /** The most dots on one map. */
 const MOST = 1000;
@@ -14,7 +17,7 @@ const MOST = 1000;
 const SAME = 0.01;
 
 /** Reads where every name is. Filters can't move a dot, so it's read once. */
-export function readSpots(title: string, { coded, numbers, rows }: Table, by: string, { latitude, longitude }: At, places: Places): Spots {
+export function readSpots(title: string, { coded, numbers, rows }: Table, by: string, { latitude, longitude }: LocationColumns, places: Places): Spots {
   const { codes, names } = coded[by]!, lats = numbers[latitude]!, lons = numbers[longitude]!, found = new Float64Array(names.length * 2).fill(NaN);
   if (names.length > MOST) fail(`"${title}" would have ${names.length.toLocaleString("en")} dots, and a map can have up to ${MOST.toLocaleString("en")}. Use a column with fewer names, such as cities in place of addresses.`);
   for (let i = 0; i < rows; i++) {
@@ -34,9 +37,9 @@ export function readSpots(title: string, { coded, numbers, rows }: Table, by: st
   if (!spots.size) fail(`"${title}" has no dots on its map. Check that "${latitude}" and "${longitude}" are the right way around, and that its places are the right ones. The data has ${list(names.slice(0, 3))}.`);
   return spots;
 }
-export function checkAt(title: string, at: unknown, { columns }: Table["spec"]): asserts at is At {
-  const { latitude, longitude } = (at ?? {}) as Partial<At>;
-  if (typeof latitude !== "string" || typeof longitude !== "string" || Object.keys(at as At).length > 2) return fail(`"${title}" needs at: { latitude: "...", longitude: "..." }, the two number columns that say where each dot goes.`);
+export function checkAt(title: string, at: unknown, { columns }: Table["spec"]): asserts at is LocationColumns {
+  const { latitude, longitude } = (at ?? {}) as Partial<LocationColumns>;
+  if (typeof latitude !== "string" || typeof longitude !== "string" || Object.keys(at as LocationColumns).length > 2) return fail(`"${title}" needs at: { latitude: "...", longitude: "..." }, the two number columns that say where each dot goes.`);
   for (const name of [latitude, longitude]) if (!Object.hasOwn(columns, name) || columns[name]!.type !== "number") fail(`"${title}" uses "${name}" to say where its dots go, and it isn't a number column.`);
   for (const name of [latitude, longitude]) if ((columns[name] as NumberSpec).across === "sum") fail(`"${name}" says where something is, so it can't be added up. Give it across: "none" and overTime: "all".`);
   if (latitude === longitude) fail(`"${title}" uses "${latitude}" for both the latitude and the longitude. Use two different columns.`);

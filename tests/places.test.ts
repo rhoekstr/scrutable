@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { atlasOf, cameraFor, isPlaces, isTooWide, placesFrom } from "../src/data/places.ts";
-import { roomIn } from "../src/draw/map.ts";
+import { roomIn, splitApart } from "../src/draw/map.ts";
 import { usStates } from "../src/places/us-states.ts";
 
 const box = (west: number, south: number, east: number, north: number) => [[[west, south], [east, south], [east, north], [west, north], [west, south]]];
@@ -99,6 +99,13 @@ test("shapes from somewhere else can't freeze a page, or lose a place without sa
   const place = { name: "A", shapes: [[[0]]] };
   for (const wrong of [{ source: undefined }, { what: 1 }, { each: 0 }, { each: NaN }, { lines: 1 }, { apart: "Alaska" }, { places: [null] }, ...[{ name: 5 }, { code: 5 }, { also: [5] }, { shapes: undefined }, { shapes: [] }, { shapes: [0] }, { shapes: [[[1]]] }].map(part => ({ places: [{ ...place, ...part }] }))]) assert.equal(isPlaces({ ...one, ...wrong }), false, JSON.stringify(wrong));
   assert.ok(![null, "x", 5].some(isPlaces));
+});
+
+test("data for most of the land shows all of it, and data for a few places stays close to them", () => {
+  const { places, find } = atlasOf(usStates), far = new Set(usStates.apart!.map(find)), near = places.filter(p => !far.has(p)), wide = ({ camera: { box } }: ReturnType<typeof splitApart>) => box.right - box.left;
+  const whole = wide(splitApart("Map", near, usStates)), edges = ["Maine", "Florida", "Washington", "California"].map(find);
+  assert.ok(wide(splitApart("Map", near.filter(p => !edges.includes(p)), usStates)) === whole, "the states at the edges have no data, and still show");
+  assert.ok(wide(splitApart("Map", [find("Ohio")!, find("Indiana")!], usStates)) < whole / 3);
 });
 
 test("a label goes where it fits, and never outside its place", () => {

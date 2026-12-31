@@ -164,13 +164,13 @@ test("a tap filters by a place, and says its number", async () => {
   await page.close();
 });
 
-test("clicking empty land leaves focus where it was", async () => {
+test("clicking empty land doesn't give the whole map focus", async () => {
   const { page } = await browser.open("/try");
   await show(page, [MAP]);
   await place(page, "Virginia").focus();
   const map = (await view(page, "Grants").locator(".map > svg").boundingBox())!;
   await page.mouse.click(map.x + 4, map.y + 4);
-  assert.notEqual(await page.evaluate(() => document.querySelector("#charts")!.shadowRoot!.activeElement?.tagName), "svg");
+  assert.equal(await page.evaluate(() => document.querySelector("#charts")!.shadowRoot!.activeElement?.className), "board");
   await page.close();
 });
 
