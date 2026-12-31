@@ -1,7 +1,7 @@
 // Which state, county or other area each location is in. The data only has locations, or the names of small places, and the shapes say the rest.
 import { fail } from "./error.ts";
 import { atlasOf, dot, sized, type Place, type Places, type Vector } from "./places.ts";
-import { circleOf, homeOf, isInPlace, looks, pointsOf, type LocationColumns } from "./spots.ts";
+import { circleOf, homeOf, isInPlace, looks, MOST_LOOKS, pointsOf, type LocationColumns } from "./spots.ts";
 import { inOrder, type CodedColumn, type Table } from "./table.ts";
 
 /** The locations in one set of shapes. */
@@ -20,8 +20,6 @@ type Node = { layer?: Layer; next: Map<Places, Node> };
 const known = new WeakMap<Table, { many: number; all: Map<string, { points: Map<string, Vector>; first: Node }> }>();
 /** More names than this take too long to look up. */
 const MOST = 20_000;
-/** The most points of edges to look at, which takes about two seconds. All four sets of places that come with Scrutable need about a twentieth of it. */
-const MOST_LOOKS = 3e8;
 
 /** What a layer calls the rows that aren't in any of its areas. */
 export const noneOf = ({ what }: Places) => `Not in any ${what}`;
@@ -44,13 +42,18 @@ export function areasFor(title: string, table: Table, by: string, at: LocationCo
   return { points, layers };
 }
 
-function makeLayer(title: string, { spec, coded }: Table, by: string, from: Map<string, Vector | Place>, places: Places, over: Layer[], column: string): Layer {
-  const above = over.at(-1), { places: all } = atlasOf(places), { codes, names } = coded[by]!, homes = new Map<string, Place>();
+/** The place that each name is in. One in the larger place that `above` has for it comes first. */
+export function homesFor(title: string, from: Map<string, Vector | Place>, places: Places, above: Pick<Layer, "homes" | "places"> | undefined) {
+  const { places: all } = atlasOf(places), homes = new Map<string, Place>();
   for (const [name, at] of from) {
     const larger = above?.homes.get(name), home = Array.isArray(at) ? homeOf(at, all, larger && (place => isPartOf(place, larger, above!.places))) : largerOf(at, places);
     if (home) homes.set(name, home);
     if (looks.left < 0) fail(`"${title}" would take too long to load, because the shapes of each ${places.what} have too many points for this many places. Simplify the shapes, or use fewer of them.`);
   }
+  return homes;
+}
+function makeLayer(title: string, { spec, coded }: Table, by: string, from: Map<string, Vector | Place>, places: Places, over: Layer[], column: string): Layer {
+  const { codes, names } = coded[by]!, homes = homesFor(title, from, places, over.at(-1));
   const none = noneOf(places), { place, codes: made, names: sorted } = inOrder(names.map(name => homes.get(name)?.name ?? none), codes);
   // The data can have the same column already, such as each county's state. Then choosing a state here and in another chart is one filter.
   const same = Object.keys(spec.columns).find(name => {

@@ -52,6 +52,8 @@ export type CodedColumn = {
   codes: Codes; names: string[];
   /** For groups only: which groups each name stands for. */
   members?: string[][];
+  /** @internal For a pair of places in each name: people choose a place, and never a pair. */
+  isFlow?: true;
 };
 /** The names in each column, as numbers. */
 export type CodedColumns = Record<string, CodedColumn>;

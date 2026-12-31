@@ -6,7 +6,7 @@ An app hands over one plain table. Scrutable draws the charts and links their fi
 
 Every chart can say where its numbers came from, and can be saved as a picture or a spreadsheet file.
 
-**Version 2.4.0.** [What changed in each version](CHANGELOG.md). The code is private for now, and the playground is public. The goal is a chart you can read in five seconds. The charts are tested in Chromium (the browser behind Chrome and Edge), Firefox and WebKit (the engine behind Safari), and version 2.1.0 was checked in Safari on a simulated iPhone. Testing with people, including those who use a screen reader every day, is still to come. [The plan](docs/PLAN.md) says what comes next.
+**Version 2.5.0.** [What changed in each version](CHANGELOG.md). The code is private for now, and the playground is public. The goal is a chart you can read in five seconds. The charts are tested in Chromium (the browser behind Chrome and Edge), Firefox and WebKit (the engine behind Safari), and version 2.1.0 was checked in Safari on a simulated iPhone. Testing with people, including those who use a screen reader every day, is still to come. [The plan](docs/PLAN.md) says what comes next.
 
 ![Two linked charts about made-up city jobs: a gauge that shows 94.2% of jobs filled, past a target of 90%, and a line chart of employees over time by department.](playground/share.png)
 
@@ -48,6 +48,7 @@ Give Scrutable a table and say which charts you want. You don't have to decide a
 - **Filled Map:** a choropleth map, which shades each place by its number, or gives it the color of its largest category (a categorical map).
 - **Tile Map:** every place the same size, as hexagons (a hexagon map, or hex map), circles or squares (a tile grid map), so a small state is as easy to see as a large one.
 - **Point Map:** a bubble map, with a dot at each latitude and longitude, sized by its number, or shaded when it's a rate, such as a percent.
+- **Flow Map:** an origin-destination map, with an arrow for each of the largest flows between places, such as migration between states. Each place is shaded by its net: what came in, minus what went out. In a Map Stack, choosing a state shows the flows between its counties.
 - **Map Stack:** a drill-down map made of layers, such as states, then counties as hexagons, then a point for each location. Choosing a place goes in to the next layer. Your data only needs a latitude and longitude for each location, or the names of the places in the last layer, such as counties.
 - **Their shapes:** US states and counties, metro areas and congressional districts come with Scrutable, or bring your own as GeoJSON or a shapefile. Every place has its name and number for a screen reader, and arrow keys go from one to the next.
 
@@ -55,6 +56,7 @@ Give Scrutable a table and say which charts you want. You don't have to decide a
 
 - **Your layout:** each chart can be a third, half or all of a row wide, and short, medium or tall. People can make any chart as large as the window.
 - **Linked filters:** choosing a name in one chart filters every chart to it. People can pick several names from a menu, search the names in every chart, and type, drag or pick a date range.
+- **Dynamic titles:** a title can follow the filters. `Population: {state}` reads "Population: All states", then "Population: New Hampshire" once someone chooses it.
 - **A play button** on charts over time, such as line charts (an animated line chart). A bar moves through the dates, and every other chart shows that date's numbers.
 - **Comparisons:** targets, plans, the same dates a year earlier (year-over-year), and projections with confidence ranges.
 - **A zero baseline when it helps:** a line chart's scale starts at zero unless that would flatten the changes. The chart says when zero is left out (a truncated y-axis), and you can choose.
@@ -138,7 +140,7 @@ How it works, and every setting: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 
 ### Load only the charts you need
 
-The npm package comes in pieces. The main import is 95 KB zipped, and has bars, line charts, single numbers, pills, filters, tables, exports and the 508 check. Each other chart is one more line, such as `import "@awrylabs/scrutable/map"`, and most add 3 to 10 KB. Everything together is 229 KB. [Every import and its size](docs/HOW_IT_WORKS.md#add-the-charts-you-need).
+The npm package comes in pieces. The main import is 97 KB zipped, and has bars, line charts, single numbers, pills, filters, tables, exports and the 508 check. Each other chart is one more line, such as `import "@awrylabs/scrutable/map"`, and most add 3 to 10 KB. Everything together is 237 KB. [Every import and its size](docs/HOW_IT_WORKS.md#add-the-charts-you-need).
 
 ## License
 

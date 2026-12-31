@@ -24,6 +24,7 @@ import { checkSentence } from "./sentence.ts";
 import type { Where, Zoom } from "./stack.ts";
 import type { Tiles } from "./tiles.ts";
 import type { Pointed, Spot, Words } from "./tip.ts";
+import { hasTags } from "./titles.ts";
 import { trend } from "./trend.ts";
 
 /** How much room a chart takes. Every kind has these. */
@@ -36,7 +37,7 @@ export type SizeSpec = {
 const WIDTHS = ["third", "half", "full"] as const;
 
 /** `value` is a number column or a rate, and `by` is the category or groups column to split it by. */
-export type ViewSpec = { title: string } & SizeSpec & (
+export type ViewSpec = { /** Names in braces follow the filters. `{state} population` is "All states population", then "New Hampshire population". */ title: string } & SizeSpec & (
   /** Two to five numbers over time, on one scale. They're all in the same unit, such as dollars. */
   | { kind: "lines"; values: string[] } & Pick<WordSpec, "tooltip"> & SaidSpec & ZeroSpec
   /** Two numbers over time that need different scales. The first has the scale on the left, and the second has the one on the right. */
@@ -85,6 +86,8 @@ export type SmallSpec = { title?: string; value: string } & (
   | { kind: "level" } & Omit<ExtraSpec, "projection"> & SaidSpec & Pick<OneSpec, "reach">
   | { kind: "distribution"; count?: string; scale?: Scale; boxplot?: boolean } & ZeroSpec
   | { kind: "survey" } & SurveySpec);
+/** A heading of its own among the charts, for the ones after it. */
+export type TitleSpec = { kind: "title"; /** It can have tags, as a chart's title can. */ title: string };
 type SurveySpec = {
   answers: AnswerSpec;
   /** Bars on both sides of a line, with a neutral answer across it. Without this, every answer has a bar of its own, and they all start from the same line. Each side is named for the words its answers share, such as "Agree". For other names, use a pair: the first half of the answers, then the second. */
@@ -105,6 +108,10 @@ type MapSpec = {
   tiles?: Tiles;
   /** Draws a dot for each name in `by`, in place of filling shapes. In a stack, it says where each one is, so they can be added up for larger places. It names the two number columns with where each one is, in degrees. A number that adds up sets how large a dot is, and a rate sets its shade. */
   at?: LocationColumns;
+  /** A category column with where each row ends. It turns a map into one of flows, with `by` as where each row starts. The largest flows are arrows, and each place is shaded by its net: what came in, minus what went out. In a stack, it's for every layer. `value` has to add up. */
+  to?: string;
+  /** Where the places in `to` are, when `at` says where the ones in `by` are. */
+  toAt?: LocationColumns;
   /** A category column, with 13 names at most. Each place gets the color and pattern of the category with the largest number there. It's for filled places, and not for dots. */
   across?: string;
   /** A second number for dots, an amount or a rate, that sets their shade. `value` sets how large they are, so that has to add up. It goes with `at`. */
@@ -247,6 +254,10 @@ export type Chart = {
   };
 };
 
+/** What a map of flows adds to a map of places. */
+export type Over = { /** The arrows. */ arrows: SVGElement; /** What each place's number is called. */ name: string };
+/** A map that arrows can go over. */
+export type Placed = Chart & { /** The middle of a place, and how far from it an arrow stops, so its label can still be read. */ spotOf(name: string): { at: [x: number, y: number]; r: number } | undefined };
 export type MapZoom = {
   /** The box around some of its names, or around the part that shows. */
   boxOf(names?: ReadonlySet<string>): Box | undefined;
@@ -302,6 +313,7 @@ export function questionsFor(view: AnyView, table: Table): Question[] {
   if (steps) return steps.map(step => ({ ...question, by: step.by!, ...askLeaders(step), ...(step.shade !== undefined && { also: [{ value: step.shade }] }) }));
   if (!columns) return [question];
   return columns.map(column => {
+    if (hasTags(column.title)) fail(`"${title}" has a small chart titled "${column.title}", and only a whole chart's title can follow the filters. Leave out the braces.`);
     const name = column.title, small = { ...column, title: `${title}: ${name}`, by: KINDS[column.kind].by === "always" ? by : undefined };
     for (const setting of ["by", "width", "height", "tooltip", "description", "upright", "questions"] as const) if (column[setting] !== undefined) fail(`"${title}" has ${setting} for "${name}". ${setting === "by" ? `Every small chart is split by the ${kind}'s own by, so leave it out` : "Small charts can't have that, so leave it out"}.`);
     if (["bars", "change", "distribution"].includes(column.kind) && (column.sentence ?? false) !== false) fail(`"${title}" has a sentence for "${name}", and ${KINDS[column.kind].name} can't have one when it's small. Leave it out, or use trend, gauge${kind === "table" ? ", level or number" : " or level"}.`);
@@ -476,6 +488,7 @@ export class View extends Card {
   private name() { return this.chart.names ? this.chart.names(this.toDraw) : this.chart.element; }
   private get toDraw(): Shown { return { ...this.contents.drawn, tall: this.tall, most: this.showing, at: this.momentPlace }; }
 
+  protected override get roots() { return [this.element, ...this.steps.slice(1).map(s => s.chart.element)]; }
   override get spoken() { return this.contents.spoken; }
   protected override get pages() { return super.pages || !!this.chart.hasPages; }
   override resize() { if (this.chart.fitsWidth) this.redraw(); else this.tip?.update(); }

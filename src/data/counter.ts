@@ -1,8 +1,8 @@
 // One way to ask for answers, whether the counting runs in a worker or in the page.
-import { Answers, type Answer, type Question } from "./answer.ts";
+import { Answers, isOthers, type Answer, type Item, type Question } from "./answer.ts";
 import { fail, SpecError } from "./error.ts";
 import { placeOf, type Filter } from "./filter.ts";
-import type { Table } from "./table.ts";
+import type { CodedColumn, Table } from "./table.ts";
 
 /** Set when Scrutable is built. The page and the worker are separate files, and a browser can keep an old copy of one. */
 declare const SCRUTABLE_BUILD: string | undefined;
@@ -13,11 +13,28 @@ export type Ask =
   | { kind: "filter"; filters: Filter[] };
 export type Reply =
   | { kind: "ready" }
-  | { kind: "loaded"; dates: string[]; rows: number; answers: Answer[] }
-  | { kind: "filtered"; answers: (Answer | null)[] }
+  | { kind: "loaded"; dates: string[]; rows: number; answers: Sent[] }
+  | { kind: "filtered"; answers: (Sent | null)[] }
   /** The person building the page can fix this one. */
   | { kind: "mistake"; message: string }
   | { kind: "crashed"; message: string };
+
+/** A map of flows can have thousands of pairs of places, each with three names. The page has the names already, so only the pairs' codes are sent. */
+type Sent = Answer & { pairs?: Uint32Array };
+export const pack = <A extends Answer | null>(answers: A[]) => answers.map(answer => {
+  const pairs = answer?.items.flatMap(item => isOthers(item) || item.code === undefined ? [] : [item.code]);
+  return pairs?.length ? { ...answer!, items: answer!.items.filter(isOthers), pairs: Uint32Array.from(pairs) } : answer;
+}) as (A & Sent)[];
+/** The names of each column's pairs, made once and only when something asks. */
+const itemsOf = new WeakMap<CodedColumn, Item[]>();
+function unpack<A extends Sent | null>(answers: A[], questions: Question[], { coded }: Table) {
+  return answers.map((answer, i) => {
+    if (!answer?.pairs) return answer;
+    const { pairs, ...rest } = answer, column = coded[questions[i]!.by!]!, all = itemsOf.get(column) ?? [];
+    itemsOf.set(column, all);
+    return { ...rest, items: [...Array.from(pairs, code => all[code] ??= { name: column.names[code]!, groups: column.members![code]! }), ...rest.items] };
+  }) as A[];
+}
 
 export type Counter = {
   dates: string[];
@@ -95,8 +112,8 @@ async function inWorker(table: Table, questions: Question[], filters: string[], 
     clearTimeout(timer);
     const { dates, rows, answers } = await ask({ kind: "load", build: BUILD, table, questions, filters }, "loaded");
     return {
-      dates, rows, first: answers, background: true, stop,
-      filter: async changes => (await ask({ kind: "filter", filters: changes }, "filtered")).answers,
+      dates, rows, first: unpack(answers, questions, table), background: true, stop,
+      filter: async changes => unpack((await ask({ kind: "filter", filters: changes }, "filtered")).answers, questions, table),
     };
   } catch (error) { clearTimeout(timer); worker.terminate(); throw error; }
 }

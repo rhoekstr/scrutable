@@ -261,9 +261,16 @@ Robert asked for these on December 31, and they're in version 2.3.0:
 
 ### Built: load only the charts you need
 Robert asked for this on December 31, before the package goes on npm. It's version 2.0.0, because apps have to add a line for each chart they use:
-- **The main import has bars, line charts, single numbers and pills,** with filters, tables, exports and the 508 check. It's 95 KB zipped, and everything together is 229 KB.
+- **The main import has bars, line charts, single numbers and pills,** with filters, tables, exports and the 508 check. It's 97 KB zipped, and everything together is 237 KB.
 - **Every other chart is one line, named after its kind,** and so is the Inter font. A missing one stops with a message that has the line to add.
 - **One line can still bring in everything,** and one file has it all, for pages without a build step.
+
+### Built: flow maps, and titles that follow the filters
+Robert asked for these on December 31, and they're in version 2.5.0:
+- **A map can show what goes from place to place,** with arrows for the largest flows. It's one more type of map, so it can go in a stack.
+- **A title can name what's chosen.** His rule for the words: "All states" when nothing is chosen, "Selected states (3)" for several, and the name for one.
+- **Left out:** a chart of a backlog, a chart with a normal range, which targets and differences already cover, and a scatter plot, which has too much detail with many dots and too little with few.
+- **After this set, no new features for a while.** The work goes into making what's here solid. Drawings come first for a stack of bars, a process map that plays, a clearer chart of what changed over time, and one card that holds several views.
 
 ### Built: map stacks, and short names
 Robert asked for these on December 31, and they're in version 2.4.0:
@@ -344,6 +351,7 @@ Version 1.11.0 left only the chosen name in every chart. On December 31, Robert 
 - **Bars don't.** One bar alone says nothing, so the others stay and fade. The phases of a process map do the same.
 - **Trends, distributions, density fields, before and after charts, heat tables, Sankey charts, donuts, surveys and tables** leave only the chosen names, and fit their scales to them.
 - **A map of tiles on its own stays whole.** A larger tile has nothing more to show. In a map stack, choosing one goes in to the next layer.
+- **A flow map with one layer stays whole too,** because the other end of an arrow can be anywhere.
 - **"Add another" brings in a second name,** for the charts that don't have the others any more. Since version 2.3.0, a column with a menu uses that instead.
 - **A click only filters, and pointing always opens the numbers.** On a density field, the outline and the line through the middle show once there's one name, so they don't depend on pointing. High contrast always shows the outline. This is Robert's rule from December 31, and it replaces a click for the numbers.
 - **Shares in a survey and in a categorical map are still of everything there.** Otherwise one answer alone would always be 100%.

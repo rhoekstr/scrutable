@@ -27,13 +27,16 @@ import { Player } from "./player.ts";
 import type { Filtered } from "./reading.ts";
 import type { Where } from "./stack.ts";
 import { patterns } from "./texture.ts";
-import { hasDates, questionsFor, readView, View, type AnyView, type ViewSpec } from "./view.ts";
+import { checkTitle, fillTitle, hasTags, tagsFor, type Tags } from "./titles.ts";
+import { hasDates, questionsFor, readView, View, type AnyView, type TitleSpec, type ViewSpec } from "./view.ts";
 import { lower, readRange, readSource } from "./words.ts";
 
 export type DashboardSpec = {
+  /** It can follow the filters. `{state} population` is "All states population" until someone chooses one, and then "New Hampshire population". `state` is any column people can filter by, and `{dates}` is the dates that show. */
   title: string;
   table: Table;
-  views: ViewSpec[];
+  /** Charts, and headings between them: `{ kind: "title", title: "{state} at a glance" }`. */
+  views: (ViewSpec | TitleSpec)[];
   /** Category or groups columns that get their own menu. */
   filters?: string[];
   /** A search through every name that charts can be filtered to. Without this, it shows when there are more than 20 of them. */
@@ -77,7 +80,7 @@ const MOST_CHOICES = 10_000;
 const MANY = 20;
 
 /** The settings once every view has been read. */
-type Ready = Omit<DashboardSpec, "views"> & { views: AnyView[] };
+type Ready = Omit<DashboardSpec, "views"> & { views: AnyView[]; /** Headings, and how many charts are before each. */ heads: { title: string; at: number }[] };
 
 export async function dashboard(element: HTMLElement, asked: DashboardSpec): Promise<Dashboard> {
   if (typeof element?.attachShadow !== "function") fail("The dashboard needs an element that's on the page to go in.");
@@ -85,7 +88,8 @@ export async function dashboard(element: HTMLElement, asked: DashboardSpec): Pro
   if (typeof asked.title !== "string" || !asked.title.trim()) fail("The dashboard needs a title.");
   if (!asked.table?.coded) fail("The dashboard needs a table. Make one with table().");
   if (!Array.isArray(asked.views) || !asked.views.length) fail("The dashboard needs at least one view.");
-  let spec: Ready = { ...asked, views: asked.views.map(v => readView(v, asked.table.spec)) };
+  const { charts, heads } = headsIn(asked.views);
+  let spec: Ready = { ...asked, heads, views: charts.map(v => readView(v, asked.table.spec)) };
   if (spec.level !== undefined && ![1, 2, 3, 4, 5].includes(spec.level)) fail("The dashboard's level must be a whole number from 1 to 5.");
   if (spec.find !== undefined && typeof spec.find !== "boolean") fail(`The dashboard's find is "${spec.find}". Use true or false.`);
   onlyThese(spec.menu ?? {}, ["downloads", "check"], "The dashboard's menu");
@@ -95,6 +99,9 @@ export async function dashboard(element: HTMLElement, asked: DashboardSpec): Pro
   const call = ++calls, menus = spec.filters ?? [], questions = spec.views.flatMap(v => questionsFor(v, spec.table));
   const whole = spec.table, slimmed = slim(whole, questions, menus); // It also refuses columns that aren't there.
   spec = { ...spec, views: spec.views.map(v => partOf(v.kind)?.map?.withSpots(v, whole) ?? v), table: slimmed };
+  /** What titles can ask about: everything people can filter by. */
+  const tags = tagsFor([...new Set([...menus, ...spec.views.flatMap(splitBy)])].map(column => [column, whole.spec.columns[column]!.label]));
+  for (const { title } of [spec, ...heads, ...spec.views]) checkTitle(title, tags);
   const [counter] = await Promise.all([startCounter(spec.table, questions, menus, spec.worker), loadFont()]);
   try {
     if ((drawn.get(element) ?? 0) > call) throw new DOMException("A newer dashboard took this one's place.", "AbortError");
@@ -104,7 +111,7 @@ export async function dashboard(element: HTMLElement, asked: DashboardSpec): Pro
     for (const { title, by, columns } of spec.views) if (columns && spec.table.coded[by!]!.names.length > MOST_CHOICES) fail(`"${title}" has ${spec.table.coded[by!]!.names.length} names, and it can have up to ${MOST_CHOICES}. Split it by something with fewer.`);
     const notes = spec.views.map(v => v.description === undefined ? undefined : readNotes(whole, v.description, v.by, KINDS[v.kind].eachDate));
     boards.get(element)?.remove();
-    const { api } = new Board(element, spec, counter, menus, notes);
+    const { api } = new Board(element, spec, counter, menus, notes, tags);
     boards.set(element, api); drawn.set(element, call);
     return api;
   } catch (error) { counter.stop(); throw error; }
@@ -115,8 +122,21 @@ function checkLook(look: Look | undefined, { spec: { columns } }: Table) {
   for (const column of Object.keys(look?.colors ?? {})) if (!Object.hasOwn(columns, column) || !["category", "groups"].includes(columns[column]!.type)) fail(`The look has colors for "${column}", which isn't a category or groups column.`);
 }
 
+/** Takes the headings out from between the charts. */
+function headsIn(views: DashboardSpec["views"]) {
+  const charts: ViewSpec[] = [], heads: Ready["heads"] = [];
+  for (const view of views) {
+    if (view?.kind !== "title") { charts.push(view); continue; }
+    if (typeof view.title !== "string" || !view.title.trim()) fail("A view with the kind \"title\" is a heading, so it needs a title.");
+    onlyThese(view, ["kind", "title"], `The heading "${view.title}"`);
+    heads.push({ title: view.title, at: charts.length });
+  }
+  if (!charts.length) fail("The dashboard needs at least one chart.");
+  return { charts, heads };
+}
+
 /** Every column it's split by, in its small charts too. */
-const splitBy = (view: AnyView) => [...columnsOf(view), ...[...view.columns ?? [], ...view.steps ?? []].flatMap(columnsOf)];
+const splitBy = (view: AnyView) => [...(view.steps ? [] : columnsOf(view)), ...[...view.columns ?? [], ...view.steps ?? []].flatMap(columnsOf)];
 /** Whether it shows dates, so it gets a play button. */
 const isOverTime = (view: AnyView) => hasDates(view) || !!view.columns?.some(hasDates);
 
@@ -125,6 +145,9 @@ class Board {
   private root: ShadowRoot;
   private board: HTMLElement;
   private status = html("p", { role: "status", class: "soft" });
+  private title: HTMLElement;
+  private heads: { title: string; at: number; element: HTMLElement }[];
+  private tags: Tags;
   private active = html("div", { class: "active" });
   private menus = new Map<string, { list: Choices; say(words: string): void }>();
   private dates: Dates;
@@ -135,7 +158,7 @@ class Board {
   private datesOff = button(() => this.quietly(this.change({ kind: "dates", ...this.allDates })), {});
   private clearAll = button(() => this.quietly(this.clear()), { class: "plain" }, "Clear all");
   private nothing = html("span", { class: "soft" });
-  private views: (View | Grid)[];
+  private views: (View | Grid)[] = [];
   /** A small chart that's open as a whole one. `show` gives it the newest numbers. */
   private opened?: { view: View; show(moves?: Moves): void } | undefined;
   /** The columns people can filter by. */
@@ -176,8 +199,8 @@ class Board {
   /** What the console has already said. */
   private told = new Set<string>();
   private device = { dark: matchMedia("(prefers-color-scheme: dark)"), contrast: matchMedia("(prefers-contrast: more)"), still: matchMedia("(prefers-reduced-motion: reduce)") };
-  constructor(element: HTMLElement, spec: Ready, counter: Counter, menus: string[], notes: (Notes | undefined)[]) {
-    this.spec = spec; this.counter = counter; this.answers = this.byView(counter.first); this.range = this.allDates;
+  constructor(element: HTMLElement, spec: Ready, counter: Counter, menus: string[], notes: (Notes | undefined)[], tags: Tags) {
+    this.spec = spec; this.tags = tags; this.counter = counter; this.answers = this.byView(counter.first); this.range = this.allDates;
     const { columns } = spec.table.spec, level = spec.level ?? 2, { dates } = counter;
     for (const column of [...menus, ...spec.views.flatMap(splitBy)]) this.coded[column] = spec.table.coded[column]!;
     for (const column of spec.views.flatMap(splitBy)) this.inks.set(column, new Inks());
@@ -194,17 +217,19 @@ class Board {
       this.search = this.choicesOf(named, "Names found", field);
       others.push(html("div", { class: "field" }, html("label", { for: id }, "Find a name"), this.search.element));
     }
+    this.title = html(`h${level}` as "h2", { class: "title" }, spec.title);
+    this.heads = spec.heads.map(head => ({ ...head, element: html(`h${level + 1}` as "h3", { class: "heading" }, head.title) }));
     this.nothing.textContent = `Showing all.${spec.views.some(v => columnsOf(v).length) ? " Choose a name in a chart to filter." : ""}`;
 
     this.views = spec.views.map((v, i) => {
-      const shell = this.shellFor(v.title, isOverTime(v)), splits = (v.steps ?? [v]).flatMap(columnsOf).map(column => this.splitFor(column, i));
+      const shell = this.shellFor(() => this.views[i]?.title ?? v.title, isOverTime(v), spec.heads.some(h => h.at <= i) ? 1 : 0), splits = (v.steps ?? [v]).flatMap(columnsOf).map(column => this.splitFor(column, i));
       if (v.columns) return new (partOf(v.kind)!.grid!.Grid)(v, spec.table.spec, { ...shell, split: splits[0]!, splitOf: name => ({ ...this.splitFor(name, i), label: columns[name]!.label, kept: this.keptIn(name) }), open: (column, name) => this.open(i, column, name) });
       return new View(v, spec.table.spec, { ...shell, notes: notes[i], splits, goTo: step => this.quietly(this.goUp(v.steps!, step)), ink: item => v.values ? this.numberInks.of(item, i) : MAIN });
     });
     this.board = html("div", { class: "board", lang: "en", dir: "ltr", tabindex: -1 },
-      html(`h${level}` as "h2", { class: "title" }, spec.title),
+      this.title,
       html("div", { class: "filters", role: "group", "aria-label": "Filters" }, ...(dates.length > 1 ? [this.dates.field] : []) /* With only one date, there's nothing to choose. */, ...others, this.active),
-      this.report, html("div", { class: "views" }, ...this.views.map(v => v.element)),
+      this.report, html("div", { class: "views" }, ...[...this.views.map(v => v.element), undefined].flatMap((view, i) => [...this.heads.filter(h => h.at === i).map(h => h.element), ...(view ? [view] : [])])),
       html("p", { class: "soft foot" }, `Source: ${readSource(spec.table.spec)}`), this.status, this.full.dialog, patterns());
 
     this.root = element.shadowRoot ?? element.attachShadow({ mode: "open" });
@@ -286,10 +311,10 @@ class Board {
   }
 
   /** What every card gets, whatever is in it. */
-  private shellFor(title: string, isOverTime: boolean): Shell {
+  private shellFor(title: () => string, isOverTime: boolean, under = 0): Shell {
     return {
-      level: (this.spec.level ?? 2) + 1, lastReal: this.counter.dates.at(-1)!, player: isOverTime ? words => this.player.buttonsFor(title, words) : undefined,
-      check: card => { this.player.pause(); this.checker.repair(); const found = this.checker.inspect(card.element); this.tell(...sayChecks(found)); return found; }, checkAll: () => this.api.showCheck(), say: text => this.announce(`${title}: ${text}.`),
+      level: Math.min(6, (this.spec.level ?? 2) + 1 + under), lastReal: this.counter.dates.at(-1)!, player: isOverTime ? words => this.player.buttonsFor(title, words) : undefined,
+      check: card => { this.player.pause(); this.checker.repair(); const found = this.checker.inspect(card.element); this.tell(...sayChecks(found)); return found; }, checkAll: () => this.api.showCheck(), say: text => this.announce(`${title()}: ${text}.`),
       changed: () => { this.full.fit(); this.repairSoon(); }, clearFilters: () => this.quietly(this.clear()), toggleFull: card => { this.full.toggle(card); this.repairSoon(); },
     };
   }
@@ -309,7 +334,7 @@ class Board {
   private open(i: number, c: number, name: string) {
     const { spec: { table: { spec: table }, views } } = this, { by, columns } = views[i]!, column = columns![c]!, isWhole = KINDS[column.kind].by === "always", { label } = table.columns[by!]!, split = this.splitFor(by!, i);
     const spec = (this.views[i] as Grid).withZero(c, { ...column, by: isWhole ? by : undefined, title: isWhole ? `${column.title} by ${lower(label)}` : `${name}: ${column.title}` });
-    const own = columnsOf(spec), view = new View(spec, table, { ...this.shellFor(spec.title, isOverTime(spec)), about: isWhole ? undefined : name, splits: own.map(column => this.splitFor(column, i)), ink: () => split.ink({ name }) });
+    const own = columnsOf(spec), view = new View(spec, table, { ...this.shellFor(() => spec.title, isOverTime(spec)), about: isWhole ? undefined : name, splits: own.map(column => this.splitFor(column, i)), ink: () => split.ink({ name }) });
     const show = (moves?: Moves) => {
       const answer = this.answers[i]![c]!, grid = this.views[i] as Grid, others = this.filtersOn.filter(f => f.column !== by).map(f => f.words);
       view.show([partOf(this.spec.views[i]!.kind)!.grid!.only(answer, isWhole ? grid.shownNames : [name], !isWhole)], own.map(column => this.keptIn(column)), this.filtered(isWhole ? own : [by!], isWhole ? this.filtersOn.map(f => f.words) : [`${label}: ${name}`, ...others]), moves).draw();
@@ -363,6 +388,14 @@ class Board {
 
   // Changing the filters. Every change is checked before anything on the page moves.
   private get allDates() { const { dates } = this.counter; return { from: dates[0]!, to: dates.at(-1)! }; }
+  /** Fills in every title that follows the filters. */
+  private entitle() {
+    const dates = this.moment ? readDate(this.moment) : readRange(this.range.from, this.range.to), fill = (title: string) => fillTitle(title, this.tags, this.chosen, dates);
+    write(this.title, fill(this.spec.title));
+    for (const { title, element } of this.heads) write(element, fill(title));
+    this.views.forEach((view, i) => { const { title } = this.spec.views[i]!; if (hasTags(title)) view.retitle(fill(title)); });
+    this.full.rename(); this.player.update();
+  }
   private get rangeText() {
     const { from, to } = this.allDates;
     return this.range.from === from && this.range.to === to ? "" : readRange(this.range.from, this.range.to);
@@ -431,7 +464,7 @@ class Board {
   /** The names a column's own filter keeps. Empty when that filter is off. */
   private keptIn(column: string): ReadonlySet<string> {
     const chosen = this.chosen.get(column);
-    if (!chosen) return new Set();
+    if (!chosen || this.coded[column]!.isFlow) return chosen ?? new Set();
     const kept = keeps(this.coded[column]!, chosen);
     return new Set(this.coded[column]!.names.filter((_, i) => kept[i]));
   }
@@ -483,12 +516,13 @@ class Board {
       return kind === "overlap" ? groupsIn(this.coded[by!]!).map(group => nameGroups([group])) : namesIn(items);
     }));
     this.numberInks.update(views.map(({ values = [] }) => values.map(v => specOf(this.spec.table.spec, v).label)));
-    drawAll(() => shown.map((answers, i) => {
+    drawAll(() => [{ draw: () => this.entitle() }, ...shown.map((answers, i) => {
       const own = columnsOf(views[i]!), eachDate = hasDates(views[i]!);
       const next = !isStep || !eachDate || looksIn(views[i]!, i) !== looks[i] ? this.views[i]!.show(answers as [Answer], own.map(column => this.keptIn(column)), this.filtered(own, filters), moves, wheres[i]) : undefined;
       return { ...next, draw: () => { next?.draw(); if (eachDate) (this.views[i] as View).follow(this.moment, moves); } };
-    }));
+    })]);
     this.opened?.show(moves);
+    this.views.forEach(v => v.freshen()); // A title with the date in it changes when the numbers don't.
     this.full.update();
     if (moves) requestAnimationFrame(() => { if (!this.board.hasAttribute("data-still")) moves.start(); });
     if (hadFocus && !this.root.activeElement) {

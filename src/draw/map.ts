@@ -13,7 +13,7 @@ import { isListed, layoutNames, layoutTiles, LINE, splitFor, type LayTiles } fro
 import { ramp, sayShades, shadeOf, shader, type Shading } from "./shades.ts";
 import { cornersOf, edgeOf } from "./place.ts";
 import { retexture, textured, type Texture } from "./texture.ts";
-import type { AnyView, Chart, Settled } from "./view.ts";
+import type { AnyView, Over, Placed, Settled } from "./view.ts";
 import { walker } from "./walk.ts";
 import { keyOf, listAll, nameItem, readValue, sayEnds, sayLost } from "./words.ts";
 
@@ -56,7 +56,7 @@ const MOST_ZOOMING = 300;
 /** Where everything goes in one view of the map. */
 type Laid = { drawn: Map<Place, Drawn>; frames: Box[]; high: number; /** How tall the letters are, in pixels. */ letter: number; /** The lines of each place's label, or one that's empty when nothing fits. */ words: Map<Place, string[]>; labels: Map<Place, [x: number, y: number] | undefined> };
 
-export function map(view: AnyView & { names: string[] }): Chart {
+export function map(view: AnyView & { names: string[] }, over?: Over): Placed {
   const { title, by, places, scale: asked, names, across, tiles } = view, atlas = atlasOf(places!), isNames = isListed(places!);
   // Names that aren't places are never looked up, so two that differ only in capitals are two tiles, as they're two bars.
   const found = isNames ? new Map(atlas.places.map(place => [place, place.name])) : findPlaces(title, by!, names, places!, !!tiles);
@@ -66,7 +66,7 @@ export function map(view: AnyView & { names: string[] }): Chart {
   if (stack && split) stack.frame.high = (wide, tall, rem) => whole && room === JSON.stringify([wide, tall, rem]) ? whole.high : lay(wide, tall, rem, () => 0).high;
 
   const { element, picture, stage, parts, nameAt, mark, show, focusOn, clear } = walker("path", {
-    title, outline: (name): string => parts.get(name)!.shape.getAttribute("d")!, pick: name => shown?.pick?.(name),
+    title, top: over?.arrows, outline: (name): string => parts.get(name)!.shape.getAttribute("d")!, pick: name => shown?.pick?.(name),
     // The land around a closer look can have names too, and nobody can go there.
     middles: (): (readonly [string, readonly [number, number]])[] => [...found].flatMap(([place, name]) => { const made = drawn.get(place); return made && parts.get(name)?.group.isConnected ? [[name, middleOf(made.box)]] : []; }),
   }), back = svg("g", { "aria-hidden": "true" });
@@ -136,7 +136,8 @@ export function map(view: AnyView & { names: string[] }): Chart {
   let part: { id: string; inside: Set<string>; chosen: Place[]; split: Split | undefined } | undefined;
   /** The places people chose, and how to look closer at them. A tile is as easy to read at any size, so a map of them stays whole. */
   function closeTo(kept: ReadonlySet<string>, areas?: ReadonlySet<string>) {
-    const part = areas && partIn(areas), chosen = !tiles && kept.size ? sorted.flatMap(([place, name]) => kept.has(name) && (!part || part.inside.has(place.name)) ? [place] : []) : [];
+    // The other end of an arrow can be anywhere, so a map of flows stays whole.
+    const part = areas && partIn(areas), chosen = !over && !tiles && kept.size ? sorted.flatMap(([place, name]) => kept.has(name) && (!part || part.inside.has(place.name)) ? [place] : []) : [];
     // The chosen ones can all be somewhere else, or be the locations that aren't in any place.
     if (part && !chosen.length) return part;
     const id = JSON.stringify([[...areas ?? []], chosen.map(p => p.name)]);
@@ -148,6 +149,13 @@ export function map(view: AnyView & { names: string[] }): Chart {
   /** A closer look at some places. It's as tall as the whole map, so the card doesn't change its size. */
   const layNear = (high: number, split: Split): LayTiles => { if (tiles) return layoutTiles(tiles, places!, split, high); const onGlobe = layout(split); return (wide, tall, rem) => onGlobe(wide, tall, rem, 0, high); };
 
+  const spots = new Map<string, ReturnType<Placed["spotOf"]>>();
+  function spotOf(name: string): ReturnType<Placed["spotOf"]> {
+    const place = atlas.find(name), made = place && parts.get(name)?.group.isConnected ? drawn.get(place) : undefined;
+    if (!made) return;
+    if (!spots.has(name)) { const label = at!.labels.get(place!); spots.set(name, { at: label ?? roomIn(made.ring, 0, 0, made.others) ?? [...middleOf(made.box)], r: label ? at!.letter * 0.8 : 2 }); }
+    return spots.get(name);
+  }
   /** What a small map is called: its place, as the data writes it, or its group. */
   const nameOf = ({ name, places }: Inset) => Object.hasOwn(view.places!.groups ?? {}, name) ? name : found.get(places[0]!) ?? name;
   const caveat = (now: Settled) => {
@@ -157,7 +165,7 @@ export function map(view: AnyView & { names: string[] }): Chart {
     return [sayLost(small, answer, name => name === none || !!atlas.find(name), read, isLed ? "; " : undefined), lost.length && k >= 0 && `${none}: ${listAll(lost.length > 3 ? [...lost.slice(0, 2), `${lost.length - 2} more`] : lost, true)}, at ${read(k)}.`].filter(Boolean).join(" ");
   };
   return {
-    element, key: key.list, fitsWidth: true,
+    element, key: key.list, fitsWidth: true, spotOf,
     ...(stack && { zoom: {
       boxOf: names => around([...drawn].flatMap(([place, { box }]) => (names ? names.has(place.name) : !parted || parted.has(place.name)) ? [box] : [])),
       move: (moves, was, now) => zoom(moves, stage, was, now), focus: focusOn, canShow: areas => !!partIn(areas).split,
@@ -186,7 +194,7 @@ export function map(view: AnyView & { names: string[] }): Chart {
           if (!isSame || !whole) whole = layOut(lay, wide, tall, rem);
           at = close ? layOut(layNear(whole.high, close), wide, tall, rem) : whole;
         }
-        ({ drawn } = at);
+        ({ drawn } = at); spots.clear();
         picture.style.setProperty("--letters", `${px(at.letter)}px`);
         picture.setAttribute("viewBox", `0 0 ${px(wide)} ${px(at.high)}`); picture.style.height = `${px(at.high)}px`;
         back.replaceChildren(...[...drawn].flatMap(([place, made]) => found.has(place) && isHere(place) ? [] : [landOf(made.path, !isHere(place))]), ...framesOf(at.frames));
@@ -197,11 +205,13 @@ export function map(view: AnyView & { names: string[] }): Chart {
       const { labels, words, letter } = at!;
       // Thousands of places are slow enough without a pattern that nobody sees. The look draws them again when it changes.
       const isDotted = !!element.closest("[data-textures]");
-      if (!isLed) shading = shadesFor(now, values);
+      // A chosen place's own number is far larger than what each of the others exchanged with it.
+      const toned = over && kept.size ? values.map((value, k) => kept.has(nameItem(items[k]!)) ? NaN : value) : values;
+      if (!isLed) shading = shadesFor(now, toned);
       const wins = new Set<string>(), leaders = isLed ? leadersOf(now) : [], colored = isLed ? coloredIn(now, atlas) : [], inkOf = (item: Item) => isOthers(item) || !colored.includes(item.name) ? OTHERS : now.splits[1]!.ink(item);
       const isMoving = moves && !isNew && found.size <= MOST_MOVING, placeOf = new Map(items.map((item, k) => [nameItem(item), k]));
       // All the asking comes before any change, or the browser would work out the styles again for each place.
-      const befores = new Map(isMoving ? [...parts].map(([name, { shape: path }]) => [name, path.dataset.shade !== shadeOf(values[placeOf.get(name) ?? -1] ?? NaN, shading) ? getComputedStyle(path).fill : undefined] as const) : []);
+      const befores = new Map(isMoving ? [...parts].map(([name, { shape: path }]) => [name, path.dataset.shade !== shadeOf(toned[placeOf.get(name) ?? -1] ?? NaN, shading) ? getComputedStyle(path).fill : undefined] as const) : []);
       /** The names in view. */
       const shows = new Set<string>();
       for (const [place, name] of sorted) {
@@ -209,7 +219,7 @@ export function map(view: AnyView & { names: string[] }): Chart {
         if (!made || !isHere(place)) continue;
         shows.add(name);
         const k = placeOf.get(name) ?? -1, isOut = k < 0 && (isLed && now.splits[1]!.kept.size > 0 || kept.size > 0 && !kept.has(name)), value = values[k] ?? NaN, leader = leaders[k], spot = labels.get(place), lines = spot ? words.get(place)! : [], label = lines.join(" "), [x, y] = spot ?? [0, 0];
-        const { shape: path, text } = mark(name, `${name}${label && place.code !== undefined && !name.startsWith(place.code) ? `, ${place.code}` : ""}${regionFor(place)}: ${k < 0 ? isOut ? WHY.out : WHY.empty : leader ? sayLeader(now, leader) : readValue(answer, k, format)}`, now, !!stack), shade = shadeOf(value, shading), before = befores.get(name);
+        const { shape: path, text } = mark(name, `${name}${label && place.code !== undefined && !name.startsWith(place.code) ? `, ${place.code}` : ""}${regionFor(place)}: ${k < 0 ? isOut ? WHY.out : WHY.empty : leader ? sayLeader(now, leader) : `${over ? `${over.name} ` : ""}${readValue(answer, k, format)}`}`, now, !!stack), shade = shadeOf(toned[k] ?? NaN, shading), before = befores.get(name);
         set(path, "d", made.path); set(path, "data-shade", shade); set(path, "class", isOut ? "out" : leader ? leader.why ?? "led" : status[k] === STATUS.hidden ? "gone" : Number.isNaN(value) ? "empty" : "");
         const isWon = leader && !leader.why;
         if (isWon) wins.add(leader.name);
@@ -224,7 +234,7 @@ export function map(view: AnyView & { names: string[] }): Chart {
         set(text, "x", px(x)); set(text, "y", px(middle));
       }
       show(back, name => Number(kept.has(name)), name => shows.has(name));
-      key.draw([...(isLed ? drawCategories(now, wins, inkOf) : []), ...(shading ? [ramp(shading, format, "", isDotted)] : []), ...Object.entries(WHY).flatMap(([name, words]) => picture.querySelector(name === "empty" ? ".empty, .land:not(.around)" : `.${name}`) ? [{ words, icon: svg("svg", { "aria-hidden": "true", viewBox: "0 0 14 14" }, svg("rect", { class: name, x: 1, y: 1, width: 12, height: 12, rx: 2 })) }] : [])]);
+      key.draw([...(isLed ? drawCategories(now, wins, inkOf) : []), ...(shading ? [ramp(shading, format, over?.name, isDotted)] : []), ...Object.entries(WHY).flatMap(([name, words]) => picture.querySelector(name === "empty" ? ".empty, .land:not(.around)" : `.${name}`) ? [{ words, icon: svg("svg", { "aria-hidden": "true", viewBox: "0 0 14 14" }, svg("rect", { class: name, x: 1, y: 1, width: 12, height: 12, rx: 2 })) }] : [])]);
     },
     summary(now) {
       if (isLed) return sayLeaders(now);

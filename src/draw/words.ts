@@ -17,6 +17,9 @@ export const sayGaps = ({ gaps }: Extent, format: Format) => Array.from(gaps, st
 /** A number for a tooltip or a table, which also say when some of what's behind it is missing. */
 export const readWhole = (numbers: Numbers, at: number, format: Format) => readValue(numbers, at, format) + (numbers.status[at] === STATUS.partial ? " (some missing)" : "");
 
+/** The same, for one number that isn't in a list. */
+export const readOne = (value: number, status: number, format: Format) => status === STATUS.hidden ? "Hidden" : format.short(value) + (status === STATUS.partial ? " (some missing)" : "");
+
 /** Which small maps have a scale of their own, and which names aren't on a map, with what `read` says about them. */
 export function sayLost(alone: string[], { items }: Answer, isThere: (name: string) => boolean, read: (at: number) => string, between = ", ") {
   const lost = items.flatMap((item, k) => !isThere(nameItem(item)) ? [`${nameItem(item)}: ${read(k)}`] : []);
@@ -37,6 +40,8 @@ export const full = (value: number) => Number.isNaN(value) ? "" : Number(value.t
 /** Such as "Riders, trips and hours", with only the first one's capital. */
 /** Joins labels, or with `isNames`, names of their own such as "North", which keep their capitals. */
 export const listAll = (names: string[], isNames = false) => { const all = names.map((n, i) => i && !isNames ? lower(n) : n); return all.length < 2 ? all.join() : `${all.slice(0, -1).join(", ")} and ${all.at(-1)}`; };
+/** More than one of something, such as "counties". */
+export const several = (what: string) => /[^aeiou]y$/.test(what) ? `${what.slice(0, -1)}ies` : /(s|x|z|ch|sh)$/.test(what) ? `${what}es` : `${what}s`;
 export const upper = (text: string) => text.slice(0, 1).toUpperCase() + text.slice(1);
 /** A label in the middle of a sentence. One like "FTE plan" or "Prior Year" keeps its capitals. */
 export const lower = (text: string) => /^\p{Lu}\p{Ll}/u.test(text) && !/^\S+ \p{Lu}\p{Ll}/u.test(text) ? text[0]!.toLowerCase() + text.slice(1) : text;

@@ -15,7 +15,7 @@ export const STYLE = `
 .board { font: 1rem/1.5 var(--font); color: var(--ink); background: var(--ground); padding: min(1rem, 4%); border-radius: .875rem; }
 h1, h2, h3, h4, h5, h6, p, ul, ol { margin: 0; padding: 0; } ul, ol { list-style: none; }
 .title { font-size: 1.5rem; line-height: 1.25; font-weight: 500; letter-spacing: -.015em; }
-.name { font-size: 1.125rem; line-height: 1.35; font-weight: 500; letter-spacing: -.01em; }
+.heading { grid-column: 1 / -1; font-size: 1.25rem; line-height: 1.3; font-weight: 500; letter-spacing: -.01em; } .name { font-size: 1.125rem; line-height: 1.35; font-weight: 500; letter-spacing: -.01em; }
 .soft { color: var(--soft); font-size: .875rem; }
 .filters { position: relative; display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: end; margin: .75rem 0 1.25rem; }
 .field { gap: .125rem; min-width: 0; max-width: 100%; } .field, .field label { display: grid; font-size: .875rem; color: var(--soft); }

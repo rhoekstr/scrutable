@@ -74,7 +74,7 @@ export const STATUS = {
 } as const;
 
 /** One name, or everything that didn't fit, with how many names that is. */
-export type Item = { name: string; /** The groups in it, when the column is a groups column. */ groups?: string[] } | { others: number };
+export type Item = { name: string; /** The groups in it, when the column is a groups column. */ groups?: string[]; /** Which name it is in its column, for a pair of places. */ code?: number } | { others: number };
 export const isOthers = (item: Item): item is { others: number } => "others" in item;
 
 export type Answer = {
@@ -381,8 +381,8 @@ export class Answers {
   }
   /** Names to show, each on its own, and the rest together. */
   private named(column: string, shown: number[], rest: number[]): Picked {
-    const { names, members } = this.small.coded[column]!;
-    return { items: [...shown.map((code): Item => ({ name: names[code]!, ...(members && { groups: members[code]! }) })), ...(rest.length ? [{ others: rest.length }] : [])], codes: [...shown.map(code => [code]), ...(rest.length ? [rest] : [])] };
+    const { names, members, isFlow } = this.small.coded[column]!;
+    return { items: [...shown.map((code): Item => ({ name: names[code]!, ...(members && { groups: members[code]! }), ...(isFlow && { code }) })), ...(rest.length ? [{ others: rest.length }] : [])], codes: [...shown.map(code => [code]), ...(rest.length ? [rest] : [])] };
   }
 
   private mark(column: string, names: string[]) {

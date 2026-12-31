@@ -9,11 +9,13 @@ type Walk = {
   /** The shape of one, for the outline around it when it has focus. */
   outline(name: string): string;
   pick(name: string): void;
+  /** What goes over all of them, such as the arrows between them. */
+  top?: SVGElement | undefined;
 };
 /** One that's drawn: its shape and its name, in a group that's a button when there's something to choose. */
 type Part<Tag extends "path" | "circle"> = { group: SVGGElement; shape: SVGElementTagNameMap[Tag]; text: SVGTextElement };
 /** `tag` is what kind of shape each one is. */
-export function walker<Tag extends "path" | "circle">(tag: Tag, { title, middles, outline, pick }: Walk) {
+export function walker<Tag extends "path" | "circle">(tag: Tag, { title, middles, outline, pick, top }: Walk) {
   const picture = svg("svg", { role: "group", "data-walk": true, "aria-label": `Map: ${title}. Use the arrow keys, or type the start of a name.` }), rings = ["halo", "focus"].map(name => svg("path", { class: name, "data-decoration": true })), over = svg("g", {}, ...rings), stage = svg("g"), element = html("div", { class: "map" }, picture);
   picture.append(stage);
   /** In order by name, and the name of each group. */
@@ -81,7 +83,7 @@ export function walker<Tag extends "path" | "circle">(tag: Tag, { title, middles
     /** Puts them in the picture, apart from any that are filtered out. The ones with a higher `level` are over the others. */
     show(back: Element, level: (name: string) => number, isIn = (_: string) => true) {
       const all = [...parts].filter(([name]) => isIn(name)), hadFocus = picture.contains((picture.getRootNode() as ShadowRoot).activeElement), isGone = current === undefined || !isIn(current);
-      arrange(stage, [back, ...all.sort(([a], [b]) => level(a) - level(b)).map(([, p]) => p.group), over]);
+      arrange(stage, [back, ...all.sort(([a], [b]) => level(a) - level(b)).map(([, p]) => p.group), ...top ? [top] : [], over]);
       if (isGone) { const first = [...parts.keys()].find(isIn); if (first !== undefined) goTo(first, hadFocus); }
       markFocus();
     },

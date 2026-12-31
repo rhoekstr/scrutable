@@ -2,6 +2,31 @@
 
 A change that breaks code already using Scrutable raises the first number, something new raises the middle one, and a fix raises the last.
 
+## 2.5.0, December 31, 2026
+
+**A Flow Map shows what goes from place to place,** such as people moving between states. Give a map a column with where each row ends:
+
+```js
+{ kind: "map", title: "Where people moved", value: "people", by: "from", to: "to", places: usStates }
+```
+
+- **The 12 largest flows are arrows,** wider for larger numbers. Each place is shaded by its net: what came in, minus what went out.
+- **Choosing a place keeps everything that starts or ends there,** in every chart.
+- **It can be a map stack.** Choose a state to see the flows between its counties, and a line with what came from outside it and what left.
+- **It works with filled places, tiles and dots.** For dots, or to add up locations into areas, `at` has where each row starts, and `toAt` has where it ends.
+- **Every flow is in its table,** after one with each place's net.
+
+**Titles can follow the filters.** `{state} population` is "All states population", "Selected states (3) population" or "New Hampshire population":
+
+- **It works in the title of a chart or the dashboard.** The names of buttons, tables and files change with it.
+- **A heading can go among the charts,** and follow the filters too: `{ kind: "title", title: "{state} at a glance" }`.
+- **`{dates}` is the dates that show.**
+- **Braces in a title now always mean this.** One with anything else in braces is refused, and the message lists what works.
+
+Fixed:
+
+- **Names on a map stay readable with patterns and forced colors both on.** Some kept an outline in the color of their place.
+
 ## 2.4.0, December 31, 2026
 
 **Every map is made of layers.** A map is one layer: filled places, tiles or dots. A **map stack** is several, with the largest places first, and choosing a place goes in to the next layer:

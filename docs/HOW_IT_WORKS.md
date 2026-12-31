@@ -25,7 +25,7 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 
 | Import | Adds | Zipped |
 | --- | --- | --- |
-| `@awrylabs/scrutable` | Trend, Multi-Line, Dual Axis, Horizontal Bar, Vertical Bar, Card, Pill, filters, tables, exports and the 508 check | 95 KB |
+| `@awrylabs/scrutable` | Trend, Multi-Line, Dual Axis, Horizontal Bar, Vertical Bar, Card, Pill, filters, tables, exports and the 508 check | 97 KB |
 | `/gauge` | Gauge | 3 KB |
 | `/level` | Level | 3 KB |
 | `/change` | Before/After | 5 KB |
@@ -38,13 +38,13 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 | `/survey` | Survey | 8 KB |
 | `/distribution` | Distribution, with its box plot | 8 KB |
 | `/density` | Density | 10 KB |
-| `/map` | Every type of map, and map stacks, with `placesFrom()` and `readShapefile()` | 28 KB |
-| `/inter` | The Inter font | 50 KB |
+| `/map` | Every type of map, and map stacks, with `placesFrom()` and `readShapefile()` | 34 KB |
+| `/inter` | The Inter font | 51 KB |
 | `/us-states` | The shapes of US states | 20 KB |
-| `/us-congress` | Congressional districts | 46 KB |
+| `/us-congress` | Congressional districts | 47 KB |
 | `/us-metro-areas` | Metro areas | 75 KB |
 | `/us-counties` | Counties | 291 KB |
-| `/all` | Every chart and the font, without the shapes | 229 KB in all |
+| `/all` | Every chart and the font, without the shapes | 237 KB in all |
 
 **One file with everything** is `scrutable.js`, for a page without a build step. The examples in this guide import from it. In an app that uses npm, import `placesFrom` and `readShapefile` from `@awrylabs/scrutable/map`, `phasesFrom` from `@awrylabs/scrutable/process`, and everything else from `@awrylabs/scrutable`.
 
@@ -113,13 +113,13 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 
 | Setting | What it is |
 | --- | --- |
-| `title`, `table`, `views` | Required |
+| `title`, `table`, `views` | Required. A title can follow the filters, and a heading can go among the charts. See "Dynamic titles: name what's chosen" |
 | `filters` | Category or groups columns that get their own menu. Dates are there whenever the data has more than one |
 | `find` | A search through every name that charts can be filtered to. It shows when there are more than 20, unless you say `true` or `false` |
 | `look` | `palette`, the colors for lines, bars and pieces: see "Colors". `colors`, the color for each name. `accent`, one color such as `#185FA5`, in place of the palette's first. `font`, one already on the page. `mode`: `light`, `dark` or `auto`, which follows the system. `auto` unless you say otherwise. `contrast`, `motion` and `textures` are under "Settings for the reader" |
 | `worker` | The address of `scrutable-worker.js`, which comes with Scrutable. It has to be on the page's own site. Without it, counting runs in the page, which is fine for small tables |
 | `menu` | What every chart's Menu leaves out, such as `{ downloads: false }`. See "Table, Info and Menu" |
-| `level` | The heading level of the title, from 1 to 5. 2 unless you say otherwise. Chart titles are one level below it |
+| `level` | The heading level of the title, from 1 to 5. 2 unless you say otherwise. Chart titles are one level below it, or two after a heading among the charts |
 
 Each kind of chart has a short name, for people, and a word in code, for `kind`:
 
@@ -137,7 +137,7 @@ Each kind of chart has a short name, for people, and a word in code, for `kind`:
 | **Sankey** | `sankey` | `title`, `value`, and `stages`, two to four category or groups columns in order. `value` can't be a rate. See "Follow a total from one column to the next" | A column of names for each stage, with bands between them. Up to 6 names in each. With more names than that, the 5 largest and "Others" |
 | **Survey** | `survey` | `title`, `value`, `by`, the column with the questions, and `answers`. `sides` puts the bars on both sides of a line, and `questions` says which come first. `value` can't be a rate. See "Likert charts for survey answers" | A row for each question, with the share of people who gave each answer. The first 10 questions, and a button for more |
 | **Heat Table,** or **Heat Timeline** with dates | `heat` | `title`, `value`, `by`, and `across` for a column for each name in a second category. Without `across`, there's a column for each date. See "Highlight tables: a heat map with its numbers" | A real table with shaded cells. The first 10 names, and a button for more. Up to 13 columns, or more dates if you ask for them |
-| **Map, Map Stack** | `map` | `title`, `value`, `by`, a category column with places, and `places`, their shapes. `tiles` makes every place the same size, and also works without `places`, for names that aren't on a map. `across` colors each place by its largest category. `at` puts a dot at each location. `layers` makes a stack. See "Maps: one layer, or a stack of them" | Places as they look from above a globe, filled, as tiles, or with dots. In a stack, choosing a place goes in to smaller ones |
+| **Map, Map Stack, Flow Map** | `map` | `title`, `value`, `by`, a category column with places, and `places`, their shapes. `tiles` makes every place the same size, and also works without `places`, for names that aren't on a map. `across` colors each place by its largest category. `at` puts a dot at each location. `layers` makes a stack. `to` adds arrows, for what goes from place to place. See "Maps: one layer, or a stack of them" | Places as they look from above a globe, filled, as tiles, or with dots. In a stack, choosing a place goes in to smaller ones |
 | **Card** | `number` | `title`, `value` | One number |
 | **Gauge** | `gauge` | `title`, `value`. `scale: { from, to }` sets its ends | One number, as half a ring that fills up to it |
 | **Level** | `level` | `title`, `value`, and `target`, `compare` or `earlier`. `reach` sets how far past the target its ends are | A builder's level. Its bubble shows how far one number is from where it should be |
@@ -275,6 +275,8 @@ Every map is made of layers, and each layer is one of these types:
 | **Filled Map** | `places` | Each place in its own shape, with a shade for its number, or with `across`, the color of its largest category |
 | **Tile Map:** a Hex Map, a Circle Map or a Square Map | `places` and `tiles` | Each place as a hexagon, a circle or a square of the same size |
 | **Point Map** | `dots: true` | A dot at each location, sized or shaded by its number |
+
+Any of them can also be a **Flow Map**, with arrows for what goes from place to place.
 
 **A map with one layer needs no list.** Its settings go right on the view, as in the examples under each type below. For a Point Map, that's `at` and `places`, and not `dots: true`. The one exception is a map that adds up locations without showing them: write `layers: [{ places: usStates }]` with `at`. **A map with more is a map stack.**
 
@@ -452,6 +454,31 @@ const visits = table({
 - **A dot can be one person.** A map of homes can say who someone is, even with no name on it. Whoever provides the data decides whether that's all right.
 - **Hiding small counts doesn't hide where they are.** A hidden number still has a small gray dot at its exact place, with its name. Leave out any place that shouldn't show.
 
+### Flow maps: show what goes from place to place
+
+A flow map has an arrow for each of the largest flows, such as people moving, goods shipped or trips. It's also called an origin-destination map. Use one when the places matter, and a Sankey when the steps do. Give a map a second column of places, `to`, with where each row ends:
+
+```js
+{ kind: "map", title: "Where people moved", value: "people", by: "from", to: "to", places: usStates }
+```
+
+- **The 12 largest flows are arrows,** wider for larger numbers. The key says how many there are in all, and the table has every one.
+- **Each place is shaded by its net:** what came in, minus what went out. For people moving, that's net migration. Places that gained have one color, and places that lost have the other. What stayed in a place isn't in its net.
+- **Point at a place** for its net, what came in, what went out, what stayed, and its three largest flows. A keyboard gets the same. Point at an arrow for its own number.
+- **Choosing a place keeps everything that starts or ends there,** in every chart. The arrows are then its own largest flows, and the other places are shaded by what they gained from it or lost to it. A flow map with one layer stays whole, because the other end of an arrow can be anywhere.
+- **It can be a map stack:** `layers: [{ places: usStates }, { places: usCounties }]`, with counties in `by` and `to`. Choose a state to see the flows between its counties. A line under the map has what came from outside the state, and what left.
+- **With locations instead of names,** `at` has the latitude and longitude where each row starts, and `toAt` where it ends. Then a layer can be dots, sized by everything that came in or went out.
+
+```js
+{ kind: "map", title: "Bus trips", value: "trips", by: "stop", to: "lastStop", at: { latitude: "lat", longitude: "lon" },
+  toAt: { latitude: "lastLat", longitude: "lastLon" }, layers: [{ places: usStates }, { dots: true }] }
+```
+
+- **`value` has to add up,** so it can't be a rate. A flow map can't have `across` or `shade`, because the net is its shade.
+- **Two flow maps with the same `by`, `to` and places are one filter.** Up to 50,000 different pairs of places fit on one layer.
+- **It has two tables.** The first has each place's net, with what came in, went out and stayed. With more than 50 places, it shows the 25 highest and the 25 lowest, and the CSV has them all. The second has every flow, largest first.
+- **Numbers below zero aren't drawn,** and a line says how many there are.
+
 ### Show one number against its target
 
 - **Choose a gauge** when the number has a natural top, such as a percent. It's also called a gauge chart or a KPI gauge.
@@ -560,7 +587,7 @@ A Sankey chart shows how a total splits up, and how the parts mix again. It's al
 
 - **Choose a Sankey chart** when what matters is how two or more categories go together, such as which departments hire from which places. To compare sizes, bars are easier to read.
 - **Every column holds the same total,** split another way. The wider a band, the more goes from one name to the next. `stages` says which columns, and in what order.
-- **It reads each row across,** so every row needs a name in each of those columns. It isn't for a list of links with a "from" and a "to", where a name can come back later.
+- **It reads each row across,** so every row needs a name in each of those columns. It isn't for a list of links with a "from" and a "to", where a name can come back later. When those are places, use a flow map.
 - **Choose a name to follow it.** Only that name is left in its column, with what goes to and from it, from the first column to the last.
 - **A name between two columns is in a box of its color,** with a bar on each side, so it reads as the label of that step. On a narrow screen each pair of columns is on its own, and there's nothing in between.
 - **One column's names have colors,** and the others are gray, so two names never look related because they share a color. It's the column that has colors in another kind of chart, or that the look's `colors` names. Without either, it's one that as many of the Sankey charts as possible share, or else the first. If two of the columns have colors for those reasons, both keep them.
@@ -627,7 +654,7 @@ table({
 | `tooltip` | What it shows |
 | --- | --- |
 | `"one"` | One thing: its name, date and number, with its target or difference. On a trend, it's the nearest line. This is what you get without the setting |
-| `"all"` | Every line's number on that date, changing together as people slide along. On a distribution or a density field, it's every name's number for that range. On a Sankey chart, a name lists every band that touches it. On a survey, it's every answer to that question. On a heat table, it's the whole row. Bars, `change`, donuts, maps and process maps have nothing more to list at each point, so there it's the same as `"one"`. On a categorical map, both list the 6 largest categories in that place |
+| `"all"` | Every line's number on that date, changing together as people slide along. On a distribution or a density field, it's every name's number for that range. On a Sankey chart, a name lists every band that touches it. On a survey, it's every answer to that question. On a heat table, it's the whole row. On a flow map, it's a place's 10 largest flows, and not only 3. Bars, `change`, donuts, other maps and process maps have nothing more to list at each point, so there it's the same as `"one"`. On a categorical map, both list the 6 largest categories in that place |
 | `"none"` | Nothing. A chart with a keyboard slider, such as a trend or a survey, loses that too, so people read its numbers in the table |
 
 What it says about a trend is true of `lines` and `dual` too, but they can't have a `description`.
@@ -639,6 +666,32 @@ What it says about a trend is true of `lines` and `dual` too, but they can't hav
 - **It opens right beside what it's about, and never over it.** When someone moves along a trend or up and down a list of bars, it stays out of the way. If there's no room beside something tall on a phone, it only keeps clear of the finger.
 - **Escape closes it** without moving the pointer, and the pointer can move onto it.
 - It says the same as the table, in the same words. A distribution's middle and percentiles aren't in the table, but Info has them.
+
+### Dynamic titles: name what's chosen
+
+A title can follow the filters. A name in braces in a title follows that filter:
+
+```js
+{ kind: "number", title: "Population: {state}", value: "people" }
+```
+
+| People choose | It reads |
+| --- | --- |
+| Nothing | Population: All states |
+| Three states | Population: Selected states (3) |
+| New Hampshire | Population: New Hampshire |
+
+- **It can be any column people can filter by:** one that has a menu, or that a chart is split by. For the places on a flow map, or the ones a map stack works out, use what one of them is called, such as `{state}` or `{county}`.
+- **`{dates}` is the dates that show,** such as "Jan 2026 to Dec 2026".
+- **It works anywhere in the title.** `{state} population` reads "New Hampshire population". In the middle of a sentence, "all" is lowercase: "Population of all states".
+- **The word for more than one comes from the column's label.** Write your own after a colon when that's wrong: `{person:people}`.
+- **It works in the dashboard's title too,** and in a heading among the charts. The charts after a heading go one heading level below it:
+
+```js
+views: [{ kind: "title", title: "{state} at a glance" }, { kind: "number", title: "Population", value: "people" }]
+```
+
+- **The names of buttons, tables and downloaded files follow it.** A small chart's title can't, because its card's title can.
 
 ### Write your own sentences
 Scrutable writes a sentence or two about each chart's main points. Screen readers read them, Info shows them as "In short", and the tables, CSV and SVG have them too. They're made from the numbers on screen, so they stay right when people filter. `sentence` uses your words instead:
@@ -850,7 +903,7 @@ Either one is enough, and the Menus change as soon as an attribute does. Copying
 | Copy as Markdown | The same table as text |
 | Download picture (PNG or SVG) | The chart or table as it looks now, light or dark. A long table has only the rows that are showing, and says so |
 | Download moving picture (GIF or SVG) | The chart as it grows, once, then the finished chart. Not for a `number` or `pill` view, a heat table or a map, while the table is showing, or with less movement |
-| Download numbers (CSV) | Full numbers, not shortened ones, and every row. A missing number is empty. A density field's short table comes after its long one, the other way around from the page |
+| Download numbers (CSV) | Full numbers, not shortened ones, and every row. A missing number is empty. The short table of a density field or a flow map comes after its long one, the other way around from the page |
 | Check 508 | The checker's results for that chart, in a table. A button there checks every chart, with zoom |
 
 Each file and copy carries the title, dates, filters and source, and the date the play button is holding. The tables and the CSV have the summary too, and an SVG has it in its description. A PNG or a GIF has only the warnings, such as hidden numbers. In a CSV, all of these come after the table, so the first row is always the column names. Text that a spreadsheet would run as a formula gets a quote mark in front. In Markdown, names can't turn into links or pictures.

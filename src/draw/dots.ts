@@ -10,7 +10,7 @@ import { ramp, sayShades, shadeOf, shader, type Shading } from "./shades.ts";
 import { MOST_MOVING, moveFrom, SHIFT } from "./motion.ts";
 import { cornersOf, edgeOf } from "./place.ts";
 import { steadier } from "./rows.ts";
-import type { AnyView, Chart, Settled } from "./view.ts";
+import type { AnyView, Over, Placed, Settled } from "./view.ts";
 import { walker } from "./walk.ts";
 import { lower, nameItem, readValue, sayEnds, sayLost } from "./words.ts";
 
@@ -39,11 +39,11 @@ export function settle(view: AnyView, all: Spots) {
 
 type Settling = ReturnType<typeof settle>;
 
-export function dots(view: AnyView, given: Spots): Chart {
+export function dots(view: AnyView, given: Spots, over?: Over): Placed {
   // The dots of a map stack are only ever shown a part at a time, and all of them could be more than one side of the globe.
   const { title, scale: asked, zoom: stack } = view, whole = stack ? undefined : settle(view, given), { spots = given, regionFor = () => "", regionOf = () => undefined, regions = [] } = whole ?? {};
   const { element, picture, stage, parts, nameAt, mark, show, focusOn, clear } = walker("circle", {
-    title, pick: name => shown?.pick?.(name),
+    title, top: over?.arrows, pick: name => shown?.pick?.(name),
     outline(name) { const { at: [x, y], r } = drawn.get(name)!; return circleAt(x, y, r); },
     middles: () => here.map(name => [name, drawn.get(name)!.at]),
   }), back = svg("g", { "aria-hidden": "true" });
@@ -53,7 +53,7 @@ export function dots(view: AnyView, given: Spots): Chart {
   let here = names;
   /** For a map stack: the areas it's a closer look at. */
   let areas: ReadonlySet<string> | undefined;
-  const isInside = (name: string, inside = areas) => !inside || inside.has(spots.get(name)!.home.name), isIn = (name: string) => isInside(name) && (!shown!.kept.size || shown!.kept.has(name));
+  const isInside = (name: string, inside = areas) => !inside || inside.has(spots.get(name)!.home.name), isIn = (name: string) => isInside(name) && (!!over || !shown!.kept.size || shown!.kept.has(name));
   /** The part of the map that shows: all of it, or a closer look at the places of the chosen dots. */
   function partFor(here: string[], inside = areas) {
     const id = stack || here.length < names.length ? JSON.stringify([[...inside ?? []], here]) : "";
@@ -113,6 +113,7 @@ export function dots(view: AnyView, given: Spots): Chart {
 
   return {
     element, key: key.list, fitsWidth: true,
+    spotOf: name => { const dot = drawn.get(name); return dot && { at: dot.at, r: dot.r + 2 }; },
     ...(stack && { zoom: {
       boxOf: names => around([...land].flatMap(([place, { box }]) => (names ?? areas)?.has(place.name) ? [box] : [])),
       move: (moves, was, now) => zoom(moves, stage, was, now), focus: focusOn,
@@ -133,7 +134,7 @@ export function dots(view: AnyView, given: Spots): Chart {
       const inside = now.where?.inside.at(-1);
       if (inside !== areas) { areas = inside; clear(); order = undefined; most = 0; }
       here = names.filter(isIn);
-      const { answer, format, tall, isRate, shade: second } = now, { items, values, status, also } = answer, tones = second ? also[0]!.values : isRate ? values : undefined, tone = second?.format ?? format, rem = remOf(), wide = Math.max(160, widthOf(element)), biggest = isRate ? SAME * rem : Math.min(LARGE * rem, wide / 14), pen = measure(element, false), part = partFor(here), size = [wide, tall, rem].join(), laying = size + close.id, isLaid = laying === laid;
+      const { answer, format, tall, isRate, shade: second } = now, { items, values, status, also } = answer, tones = second ? also[0]!.values : isRate ? values : undefined, tone = second?.format ?? format, rem = remOf(), wide = Math.max(160, widthOf(element)), toned = over && now.kept.size ? tones?.map((value, k) => now.kept.has(nameItem(items[k]!)) ? NaN : value) : tones, biggest = isRate ? SAME * rem : Math.min(LARGE * rem, wide / 14), pen = measure(element, false), part = partFor(here), size = [wide, tall, rem].join(), laying = size + close.id, isLaid = laying === laid;
       if (!isLaid) {
         const was = land, isSame = size === room;
         laid = laying; room = size;
@@ -150,7 +151,7 @@ export function dots(view: AnyView, given: Spots): Chart {
         near = home;
       }
       const known = values.reduce((a, v) => Math.max(a, Math.abs(v) || 0), 0);
-      if (tones) shading = shadesFor({ ...now, format: tone }, tones);
+      if (toned) shading = shadesFor({ ...now, format: tone }, toned); // A chosen place's own number is far larger than what each of the others exchanged with it.
       if (!isRate) most = isSteady(now) ? Math.max(most, known) : known;
       const radiusOf = (value: number) => Number.isNaN(value) ? NONE * rem : isRate ? biggest : Math.max(LEAST, most ? biggest * Math.sqrt(Math.abs(value) / most) : 0);
       const isMoving = moves && isLaid && spots.size <= MOST_MOVING, at = new Map(items.map((item, k) => [nameItem(item), k])), valueAt = (name: string) => values[at.get(name) ?? -1] ?? NaN;
@@ -158,7 +159,7 @@ export function dots(view: AnyView, given: Spots): Chart {
       order ??= [...drawn.keys()].toSorted((a, b) => (Math.abs(valueAt(b)) || 0) - (Math.abs(valueAt(a)) || 0));
       const befores = new Map(isMoving ? [...parts].filter(([, { group }]) => group.isConnected).map(([name, { shape }]) => { const { r, fill } = getComputedStyle(shape); return [name, { r, fill }] as const; }) : []);
       for (const name of here) {
-        const k = at.get(name) ?? -1, value = valueAt(name), dot = drawn.get(name)!, { at: [x, y] } = dot, r = dot.r = radiusOf(value), color = tones?.[k] ?? NaN, shade = Number.isNaN(value) ? "" : shadeOf(color, shading);
+        const k = at.get(name) ?? -1, value = valueAt(name), dot = drawn.get(name)!, { at: [x, y] } = dot, r = dot.r = radiusOf(value), color = tones?.[k] ?? NaN, shade = Number.isNaN(value) ? "" : shadeOf(toned?.[k] ?? NaN, shading);
         const { shape } = mark(name, `${name}${regionFor(spots.get(name)!.home)}: ${k < 0 ? "No data" : readValue(answer, k, format)}${second && k >= 0 ? `, ${second.label}: ${readValue(also[0]!, k, tone)}` : ""}`, now), before = befores.get(name);
         for (const [key, n] of [["cx", x], ["cy", y], ["r", r]] as const) set(shape, key, px(n));
         set(shape, "class", status[k] === STATUS.hidden ? "gone" : Number.isNaN(value) ? "empty" : tones ? `${Number.isNaN(color) ? "blank" : "shaded"}${second && value < 0 ? " under" : ""}` : value < 0 ? "under" : "sized");
@@ -177,6 +178,6 @@ export function dots(view: AnyView, given: Spots): Chart {
     summary({ answer, format, shade }) { const name = (k: number) => nameItem(answer.items[k]!), more = shade && sayEnds(answer.also[0]!, shade.format, name); return sayEnds(answer, format, name) + (more ? ` ${shade.label}. ${more}` : ""); },
     about: () => shown?.isRate ? sayShades(shading) : `A dot covers more area for a larger number.${shown?.shade ? ` Its shade is ${lower(shown.shade.label)}. ${sayShades(shading)}` : ""}${picture.querySelector("circle.under") ? shown?.shade ? " Dots with a dashed edge are below zero." : " Hollow dots are below zero." : ""}`,
     ...(view.regions && { regions, regionOf: (name: string) => { const spot = spots.get(name); return spot && regionOf(spot.home); } }),
-    caveat: ({ answer, format, kept, where }) => sayLost(partFor(names.filter(name => isInside(name, where?.inside.at(-1)) && (!kept.size || kept.has(name))), where?.inside.at(-1)).alone.map(a => a.name), answer, name => spots.has(name), k => readValue(answer, k, format)),
+    caveat: ({ answer, format, kept, where }) => sayLost(partFor(names.filter(name => isInside(name, where?.inside.at(-1)) && (!!over || !kept.size || kept.has(name))), where?.inside.at(-1)).alone.map(a => a.name), answer, name => spots.has(name), k => readValue(answer, k, format)),
   };
 }

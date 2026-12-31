@@ -11,7 +11,7 @@ import { edgeOf } from "./place.ts";
 import { spotFor, type Words } from "./tip.ts";
 import { within } from "./trend.ts";
 import type { Chart, Settled, Shown } from "./view.ts";
-import { full, keyOf, lower, nameItem, readValue } from "./words.ts";
+import { full, keyOf, lower, nameItem, readOne, readValue } from "./words.ts";
 
 /** Sizes in rem. `band` is how tall the whole total is, and `flow` is the least room for the bands between two columns. When names can wrap to make space, the bands share `BANDS` of the whole width instead. When three or more columns don't fit, they're drawn as pairs, one under the other. */
 const SIZE = { band: 11, bar: 0.5, gap: 0.375, between: 0.5, flow: 3, text: 0.875, line: 1.25, pad: 0.25, rows: 1.5 };
@@ -200,7 +200,7 @@ export function sankey({ title, tooltip }: { title: string; tooltip?: "one" | "a
       many: ({ answer: { flow } }) => flow!.links.length + flow!.stages.reduce((many, { items }) => many + items.length, 0),
       rows(now, isFile, most) {
         const { answer, label, splits } = now, flow = answer.flow!, end = flow.stages.length - 1, named = (stage: number, k: number) => `${end > 1 ? `${splits[stage]!.label}: ` : ""}${nameItem(flow.stages[stage]!.items[k]!)}`;
-        const cell = (value: number, status: number): Cell => isFile && status !== STATUS.hidden ? full(value) : write(value, status, now);
+        const cell = (value: number, status: number): Cell => isFile && status !== STATUS.hidden ? full(value) : readOne(value, status, now.format);
         const total = (stage: number, k: number): Cell => cell(flow.stages[stage]!.values[k]!, flow.stages[stage]!.status[k]!);
         const rows = flow.stages.flatMap(({ items }, stage) => items.flatMap((_, k): Cell[][] => stage === end ? [["Total", named(stage, k), total(stage, k)]]
           : [[named(stage, k), "Total", total(stage, k)], ...flow.links.filter(l => l.stage === stage && l.from === k).map((l): Cell[] => [named(stage, k), named(stage + 1, l.to), cell(l.value, l.status)])]));
@@ -212,14 +212,14 @@ export function sankey({ title, tooltip }: { title: string; tooltip?: "one" | "a
         const link = links[d];
         if (link) {
           const ends = [link.from, link.to].map((k, i) => ({ name: nameItem(flow.stages[link.stage + i]!.items[k]!), value: flow.stages[link.stage + i]!.values[k]! }));
-          return { title: between(flow, link), lines: [{ name: label, value: write(link.value, link.status, now), k: 0 }], more: ends.flatMap(({ name, value }) => shares(link.value, value, name)) };
+          return { title: between(flow, link), lines: [{ name: label, value: readOne(link.value, link.status, now.format), k: 0 }], more: ends.flatMap(({ name, value }) => shares(link.value, value, name)) };
         }
         const at = nameAt(flow, d - links.length);
         if (!at) return { title: label, lines: [], more: [] };
         const { items, values, status } = flow.stages[at.stage]!, mine = links.filter(l => touches(l, at));
-        return { title: nameItem(items[at.k]!), about: splits[at.stage]!.label, lines: [{ name: label, value: write(values[at.k]!, status[at.k]!, now), k: 0 }],
+        return { title: nameItem(items[at.k]!), about: splits[at.stage]!.label, lines: [{ name: label, value: readOne(values[at.k]!, status[at.k]!, now.format), k: 0 }],
           more: [...shares(values[at.k]!, answer.values[0]!, "the total"),
-            ...(tooltip === "all" ? mine.map((l): [string, string] => [l.stage < at.stage ? `From ${nameItem(flow.stages[l.stage]!.items[l.from]!)}` : `To ${nameItem(flow.stages[l.stage + 1]!.items[l.to]!)}`, write(l.value, l.status, now)]) : [])] };
+            ...(tooltip === "all" ? mine.map((l): [string, string] => [l.stage < at.stage ? `From ${nameItem(flow.stages[l.stage]!.items[l.from]!)}` : `To ${nameItem(flow.stages[l.stage + 1]!.items[l.to]!)}`, readOne(l.value, l.status, now.format)]) : [])] };
       },
     },
   };
@@ -234,7 +234,6 @@ function nameAt({ stages }: Flow, i: number): At | undefined {
 const touches = (l: Link, { stage, k }: At) => l.stage === stage && l.from === k || l.stage + 1 === stage && l.to === k;
 const between = ({ stages }: Flow, l: Link) => `${nameItem(stages[l.stage]!.items[l.from]!)} to ${nameItem(stages[l.stage + 1]!.items[l.to]!)}`;
 const isNegative = ({ stages, links }: Flow) => links.some(l => l.value < 0) || stages.some(s => s.values.some(v => v < 0));
-const write = (value: number, status: number, { format }: Settled) => status === STATUS.hidden ? "Hidden" : format.short(value) + (status === STATUS.partial ? " (some missing)" : "");
 
 /** The names in a column without colors are gray, or two columns would seem to share names. */
 const looksIn = ({ answer: { flow }, splits }: Settled) => flow!.stages.map(({ items }, stage) => items.map(item => splits[stage]!.isColored() ? splits[stage]!.ink(item) : OTHERS));

@@ -51,7 +51,7 @@ test("every chart that isn't always there says which line to add, and works once
   assert.deepEqual(Object.keys(ONE).sort(), PARTS.filter(name => name !== "all" && name !== "inter").sort(), "each has an example here");
   await Promise.all(Object.entries(ONE).map(async ([kind, view]) => {
     const { page, complaints } = await browser.open("/try");
-    const name = KINDS[view.kind].name;
+    const name = KINDS[view.kind as keyof typeof KINDS].name;
     assert.equal(await draw(page, [], [view]), `"One" is ${name}, which is loaded on its own. Add this line to your code: import "@awrylabs/scrutable/${kind}";`);
     assert.equal(await draw(page, [kind], [view]), "", kind);
     assert.equal(await page.locator("#charts .view .chart").count(), 1, kind);

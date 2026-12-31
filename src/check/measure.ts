@@ -49,6 +49,8 @@ export const shapePaints = (all: Element[]): Paint[][] => all.filter(e => e.matc
   return paints.length ? [paints.map(property => ({ item, property, least: SHAPE }))] : [];
 });
 
+/** How thick a line around letters has to be to count as what's behind them. Half of it shows. */
+const HALO = 3;
 /** Measures many colors. Things that share a parent share the work. */
 export function measurer() {
   const fades = new Map<Element, number>(), backs = new Map<Element, RGB | undefined>();
@@ -86,7 +88,9 @@ export function measurer() {
   return (paint: Paint): Measured => {
     const { item, property } = paint, color = readColor(getComputedStyle(item)[property]), faded = fade(item);
     const page = behind(property === "backgroundColor" || property === "borderTopColor" ? parentOf(item) : item);
-    const backs = page && item instanceof SVGTextContentElement ? under(item, page) : [page];
+    const { paintOrder, stroke, strokeWidth } = getComputedStyle(item), halo = paintOrder.startsWith("stroke") && parseFloat(strokeWidth) >= HALO ? readColor(stroke) : undefined;
+    // A line around the letters, drawn before them, is what they stand on, whatever it covers.
+    const backs = halo?.alpha === 1 ? [halo.rgb] : page && item instanceof SVGTextContentElement ? under(item, page) : [page];
     if (!color || !backs.every(b => b !== undefined)) return { ...paint, seen: [0, 0, 0], behind: [0, 0, 0], solid: false };
     const all = backs.map(back => { const seen = over(color.rgb, color.alpha * faded, back); return { ratio: contrast(seen, back), seen, behind: back }; });
     // Text that crosses two colors is judged by the worse one, and no single new color is sure to fix it.

@@ -1,5 +1,6 @@
 // Samples about places: states, counties, and anything with a latitude and a longitude.
 import type { Input, Places } from "scrutable";
+import { atlasOf, dot, plus, sized } from "../../src/data/places.ts";
 import { usStates } from "../../src/places/us-states.ts";
 import { months, random } from "../../tests/made-up.ts";
 import { category, cityFor, COUNTIES, degrees, every, latest, month, STATES, sums, type Sample } from "./shared.ts";
@@ -41,6 +42,21 @@ function internet(counties: Places): Input {
   };
 }
 
+const REASONS = ["Work", "Family", "Lower costs", "School"];
+/** People who moved, from each county to a few close ones and a few that many people go to. Some states get more people than they lose. */
+function moves(counties: Places): Input {
+  const next = random(41), pull = new Map(STATES.map(name => [name, 0.35 + 1.3 * next()])), all = atlasOf(counties).places.map(({ name, rings, main }) => ({ name, state: name.slice(name.lastIndexOf(", ") + 2), at: sized(rings[main]!.reduce(plus)), size: 0.15 + 10 * next() ** 7 }));
+  let sum = 0;
+  const ends = all.map(c => sum += c.size * (pull.get(c.state) ?? 1)), anyone = () => { const at = next() * sum; let low = 0, high = ends.length - 1; while (low < high) { const mid = (low + high) >> 1; if (ends[mid]! < at) low = mid + 1; else high = mid; } return low; };
+  const rows = all.flatMap((from, i) => {
+    // Most moves are short. These are the closest of the ones it tries, and larger places count as closer.
+    const near = Array.from({ length: 250 }, () => { const k = Math.floor(next() * all.length); return { k, far: (1 - dot(all[k]!.at, from.at)) / all[k]!.size }; }).filter(n => n.k !== i).sort((a, b) => a.far - b.far).slice(0, 3).map(n => n.k);
+    return [...new Set([...near, anyone(), anyone(), anyone()])].flatMap(k => { const to = all[k]!, many = (near.includes(k) ? 90 : 110) * from.size ** 0.8 * to.size ** 0.6 * (pull.get(to.state) ?? 1), reason = Math.floor(next() * REASONS.length); return YEARS.map((year, y) => ({ year, from, to, reason, people: Math.round(5 + many * (0.8 + 0.4 * next()) * (1 + y * 0.12)) })); });
+  });
+  const of = <T>(read: (row: typeof rows[number]) => T) => rows.map(read);
+  return { year: of(r => r.year), from: of(r => r.from.name), to: of(r => r.to.name), left: of(r => r.from.state), arrived: of(r => r.to.state), reason: of(r => REASONS[r.reason]!), people: of(r => r.people) };
+}
+
 export const GEOGRAPHIES: Sample[] = [
   {
     name: "Home internet", title: "Homes with internet, county by county", data: internet, filters: ["state", "setting"],
@@ -55,6 +71,7 @@ export const GEOGRAPHIES: Sample[] = [
     },
     views: [
       { kind: "map", title: "Homes with internet, from states to counties", value: "connected", by: "county", layers: [{ places: usStates }, { places: COUNTIES }], width: "full", height: "tall" },
+      { kind: "title", title: "{state} at a glance" },
       { kind: "gauge", title: "Homes with internet now", value: "connected", target: { min: 0.9 }, earlier: true, width: "third" },
       { kind: "number", title: "Average speed now, in Mbps", value: "average", earlier: true, width: "third" },
       { kind: "bars", title: "Homes without internet", value: "offline", by: "setting", upright: true, width: "third" },
@@ -63,12 +80,12 @@ export const GEOGRAPHIES: Sample[] = [
       { kind: "map", title: "Average speed in each state", value: "average", by: "state", places: usStates, tiles: "hexagons", width: "half" },
       { kind: "bars", title: "States with the most homes without internet", value: "offline", by: "state", width: "half" },
       { kind: "sankey", title: "Homes with internet, from setting to speed", value: "online", stages: ["setting", "band"], width: "half" },
-      { kind: "trend", title: "Homes with internet each year", value: "connected", by: "setting", target: { min: 0.9 }, width: "half" },
+      { kind: "trend", title: "Homes with internet each year in {state}", value: "connected", by: "setting", target: { min: 0.9 }, width: "half" },
       { kind: "change", title: "Average speed, before and after", value: "average", by: "setting", width: "half" },
       { kind: "heat", title: "Average speed each year", value: "average", by: "setting", width: "half" },
       { kind: "table", title: "Every setting at a glance", by: "setting", width: "full", columns: [{ kind: "gauge", value: "connected", target: { min: 0.9 } }, { kind: "trend", title: "Year by year", value: "connected" }, { kind: "distribution", title: "Speed", value: "speed" }, { kind: "number", value: "average", earlier: true }] },
     ],
-    ideas: ["The first map is a map stack: states on top, and counties under them. Choose your state to see its counties. The curve and the shaded field then show only those.", "Choose a county, and the gauge, the numbers and the lines are about that county alone. The names over the map go back up.", "The State menu and the map are one filter, so use either.", "Choose Rural in any chart that lists it, and see where those counties are.", "Click a dot in Speed and homes with internet to read its numbers. Each one is a county far from the rest."],
+    ideas: ["The first map is a map stack: states on top, and counties under them. Choose your state to see its counties. The curve and the shaded field then show only those.", "Choose a county, and the gauge, the numbers and the lines are about that county alone. The names over the map go back up.", "The State menu and the map are one filter, so use either. The heading under the map follows it, from \"All states at a glance\" to \"Ohio at a glance\".", "Choose Rural in any chart that lists it, and see where those counties are.", "Click a dot in Speed and homes with internet to read its numbers. Each one is a county far from the rest."],
   },
   {
     name: "Tree planting", title: "Trees planted by state", data: trees, filters: ["state", "tree"],
@@ -93,6 +110,21 @@ export const GEOGRAPHIES: Sample[] = [
     ],
     ideas: ["The first map has the four regions of the US Census Bureau, pulled a little apart. The other maps have them together.", "Point at a state to read its number, or choose it, and Kinds of tree shows only its trees.", "With the keyboard, Tab to the map. The arrow keys go to the state beside it, and typing the start of a name goes straight there.", "Pick Pine from the Tree menu, and see which states get a stronger shade.",
       "Choose Pine under Tree planted most in each state, and the other maps show only pines.", "Choose Denver in Trees from each nursery, and see which states its trees went to.", "Alaska, Hawaii and Puerto Rico have small maps of their own, and a line says they aren't to scale.", "In Share still alive, every state is a hexagon of the same size, so Rhode Island is as easy to see as Texas. Alaska, Hawaii and Puerto Rico are at the lower left.", "Press Play under Trees planted each month, and watch the maps change from month to month."],
+  },
+  {
+    name: "Moving house", title: "Where people moved, from county to county", data: moves, filters: ["reason"],
+    spec: {
+      source: "Made-up moving data", asOf: "2026-12-31", date: "year",
+      columns: { year: { type: "date", label: "Year" }, from: category("County they left"), to: category("County they moved to"), left: category("State they left"), arrived: category("State they moved to"), reason: category("Reason"), people: { ...sums, label: "People who moved", format: ",.0f" } },
+    },
+    views: [
+      { kind: "map", title: "Where people moved", value: "people", by: "from", to: "to", layers: [{ places: usStates }, { places: COUNTIES }], width: "full", height: "tall" },
+      { kind: "bars", title: "States with the most people arriving", value: "people", by: "arrived" },
+      { kind: "bars", title: "States with the most people leaving", value: "people", by: "left" },
+      { kind: "trend", title: "People who moved each year", value: "people", by: "reason", width: "half" },
+      { kind: "map", title: "The same moves, with states as hexagons", value: "people", by: "left", to: "arrived", places: usStates, tiles: "hexagons", width: "half" },
+    ],
+    ideas: ["The largest flows are arrows, and a wider one is more people. Each state is shaded by its net: how many people came in, minus how many went out.", "Choose a state to see its counties, and the largest flows between them. A line under the map says how many people came from other states, and how many went there.", "Point at a state to read how many people came in and went out, and where most of them went. Or point at an arrow.", "Choose a state on the map of hexagons. The arrows are then its own largest flows, and the other states are shaded by what they gained from it or lost to it.", "Choose a reason, and both maps show only the people who moved for that."],
   },
   {
     name: "Community gardens", title: "Where people garden together", data: gardens, filters: ["by"],

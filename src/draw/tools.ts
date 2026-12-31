@@ -14,7 +14,8 @@ const FULL = () => icon(svg("path", { d: "M14 4.5h5.5V10M19.5 4.5L14 10M10 19.5H
 const INFO = () => icon(svg("circle", { cx: 12, cy: 12, r: 9 }), line(12, 11, 12, 16.5), line(12, 7.75)), DOTS = () => icon(line(5, 12), line(12, 12), line(19, 12));
 
 export type Needs = {
-  title: string;
+  /** What the chart is called now. */
+  title(): string;
   /** What the Info panel says, as names and text. */
   info(): [string, string][];
   /** Menu choices. Each one returns what happened, in words. */
@@ -65,7 +66,7 @@ export class Tools {
 
   constructor(needs: Needs) {
     this.needs = needs;
-    const { title, actions } = needs, ids = [newId(), newId()] as const;
+    const { actions } = needs, title = needs.title(), ids = [newId(), newId()] as const;
     // Clicking a panel's text puts focus in it, so Escape still closes it.
     this.info = html("div", { class: "panel", id: ids[0], role: "region", tabindex: -1, "aria-label": `Info: ${title}`, hidden: true });
     this.results = html("div", { class: "panel", role: "region", tabindex: -1, "aria-label": `508 check: ${title}`, hidden: true });
@@ -130,9 +131,10 @@ export class Tools {
       if ((this.bar.getRootNode() as ShadowRoot).activeElement === this.filterButton) this.tableButton.focus({ preventScroll: true }); // It's about to go away.
     }
     this.filterButton.hidden = !filters.length;
-    this.filterButton.setAttribute("aria-label", `Clear filters: ${this.needs.title}. ${this.filterWords}`);
+    this.rename();
     this.filterTip.update();
   }
+  rename() { this.filterButton.setAttribute("aria-label", `Clear filters: ${this.needs.title()}. ${this.filterWords}`); }
 
   /** The button moves with the chart, so focus follows it. */
   setFull(on: boolean) {
@@ -175,7 +177,7 @@ export class Tools {
 
   private showCheck() {
     this.open();
-    this.results.replaceChildren(...checkTable(this.needs.check(), `508 check of ${this.needs.title}`), button(() => { this.open(); this.needs.checkAll(); }, { class: "small" }, "Check every chart, and zoom"), this.closeButton());
+    this.results.replaceChildren(...checkTable(this.needs.check(), `508 check of ${this.needs.title()}`), button(() => { this.open(); this.needs.checkAll(); }, { class: "small" }, "Check every chart, and zoom"), this.closeButton());
     this.open(this.results);
     this.results.focus({ preventScroll: true });
     this.results.scrollIntoView({ block: "nearest", behavior: "instant" });

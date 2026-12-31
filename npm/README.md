@@ -84,7 +84,7 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 
 | Import | Adds | Zipped |
 | --- | --- | --- |
-| `@awrylabs/scrutable` | Trend, Multi-Line, Dual Axis, Horizontal Bar, Vertical Bar, Card, Pill, filters, tables, exports and the 508 check | 95 KB |
+| `@awrylabs/scrutable` | Trend, Multi-Line, Dual Axis, Horizontal Bar, Vertical Bar, Card, Pill, filters, tables, exports and the 508 check | 97 KB |
 | `/gauge` | Gauge | 3 KB |
 | `/level` | Level | 3 KB |
 | `/change` | Before/After | 5 KB |
@@ -97,13 +97,13 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 | `/survey` | Survey | 8 KB |
 | `/distribution` | Distribution, with its box plot | 8 KB |
 | `/density` | Density | 10 KB |
-| `/map` | Every type of map, and map stacks, with `placesFrom()` and `readShapefile()` | 28 KB |
-| `/inter` | The Inter font | 50 KB |
+| `/map` | Every type of map, and map stacks, with `placesFrom()` and `readShapefile()` | 34 KB |
+| `/inter` | The Inter font | 51 KB |
 | `/us-states` | The shapes of US states | 20 KB |
-| `/us-congress` | Congressional districts | 46 KB |
+| `/us-congress` | Congressional districts | 47 KB |
 | `/us-metro-areas` | Metro areas | 75 KB |
 | `/us-counties` | Counties | 291 KB |
-| `/all` | Every chart and the font, without the shapes | 229 KB in all |
+| `/all` | Every chart and the font, without the shapes | 237 KB in all |
 
 Two charts can share some code, and an app loads that once, so together they add less than this.
 
@@ -117,6 +117,7 @@ Two charts can share some code, and an app loads that once, so together they add
 - **Before and after:** a dumbbell chart (or connected dot plot), with two dots for each name and a line between them.
 - **Heat Table** (a highlight table): a real table with its cells shaded by value, like a heat map that keeps its numbers, for names over time or two categories at once.
 - **Filled Map** (a choropleth map) shades each place by its number, or gives it the color of its largest category. US states, counties, metro areas and congressional districts come with it, or bring your own shapes as GeoJSON or a shapefile. Each place has its name and number for a screen reader, and arrow keys go from one to the next.
+- **Flow Map:** an origin-destination map, with an arrow for each of the largest flows between places, such as migration between states. Each place is shaded by its net: what came in, minus what went out. In a Map Stack, choosing a state shows the flows between its counties.
 - **Map Stack** (a drill-down map, or zoom map) is a map made of layers, such as states, then counties as hexagons, then a point for each location. Choosing a place goes in to the next layer. Your data needs a latitude and longitude for each location, or the names of the places in the last layer.
 - **Point Map** (a bubble map) puts a dot at each latitude and longitude, sized by its number, or shaded when it's a rate, such as a percent. A second number can set the shade. Every number is in its table too.
 - **Tile Map** (a hex map, or tile grid map) draws every place the same size, so a small state is as easy to see as a large one.
@@ -124,6 +125,7 @@ Two charts can share some code, and an app loads that once, so together they add
 - **Status badges** (pills) for pass or fail, yes or no, or not known, on their own or in a table.
 - **Small multiples** (also called a trellis chart, or faceted or panel charts): the same small chart, once for each name.
 - **Linked filters:** choosing a name in one chart filters every chart to it. People can pick several names from a menu, search the names in every chart, and type, drag or pick a date range.
+- **Dynamic titles:** a title can follow the filters. `Population: {state}` reads "Population: All states", then "Population: New Hampshire" once someone chooses it.
 - **A play button** on charts over time (an animated line chart), which moves every chart through the dates.
 - **Comparisons:** targets, plans, year-over-year, and projections with confidence ranges.
 - **A zero baseline when it helps:** a line chart's scale starts at zero unless that would flatten the changes. The chart says when zero is left out (a truncated y-axis), and you can choose.

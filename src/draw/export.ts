@@ -37,8 +37,10 @@ export async function copyMarkdown(rows: string[][], notes: [string, string][], 
 /** The browser gets the promise, because it may only allow copying right after a click. */
 export const copyPng = (picture: Promise<Blob>) => navigator.clipboard.write([new ClipboardItem({ "image/png": picture })]);
 
+/** How long the title in a file's name can be. A title can have a name from the data in it. */
+const LONGEST = 100;
 export function download(file: Blob, title: string, date: string, ending: string) {
-  const name = title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "chart", address = URL.createObjectURL(file);
+  const name = title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").slice(0, LONGEST).replace(/^-|-$/g, "") || "chart", address = URL.createObjectURL(file);
   html("a", { href: address, download: `${name}-${date}.${ending}` }).click();
   setTimeout(() => URL.revokeObjectURL(address), 10_000);
 }

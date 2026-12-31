@@ -14,16 +14,21 @@ export const homesOf = (spots: Spots) => [...new Set([...spots.values()].map(spo
 
 /** The most dots on one map. */
 export const MOST = 1000;
+export function checkMany(title: string, many: number, most = MOST) {
+  if (many > most) fail(`"${title}" would have ${many.toLocaleString("en")} ${most > MOST ? "locations" : "dots"}, and a map can have up to ${most.toLocaleString("en")}. Use a column with fewer names, such as cities in place of addresses.`);
+}
 /** Rows for one name can differ by this many degrees, which is about a kilometer. */
 const SAME = 0.01;
 
 /** How far apart two longitudes are, either way around. 179 and -181 are the same. */
 const turn = (degrees: number) => Math.abs(degrees - 360 * Math.round(degrees / 360));
+/** The same, for two points on the globe. */
+export const sameSpot = (a: Vector, b: Vector) => a.every((n, axis) => Math.abs(n - b[axis]!) < SAME * Math.PI / 180 * 1.5);
 
 /** Where every name with a location is, on the globe. */
 export function pointsOf(title: string, table: Table, by: string, { latitude, longitude }: LocationColumns, most: number): Map<string, Vector> {
   const { coded, numbers, rows } = table, { codes, names } = coded[by]!, lats = numbers[latitude]!, lons = numbers[longitude]!, found: Point[] = [];
-  if (names.length > most) fail(`"${title}" would have ${names.length.toLocaleString("en")} ${most > MOST ? "locations" : "dots"}, and a map can have up to ${most.toLocaleString("en")}. Use a column with fewer names, such as cities in place of addresses.`);
+  checkMany(title, names.length, most);
   for (let i = 0; i < rows; i++) {
     const lat = lats[i]!, lon = lons[i]!, k = codes[i]!, was = found[k];
     if (Number.isNaN(lat) || Number.isNaN(lon)) continue;
@@ -68,6 +73,8 @@ const spareFor = (reach: number) => Math.min(reach / 10, Math.PI / 180);
 const WIDE = 0.2 * Math.PI / 180;
 /** How many more points of edges can be looked at. Working out areas sets it, so detailed shapes with many locations are refused, and don't freeze the page. */
 export const looks = { left: 0 };
+/** The most points of edges to look at, which takes about two seconds. All four sets of places that come with Scrutable need about a twentieth of it. */
+export const MOST_LOOKS = 3e8;
 /** How far a point is from the edge of a place, and below zero inside it. Distances this short are the same on a globe and in its picture. */
 function pastEdge(at: Vector, { edges }: Circle) {
   // From straight above it, the point is at 0, 0. This runs for every point of every place that's close, so it makes nothing new.

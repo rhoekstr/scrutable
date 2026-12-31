@@ -7,6 +7,7 @@ import { KINDS } from "./kinds.ts";
 import { settle, type Moves } from "./motion.ts";
 import { copyPicture, toMovingGif, toPng, toSvg } from "./picture.ts";
 import { Tip, type Pointed, type Spot, type Words } from "./tip.ts";
+import { labelsWith } from "./titles.ts";
 import { Tools, type FilterWords, type Offers } from "./tools.ts";
 import type { AnyView } from "./view.ts";
 import { readSource } from "./words.ts";
@@ -86,6 +87,10 @@ export abstract class Card {
   private tools: Tools;
   private allowed?: Offers;
   private heading: HTMLElement;
+  /** Its title now, which can follow the filters. */
+  title: string;
+  /** Changes the title in each of its labels. */
+  private labels?: ((now: string) => void)[];
 
   protected abstract readonly contents: Contents;
   /** The one number it shows, in words. Empty when it shows more. */
@@ -96,7 +101,7 @@ export abstract class Card {
 
   constructor(spec: AnyView, source: TableSpec, { level, player, check, checkAll, say, changed, clearFilters, toggleFull }: Shell, now: Drawn) {
     const { element: drawn, key, hasFirst } = now;
-    this.spec = spec; this.source = source; this.drawn = drawn; this.key = key; this.tall = HEIGHTS[spec.height ?? "medium"];
+    this.spec = spec; this.title = spec.title; this.source = source; this.drawn = drawn; this.key = key; this.tall = HEIGHTS[spec.height ?? "medium"];
     this.tip = this.tipFor(this.now = now); // The same one, or coming back to it would give it a second tooltip.
     const id = newId();
     this.tableBox = html("div", { class: "scroll", tabindex: 0, role: "region", "aria-label": `Table: ${spec.title}`, hidden: true }, ...(hasFirst ? [this.firstTable] : []), this.table);
@@ -112,9 +117,9 @@ export abstract class Card {
       changed();
     }, { class: "small more" });
     this.heading = html(`h${level}` as "h3", { class: "name", id }, spec.title);
-    const save = (file: Blob, ending: string, extra = "") => { download(file, spec.title + extra, source.asOf, ending); return `The ${ending.toUpperCase()} file is ready`; };
+    const save = (file: Blob, ending: string, extra = "") => { download(file, this.title + extra, source.asOf, ending); return `The ${ending.toUpperCase()} file is ready`; };
     this.tools = new Tools({
-      title: spec.title, say, info: () => this.contents.info(), check: () => { this.fillTable(); return check(this); }, checkAll, showTable: on => { this.showTable(on); changed(); }, clearFilters, toggleFull: () => toggleFull(this),
+      title: () => this.title, say, info: () => this.contents.info(), check: () => { this.fillTable(); return check(this); }, checkAll, showTable: on => { this.showTable(on); changed(); }, clearFilters, toggleFull: () => toggleFull(this),
       actions: [
         ["Copy picture", async () => { await copyPng(toPng(this.picture())); return "Picture copied"; }],
         ["Copy table", async () => { await copyTable(this.rows(), this.notes(), this.contents.first?.(false)); return "Table copied"; }],
@@ -192,7 +197,7 @@ export abstract class Card {
 
   /** What every file and copy carries with it. */
   private notes(isExact = true): [string, string][] {
-    return [["Title", this.spec.title], ["Shows", this.contents.shows(isExact)], ["Filters", this.contents.filters.join("; ") || "None"],
+    return [["Title", this.title], ["Shows", this.contents.shows(isExact)], ["Filters", this.contents.filters.join("; ") || "None"],
       ...(this.summary.textContent ? [["Summary", this.summary.textContent] as [string, string]] : []),
       ...(this.marked ? [["Date marked", this.marked] as [string, string]] : []),
       ["Source", readSource(this.source)]];
@@ -207,7 +212,7 @@ export abstract class Card {
     if (this.pages && this.showing < rows) foot.prepend(`First ${this.showing} of ${rows} rows. `);
     this.element.append(foot); // Laid out with the chart for an instant, and never seen.
     try {
-      return copyPicture([this.heading, this.about, ...showing, this.summary, foot], getComputedStyle(this.element).backgroundColor, this.spec.title, notes.slice(1).map(([name]) => text(name)).join(" "));
+      return copyPicture([this.heading, this.about, ...showing, this.summary, foot], getComputedStyle(this.element).backgroundColor, this.title, notes.slice(1).map(([name]) => text(name)).join(" "));
     } finally { foot.remove(); }
   }
 
@@ -228,9 +233,9 @@ export abstract class Card {
     if (!this.tableIsOld) return;
     this.tableIsOld = false;
     const first = this.contents.first?.(false);
-    if (first) this.firstTable.replaceChildren(...tableParts(`${first.name}: ${this.spec.title}`, first.rows as string[][]));
+    if (first) this.firstTable.replaceChildren(...tableParts(`${first.name}: ${this.title}`, first.rows as string[][]));
     const all = this.contents.rowCount, rows = this.rows(this.showing);
-    const caption = `${this.spec.title}. ${this.contents.shows(true)}${rows.length <= all ? ` First ${rows.length - 1} of ${all} rows.` : ""}`, old = [...this.table.rows];
+    const caption = `${this.title}. ${this.contents.shows(true)}${rows.length <= all ? ` First ${rows.length - 1} of ${all} rows.` : ""}`, old = [...this.table.rows];
     if (old.length !== rows.length || old.some((row, i) => row.cells.length !== rows[i]!.length)) { this.table.replaceChildren(...tableParts(caption, rows)); return; }
     // The same shape, so only the words that changed are written.
     this.table.caption!.textContent = caption;
@@ -239,7 +244,18 @@ export abstract class Card {
   /** An open tooltip listens to the whole page, so it closes before the chart goes away. */
   leave() { this.tip?.close(); this.tools.leave(); }
   resize() { this.redraw(); }
-  get title() { return this.spec.title; }
+  /** Everything in it that can have its title in a label. */
+  protected get roots(): Element[] { return [this.element]; }
+  /** Takes a title that follows the filters. The first time comes before anything is drawn. */
+  retitle(title: string) {
+    this.labels ??= labelsWith(this.spec.title, this.roots);
+    if (title === this.title) return;
+    this.title = title; this.heading.textContent = title; this.tableIsOld = true;
+    for (const label of this.labels) label(title);
+    this.tools.rename();
+  }
+  /** Fills the table when it's open and its title or numbers have changed. */
+  freshen() { if (this.showsTable) this.fillTable(); }
   setFull(on: boolean) { this.tools.setFull(on); }
   setFilters(filters: FilterWords[]) { this.tools.setFilters(filters); }
   private setTall(tall: number) { this.tall = tall; this.element.style.setProperty("--tall", String(tall)); }

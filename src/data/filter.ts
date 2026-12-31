@@ -21,14 +21,21 @@ export function checkFilter(filter: Filter, { dates, coded }: { dates: string[];
   if (filter.kind === "moment") return filter.at === undefined || dates.includes(filter.at) ? filter : fail(`"${filter.at}" isn't one of the table's dates.`);
   const { column, names } = filter;
   if (!Object.hasOwn(coded, column)) fail(`"${column}" can't be filtered on this dashboard. These can: ${list(Object.keys(coded).filter(isGiven))}.`);
-  const known = new Set([...coded[column]!.names, ...groupsIn(coded[column]!)]);
+  const known = new Set([...(coded[column]!.isFlow ? [] : coded[column]!.names), ...groupsIn(coded[column]!)]);
   for (const name of names) if (!known.has(name)) fail(`"${column}" has no "${name}". It has: ${list(known)}.`);
   return { kind: "keep", column, names: [...new Set(names)] };
 }
 
-export const groupsIn = ({ members }: CodedColumn) => [...new Set(members?.flat())].sort();
+/** A map of flows can have thousands of pairs, and asks often. */
+const groups = new WeakMap<string[][], string[]>();
+export function groupsIn({ members }: CodedColumn) {
+  if (!members) return [];
+  let all = groups.get(members);
+  if (!all) groups.set(members, all = [...new Set(members.flat())].sort());
+  return all;
+}
 
-/** Which names a choice keeps. Choosing one group keeps every intersection that includes it. */
-export function keeps({ names, members }: CodedColumn, chosen: ReadonlySet<string>) {
-  return names.map((name, i) => chosen.has(name) || !!members?.[i]!.some(m => chosen.has(m)));
+/** Which names a choice keeps. Choosing one group keeps every intersection that includes it. A pair of places isn't a name anyone can choose, and a place can be called "A → B" too. */
+export function keeps({ names, members, isFlow }: CodedColumn, chosen: ReadonlySet<string>) {
+  return names.map((name, i) => !isFlow && chosen.has(name) || !!members?.[i]!.some(m => chosen.has(m)));
 }

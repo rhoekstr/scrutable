@@ -35,10 +35,12 @@ export class Full {
   }
   /** Shows a card that isn't on the page, over whatever is here. */
   visit(view: Card, done: () => void) { this.now = { view, done, under: this.now }; this.fill(); }
+  /** Its title can follow the filters. */
+  rename() { if (this.now) this.dialog.setAttribute("aria-label", this.now.view.title); }
   /** Puts the newest card in the dialog, and opens it. */
   private fill() {
     const { view } = this.now!;
-    this.dialog.setAttribute("aria-label", view.title);
+    this.rename();
     this.dialog.replaceChildren(view.element, this.status);
     if (!this.dialog.open) { this.dialog.showModal(); this.sizes.observe(this.dialog); document.addEventListener("keydown", this.onKey); }
     this.fit();

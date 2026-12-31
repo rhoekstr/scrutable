@@ -242,12 +242,15 @@ export class Reading {
     ];
   }
 
-  first(isFile: boolean) { return this.chart.own?.first?.(this.shown, isFile); }
+  first(isFile: boolean) { const first = this.chart.own?.first?.(this.shown, isFile); return first && { ...first, rows: this.withRegions(first.rows) }; }
   get rowCount() { const { dates, items } = this.shown.answer; return this.chart.own?.many(this.shown) ?? (this.kind.eachDate ? dates.length : items.length); }
 
   /** The first row holds the column names, and `most` stops it early. A file gets numbers in full, and dates as they are in the data. */
   rows(isFile: boolean, most?: number): Cell[][] {
     const rows = this.rowsOf(isFile, most);
+    return this.chart.own?.first ? rows : this.withRegions(rows); // A chart with a table for its places has them there.
+  }
+  private withRegions(rows: Cell[][]) {
     if (!this.chart.regionOf) return rows;
     // Its region goes right after its name, as it does for a screen reader on the map.
     return rows.map(([name, ...rest], i) => [name!, i ? this.chart.regionOf!(String(name)) ?? "" : "Region", ...rest]);
