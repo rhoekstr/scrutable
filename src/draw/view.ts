@@ -21,8 +21,8 @@ import { heat } from "./heat.ts";
 import { splitApart } from "./globe.ts";
 import { findPlaces, map } from "./map.ts";
 import { atlasOf, isPlaces, type Places } from "../data/places.ts";
-import { checkAt, homesOf, readSpots, type LocationColumns, type Spots } from "../data/spots.ts";
-import { dots } from "./dots.ts";
+import { checkAt, readSpots, type LocationColumns, type Spots } from "../data/spots.ts";
+import { dots, settle } from "./dots.ts";
 import { level } from "./level.ts";
 import type { Moves } from "./motion.ts";
 import { number } from "./number.ts";
@@ -306,7 +306,7 @@ export function withSpots(view: AnyView, table: Table): AnyView {
   const { title, by, at, places, apart } = view;
   if (!at) return view;
   const spots = readSpots(title, table, by!, at, places!);
-  splitApart(title, homesOf(spots), places!, apart); // It refuses dots that are too far apart, while the last dashboard is still there.
+  settle(title, spots, places!, apart); // It refuses dots that can't be shown together, while the last dashboard is still there.
   return { ...view, spots };
 }
 

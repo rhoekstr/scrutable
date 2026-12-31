@@ -45,13 +45,13 @@ export function splitApart(title: string, all: Place[], places: Places, own = pl
 export function layout({ main, alone, camera, behind }: { main: Place[]; alone: Place[]; camera: Camera; behind: Place[] }) {
   // Where a camera goes only depends on the places, so a new size keeps it.
   const cameras = alone.map(place => cameraFor([place]));
-  /** Puts the places where they go. It only depends on the room there is, so a filter never moves anything. */
-  return (wide: number, tall: number, rem: number) => {
-    const fit = ({ at, box }: Camera, room: Box): Camera => {
-      const scale = Math.min(wideOf(room) / wideOf(box), highOf(room) / highOf(box)) / SPARE, x = middleOf(room)[0] - scale * middleOf(box)[0], y = middleOf(room)[1] - scale * middleOf(box)[1];
+  /** Puts the places where they go. It only depends on the room there is, so a filter never moves anything. `reach` is how far a mark can go past the ones on the large map, in pixels. */
+  return (wide: number, tall: number, rem: number, reach = 0) => {
+    const fit = ({ at, box }: Camera, room: Box, reach = 0): Camera => {
+      const within = (long: number) => Math.min(long / SPARE, long - 2 * reach), scale = Math.min(within(wideOf(room)) / wideOf(box), within(highOf(room)) / highOf(box)), x = middleOf(room)[0] - scale * middleOf(box)[0], y = middleOf(room)[1] - scale * middleOf(box)[1];
       return { at: point => { const [px, py, isNear] = at(point); return [x + px * scale, y + py * scale, isNear]; }, box: room };
     };
-    const most = HEIGHT * tall * rem, high = Math.max(LEAST * rem, Math.min(most, wide * highOf(camera.box) / wideOf(camera.box))), large = fit(camera, { left: 0, right: wide, top: 0, bottom: high });
+    const most = HEIGHT * tall * rem, high = Math.max(LEAST * rem, Math.min(most, wide * highOf(camera.box) / wideOf(camera.box))), large = fit(camera, { left: 0, right: wide, top: 0, bottom: high }, reach);
     const drawPlace = (place: Place, { at, box }: Camera): Drawn | undefined => {
       const rings = place.rings.map(ring => { const points = ring.map(at), near = points.some(p => p[2]) ? points.map(([x, y]) => [x, y] as [number, number]) : []; return cutTo(box, near); }), main = rings[place.main]!;
       return rings.some(ring => ring.length) ? { path: rings.filter(r => r.length).map(r => `M${r.map(([x, y]) => `${px(x)} ${px(y)}`).join("L")}Z`).join(""), ring: main, others: rings.filter(r => r !== main && r.length), box: boxOf(main) } : undefined;

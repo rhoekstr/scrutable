@@ -65,19 +65,21 @@ function homeOf(at: Vector, places: Place[]): Place | undefined {
   for (const place of places) {
     const { middle, reach } = circleOf(place), spare = Math.min(reach / 10, Math.PI / 180);
     if (Math.acos(Math.min(1, dot(at, middle))) > reach + spare) continue;
-    let isIn = false, best = -1;
+    let isIn = false, far = Infinity;
     // From straight above it, the point is at 0, 0.
     for (const ring of place.rings) {
       if (!ring.length) continue; // One with a single point, which has no area.
       let [ax, ay] = look(ring.at(-1)!);
       for (const point of ring) {
-        const [bx, by] = look(point);
-        if (ay > 0 !== by > 0 && 0 < ax + (bx - ax) * -ay / (by - ay)) isIn = !isIn;
-        ax = bx; ay = by; best = Math.max(best, dot(at, point));
+        const [bx, by, isNear] = look(point), dx = bx - ax, dy = by - ay;
+        if (ay > 0 !== by > 0 && 0 < ax + dx * -ay / dy) isIn = !isIn;
+        // The line can be close when both of its ends are far. Distances this short are the same on a globe and in its picture.
+        const share = Math.min(1, Math.max(0, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
+        if (isNear) far = Math.min(far, Math.hypot(ax + dx * share, ay + dy * share));
+        ax = bx; ay = by;
       }
     }
     if (isIn) return place;
-    const far = Math.acos(Math.min(1, best));
     if (far <= spare) near.push({ place, far });
   }
   return near.sort((a, b) => a.far - b.far)[0]?.place;

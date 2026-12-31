@@ -1,6 +1,7 @@
 // A map with a dot for each name, where its latitude and longitude say. A larger number covers more area.
 import { STATUS } from "../data/answer.ts";
-import type { Box } from "../data/places.ts";
+import { fail } from "../data/error.ts";
+import { boxOf, cameraFor, type Box, type Places } from "../data/places.ts";
 import { homesOf, type Spots } from "../data/spots.ts";
 import { circleAt, keyList, px } from "./dial.ts";
 import { measure, remOf, set, svg, write } from "./dom.ts";
@@ -17,6 +18,8 @@ import { nameItem, readValue, sayEnds, sayLost } from "./words.ts";
 const LARGE = 1.5, SAME = 0.5, NONE = 0.25;
 /** The smallest radius for a number, and how far from a dot a tap still counts, in pixels. */
 const LEAST = 3, NEAR = 12;
+/** Room for the line around a dot, and the outline when it has focus, in pixels. */
+const EDGE = 3;
 /** The most names written on a map, largest numbers first. */
 const MOST_LABELS = 40;
 
@@ -24,8 +27,19 @@ const isOver = (a: Box, b: Box) => a.left < b.right && a.right > b.left && a.top
 /** The largest round number that's no more than this one. */
 const roundUnder = (n: number) => { const ten = 10 ** Math.floor(Math.log10(n)); return [5, 2, 1].find(m => m * ten <= n * (1 + 1e-9))! * ten; };
 
-export function dots({ title, places, scale: asked, apart }: AnyView, spots: Spots): Chart {
-  const split = splitApart(title, homesOf(spots), places!, apart), { alone } = split, lay = layout(split);
+/** Which dots can be shown, and how their places are laid out. */
+export function settle(title: string, all: Spots, places: Places, apart?: string[]) {
+  const split = splitApart(title, homesOf(all), places, apart), { alone, camera } = split, cameras = new Map(alone.map(p => [p, cameraFor([p])]));
+  // One place can have parts on both sides of the globe, such as a country and its islands. A dot on the far side has nowhere to go.
+  const spots: Spots = new Map([...all].filter(([, { at, home }]) => (cameras.get(home) ?? camera).at(at)[2]));
+  if (!spots.size) fail(`"${title}" can't show any of its dots, because they're on the far side of the globe from the rest of their places. Give each part of those places an entry of its own.`);
+  // A dot just off a coast can be outside the box around the places, so the box grows to hold it.
+  const { left, right, top, bottom } = camera.box, box = boxOf([[left, top], [right, bottom], ...[...spots.values()].flatMap(s => cameras.has(s.home) ? [] : [camera.at(s.at)])]);
+  return { spots, alone, lay: layout({ ...split, camera: { ...camera, box } }) };
+}
+
+export function dots({ title, places, scale: asked, apart }: AnyView, all: Spots): Chart {
+  const { spots, alone, lay } = settle(title, all, places!, apart);
   const { element, picture, parts, nameAt, mark, show } = walker("circle", {
     title, pick: name => shown?.pick?.(name),
     outline(name) { const { at: [x, y], r } = drawn.get(name)!; return circleAt(x, y, r); },
@@ -35,7 +49,7 @@ export function dots({ title, places, scale: asked, apart }: AnyView, spots: Spo
   element.classList.add("dots");
   let shown: Settled | undefined, shading: Shading | undefined, most = 0, laid = "", order: string[] | undefined;
   /** Each dot's place, its radius, and the room for its name. */
-  let drawn = new Map<string, { at: [x: number, y: number]; r: number; room: Box }>();
+  let drawn = new Map<string, { at: [x: number, y: number]; r: number; room: Box }>(), framed: Box[] = [];
 
   /** What the last pointer found. A filter can move the whole chart, and the tooltip then asks about the same point again. */
   let found: { at: { x: number; y: number }; name: string | undefined } | undefined;
@@ -47,6 +61,11 @@ export function dots({ title, places, scale: asked, apart }: AnyView, spots: Spo
     const best = all.reduce((a, b) => b.far < a.far ? b : a);
     return best.far * onScreen.a <= NEAR ? best.name : undefined;
   }
+  // A press near a dot gives it focus, as one on it does. Focus would go to the page otherwise, and close the tooltip.
+  picture.addEventListener("mousedown", event => {
+    const target = event.target as Element, name = nameAt(target) === undefined ? nearest(target, { x: event.clientX, y: event.clientY }) : undefined;
+    if (name !== undefined) { event.preventDefault(); parts.get(name)!.group.focus({ preventScroll: true }); }
+  });
   // A tap on a dot is already a click on it, so this is for one that's only near it.
   picture.addEventListener("click", event => { const target = event.target as Element, name = nearest(target, { x: event.clientX, y: event.clientY }); if (name !== undefined && nameAt(target) === undefined) shown?.pick?.(name); });
 
@@ -58,6 +77,8 @@ export function dots({ title, places, scale: asked, apart }: AnyView, spots: Spo
       const spot = [[x + off + wide / 2, y], [x - off - wide / 2, y], [x, y - off - high / 2], [x, y + off + high / 2]].find(([mx, my]) => {
         const box = { left: mx! - wide / 2, right: mx! + wide / 2, top: my! - high / 2, bottom: my! + high / 2 };
         if (box.left < room.left || box.right > room.right || box.top < room.top || box.bottom > room.bottom || taken.some(t => isOver(t, box))) return false;
+        // A name from the large map would look like it's about a small one.
+        if (framed.some(f => f !== room && isOver(f, box))) return false;
         if (all.some(([other, o]) => other !== name && Math.hypot(Math.max(box.left - o.at[0], 0, o.at[0] - box.right), Math.max(box.top - o.at[1], 0, o.at[1] - box.bottom)) < o.r + 1)) return false;
         taken.push(box);
         return true;
@@ -79,17 +100,18 @@ export function dots({ title, places, scale: asked, apart }: AnyView, spots: Spo
     },
     draw(now, moves) {
       shown = now;
-      const { answer, format, tall, isRate } = now, { items, values, status } = answer, rem = remOf(), wide = Math.max(160, element.clientWidth), size = [wide, tall, rem].join(), pen = measure(element, false), isLaid = size === laid;
+      const { answer, format, tall, isRate } = now, { items, values, status } = answer, rem = remOf(), wide = Math.max(160, element.clientWidth), biggest = isRate ? SAME * rem : Math.min(LARGE * rem, wide / 14), size = [wide, tall, rem].join(), pen = measure(element, false), isLaid = size === laid;
       if (!isLaid) {
         laid = size;
-        const { drawn: land, large, small, frames, high } = lay(wide, tall, rem);
+        const { drawn: land, large, small, frames, high } = lay(wide, tall, rem, biggest + EDGE);
+        framed = frames;
         drawn = new Map(names.map(name => { const { at, home } = spots.get(name)!, own = small.get(home), [x, y] = (own ?? large).at(at); return [name, { at: [x, y], r: 0, room: own?.box ?? { left: 0, right: wide, top: 0, bottom: high } }]; }));
         picture.setAttribute("viewBox", `0 0 ${px(wide)} ${px(high)}`); picture.style.height = `${px(high)}px`;
         back.replaceChildren(...framesOf(frames), ...[...land.values()].map(d => landOf(d.path)));
       }
-      const known = values.reduce((a, v) => Math.max(a, Math.abs(v) || 0), 0), biggest = Math.min(LARGE * rem, wide / 14);
+      const known = values.reduce((a, v) => Math.max(a, Math.abs(v) || 0), 0);
       if (isRate) shading = shadesFor(now, values); else most = isSteady(now) ? Math.max(most, known) : known;
-      const radiusOf = (value: number) => Number.isNaN(value) ? NONE * rem : isRate ? SAME * rem : Math.max(LEAST, most ? biggest * Math.sqrt(Math.abs(value) / most) : 0);
+      const radiusOf = (value: number) => Number.isNaN(value) ? NONE * rem : isRate ? biggest : Math.max(LEAST, most ? biggest * Math.sqrt(Math.abs(value) / most) : 0);
       const isMoving = moves && isLaid && spots.size <= MOST_MOVING, at = new Map(items.map((item, k) => [nameItem(item), k])), valueAt = (name: string) => values[at.get(name) ?? -1] ?? NaN;
       // The order stays, so the same names are written when it can be helped.
       order ??= names.toSorted((a, b) => (Math.abs(valueAt(b)) || 0) - (Math.abs(valueAt(a)) || 0));
@@ -106,7 +128,8 @@ export function dots({ title, places, scale: asked, apart }: AnyView, spots: Spo
       // Small dots go over large ones, so none of them is covered.
       show(back, name => -drawn.get(name)!.r);
       const icon = (name: string, r: number) => { const made = svg("svg", { "aria-hidden": "true", viewBox: `${-r - 1} ${-r - 1} ${2 * r + 2} ${2 * r + 2}` }, svg("circle", { class: name, r: px(r) })); made.style.width = made.style.height = `${px(2 * r + 2)}px`; return made; };
-      const top = !isRate && known > 0 ? roundUnder(most) : 0, sizes = top ? [top, roundUnder(top / 4)].filter(n => format.short(n) !== format.short(0)) : [];
+      // Only sizes that this format writes exactly, or a dot would be next to a number it doesn't have the size of.
+      const top = !isRate && known > 0 ? roundUnder(most) : 0, next = roundUnder(Math.max(top / 4, format.step)), sizes = [top, next].filter((n, i) => n >= format.step * (1 - 1e-9) && (!i || n < top));
       key.draw([...(isRate && shading ? [ramp(shading, format)] : []), ...sizes.map(n => ({ words: format.short(n), icon: icon("sized", radiusOf(n)) })), ...([["under", "Below zero", 6], ["empty", "No data", NONE * rem], ["gone", "Hidden", NONE * rem]] as const).flatMap(([name, words, r]) => picture.querySelector(`circle.${name}`) ? [{ words, icon: icon(name, r) }] : [])]);
     },
     summary: ({ answer, format }) => sayEnds(answer, format, k => nameItem(answer.items[k]!)),
