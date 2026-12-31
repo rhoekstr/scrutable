@@ -157,6 +157,7 @@ test("a second number shades the dots while the first sizes them", async () => {
   // A dot below zero, one with no share, and one that's hidden all look different.
   await show(page, [{ ...DOTS, shade: "share" }], { cities: [["Boise", 43.62, -116.2, -50, 20], ["Denver", 39.74, -104.99, 200, 40], ["Miami", 25.76, -80.19, 0, 30], ["Reno", 39.53, -119.81, null, 30]] });
   assert.match(await view(page, "Visits").innerText(), /Below zero[\s\S]*No share[\s\S]*No data/);
+  assert.equal(await place(page, "Boise").locator("circle").evaluate(c => getComputedStyle(c).fillOpacity), "1", "its shade is the one in the key");
   assert.match(await show(page, [{ ...DOTS, value: "share", shade: "n" }]), /it's a rate/); assert.match(await show(page, [{ ...DOTS, shade: "n" }]), /Use two different numbers/); assert.match(await show(page, [{ ...DOTS, shade: "nope" }]), /nope/);
   assert.match(await show(page, [{ ...DOTS, across: "month" }]), /color by category is for filled places/); assert.equal(await show(page, [{ ...DOTS, shade: "share", scale: { from: 0, to: 1 } }]), "");
   await page.close();

@@ -301,11 +301,11 @@ function checkHeat({ title, by, across, order, each }: AnyView, table: Table) {
 }
 
 function checkMap({ title, by, value, places: given, at, apart, scale, across, shade }: AnyView, table: Table) {
-  const { coded, spec } = table, parts = partsOf(spec, value)?.length;
+  const { spec } = table, parts = partsOf(spec, value)?.length;
   const places = given as Places; // Checked right here, because specs can come from anywhere.
   if (!isPlaces(places)) fail(`"${title}" needs places, the shapes to ${at === undefined ? "fill" : "go behind its dots"}. Use usStates, which comes with Scrutable, or make your own with placesFrom().`);
-  const column = Object.hasOwn(coded, by!) ? coded[by!]! : undefined;
-  if (!column) return; // It's refused later, with the ones to choose from.
+  const names = namesIn(table, by!);
+  if (!names) return; // It's refused later, with the ones to choose from.
   if (spec.columns[by!]!.type === "groups") fail(`"${title}" is split by "${by}", a groups column, and a row can be in only one ${at === undefined ? places.what : "place"}. Use a category column.`);
   if (apart !== undefined && !isList(apart, 0)) fail(`"${title}" has an apart that isn't a list of different names. Use apart: ["...", "..."].`);
   const lost = apart?.filter(name => !atlasOf(places).find(name)) ?? [];
@@ -324,7 +324,7 @@ function checkMap({ title, by, value, places: given, at, apart, scale, across, s
     if (shade === value) fail(`"${title}" uses "${value}" for the size of its dots and their shade. Use two different numbers, or leave out shade.`);
     if (parts === 2) fail(`"${title}" can't size its dots by "${value}", because it's a rate. Use a number that adds up as the value, and the rate as the shade.`);
   }
-  if (at === undefined) { splitApart(title, [...findPlaces(title, by!, column.names, places).keys()], places, apart); return; } // It refuses places that are too far apart.
+  if (at === undefined) { splitApart(title, [...findPlaces(title, by!, names, places).keys()], places, apart); return; } // It refuses places that are too far apart.
   checkAt(title, at, spec);
   if (scale !== undefined && shade === undefined && parts === 1) fail(`"${title}" has a scale, and the size of its dots always starts at zero and ends at the largest number. Leave out scale, or add a shade.`);
 }

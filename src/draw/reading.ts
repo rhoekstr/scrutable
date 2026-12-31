@@ -44,17 +44,16 @@ export class Reading {
 
   constructor(spec: AnyView, table: TableSpec, chart: Pick<Chart, "own" | "summary" | "caveat" | "about">, notes: Notes | undefined, lastReal: string, about?: string) {
     this.spec = spec; this.source = table; this.chart = chart; this.noted = notes; this.lastReal = lastReal; this.about = about;
-    const { label, format: code } = specOf(table, spec.value);
-    const usual = format(code);
+    const read = (name: string) => { const { label, format: code } = specOf(table, name); return { label, format: format(code) }; }, { label, format: usual } = read(spec.value);
     this.meaning = { label, format: usual, step: usual.step, isRate: Object.hasOwn(table.rates ?? {}, spec.value) };
     if (spec.values) {
-      const all = spec.values.map(v => specOf(table, v));
+      const all = spec.values.map(read);
       this.labels = all.map(a => a.label);
-      this.meaning.label = listAll(this.labels); this.meaning.formats = all.map(a => format(a.format));
+      this.meaning.label = listAll(this.labels); this.meaning.formats = all.map(a => a.format);
     }
-    if (KINDS[spec.kind].takes.includes("count")) { const { label, format: code } = spec.count ? specOf(table, spec.count) : { label: "How many", format: ",.0f" }; this.meaning.counted = { label, format: format(code), isNamed: !!spec.count }; }
-    if (spec.along !== undefined) { const { label, format: code } = specOf(table, spec.along); this.meaning.along = { label, format: format(code) }; }
-    if (spec.shade !== undefined) { const { label, format: code } = specOf(table, spec.shade); this.meaning.shade = { label, format: format(code) }; }
+    if (KINDS[spec.kind].takes.includes("count")) this.meaning.counted = { ...(spec.count ? read(spec.count) : { label: "How many", format: format(",.0f") }), isNamed: !!spec.count };
+    if (spec.along !== undefined) this.meaning.along = read(spec.along);
+    if (spec.shade !== undefined) this.meaning.shade = read(spec.shade);
   }
 
   take(answer: Answer, { words, names, dates, moment }: Filtered, look: Pick<Settled, "splits" | "ink">) {

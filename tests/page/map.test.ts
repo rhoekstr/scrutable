@@ -175,15 +175,15 @@ test("clicking empty land doesn't give the whole map focus", async () => {
 });
 
 const LED = { kind: "map", title: "Most", value: "n", by: "state", across: "kind" }, ROWS: Row[] = [["Texas", "Oak", 9], ["Texas", "Pine", 5], ["Ohio", "Pine", 7], ["Ohio", "Oak", 2], ["Utah", "Oak", 4], ["Utah", "Pine", 4], ["Alaska", "Elm", 8], ["Maine", "Oak", null], ["Iowa", "Pine", 6]];
-type Row = [state: string, kind: string, n: number | null];
-const byKind = (page: Page, views: object[] = [LED], { rows = ROWS, look, hide, filters = ["state", "kind"] }: { rows?: Row[]; look?: object; hide?: number; filters?: string[] } = {}) => page.evaluate(async ({ views, rows, look, hide, filters }) => {
+type Row = [state: string, kind: string, n: number | null, month?: string];
+const byKind = (page: Page, views: object[] = [LED], { rows = ROWS, look, hide, isGroups = false }: { rows?: Row[]; look?: object; hide?: number; isGroups?: boolean } = {}) => page.evaluate(async ({ views, rows, look, hide, isGroups }) => {
   const { table, dashboard, usStates } = window.scrutable;
   try {
-    window.board = await dashboard(document.getElementById("charts")!, { title: "Map", filters, look: { motion: "reduced", ...look }, views: views.map(v => "kind" in v && v.kind === "map" ? { places: usStates, ...v } : v) as DashboardSpec["views"], table: table({ source: "Test", asOf: "2026-12-31", date: "month", ...(hide && { hide: { below: hide, count: "n" } }),
-      columns: { month: { type: "date", label: "Month" }, state: { type: "category", label: "State" }, kind: { type: "category", label: "Kind" }, n: { type: "number", label: "Trees", format: ",.0f", across: "sum", overTime: "sum" } }, rates: { r: { label: "Rate", format: ".0%", divide: ["n", "n"] } } }, { month: rows.map(() => "2026-12"), state: rows.map(r => r[0]), kind: rows.map(r => r[1]), n: rows.map(r => r[2]) }) });
+    window.board = await dashboard(document.getElementById("charts")!, { title: "Map", filters: ["state", "kind"], look: { motion: "reduced", ...look }, views: views.map(v => "kind" in v && v.kind === "map" ? { places: usStates, ...v } : v) as DashboardSpec["views"], table: table({ source: "Test", asOf: "2026-12-31", date: "month", ...(hide && { hide: { below: hide, count: "n" } }),
+      columns: { month: { type: "date", label: "Month" }, state: { type: "category", label: "State" }, kind: { type: isGroups ? "groups" : "category", label: "Kind" }, n: { type: "number", label: "Trees", format: ",.0f", across: "sum", overTime: "sum" } }, rates: { r: { label: "Rate", format: ".0%", divide: ["n", "n"] } } }, { month: rows.map(r => r[3] ?? "2026-12"), state: rows.map(r => r[0]), kind: rows.map(r => isGroups ? [r[1]] : r[1]), n: rows.map(r => r[2]) }) });
     return "";
   } catch (error) { return (error as Error).message; }
-}, { views, rows, look, hide, filters });
+}, { views, rows, look, hide, isGroups });
 const look = (page: Page, name: string) => place(page, name, "Most").evaluate(p => { const [shape, texture] = p.querySelectorAll("path"); return `${getComputedStyle(shape!).fill} ${texture?.dataset.texture ?? shape!.getAttribute("class")}`; });
 
 test("a place has the color and pattern of its largest category, and says which it is", async () => {
@@ -225,11 +225,21 @@ test("choosing a category in the key filters the other charts, and keeps focus",
   await page.close();
 });
 
+test("a chosen category stays in the key when it no longer leads anywhere", async () => {
+  const { page } = await browser.open("/try");
+  await byKind(page, [LED], { rows: [["Alaska", "Elm", 9, "2026-11"], ["Alaska", "Oak", 2, "2026-12"], ["Texas", "Oak", 5, "2026-12"]] });
+  const elm = view(page, "Most").locator(".marks").getByRole("button", { name: "Elm" });
+  await elm.click(); await page.evaluate(() => window.board.dates("2026-12", "2026-12"));
+  await view(page, "Most").locator('.place[aria-label="Alaska, AK: Oak, 2"]').waitFor();
+  assert.equal(await elm.getAttribute("aria-pressed"), "true"); await elm.click(); await elm.waitFor({ state: "detached" });
+  await page.close();
+});
+
 test("a map of categories says no to what it can't show", async () => {
   const { page } = await browser.open("/try"), many: Row[] = Array.from({ length: 14 }, (_, i) => ["Texas", `K${i}`, i + 1]);
   assert.match(await byKind(page, [{ ...LED, across: "state" }]), /uses "state" both ways/); assert.match(await byKind(page, [{ ...LED, across: "month" }]), /which is the dates\. Leave it out\.$/);
   assert.match(await byKind(page, [{ ...LED, across: "species" }]), /species/); assert.match(await byKind(page, [{ ...LED, across: 3 }]), /isn't the name of a column/);
-  assert.match(await byKind(page, [{ ...LED, scale: { from: 0 } }]), /its colors are categories/); assert.match(await byKind(page, [LED], { rows: many }), /would compare 14 names from "kind"/);
+  assert.match(await byKind(page, [{ ...LED, scale: { from: 0 } }]), /its colors are categories/); assert.match(await byKind(page, [LED], { rows: many }), /would compare 14 names from "kind"/); assert.match(await byKind(page, [LED], { isGroups: true }), /a groups column, and a row can be in several/);
   assert.match(await byKind(page, [{ ...LED, across: undefined, shade: "r" }]), /which is for dots/);
   assert.match(await byKind(page, [{ kind: "bars", title: "B", value: "n", by: "state", across: "kind" }]), /can't have a second category\. Use heat or map\./);
   await page.close();

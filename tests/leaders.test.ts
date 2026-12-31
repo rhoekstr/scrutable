@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Answers, STATUS, type Answer } from "../src/data/answer.ts";
 import { table, type TableSpec } from "../src/data/table.ts";
-import { leaderOf, sayLeaders, winsIn } from "../src/draw/leaders.ts";
+import { leaderOf, leadersOf, sayLeaders, winsIn } from "../src/draw/leaders.ts";
 import type { Settled, ViewSpec } from "../src/draw/view.ts";
 import type { Places } from "../src/data/places.ts";
 import { random } from "./made-up.ts";
@@ -11,7 +11,7 @@ import { random } from "./made-up.ts";
 type Row = [place: string, kind: string, n: number | null];
 const spec: TableSpec = { source: "Test", asOf: "2026-12-31", date: "month", columns: { month: { type: "date", label: "Month" }, place: { type: "category", label: "Place" }, kind: { type: "category", label: "Kind" }, n: { type: "number", label: "People", format: ",.0f", across: "sum", overTime: "sum" } } };
 const ask = (rows: Row[], below?: number): Answer => new Answers(table({ ...spec, ...(below && { hide: { below, count: "n" } }) }, { month: rows.map(() => "2026-12"), place: rows.map(r => r[0]), kind: rows.map(r => r[1]), n: rows.map(r => r[2]) }), [{ value: "n", by: "place", across: "kind", grid: {} }], []).all()[0]!;
-const read = (answer: Answer) => Object.fromEntries(answer.items.map((item, k) => { const leader = leaderOf({ answer, isRate: false }, k); return [(item as { name: string }).name, "name" in leader ? leader.name : leader.why]; }));
+const read = (answer: Answer) => Object.fromEntries(answer.items.map((item, k) => { const leader = leaderOf({ answer, isRate: false }, k); return [(item as { name: string }).name, leader.why ?? leader.name]; }));
 
 test("the largest category is the one a slow version finds", () => {
   const next = random(91), rows: Row[] = Array.from({ length: 600 }, () => [`P${Math.floor(next() * 20)}`, "abcd"[Math.floor(next() * 4)]!, Math.floor(next() * 30) - 5]), found = read(ask(rows));
@@ -22,7 +22,7 @@ test("the largest category is the one a slow version finds", () => {
 });
 
 test("a tie, a place with no numbers, and all numbers below zero", () => {
-  assert.deepEqual(read(ask([["A", "x", 5], ["A", "y", 5], ["A", "z", 1], ["B", "x", null], ["C", "x", -3], ["C", "y", -9], ["D", "z", 0]])), { A: "tied", B: "none", C: "x", D: "z" });
+  assert.deepEqual(read(ask([["A", "x", 5], ["A", "y", 5], ["A", "z", 1], ["B", "x", null], ["C", "x", -3], ["C", "y", -9], ["D", "z", 0]])), { A: "tied", B: "empty", C: "x", D: "z" });
 });
 
 test("a hidden category only leaves out the largest when it could be the largest", () => {
@@ -33,25 +33,25 @@ test("a hidden category only leaves out the largest when it could be the largest
     const cells = columns.map((_, a) => k * columns.length + a), hidden = cells.filter(at => status[at] === STATUS.hidden), shown = cells.filter(at => status[at] === STATUS.known).map(at => values[at]!);
     if (!hidden.length) return;
     const left = answer.values[k]! - shown.reduce((a, b) => a + b, 0), name = (item as { name: string }).name;
-    assert.equal(found[name] === "hidden", !(left < Math.max(...shown)), name);
+    assert.equal(found[name] === "gone", !(left < Math.max(...shown)), name);
   });
-  assert.equal(found.B, "x"); assert.equal(found.C, "hidden");
+  assert.equal(found.B, "x"); assert.equal(found.C, "gone");
 });
 
 test("with a number below zero anywhere, what's hidden can't be ruled out", () => {
   const rows: Row[] = [["A", "x", 90], ["A", "y", 80], ["A", "z", 70], ["B", "x", 9], ["B", "y", 2], ["B", "z", 3]];
-  assert.equal(read(ask(rows, 5)).B, "x"); assert.equal(read(ask([...rows, ["C", "x", -40], ["C", "y", 60], ["C", "z", 50]], 5)).B, "hidden");
+  assert.equal(read(ask(rows, 5)).B, "x"); assert.equal(read(ask([...rows, ["C", "x", -40], ["C", "y", 60], ["C", "z", 50]], 5)).B, "gone");
 });
 
 test("the share is of the place's total, and only where that has a meaning", () => {
-  const share = (answer: Answer, isRate = false) => answer.items.map((_, k) => { const leader = leaderOf({ answer, isRate }, k); return "name" in leader ? leader.share : leader.why; });
+  const share = (answer: Answer, isRate = false) => leadersOf({ answer, isRate }).map(l => l.why ?? l.share);
   assert.deepEqual(share(ask([["A", "x", 60], ["A", "y", 40]])), [0.6]); assert.deepEqual(share(ask([["A", "x", 60], ["A", "y", 40]]), true), [undefined]);
   assert.deepEqual(share(ask([["A", "x", 60], ["A", "y", -40]])), [undefined]); assert.deepEqual(share(ask([["A", "x", 0]])), [undefined]);
 });
 
 test("the summary counts places, and says when there are ties", () => {
   const answer = ask([["A", "x", 5], ["A", "y", 1], ["B", "x", 5], ["C", "y", 5], ["D", "x", 2], ["D", "y", 2]]), now = { answer, isRate: false } as Settled;
-  assert.deepEqual(winsIn(now), [["x", 2], ["y", 1]]);
+  assert.deepEqual(winsIn(leadersOf(now)), [["x", 2], ["y", 1]]);
   assert.equal(sayLeaders(now), "Largest in the most places: x, in 2 of 4. Then y, in 1. Tied in 1.");
 });
 

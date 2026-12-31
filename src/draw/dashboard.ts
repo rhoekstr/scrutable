@@ -17,7 +17,7 @@ import { Full } from "./full.ts";
 import { Grid, only } from "./grid.ts";
 import { Inks, MAIN } from "./inks.ts";
 import { KINDS } from "./kinds.ts";
-import { hasLeaders, winsIn } from "./leaders.ts";
+import { hasLeaders, leadersOf, winsIn } from "./leaders.ts";
 import { Moves, settle } from "./motion.ts";
 import { Player } from "./player.ts";
 import { hasDates, questionsFor, readView, View, withSpots, type AnyView, type ViewSpec } from "./view.ts";
@@ -383,7 +383,7 @@ class Board {
     for (const [column, inks] of this.inks) inks.update(views.map((view, i) => {
       const { kind, by } = view, answer = this.answers[i]![0]!, { items, flow } = answer;
       // The smallest ones share the look of "Others".
-      if (hasLeaders(view)) return column === view.across ? winsIn({ answer, isRate: Object.hasOwn(this.spec.table.spec.rates ?? {}, view.value) }).slice(0, INSIDES.length).map(([name]) => name) : [];
+      if (hasLeaders(view)) return column === view.across ? winsIn(leadersOf({ answer, isRate: Object.hasOwn(this.spec.table.spec.rates ?? {}, view.value) })).slice(0, INSIDES.length).map(([name]) => name) : [];
       if (!columnsOf(view).includes(column) || !KINDS[kind].tellsApart) return [];
       if (flow) return this.colored.has(column) ? namesIn(flow.stages.find(s => s.column === column)!.items) : [];
       // A donut has one color for each group, whether or not it has a piece of its own right now.
