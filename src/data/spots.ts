@@ -20,8 +20,8 @@ const SAME = 0.01;
 const turn = (degrees: number) => Math.abs(degrees - 360 * Math.round(degrees / 360));
 
 /** Reads where every name is. Filters can't move a dot, so it's read once. */
-export function readSpots(title: string, { coded, numbers, rows }: Table, by: string, { latitude, longitude }: LocationColumns, places: Places): Spots {
-  const { codes, names } = coded[by]!, lats = numbers[latitude]!, lons = numbers[longitude]!, found: Point[] = [];
+export function readSpots(title: string, table: Table, by: string, { latitude, longitude }: LocationColumns, places: Places): Spots {
+  const { coded, numbers, rows } = table, { codes, names } = coded[by]!, lats = numbers[latitude]!, lons = numbers[longitude]!, found: Point[] = [];
   if (names.length > MOST) fail(`"${title}" would have ${names.length.toLocaleString("en")} dots, and a map can have up to ${MOST.toLocaleString("en")}. Use a column with fewer names, such as cities in place of addresses.`);
   for (let i = 0; i < rows; i++) {
     const lat = lats[i]!, lon = lons[i]!, k = codes[i]!, was = found[k];
