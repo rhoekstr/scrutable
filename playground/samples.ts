@@ -206,8 +206,8 @@ export const SAMPLES: Sample[] = [
       { kind: "bars", title: "Kinds of tree", value: "planted", by: "tree" },
       { kind: "trend", title: "Trees planted each month", value: "planted" },
     ],
-    ideas: ["Point at a state to read its number, or choose it to see only its trees in the other charts.", "With the keyboard, Tab to the map. The arrow keys go to the state beside it, and typing the start of a name goes straight there.", "Pick Pine from the Tree menu, and see which states get a stronger shade.",
-      "Choose Pine under Tree planted most in each state, and the other charts show only pines.", "Choose Denver in Trees from each nursery, and see which states its trees went to.", "Alaska, Hawaii and Puerto Rico have small maps of their own, and a line says they aren't to scale.", "Press Play under Trees planted each month, and watch the map change with the seasons."],
+    ideas: ["Point at a state to read its number, or choose it, and Kinds of tree shows only its trees.", "With the keyboard, Tab to the map. The arrow keys go to the state beside it, and typing the start of a name goes straight there.", "Pick Pine from the Tree menu, and see which states get a stronger shade.",
+      "Choose Pine under Tree planted most in each state, and the other maps show only pines.", "Choose Denver in Trees from each nursery, and see which states its trees went to.", "Alaska, Hawaii and Puerto Rico have small maps of their own, and a line says they aren't to scale.", "Press Play under Trees planted each month, and watch the maps change from month to month."],
   },
   {
     name: "Bus service", title: "How the buses are doing", data: buses, filters: ["route"],

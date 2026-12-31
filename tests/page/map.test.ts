@@ -245,6 +245,14 @@ test("a map of categories says no to what it can't show", async () => {
   await page.close();
 });
 
+test("Others stays gray and has one pattern, even when another chart colors its names", async () => {
+  const { page } = await browser.open("/try"), states = ["Texas", "Ohio", "Utah", "Iowa", "Maine", "Idaho", "Nevada"];
+  await byKind(page, [LED, { kind: "trend", title: "T", value: "n", by: "kind" }], { rows: states.map((s, i) => [s, `K${i}`, 9 + i]), look: { colors: { kind: { K5: "#2266aa", K6: "#aa3311" } } } });
+  assert.equal(await look(page, "Idaho"), await look(page, "Nevada"));
+  const all = await Promise.all(states.map(s => look(page, s))); assert.equal(new Set(all.map(l => l.split(" ").at(-1))).size, 6, "each color has a pattern of its own");
+  await page.close();
+});
+
 test("past five categories, the rest share one look", async () => {
   const { page } = await browser.open("/try"), states = ["Texas", "Ohio", "Utah", "Iowa", "Maine", "Idaho", "Nevada"], rows: Row[] = states.map((s, i) => [s, `K${i}`, 9]);
   await byKind(page, [LED], { rows });

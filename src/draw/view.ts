@@ -67,7 +67,7 @@ export type ViewSpec = { title: string } & SizeSpec & (
   | { kind: "survey"; by: string; /** Which names in `by` come first, in order. Without it, they're in order by name. */ questions?: string[] } & SurveySpec & Pick<WordSpec, "tooltip">
   /** A real table with shaded cells. It has a row for each name in `by`. */
   | { kind: "heat"; by: string; /** Where the shades start and end, and whether each step multiplies. Without it, the numbers decide. */ scale?: Scale } & HeatSpec & Pick<WordSpec, "tooltip">
-  /** Places filled with a stronger shade for a larger number, or a dot for each name with `at`. `by` is a category column with the names or codes of the places, or the names of the dots. */
+  /** Places filled with a stronger shade for a larger number, in the color of their largest category with `across`, or a dot for each name with `at`. `by` is a category column with the names or codes of the places, or the names of the dots. */
   | { kind: "map"; by: string; /** Where the shades start and end, and whether each step multiplies. Without it, the numbers decide. A map without shades can't have one. */ scale?: Scale } & MapSpec & MapLook & Pick<WordSpec, "tooltip">
   | ({ by?: undefined } & Omit<ExtraSpec, "projection"> & SaidSpec & (
     | { kind: "number" }
@@ -107,9 +107,9 @@ type MapSpec = {
   places: Places;
   /** Draws a dot for each name in `by`, in place of filling shapes. It names the two number columns with where each one is, in degrees. A number that adds up sets how large a dot is, and a rate sets its shade. */
   at?: LocationColumns;
-  /** A category column. Each place gets the color and pattern of the category with the largest number there. It's for filled places, and not for dots. */
+  /** A category column, with 13 names at most. Each place gets the color and pattern of the category with the largest number there. It's for filled places, and not for dots. */
   across?: string;
-  /** A second number, for the shade of each dot. `value` sets how large it is, so that has to add up. */
+  /** A second number for dots, an amount or a rate, that sets their shade. `value` sets how large they are, so that has to add up. It goes with `at`. */
   shade?: string;
   /** Which places get a small map of their own, when they're far from the rest. Without it, the places say. An empty list puts them all on one map. */
   apart?: string[];

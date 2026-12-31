@@ -4,7 +4,7 @@ Something new raises the middle number, and a fix raises the last one.
 
 ## 1.9.0, December 30, 2026
 
-- **Categorical maps** (`across`): each place has the color and pattern of its largest category, such as the tree planted most there. The tooltip and the table say its share. The colors are the same as in the other charts, and choosing one in the key filters them.
+- **Categorical maps** (`across`): each place has the color and pattern of its largest category, such as the tree planted most there. The tooltip and the table say its share. The colors are the same as in the other charts. Choosing a category in the key filters those charts.
 - **A second number on dots** (`shade`): one number sets how large a dot is, and another sets its shade.
 - **Choosing a dot's name works like choosing the dot.** It did nothing before.
 

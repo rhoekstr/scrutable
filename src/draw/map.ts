@@ -1,11 +1,11 @@
 // A map: places filled with a stronger shade for more, as they look from above a globe.
-import { STATUS, type Item } from "../data/answer.ts";
+import { isOthers, STATUS, type Item } from "../data/answer.ts";
 import { fail, list } from "../data/error.ts";
 import { atlasOf, boxOf, middleOf, type Place, type Places } from "../data/places.ts";
 import { keyList, px } from "./dial.ts";
 import { choice, html, measure, remOf, svg, tick } from "./dom.ts";
 import { framesOf, landOf, layout, SMALL, splitApart, type Drawn } from "./globe.ts";
-import { leaderOf, LED, sayLeader, sayLeaders, WHY } from "./leaders.ts";
+import { coloredIn, leadersOf, LED, sayLeader, sayLeaders, WHY } from "./leaders.ts";
 import { MOST_MOVING, moveFrom, SHIFT } from "./motion.ts";
 import { OTHERS, type Ink } from "./inks.ts";
 import { ramp, sayShades, shadeOf, shader, type Shading } from "./heat.ts";
@@ -75,10 +75,10 @@ export function map({ title, by, places, scale: asked, names, apart: own, across
     if (ink) shape.after(textured(ink.texture, d, false, true));
   }
   /** Each category that has a color, which filters the other charts, and one entry for the rest. One that's chosen stays, so people can take it back. */
-  function drawCategories(now: Settled, wins: Set<string>) {
-    const { kept, ink, pick } = now.splits[1]!, all = now.answer.grid!.columns.filter(c => wins.has(c.name) || kept.has(c.name)), own = all.filter(c => ink(c) !== OTHERS || kept.has(c.name)), others = all.length - own.length;
+  function drawCategories(now: Settled, wins: Set<string>, inkOf: (item: Item) => Ink) {
+    const { kept, pick } = now.splits[1]!, all = now.answer.grid!.columns.filter(c => wins.has(c.name) || kept.has(c.name)), own = all.filter(c => inkOf(c) !== OTHERS || kept.has(c.name)), others = all.length - own.length;
     return [...own, ...(others ? [{ others }] : [])].map((item: Item) => {
-      const name = keyOf(item), { color, texture } = ink(item), act = name && pick ? () => pick(name) : undefined, button = choices.get(name) ?? choice("mark", act), box = "M1 1H13V13H1Z", fill = svg("path", { d: box, class: "led" });
+      const name = keyOf(item), { color, texture } = inkOf(item), act = name && pick ? () => pick(name) : undefined, button = choices.get(name) ?? choice("mark", act), box = "M1 1H13V13H1Z", fill = svg("path", { d: box, class: "led" });
       choices.set(name, button);
       fill.style.fill = `var(--${color})`;
       button.replaceChildren(tick(), svg("svg", { "aria-hidden": "true", viewBox: "0 0 14 14" }, fill, textured(texture, box, false, true)), html("span", {}, nameItem(item)));
@@ -110,24 +110,24 @@ export function map({ title, by, places, scale: asked, names, apart: own, across
         back.replaceChildren(...behind.flatMap(p => drawn.has(p) ? [landOf(drawn.get(p)!.path)] : []), ...framesOf(frames));
       }
       if (!isLed) shading = shadesFor(now, values);
-      const wins = new Set<string>();
+      const wins = new Set<string>(), leaders = isLed ? leadersOf(now) : [], colored = coloredIn(leaders), inkOf = (item: Item) => isOthers(item) || !colored.includes(item.name) ? OTHERS : now.splits[1]!.ink(item);
       const isMoving = moves && !isNew && found.size <= MOST_MOVING, at = new Map(items.map((item, k) => [nameItem(item), k]));
       // All the asking comes before any change, or the browser would work out the styles again for each place.
       const befores = new Map(isMoving ? [...parts].map(([name, { shape: path }]) => [name, path.dataset.shade !== shadeOf(values[at.get(name) ?? -1] ?? NaN, shading) ? getComputedStyle(path).fill : undefined] as const) : []);
       for (const [place, name] of sorted) {
         const made = drawn.get(place);
         if (!made) continue;
-        const k = at.get(name) ?? -1, value = values[k] ?? NaN, leader = isLed && k >= 0 ? leaderOf(now, k) : undefined, spot = labels.get(place), label = spot ? labelFor(place) : "", [x, y] = spot ?? [0, 0];
+        const k = at.get(name) ?? -1, value = values[k] ?? NaN, leader = leaders[k], spot = labels.get(place), label = spot ? labelFor(place) : "", [x, y] = spot ?? [0, 0];
         const { shape: path, text } = mark(name, `${name}${label && label !== name ? `, ${label}` : ""}: ${k < 0 ? "No data" : leader ? sayLeader(now, leader) : readValue(answer, k, format)}`, now), shade = shadeOf(value, shading), before = befores.get(name);
         path.setAttribute("d", made.path); path.dataset.shade = shade; path.setAttribute("class", leader ? leader.why ?? "led" : status[k] === STATUS.hidden ? "gone" : Number.isNaN(value) ? "empty" : "");
         const isWon = leader && !leader.why;
         if (isWon) wins.add(leader.name);
-        if (isLed) paint(name, made.path, isWon ? now.splits[1]!.ink(leader) : undefined); else path.style.fill = shade ? `var(--${shade})` : "";
+        if (isLed) paint(name, made.path, isWon ? inkOf(leader) : undefined); else path.style.fill = shade ? `var(--${shade})` : "";
         if (before) moves!.add(() => () => moveFrom(path, { fill: before }, SHIFT));
         text.textContent = label; text.setAttribute("x", String(px(x))); text.setAttribute("y", String(px(y + SMALL * rem * 0.35)));
       }
       show(back, name => Number(kept.has(name)));
-      key.draw([...(isLed ? drawCategories(now, wins) : []), ...(shading ? [ramp(shading, format)] : []), ...Object.entries(WHY).flatMap(([name, words]) => picture.querySelector(name === "empty" ? ".empty, .land" : `.${name}`) ? [{ words, icon: svg("svg", { "aria-hidden": "true", viewBox: "0 0 14 14" }, svg("rect", { class: name, x: 1, y: 1, width: 12, height: 12, rx: 2 })) }] : [])]);
+      key.draw([...(isLed ? drawCategories(now, wins, inkOf) : []), ...(shading ? [ramp(shading, format)] : []), ...Object.entries(WHY).flatMap(([name, words]) => picture.querySelector(name === "empty" ? ".empty, .land" : `.${name}`) ? [{ words, icon: svg("svg", { "aria-hidden": "true", viewBox: "0 0 14 14" }, svg("rect", { class: name, x: 1, y: 1, width: 12, height: 12, rx: 2 })) }] : [])]);
     },
     summary: now => isLed ? sayLeaders(now) : sayEnds(now.answer, now.format, k => nameItem(now.answer.items[k]!)),
     ...(isLed && { own: LED }),
