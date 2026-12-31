@@ -1,5 +1,5 @@
 // A pattern for each fill color, for people who can't tell the colors apart. Lines don't need one, because each has its own marks inside.
-import { svg } from "./dom.ts";
+import { set, svg } from "./dom.ts";
 
 /** How thick a pattern's lines are. */
 export const THICK = 1.5;
@@ -35,3 +35,5 @@ export function inInk({ color, texture, isReused }: { color: string; texture: Te
   shape.style.fill = `var(--${color})`;
   return [shape, textured(texture, d, false, isReused), rim(color, d)];
 }
+/** Changes one that's already there, which takes less than making another. */
+export function retexture(path: Element, name: Texture, d: string) { set(path, "d", d); set(path, "fill", `url(#texture-${name})`); set(path, "data-texture", name); }

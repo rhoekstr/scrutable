@@ -13,7 +13,7 @@ export function roundUp(value: number, { step }: Format) {
   return Number(round.toPrecision(12)); // Without the noise from multiplying decimals.
 }
 const isWhole = (n: number) => Math.abs(n - Math.round(n)) < 1e-6;
-export const px = (n: number) => +n.toFixed(2);
+export const px = (n: number) => Math.round(n * 100) / 100;
 export const circleAt = (x: number, y: number, r: number) => `M${px(x - r)} ${px(y)}a${px(r)} ${px(r)} 0 1 1 ${px(2 * r)} 0a${px(r)} ${px(r)} 0 1 1 ${px(-2 * r)} 0Z`;
 
 export type Mark = { name: string; from: MarkName; at: number; isBefore: boolean };

@@ -3,14 +3,14 @@ import { isOthers, STATUS, type Item } from "../data/answer.ts";
 import { fail, list } from "../data/error.ts";
 import { atlasOf, boxOf, middleOf, type Place, type Places } from "../data/places.ts";
 import { keyList, px } from "./dial.ts";
-import { choice, html, measure, remOf, svg, tick } from "./dom.ts";
+import { choice, html, measure, remOf, set, svg, tick, write } from "./dom.ts";
 import { framesOf, landOf, layout, SMALL, splitApart, type Drawn } from "./globe.ts";
 import { coloredIn, leadersOf, LED, sayLeader, sayLeaders, WHY } from "./leaders.ts";
 import { MOST_MOVING, moveFrom, SHIFT } from "./motion.ts";
 import { OTHERS, type Ink } from "./inks.ts";
 import { ramp, sayShades, shadeOf, shader, type Shading } from "./heat.ts";
 import { cornersOf, edgeOf } from "./place.ts";
-import { textured } from "./texture.ts";
+import { retexture, textured } from "./texture.ts";
 import type { AnyView, Chart, Settled } from "./view.ts";
 import { walker } from "./walk.ts";
 import { keyOf, nameItem, readValue, sayEnds, sayLost } from "./words.ts";
@@ -67,12 +67,11 @@ export function map({ title, by, places, scale: asked, names, apart: own, across
 
   const isLed = across !== undefined, choices = new Map<string, HTMLElement>();
   /** Puts a category's color and pattern on a place, and takes away the last one's. Nothing can be told by color alone. */
-  function paint(name: string, d: string, ink: Ink | undefined) {
-    const { group, shape, text } = parts.get(name)!, was = group.querySelector<SVGElement>(".texture"), color = ink ? `var(--${ink.color})` : "";
-    shape.style.fill = color; text.style.fill = ink ? `var(--on-${ink.color})` : ""; text.style.setProperty("--halo", color);
-    if (was?.dataset.texture === ink?.texture && was?.getAttribute("d") === (ink && d)) return;
-    was?.remove();
-    if (ink) shape.after(textured(ink.texture, d, false, true));
+  function paint(name: string, d: string, ink: Ink | undefined, hasLabel: boolean) {
+    const { group, shape, text } = parts.get(name)!, was = group.querySelector(".texture"), color = ink ? `var(--${ink.color})` : "";
+    shape.style.fill = color;
+    if (hasLabel) { text.style.fill = ink ? `var(--on-${ink.color})` : ""; text.style.setProperty("--halo", color); }
+    if (was && ink) retexture(was, ink.texture, d); else if (ink) shape.after(textured(ink.texture, d, false, true)); else was?.remove();
   }
   /** Each category that has a color, which filters the other charts, and one entry for the rest. One that's chosen stays, so people can take it back. */
   function drawCategories(now: Settled, wins: Set<string>, inkOf: (item: Item) => Ink) {
@@ -119,12 +118,12 @@ export function map({ title, by, places, scale: asked, names, apart: own, across
         if (!made) continue;
         const k = at.get(name) ?? -1, value = values[k] ?? NaN, leader = leaders[k], spot = labels.get(place), label = spot ? labelFor(place) : "", [x, y] = spot ?? [0, 0];
         const { shape: path, text } = mark(name, `${name}${label && label !== name ? `, ${label}` : ""}: ${k < 0 ? "No data" : leader ? sayLeader(now, leader) : readValue(answer, k, format)}`, now), shade = shadeOf(value, shading), before = befores.get(name);
-        path.setAttribute("d", made.path); path.dataset.shade = shade; path.setAttribute("class", leader ? leader.why ?? "led" : status[k] === STATUS.hidden ? "gone" : Number.isNaN(value) ? "empty" : "");
+        set(path, "d", made.path); set(path, "data-shade", shade); set(path, "class", leader ? leader.why ?? "led" : status[k] === STATUS.hidden ? "gone" : Number.isNaN(value) ? "empty" : "");
         const isWon = leader && !leader.why;
         if (isWon) wins.add(leader.name);
-        if (isLed) paint(name, made.path, isWon ? inkOf(leader) : undefined); else path.style.fill = shade ? `var(--${shade})` : "";
+        if (isLed) paint(name, made.path, isWon ? inkOf(leader) : undefined, !!label); else path.style.fill = shade ? `var(--${shade})` : "";
         if (before) moves!.add(() => () => moveFrom(path, { fill: before }, SHIFT));
-        text.textContent = label; text.setAttribute("x", String(px(x))); text.setAttribute("y", String(px(y + SMALL * rem * 0.35)));
+        write(text, label); set(text, "x", px(x)); set(text, "y", px(y + SMALL * rem * 0.35));
       }
       show(back, name => Number(kept.has(name)));
       key.draw([...(isLed ? drawCategories(now, wins, inkOf) : []), ...(shading ? [ramp(shading, format)] : []), ...Object.entries(WHY).flatMap(([name, words]) => picture.querySelector(name === "empty" ? ".empty, .land" : `.${name}`) ? [{ words, icon: svg("svg", { "aria-hidden": "true", viewBox: "0 0 14 14" }, svg("rect", { class: name, x: 1, y: 1, width: 12, height: 12, rx: 2 })) }] : [])]);
