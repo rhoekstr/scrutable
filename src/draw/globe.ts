@@ -1,0 +1,63 @@
+// Where the places on a map go in its picture: most of them together, and the far ones in small maps of their own.
+import { boxOf, cameraFor, middleOf, type Atlas, type Box, type Camera, type Place, type Places } from "../data/places.ts";
+import { px } from "./dial.ts";
+import { svg } from "./dom.ts";
+
+/** How much larger the picture is than the places in it. */
+const SPARE = 1.1;
+/** The most a map is tall, the least it is, and how wide a small map is, in rem. */
+const HEIGHT = 30, LEAST = 10, APART = 7;
+/** The space between two small maps, in rem. */
+const GAP = 0.5;
+
+export type Drawn = { path: string; /** Its largest ring, for its label, and the others, which can be holes in it. */ ring: [number, number][]; others: [number, number][][]; box: Box };
+
+/** Cuts off what's outside a box, one side at a time. */
+function cutTo({ left, right, top, bottom }: Box, ring: [number, number][]) {
+  for (const [axis, edge, way] of [[0, left, 1], [0, right, -1], [1, top, 1], [1, bottom, -1]] as const) {
+    const isIn = (p: [number, number]) => (p[axis] - edge) * way >= 0;
+    ring = ring.flatMap((p, i) => {
+      const before = ring.at(i - 1)!, share = (edge - before[axis]) / (p[axis] - before[axis]), across: [number, number][] = isIn(before) === isIn(p) ? [] : [[before[0] + (p[0] - before[0]) * share, before[1] + (p[1] - before[1]) * share]];
+      return isIn(p) ? [...across, p] : across;
+    });
+  }
+  return ring;
+}
+export const wideOf = (b: Box) => b.right - b.left, highOf = (b: Box) => b.bottom - b.top;
+
+/** Everything around the places that are in the data, apart from the ones that usually have small maps. */
+export function landAround(atlas: Atlas, places: Places, inUse: { has(place: Place): boolean }) {
+  const usual = new Set(places.apart?.map(name => atlas.find(name)));
+  return atlas.places.filter(p => !inUse.has(p) && !usual.has(p));
+}
+
+/** `main` go together, `alone` each get a small map, and `behind` is the land around them. */
+export function layout({ main, alone, camera, behind }: { main: Place[]; alone: Place[]; camera: Camera; behind: Place[] }) {
+  // Where a camera goes only depends on the places, so a new size keeps it.
+  const cameras = alone.map(place => cameraFor([place]));
+  /** Puts the places where they go. It only depends on the room there is, so a filter never moves anything. */
+  return (wide: number, tall: number, rem: number) => {
+    const fit = ({ at, box }: Camera, room: Box): Camera => {
+      const scale = Math.min(wideOf(room) / wideOf(box), highOf(room) / highOf(box)) / SPARE, x = middleOf(room)[0] - scale * middleOf(box)[0], y = middleOf(room)[1] - scale * middleOf(box)[1];
+      return { at: point => { const [px, py, isNear] = at(point); return [x + px * scale, y + py * scale, isNear]; }, box: room };
+    };
+    const most = HEIGHT * tall * rem, high = Math.max(LEAST * rem, Math.min(most, wide * highOf(camera.box) / wideOf(camera.box))), large = fit(camera, { left: 0, right: wide, top: 0, bottom: high });
+    const drawPlace = (place: Place, { at, box }: Camera): Drawn | undefined => {
+      const rings = place.rings.map(ring => { const points = ring.map(at), near = points.some(p => p[2]) ? points.map(([x, y]) => [x, y] as [number, number]) : []; return cutTo(box, near); }), main = rings[place.main]!;
+      return rings.some(ring => ring.length) ? { path: rings.filter(r => r.length).map(r => `M${r.map(([x, y]) => `${px(x)} ${px(y)}`).join("L")}Z`).join(""), ring: main, others: rings.filter(r => r !== main && r.length), box: boxOf(main) } : undefined;
+    };
+    const result = new Map<Place, Drawn>(), small = new Map<Place, Camera>(), put = (some: Place[], part: Camera) => { for (const place of some) { const made = drawPlace(place, part); if (made) result.set(place, made); } };
+    // The land around them is only there to show where they are, so it stops at the edge.
+    put(behind, large); put(main, large);
+    // Small maps go in a row at the lower left. They start as high as they can without covering the large one.
+    const each = Math.min(APART * rem, (wide + GAP * rem) / Math.min(alone.length, Math.max(2, Math.floor(wide / (5 * rem)))) - GAP * rem), low = each * 0.75, inRow = Math.max(1, Math.floor((wide + GAP * rem) / (each + GAP * rem))), rows = Math.ceil(alone.length / inRow);
+    const space = rows * (low + GAP * rem), over = Math.min(alone.length, inRow) * (each + GAP * rem);
+    let under = 0;
+    if (alone.length) for (const place of main) for (const ring of place.rings) for (const point of ring) { const [x, y] = large.at(point); if (x < over) under = Math.max(under, y + GAP * rem); }
+    const from = Math.max(under, high - space), frames = alone.map((place, i) => { const left = (i % inRow) * (each + GAP * rem), top = from + Math.floor(i / inRow) * (low + GAP * rem), box = { left, right: left + each, top, bottom: top + low }; const camera = fit(cameras[i]!, box); small.set(place, camera); put([place], camera); return box; });
+    return { drawn: result, large, small, frames, high: alone.length ? Math.max(high, from + space - GAP * rem + 1) : high };
+  };
+}
+/** The boxes around small maps. */
+export const framesOf = (frames: Box[]) => frames.map(b => svg("rect", { class: "frame", "data-decoration": true, x: px(b.left + 0.5), y: px(b.top + 0.5), width: px(wideOf(b) - 1), height: px(highOf(b) - 1), rx: 6 }));
+export const landOf = (d: string) => svg("path", { class: "land", "data-decoration": true, d });

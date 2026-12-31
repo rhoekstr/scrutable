@@ -1,23 +1,19 @@
 // A map: places filled with a stronger shade for more, as they look from above a globe.
 import { STATUS } from "../data/answer.ts";
 import { fail, list } from "../data/error.ts";
-import { atlasOf, boxOf, cameraFor, isTooWide, middleOf, type Box, type Camera, type Place, type Places } from "../data/places.ts";
+import { atlasOf, boxOf, cameraFor, isTooWide, middleOf, type Place, type Places } from "../data/places.ts";
 import { keyList, px } from "./dial.ts";
-import { arrange, html, measure, remOf, svg } from "./dom.ts";
+import { html, measure, remOf, svg } from "./dom.ts";
+import { framesOf, landAround, landOf, layout, type Drawn } from "./globe.ts";
 import { MOST_MOVING, moveFrom, SHIFT } from "./motion.ts";
 import { ramp, sayShades, shadeOf, shader, type Shading } from "./heat.ts";
 import { cornersOf, edgeOf } from "./place.ts";
 import type { AnyView, Chart, Settled } from "./view.ts";
+import { walker } from "./walk.ts";
 import { listAll, nameItem, readValue, sayEnds } from "./words.ts";
 
-/** How much larger the picture is than the places in it. */
-const SPARE = 1.1;
-/** The most a map is tall, the least it is, and how wide a small map is, in rem. */
-const HEIGHT = 30, LEAST = 10, APART = 7;
-/** The size of a label, and the space between two small maps, in rem. */
-const SMALL = 0.8125, GAP = 0.5;
-
-type Drawn = { path: string; /** Its largest ring, for its label, and the others, which can be holes in it. */ ring: [number, number][]; others: [number, number][][]; box: Box };
+/** The size of a label, in rem. */
+const SMALL = 0.8125;
 
 /** The names that are on the map, and those that aren't. Two ways to write one place would need one color for two numbers. */
 export function findPlaces(title: string, by: string, names: string[], places: Places) {
@@ -63,91 +59,21 @@ export function roomIn(ring: [number, number][], wide: number, high: number, oth
 /** How many places it tries for a label, each way. */
 const TRIES = 16;
 const isInside = (ring: [number, number][], x: number, y: number) => ring.reduce((isIn, [ax, ay], i) => { const [bx, by] = ring[(i + 1) % ring.length]!; return ay > y !== by > y && x < ax + (bx - ax) * (y - ay) / (by - ay) ? !isIn : isIn; }, false);
-/** Cuts off what's outside a box, one side at a time. */
-function cutTo({ left, right, top, bottom }: Box, ring: [number, number][]) {
-  for (const [axis, edge, way] of [[0, left, 1], [0, right, -1], [1, top, 1], [1, bottom, -1]] as const) {
-    const isIn = (p: [number, number]) => (p[axis] - edge) * way >= 0;
-    ring = ring.flatMap((p, i) => {
-      const before = ring.at(i - 1)!, share = (edge - before[axis]) / (p[axis] - before[axis]), across: [number, number][] = isIn(before) === isIn(p) ? [] : [[before[0] + (p[0] - before[0]) * share, before[1] + (p[1] - before[1]) * share]];
-      return isIn(p) ? [...across, p] : across;
-    });
-  }
-  return ring;
-}
-const wideOf = (b: Box) => b.right - b.left, highOf = (b: Box) => b.bottom - b.top;
 
 export function map({ title, by, places, scale: asked, names, apart: own }: AnyView & { names: string[] }): Chart {
   const atlas = atlasOf(places!), found = findPlaces(title, by!, names, places!);
-  const { main, alone, camera } = splitApart(title, [...found.keys()], places!, own), usual = new Set(places!.apart?.map(name => atlas.find(name)));
-  // Where a camera goes only depends on the places, so a new size keeps it.
-  const cameras = alone.map(place => cameraFor([place]));
-  const behind = atlas.places.filter(p => !found.has(p) && !usual.has(p));
+  const split = splitApart(title, [...found.keys()], places!, own), { alone } = split, behind = landAround(atlas, places!, found), lay = layout({ ...split, behind });
 
-  const picture = svg("svg", { role: "group", "data-walk": true, "aria-label": `Map: ${title}. Use the arrow keys, or type the start of a name.` }), back = svg("g", { "aria-hidden": "true" }), rings = ["halo", "focus"].map(name => svg("path", { class: name, "data-decoration": true })), over = svg("g", {}, ...rings);
+  const { picture, parts, nameAt, add, show } = walker<{ group: SVGGElement; path: SVGPathElement; text: SVGTextElement }>({
+    title, outline: (name): string => parts.get(name)!.path.getAttribute("d")!, pick: name => shown?.pick?.(name),
+    middles: () => [...found].flatMap(([place, name]) => { const made = drawn.get(place); return made ? [[name, middleOf(made.box)] as const] : []; }),
+  }), back = svg("g", { "aria-hidden": "true" });
   const element = html("div", { class: "map" }, picture), key = keyList(), shadesFor = shader(asked);
-  /** In order by name, and the name of each group. */
-  const parts = new Map<string, { group: SVGGElement; path: SVGPathElement; text: SVGTextElement }>(), named = new Map<Element | null, string>(), sorted = [...found].sort(([, a], [, b]) => a.localeCompare(b, "en"));
-  let shown: Settled | undefined, shading: Shading | undefined, laid = "", drawn = new Map<Place, Drawn>(), labels = new Map<Place, [x: number, y: number] | undefined>(), current: string | undefined;
+  const sorted = [...found].sort(([, a], [, b]) => a.localeCompare(b, "en"));
+  let shown: Settled | undefined, shading: Shading | undefined, laid = "", drawn = new Map<Place, Drawn>(), labels = new Map<Place, [x: number, y: number] | undefined>();
 
   /** Its code when it has one, because short labels fit in more places, and the same kind everywhere is easier to read. */
   const labelFor = (place: Place) => place.code ?? found.get(place)!;
-  /** Only one place is in the Tab order at a time, or getting past a map would take one press for each. Arrow keys go to the others. */
-  const goTo = (name: string, isFocused = true) => { parts.get(current ?? name)!.group.setAttribute("tabindex", "-1"); current = name; parts.get(name)!.group.setAttribute("tabindex", "0"); if (isFocused) parts.get(name)!.group.focus(); };
-  const nameAt = (target: Element) => named.get(target.closest(".place"));
-  /** The nearest place in a direction. One that's more to the side counts as farther. */
-  function beside(name: string, dx: number, dy: number) {
-    const boxes = [...found].flatMap(([place, key]) => { const made = drawn.get(place); return made ? [[key, middleOf(made.box)] as const] : []; }), [x, y] = boxes.find(([key]) => key === name)![1];
-    return boxes.flatMap(([key, [px, py]]) => { const along = (px - x) * dx + (py - y) * dy, side = Math.abs((px - x) * dy + (py - y) * dx); return along > 1 && side < 2 * along ? [{ key, far: along + 2 * side }] : []; }).sort((a, b) => a.far - b.far)[0]?.key;
-  }
-  /** What has been typed, for a moment. Typing one letter again goes to the next name with it. */
-  let typed = "", typedAt = 0;
-  // Arrow keys follow the map, so they can miss a place that's inside another. Page Up and Page Down go through every name in order.
-  picture.addEventListener("keydown", event => {
-    const { key } = event, way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[key];
-    if (event.altKey || event.ctrlKey || event.metaKey || current === undefined) return;
-    const order = [...parts.keys()], at = order.indexOf(current), turn = (n: number) => order[(n + order.length) % order.length]!, isTyping = !!typed && event.timeStamp - typedAt < 800;
-    if (key === "Enter" || key === " " && !isTyping) { event.preventDefault(); if (!event.repeat) shown?.pick?.(current); return; }
-    let to = way ? beside(current, way[0]!, way[1]!) : key === "Home" ? order[0] : key === "End" ? order.at(-1) : key === "PageDown" ? turn(at + 1) : key === "PageUp" ? turn(at - 1) : undefined;
-    if (key.length === 1) {
-      const letter = key.toLowerCase();
-      typed = isTyping && typed !== letter ? typed + letter : letter; typedAt = event.timeStamp;
-      // A longer start can still be the name that's there now.
-      to = order.map((_, i) => turn(at + i + (typed.length > 1 ? 0 : 1))).find(name => name.toLowerCase().startsWith(typed));
-    }
-    if (way || to || key === " ") event.preventDefault();
-    if (to) goTo(to);
-  });
-  picture.addEventListener("focusin", event => { const name = nameAt(event.target as Element); if (name !== undefined && name !== current) goTo(name, false); markFocus(); });
-  picture.addEventListener("focusout", markFocus);
-  /** The outline of the place with focus goes over its neighbors, or they'd cover half of it. */
-  function markFocus() {
-    const part = parts.get(current ?? ""), on = part?.group.matches(":focus-visible") && part.path;
-    over.toggleAttribute("hidden", !on);
-    if (on) for (const ring of rings) ring.setAttribute("d", on.getAttribute("d")!);
-  }
-
-  /** Puts the places where they go. It only depends on the room there is, so a filter never moves anything. */
-  function lay(wide: number, tall: number, rem: number) {
-    const fit = ({ at, box }: Camera, room: Box): Camera => {
-      const scale = Math.min(wideOf(room) / wideOf(box), highOf(room) / highOf(box)) / SPARE, x = middleOf(room)[0] - scale * middleOf(box)[0], y = middleOf(room)[1] - scale * middleOf(box)[1];
-      return { at: point => { const [px, py, isNear] = at(point); return [x + px * scale, y + py * scale, isNear]; }, box: room };
-    };
-    const most = HEIGHT * tall * rem, high = Math.max(LEAST * rem, Math.min(most, wide * highOf(camera.box) / wideOf(camera.box))), large = fit(camera, { left: 0, right: wide, top: 0, bottom: high });
-    const drawPlace = (place: Place, { at, box }: Camera): Drawn | undefined => {
-      const rings = place.rings.map(ring => { const points = ring.map(at), near = points.some(p => p[2]) ? points.map(([x, y]) => [x, y] as [number, number]) : []; return cutTo(box, near); }), main = rings[place.main]!;
-      return rings.some(ring => ring.length) ? { path: rings.filter(r => r.length).map(r => `M${r.map(([x, y]) => `${px(x)} ${px(y)}`).join("L")}Z`).join(""), ring: main, others: rings.filter(r => r !== main && r.length), box: boxOf(main) } : undefined;
-    };
-    const result = new Map<Place, Drawn>(), put = (some: Place[], part: Camera) => { for (const place of some) { const made = drawPlace(place, part); if (made) result.set(place, made); } };
-    // The land around them is only there to show where they are, so it stops at the edge.
-    put(behind, large); put(main, large);
-    // Small maps go in a row at the lower left. They start as high as they can without covering the large one.
-    const each = Math.min(APART * rem, (wide + GAP * rem) / Math.min(alone.length, Math.max(2, Math.floor(wide / (5 * rem)))) - GAP * rem), low = each * 0.75, inRow = Math.max(1, Math.floor((wide + GAP * rem) / (each + GAP * rem))), rows = Math.ceil(alone.length / inRow);
-    const space = rows * (low + GAP * rem), over = Math.min(alone.length, inRow) * (each + GAP * rem);
-    let under = 0;
-    if (alone.length) for (const place of main) for (const ring of place.rings) for (const point of ring) { const [x, y] = large.at(point); if (x < over) under = Math.max(under, y + GAP * rem); }
-    const from = Math.max(under, high - space), frames = alone.map((place, i) => { const left = (i % inRow) * (each + GAP * rem), top = from + Math.floor(i / inRow) * (low + GAP * rem), box = { left, right: left + each, top, bottom: top + low }; put([place], fit(cameras[i]!, box)); return box; });
-    return { result, frames, high: alone.length ? Math.max(high, from + space - GAP * rem + 1) : high };
-  }
 
   return {
     element, key: key.list, fitsWidth: true,
@@ -165,11 +91,11 @@ export function map({ title, by, places, scale: asked, names, apart: own }: AnyV
       const { answer, format, kept, pick, tall } = now, { items, values, status } = answer, rem = remOf(), wide = Math.max(160, element.clientWidth), size = [wide, tall, rem].join(), pen = measure(element, false), isNew = !parts.size;
       if (size !== laid) {
         laid = size;
-        const { result, frames, high } = lay(wide, tall, rem);
-        drawn = result;
-        labels = new Map([...found.keys()].map(place => { const made = result.get(place); return [place, made && roomIn(made.ring, pen(labelFor(place), SMALL * rem, 700), SMALL * rem, made.others)]; }));
+        const { frames, high, ...made } = lay(wide, tall, rem);
+        drawn = made.drawn;
+        labels = new Map([...found.keys()].map(place => { const made = drawn.get(place); return [place, made && roomIn(made.ring, pen(labelFor(place), SMALL * rem, 700), SMALL * rem, made.others)]; }));
         picture.setAttribute("viewBox", `0 0 ${px(wide)} ${px(high)}`); picture.style.height = `${px(high)}px`;
-        back.replaceChildren(...behind.flatMap(p => drawn.has(p) ? [svg("path", { class: "land", "data-decoration": true, d: drawn.get(p)!.path })] : []), ...frames.map(b => svg("rect", { class: "frame", "data-decoration": true, x: px(b.left + 0.5), y: px(b.top + 0.5), width: px(wideOf(b) - 1), height: px(highOf(b) - 1), rx: 6 })));
+        back.replaceChildren(...behind.flatMap(p => drawn.has(p) ? [landOf(drawn.get(p)!.path)] : []), ...framesOf(frames));
       }
       shading = shadesFor(now, values);
       const isMoving = moves && !isNew && found.size <= MOST_MOVING, at = new Map(items.map((item, k) => [nameItem(item), k]));
@@ -182,7 +108,7 @@ export function map({ title, by, places, scale: asked, names, apart: own }: AnyV
         let part = parts.get(name);
         if (!part) {
           const path = svg("path"), text = svg("text", { "aria-hidden": "true" }), group = svg("g", { class: "place", tabindex: -1, role: pick ? "button" : "img" }, path, text);
-          parts.set(name, part = { group, path, text }); named.set(group, name);
+          part = add(name, { group, path, text });
           group.addEventListener("click", () => shown?.pick?.(name));
         }
         const { group, path, text } = part, shade = shadeOf(value, shading), before = befores.get(name);
@@ -195,11 +121,7 @@ export function map({ title, by, places, scale: asked, names, apart: own }: AnyV
         if (pick) group.setAttribute("aria-pressed", String(isChosen));
         text.textContent = label; text.setAttribute("x", String(px(x))); text.setAttribute("y", String(px(y + SMALL * rem * 0.35)));
       }
-      const order = [...parts];
-      if (current === undefined && order.length) goTo(order[0]![0], false);
-      // The chosen ones go last, so their outlines are over their neighbors.
-      arrange(picture, [back, ...order.sort(([a], [b]) => Number(kept.has(a)) - Number(kept.has(b))).map(([, p]) => p.group), over]);
-      markFocus();
+      show(back, name => Number(kept.has(name)));
       const has = (names: string) => !!picture.querySelector(names), icon = (name: string) => svg("svg", { "aria-hidden": "true", viewBox: "0 0 14 14" }, svg("rect", { class: name, x: 1, y: 1, width: 12, height: 12, rx: 2 }));
       key.draw([...(shading ? [ramp(shading, format)] : []), ...(has(".empty, .land") ? [{ words: "No data", icon: icon("empty") }] : []), ...(has(".gone") ? [{ words: "Hidden", icon: icon("gone") }] : [])]);
     },
