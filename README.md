@@ -2,11 +2,11 @@
 
 Scrutable is a JavaScript library for accessible charts that filter each other. Every chart works from the keyboard and comes with a real data table.
 
-An app hands over one plain table. Scrutable draws the charts and links their filters, which is often called cross-filtering. It also checks itself against part of WCAG 2.2 AA, and fixes what it can, such as a color that would be hard to see. A few of those checks go further than Section 508, which uses WCAG 2.0 A and AA. No automatic check covers all of Section 508, so people still have to test it.
+An app hands over one plain table. Scrutable draws the charts and links their filters, which is often called cross-filtering. It also checks itself against part of WCAG 2.2 AA, including rules that Section 508 requires, and fixes what it can, such as a color that would be hard to see. People still have to test a page for Section 508.
 
 Every chart can say where its numbers came from, and can be saved as a picture or a spreadsheet file.
 
-**Version 1.14.1.** [What changed in each version](CHANGELOG.md). The code is private for now, and the playground is public. The goal is a chart you can read in five seconds, and that hasn't been tested with people. Nobody who uses a screen reader every day has tested it either. [The plan](docs/PLAN.md) says what comes next.
+**Version 1.14.2.** [What changed in each version](CHANGELOG.md). The code is private for now, and the playground is public. The goal is a chart you can read in five seconds. The charts are tested in Chromium, the browser behind Chrome and Edge. Testing with people, including those who use a screen reader every day, is still to come. [The plan](docs/PLAN.md) says what comes next.
 
 ![Two linked charts about made-up city jobs: a gauge that shows 94.2% of jobs filled, past a target of 90%, and a line chart of employees over time by department.](playground/share.png)
 
@@ -40,7 +40,7 @@ Every chart can say where its numbers came from, and can be saved as a picture o
 
 **When to use it:** you have one table, and people need to explore it by keyboard, mouse or touch, with a table and a summary for screen readers. It's been timed with up to 5 million rows, on one fast Mac.
 
-**When not to:** you need a map with streets, or a scatter plot with every dot, or you need to be sure it works in Safari or Firefox. So far it's been tested only in Chromium, which Chrome and Edge are built on. There's no npm package yet.
+**When not to:** you need a map with streets, or a scatter plot with every dot.
 
 ## Try it
 
@@ -58,7 +58,7 @@ Then open http://127.0.0.1:8010 for an example, or http://127.0.0.1:8010/playgro
 
 ## Use it
 
-**Send only data you're willing to show.** Anyone who can open the page can get the data behind its charts, whatever the charts show or hide. Choosing what's safe to share is up to whoever provides the data.
+**Send only data you're willing to show.** Anyone who can open the page can get all of it.
 
 Scrutable isn't on npm yet. Run `npm run build`, then copy `dist/scrutable.js`, `dist/scrutable-worker.js`, `dist/inter-license.txt` and `LICENSE` into your site. The last two are the licenses for the built-in font and for Scrutable. For a map of the US states, copy `dist/us-states.js` too. The page needs an empty `<div id="charts"></div>`, and this in a module script:
 

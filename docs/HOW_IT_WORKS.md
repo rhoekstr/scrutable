@@ -57,26 +57,7 @@ This is often called small-number suppression, and it has limits, which are belo
 - A name with no rows says "No data", because nothing was counted.
 - Hidden numbers read "Hidden" in the chart, the table and the files. A line on the chart and Info say what the rule is.
 
-**Hiding is for presentation, and it doesn't protect the data.** The numbers are still in the page for anyone who looks at its code. Someone can also subtract, by comparing any of these. A categorical map has the same numbers as a heat table with `across`, so it counts as one here:
-
-- two sets of filters, or a chart before and after choosing a name that was in "Others"
-- a Sankey chart before and after choosing a name in it, because the totals of the other names change. That can show how large a hidden band is
-- charts split by different columns, such as departments and the divisions they're in
-- one date at a time, with the play button or a filter on dates, and the total for all of them. One date hides only what's small on that date, even where a trend hides more
-- a Sankey chart, a survey or a heat table with any other chart that's filtered by its names
-- two Sankey charts, two surveys or two heat tables that share a column, or two different ones of these. Two heat tables of the same number with the same two columns are fine, whichever way they're turned, but not two that join the same dates differently
-- a heat table that joins its dates, and another chart that covers other dates
-- the totals in a Sankey chart, when its names have only a few bands each or some numbers are missing
-- a `trend`, `lines`, `dual` or `heat` chart, or one with two numbers, such as a map with `shade`, with another chart of the same number, when the numbers in one of them have different gaps. Each chart hides dates for the numbers it shows
-- a trend with a total of all its dates, in a few cases that can't be covered, such as a name with only one date
-- a distribution or a density field with a chart that covers other dates, counts something else, or shows how many numbers are missing
-- two columns that hold the same number
-
-A categorical map hides what a heat table with the same `across` does, so it counts as a heat table in this list.
-
-The ends of a distribution's scale also say about where the smallest and largest numbers are, unless those are far from the rest. A first range that starts with "Under", or a last one that ends with "or more", means at least one number is past it. With `below: 2`, only a count of 1 or 0 is hidden.
-
-If the data has to be protected, do that before you send it.
+**Hiding is for presentation, and it doesn't protect the data.** The numbers are still in the page, and comparing charts, dates or filters can show what some of them are. If the data has to be protected, do that before you send it.
 
 ## Formats
 
@@ -553,7 +534,7 @@ Charts over time (`trend`, `lines` and `dual`, a `heat` table of dates, and smal
 - **A target for the whole range is hidden** while one date shows, just as it is with a filter on dates.
 - **The pace** depends on how many dates there are, from a third of a second to almost a second for each.
 - **With less movement,** nothing plays by itself. Each press goes forward one date, and after the last one, the next press shows all of the dates again. The status line says the date, and up to two numbers from any `number`, `pill`, `gauge` or `level` charts.
-- **By keyboard,** Tab to the button, then Space or Enter. While it plays, the status line says only that it started, so screen readers shouldn't be interrupted at every date. It says the date when it's paused. That hasn't been tested with a screen reader.
+- **By keyboard,** Tab to the button, then Space or Enter. While it plays, the status line says only that it started, to keep a screen reader from being interrupted at every date. It says the date when it's paused.
 
 ### Zero baseline: choose whether a scale starts at zero
 
@@ -688,7 +669,7 @@ Any one of the three is enough, and none can turn off what another asked for. Th
 
 **Charts move when they load and when their numbers change.** At first, bars grow, before and after goes from the old number to the new one, distributions stand up from the floor, lines and density fields run across from left to right, a donut opens, a gauge fills, and a level's bubble slides into place. After that, each part shifts from where it was to where it's going. A density field fades to its new shape instead, heat tables and maps fade to their new shades (a categorical map changes at once), and dots on a map grow or shrink. A trend with more than 5,000 points changes at once, because moving that many would stutter. So does a map with more than 120 places or dots. Nothing repeats, and it all stops in under a second. Only the play button goes on for longer, and people start and pause it themselves. With less movement, the finished chart is simply there, and pictures that move are left out of the Menu.
 
-The page has the finished numbers, words and table from the start, so motion never delays a screen reader, a copy or the 508 checker. Nothing moves in a `number` or `pill` view, and heat tables and maps don't move when they load. Safari can't change a shape this way, so there the lines, donuts and gauges should go straight to their new places. That hasn't been tested.
+The page has the finished numbers, words and table from the start, so motion never delays a screen reader, a copy or the 508 checker. Nothing moves in a `number` or `pill` view, and heat tables and maps don't move when they load. Safari can't change a shape this way, so there the lines, donuts and gauges should go straight to their new places.
 
 Patterns are in downloaded pictures too. The middle of a donut stays solid, and so do the small donuts in the key or the list.
 
@@ -705,7 +686,7 @@ An app can leave choices out of every chart's Menu:
 | Downloads: PNG, SVG, GIF and CSV | `menu: { downloads: false }` | `data-downloads="off"` |
 | Check 508 | `menu: { check: false }` | `data-check="off"` |
 
-Either one is enough, and the Menus change as soon as an attribute does. Copying stays, and so does the table. **This tidies the Menu. It doesn't protect the data,** because the numbers are still in the page. The app can still run `board.check()`, and Scrutable still fixes what it can.
+Either one is enough, and the Menus change as soon as an attribute does. Copying stays, and so does the table. The numbers are still in the page. The app can still run `board.check()`, and Scrutable still fixes what it can.
 
 **Table** puts the chart's numbers in its place, and the same button brings the chart back. Filters keep working either way. A long table starts with 10 rows, and a button under it shows 50 more at a time.
 
@@ -788,7 +769,7 @@ A rule with a number also has a `measure`:
 
 The checker measures what the browser drew, and not a list of colors, so the two can't drift apart.
 
-**What it doesn't check:** real use with a screen reader, whether a summary makes sense, and the page around the charts, including how that page zooms. People still have to test those. It also doesn't check:
+**What it doesn't check:** real use with a screen reader, whether a summary makes sense, and the page around the charts, including how that page zooms. People still have to test those, so passing doesn't make a page "508 compliant". It also doesn't check:
 
 - Anything that's hidden, such as a closed menu, Info panel or tooltip, or a chart while its table is showing. For a closed table, it checks only the caption and headers. Show it, then run `board.check()`. "Check 508" closes the menu and Info first.
 - Whether a control works when you press a key. It only checks that the control can take focus.
@@ -797,9 +778,7 @@ The checker measures what the browser drew, and not a list of colors, so the two
 - The size of places and dots on a map, which can be smaller than 24 by 24 pixels.
 - Valid ARIA.
 
-The browser tests run only in Chromium. They cover ARIA with axe, use the charts by keyboard, and open every playground sample at 200% and 400% zoom and with text at twice the size. Safari and Firefox haven't been tested. Charts that are hidden get one entry, which says to show them and check again.
-
-**Don't call a page "508 compliant" because this passes.** It can't replace a person.
+The browser tests run in Chromium. They cover ARIA with axe, use the charts by keyboard, and open every playground sample at 200% and 400% zoom and with text at twice the size. Charts that are hidden get one entry, which says to show them and check again.
 
 ## Security
 

@@ -77,7 +77,7 @@ If you test with a screen reader, say which one, and which browser.
 
 Only Robert does this. The package is `@awrylabs/scrutable`. The `package.json` at the top is marked private, so it can't be published by accident.
 
-First run all of the tests, and sign in with `npm login`. The first time, also change the two places in the README that say Scrutable isn't on npm. Then make the package, and look through `dist/npm`, because everything in it becomes public.
+First run all of the tests, and sign in with `npm login`. The first time, also change the place in the README that says Scrutable isn't on npm. Then make the package, and look through `dist/npm`, because everything in it becomes public.
 
 ```bash
 npm run package

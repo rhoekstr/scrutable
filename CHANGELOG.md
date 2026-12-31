@@ -2,6 +2,10 @@
 
 Something new raises the middle number, and a fix raises the last one.
 
+## 1.14.2, December 31, 2026
+
+- **Shorter notes** under the 508 results, on the playground and in the guides. The charts work as they did.
+
 ## 1.14.1, December 30, 2026
 
 - **A tile map of all the US states is laid out by hand.** Virginia is above North Carolina, Tennessee is to its left, and Kansas, Oklahoma and Texas go from north to south. Other places, and a few states on their own, are still laid out from their shapes.

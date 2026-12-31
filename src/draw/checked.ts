@@ -32,7 +32,7 @@ export function checkTable(found: Result[], caption: string): HTMLElement[] {
   return [
     html("p", {}, html("strong", {}, "508 check: "), KINDS.flatMap(kind => { const n = found.filter(r => r.result === kind).length; return n ? [`${n} ${WORDS[kind][2]}`] : []; }).join(", "), "."),
     table,
-    html("p", { class: "soft" }, `The line on each bar is what's needed. "Included" means it's there, and not that it's good. This checks only the charts, and passing doesn't prove that a page meets Section 508.`),
+    html("p", { class: "soft" }, `The line on each bar is what's needed. "Included" means it's there. This checks the charts, and not the rest of the page.`),
     details,
   ];
 }

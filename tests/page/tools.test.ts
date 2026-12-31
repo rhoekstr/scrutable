@@ -133,7 +133,7 @@ test("Check 508 covers one chart, and shows its results there", async () => {
   assert.match(text, /508 check: 1 fixed, 2 included, \d+ passed\./);
   assert.match(text, /Accent color Fixed #ffe680 became/);
   assert.doesNotMatch(text, /Fail\b/);
-  assert.match(text, /passing doesn't prove/);
+  assert.match(text, /not the rest of the page/);
   await page.keyboard.press("Escape");
   assert.equal(await focusName(page), "Menu: Employees over time");
   await page.close();

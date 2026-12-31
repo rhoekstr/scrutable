@@ -2,7 +2,7 @@
 
 Scrutable is a JavaScript library for accessible charts that filter each other. Every chart works from the keyboard and comes with a real data table.
 
-An app hands over one plain table. Scrutable draws the charts and links their filters, which is often called cross-filtering. It also checks itself against part of WCAG 2.2 AA, and fixes what it can, such as a color that would be hard to see. No automatic check covers all of Section 508, so people still have to test it.
+An app hands over one plain table. Scrutable draws the charts and links their filters, which is often called cross-filtering. It also checks itself against part of WCAG 2.2 AA, and fixes what it can, such as a color that would be hard to see. People still have to test a page for Section 508.
 
 ![Two linked charts about made-up city jobs: a gauge that shows 94.2% of jobs filled, past a target of 90%, and a line chart of employees over time by department.](https://scrutable.awrylabs.com/share.png)
 
@@ -18,7 +18,7 @@ It has no dependencies, and its types are included.
 
 ## Use it
 
-**Send only data you're willing to show.** Anyone who can open the page can get the data behind its charts, whatever the charts show or hide.
+**Send only data you're willing to show.** Anyone who can open the page can get all of it.
 
 This needs a build tool that finds npm packages, such as Vite. Without one, copy `scrutable.js` from `node_modules/@awrylabs/scrutable` to your site, and import from `"./scrutable.js"` in a module script.
 
@@ -83,9 +83,11 @@ board.showCheck(); // The same results, as a table on the page.
 
 ## When not to use it
 
-- You need a map with streets, or a scatter plot with every dot.
-- You need to be sure that it works in Safari or Firefox. So far it's been tested only in Chromium, which Chrome and Edge are built on.
-- You need proof that it works with a screen reader. Nobody who uses one every day has tested it yet.
+You need a map with streets, or a scatter plot with every dot.
+
+## Testing
+
+The charts are tested in Chromium, the browser behind Chrome and Edge. Testing with people who use a screen reader every day is still to come.
 
 ## License
 
