@@ -11,7 +11,7 @@ const make = <T extends keyof HTMLElementTagNameMap>(tag: T, props: { value?: st
 const form = get<HTMLFormElement>("setup"), adding = get<HTMLFormElement>("add"), accent = get<HTMLInputElement>("accent"), said = get("said");
 /** A size that isn't the usual one, so the code people see stays short. */
 const size = (name: string, usual: string) => { const { value } = get<HTMLSelectElement>(name); return value === usual ? {} : { [name]: value }; };
-const kind = get<HTMLSelectElement>("kind"), value = get<HTMLSelectElement>("value"), by = get<HTMLSelectElement>("by"), along = get<HTMLSelectElement>("along"), then = get<HTMLSelectElement>("then"), palette = get<HTMLSelectElement>("palette");
+const kind = get<HTMLSelectElement>("kind"), value = get<HTMLSelectElement>("value"), by = get<HTMLSelectElement>("by"), along = get<HTMLSelectElement>("along"), then = get<HTMLSelectElement>("then"), each = get<HTMLSelectElement>("each"), palette = get<HTMLSelectElement>("palette");
 
 let sample = SAMPLES[0]!, board: Dashboard | undefined;
 const tables = new Map<Sample, Table>();
@@ -25,9 +25,11 @@ function look(): Look {
   return { mode: chosen.get("mode") as Look["mode"], ...(palette.value !== "violet" && { palette: palette.value as Look["palette"] }), ...(ownAccent && { accent: accent.value }), ...(chosen.has("contrast") && { contrast: "high" }), ...(chosen.has("textures") && { textures: true }), ...(chosen.has("still") && { motion: "reduced" }) };
 }
 
+/** How the dates are joined. It's left out when that's how they're sent. */
+const step = () => each.value ? { each: each.value as NonNullable<DashboardSpec["each"]> } : {};
 const tableOf = (sample: Sample, counties = COUNTIES) => tables.get(sample) ?? tables.set(sample, table(sample.spec, sample.data(counties))).get(sample)!;
 function settings(sample: Sample, views: DashboardSpec["views"], counties?: Places): DashboardSpec {
-  return { title: sample.title, table: tableOf(sample, counties), filters: sample.filters, look: look(), worker: "scrutable-worker.js", views };
+  return { title: sample.title, table: tableOf(sample, counties), filters: sample.filters, ...step(), look: look(), worker: "scrutable-worker.js", views };
 }
 
 /** Everyone waits for the same load, so charts are drawn in the order people asked. Two imports of one file can finish in either order. */
@@ -47,7 +49,7 @@ function showCode() {
   get("code").textContent = `const board = await dashboard(document.getElementById("charts"), {
   title: ${JSON.stringify(sample.title)},
   table: ${sample.name.toLowerCase().replace(/ (.)/, (_, c: string) => c.toUpperCase())}, // Made with table(spec, columns)
-  filters: ${JSON.stringify(sample.filters)},
+  filters: ${JSON.stringify(sample.filters)},${each.value && `\n  each: "${each.value}",`}
   look: ${write(look())},
   worker: "scrutable-worker.js",
   views: [
@@ -80,6 +82,8 @@ async function draw(next: typeof wanted, message: string | (() => string)) {
   if (turn === mine) said.textContent = typeof message === "string" ? message : message();
 }
 
+const STEPS = ["month", "quarter", "year"] as const, upper = (word: string) => word[0]!.toUpperCase() + word.slice(1);
+each.addEventListener("change", () => { void draw([...wanted], `Each date is a ${each.selectedOptions[0]!.text.toLowerCase()} now.`); });
 /** Fills the menus with what this sample has. */
 function showSample() {
   const { columns, rates = {} } = sample.spec, option = ([name, { label }]: [string, { label: string }]) => make("option", { value: name }, label);
@@ -94,6 +98,10 @@ function showSample() {
   for (const option of kind.options) if (option.value === "map") option.hidden = option.disabled = !Object.hasOwn(columns, "state"); else if (option.value === "overlap") option.hidden = option.disabled = !all.some(([, c]) => c.type === "groups"); else if (option.value === "change") option.hidden = option.disabled = sample.hasPriorYear === false;
   if (kind.selectedOptions[0]!.disabled) kind.value = "bars";
   showFields();
+  // Dates can be joined, and not split. The choice stays for the next sample when that one can have it too.
+  const { value: chosen } = each, [own, ...longer] = STEPS.slice(STEPS.indexOf(sample.dates ?? "month"));
+  each.replaceChildren(make("option", { value: "" }, upper(own!)), ...longer.map(name => make("option", { value: name }, upper(name))));
+  each.value = longer.some(name => name === chosen) ? chosen : ""; each.disabled = !longer.length;
   get("ideas").replaceChildren(...[...sample.ideas, "Choose the grid at the top of a chart to see its table, then again for the chart.", "Put the mouse away. Tab moves (Option and Tab in Safari on a Mac), Space and Enter choose, and Escape closes a menu."].map(idea => make("li", {}, idea)));
 }
 
@@ -127,7 +135,7 @@ async function showTab() {
     if (id === name) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current");
     get(id).hidden = id !== name;
   }
-  get("data").hidden = !isTab(name); get("checks").hidden = name !== "508"; get("facts").hidden = name !== "technical";
+  get("data").hidden = get("step").hidden = !isTab(name); get("checks").hidden = name !== "508"; get("facts").hidden = name !== "technical";
   said.textContent = "";
   if (isTab(before)) left.set(before, { sample, views: wanted });
   if (isTab(name)) {

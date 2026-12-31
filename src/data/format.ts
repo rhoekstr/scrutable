@@ -106,10 +106,11 @@ export function readGrowth(share: number) {
 }
 
 export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-/** A date, or several together: "2026-Q4" reads as "Q4 2026", and "2026" stays as it is. */
-export const readSpan = (span: string) => /^\d+$/.test(span) ? span : span.includes("Q") ? span.split("-").reverse().join(" ") : readDate(span);
-/** "2026-10" reads as "Oct 2026", and "2026-10-31" as "Oct 31, 2026". */
+/** "2026-10" reads as "Oct 2026", "2026-10-31" as "Oct 31, 2026", and "2026-Q4" as "Q4 2026". A year stays as it is. */
 export function readDate(date: string): string {
   const [year, month, day] = date.split("-");
+  if (!month) return date;
+  if (month.startsWith("Q")) return `${month} ${year}`;
+  if (date.endsWith("w")) return `Week of ${readDate(date.slice(0, -1))}`;
   return `${MONTHS[Number(month) - 1]} ${day ? `${Number(day)}, ` : ""}${year}`;
 }

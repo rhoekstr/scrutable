@@ -1,7 +1,8 @@
 // Heat tables, against a slow and simple version of the same thing.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Answers, joinDates, STATUS, type Answer, type Each, type Question } from "../src/data/answer.ts";
+import { Answers, joinDates, STATUS, type Answer, type Question } from "../src/data/answer.ts";
+import type { Each } from "../src/data/periods.ts";
 import { format as formatter } from "../src/data/format.ts";
 import { shadeOf, shadingFor } from "../src/draw/shades.ts";
 import { table, type TableSpec } from "../src/data/table.ts";

@@ -1,12 +1,12 @@
 // What a chart can show besides its own numbers: a target, something to compare with, and projections.
 import { isOthers, STATUS, type Answer, type Numbers, type Question } from "../data/answer.ts";
 import { fail, onlyThese } from "../data/error.ts";
-import { growth, readDate, readGrowth, type Format } from "../data/format.ts";
+import { growth, readGrowth, type Format } from "../data/format.ts";
 import { isUsable } from "../data/table.ts";
 import { KINDS, kindsThat, type Kind } from "./kinds.ts";
 import type { MarkName } from "./tip.ts";
 import type { ViewSpec } from "./view.ts";
-import { lower, readRange, upper } from "./words.ts";
+import { sayDate, lower, readRange, upper } from "./words.ts";
 
 /** At least `min`, at most `max`, or between them. Each is a number, or a column or rate that holds one. */
 export type Target = { min?: number | string; max?: number | string };
@@ -26,7 +26,7 @@ export type Extras = {
   min?: At; max?: At;
   compare?: { label: string; said?: string; at: At };
   /** The same dates earlier. It's the comparison too, unless there's a target or another one. */
-  before?: { label: string; /** Its name inside a sentence. */ said: string; at: At; from: string; to: string; /** It's a number at the end of those dates, and not one for all of them. */ isMoment: boolean };
+  before?: { label: string; /** Its name inside a sentence. */ said: string; at: At; from: string; to: string; newest?: { from: string; to: string } | undefined; /** It's a number at the end of those dates, and not one for all of them. */ isMoment: boolean };
   /** True when an earlier period was asked for, and the data doesn't have it. */
   isTooEarly: boolean;
   /** Widest first. */
@@ -96,7 +96,7 @@ export function readExtras(spec: Spec, answer: Answer, labelOf: (value: string) 
     return typeof name === "string" ? numbers(name).status : from === "before" || from === "compare" && !target ? earlier?.status : undefined;
   };
   const hasGap = (from: MarkName) => !!statusOf(from)?.subarray(0, projected * items.length).some(s => s === STATUS.partial || s === STATUS.missing);
-  const before = earlier ? { label: earlier.years === 1 ? PRIOR : `${earlier.years} Years Prior`, said: earlier.years === 1 ? "the prior year" : `the same dates ${earlier.years} years earlier`, isMoment, at: (at: number) => earlier.values[at]!, from: earlier.from, to: earlier.to } : undefined;
+  const before = earlier ? { label: earlier.years === 1 ? PRIOR : `${earlier.years} Years Prior`, said: earlier.years === 1 ? "the prior year" : `the same dates ${earlier.years} years earlier`, isMoment, at: (at: number) => earlier.values[at]!, from: earlier.from, to: earlier.to, newest: earlier.newest } : undefined;
   const min = limit(target?.min), max = limit(target?.max);
   return {
     isPaused, min, max, isCrossed: !!min && !!max && answer.values.some((_, at) => min(at) > max(at)), before, isTooEarly: earlier === null,
@@ -201,7 +201,7 @@ export function sayAhead({ dates, values, projected, items }: Answer, { ranges }
   const at = values.length - 1, widest = ranges.find(({ low, high }) => !Number.isNaN(low(at) + high(at)));
   if (Number.isNaN(values[at]!)) return "";
   const range = widest ? `, with a ${widest.level}% range of ${format.spoken(widest.low(at))} to ${format.spoken(widest.high(at))}` : "";
-  return `Projected to be ${format.spoken(values[at]!)} in ${readDate(dates.at(-1)!)}${range}.`;
+  return `Projected to be ${format.spoken(values[at]!)} in ${sayDate(dates.at(-1)!)}${range}.`;
 }
 
 /** What a number is compared with: a plan, the same dates earlier, or both. The first is always called "compare", so a chart with room for one needs no other name. */

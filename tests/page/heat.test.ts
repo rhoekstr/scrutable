@@ -140,7 +140,7 @@ test("settings it can't use are refused", async () => {
   const { page } = await browser.open("/try");
   for (const [spec, why] of [
     [{ ...JOBS, by: undefined }, /needs by/], [{ ...JOBS, across: "area" }, /uses "area" both ways/], [{ ...JOBS, across: "month" }, /which is the dates\. Leave it out/], [{ ...JOBS, across: "nothing" }, /nothing/],
-    [{ ...JOBS, each: "year" }, /That's for dates/], [{ ...DATES, each: "week" }, /Use date, month, quarter or year/], [{ ...DATES, order: ["Cook"] }, /which are always in order/],
+    [{ ...JOBS, each: "year" }, /That's for dates/], [{ ...DATES, each: "fortnight" }, /Use date, week, month, quarter or year/], [{ ...DATES, each: "week" }, /has each: "week", and the table's dates are months/], [{ ...DATES, order: ["Cook"] }, /which are always in order/],
     [{ ...JOBS, order: [] }, /isn't a list of different names/], [{ ...JOBS, order: ["Cook", "Cook"] }, /isn't a list of different names/], [{ ...JOBS, order: ["Pilot"] }, /aren't in "job": Pilot/], [{ ...JOBS, target: { min: 1 } }, /is a Heat Table, which can't have a target/],
   ] as const) assert.match(await show(page, [spec]), why);
   assert.match(await show(page, [JOBS], { cells: { North: Array.from({ length: 14 }, (_, i) => i) } }), /would have 14 columns, and there's room for 13\. Use order to say which ones/);

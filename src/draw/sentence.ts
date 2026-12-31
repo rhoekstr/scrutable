@@ -1,11 +1,10 @@
 // An app's own sentence for a chart, with the numbers on screen filled in.
 import { isOthers, STATUS, type Answer } from "../data/answer.ts";
 import { fail } from "../data/error.ts";
-import { readDate } from "../data/format.ts";
 import { extremes, pairOf } from "./pairs.ts";
 import { KINDS, listOf } from "./kinds.ts";
 import type { AnyView, Settled } from "./view.ts";
-import { nameItem, readPeriod } from "./words.ts";
+import { nameItem, readPeriod, sayDate } from "./words.ts";
 
 const IN_BRACES = /\{([^{}]*)\}/g, ENDS = ["earliest", "latest"], EXTREMES = ["highest", "lowest"], /** The largest changes, for before and after. */ WAYS = ["rise", "fall"];
 
@@ -59,7 +58,7 @@ export function fill(sentence: string, k: number, isTrend: boolean, { shown, lab
     // Two bars that tie have one highest number, and no highest name.
     if (what === "name" && items.some((_, i) => i !== at && answer.values[i] === answer.values[at!])) return say();
     if (at === undefined) return say();
-    return what === "value" ? say(answer.values[at]) : what === "date" ? readDate(dates[Math.floor(at / items.length)]!) : nameItem(items[at]!);
+    return what === "value" ? say(answer.values[at]) : what === "date" ? sayDate(dates[Math.floor(at / items.length)]!) : nameItem(items[at]!);
   });
   // Others can follow it, and so can warnings.
   return !isKnown ? "" : /[.!?]$/.test(words.trimEnd()) ? words.trim() : `${words.trim()}.`;

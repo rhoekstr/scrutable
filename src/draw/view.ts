@@ -1,5 +1,6 @@
 // What a view can ask for, and a card with one chart in it.
-import { columnsOf, partsOf, specOf, type Answer, type AnswerSpec, type Each, type Item, type Question } from "../data/answer.ts";
+import { columnsOf, partsOf, specOf, type Answer, type AnswerSpec, type Item, type Question } from "../data/answer.ts";
+import { endOf, startOf, type Each } from "../data/periods.ts";
 import { fail, onlyThese } from "../data/error.ts";
 import { format, readDate, type Format } from "../data/format.ts";
 import type { Notes } from "../data/notes.ts";
@@ -98,7 +99,7 @@ type HeatSpec = {
   across?: string;
   /** Which names go across, in order, 13 at most. Without it, all of them do, in order by name. */
   order?: string[];
-  /** How dates are joined: `month`, `quarter` or `year`, or `date` to keep each one. More than 26 columns are joined further. Without it, they're joined only when there are more than 13. */
+  /** How dates are joined: `week`, `month`, `quarter` or `year`, or `date` for the same as the dashboard. It can't be shorter than the dashboard's `each`. More than 26 columns are joined further. Without it, they're joined only when there are more than 13, and never into weeks. */
   each?: Each;
 };
 type MapSpec = {
@@ -476,7 +477,7 @@ export class View extends Card {
     this.chart.follow?.(at, this.showsTable ? undefined : moves);
     this.tip?.update();
   }
-  private get momentPlace() { const { moment, contents: { shown: { answer: { dates, grid } } } } = this, at = !moment ? -1 : grid ? grid.columns.findIndex(c => c.from! <= moment && moment <= c.to!) : dates.indexOf(moment); return at < 0 ? undefined : at; }
+  private get momentPlace() { const { moment, contents: { shown: { answer: { dates, grid } } } } = this, at = !moment ? -1 : grid ? grid.columns.findLastIndex(c => startOf(c.from!) <= endOf(moment) && startOf(moment) <= endOf(c.to!)) : dates.indexOf(moment); return at < 0 ? undefined : at; }
 
   /** Only the chart shortens long numbers. The table, the tooltip, the files and the sentences have them as they were asked for. */
   protected draw(moves?: Moves) {

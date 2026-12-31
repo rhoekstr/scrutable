@@ -5,6 +5,7 @@ import { fail, onlyThese } from "../data/error.ts";
 import { checkFilter, groupsIn, keeps, placeOf, type Filter } from "../data/filter.ts";
 import type { Found } from "../data/find.ts";
 import { readDate } from "../data/format.ts";
+import { INCREMENTS, lengthOf, periodOf, type Increment, type Joined } from "../data/periods.ts";
 import { readNotes, type Notes } from "../data/notes.ts";
 import { nameGroups, type CodedColumn, type Table } from "../data/table.ts";
 import { Checker, type Result } from "../check/check508.ts";
@@ -20,7 +21,7 @@ import { opener, type Drop } from "./drop.ts";
 import { Full } from "./full.ts";
 import type { Grid } from "./grid.ts";
 import { Inks, MAIN } from "./inks.ts";
-import { hasLeaders, KINDS } from "./kinds.ts";
+import { hasLeaders, KINDS, listOf } from "./kinds.ts";
 import { Moves, settle } from "./motion.ts";
 import { loadFont, mapPart, partOf, partStyles } from "./parts.ts";
 import { Player } from "./player.ts";
@@ -41,6 +42,8 @@ export type DashboardSpec = {
   filters?: string[];
   /** A search through every name that charts can be filtered to. Without this, it shows when there are more than 20 of them. */
   find?: boolean;
+  /** How long each step in the dates is: `day`, `week`, `month`, `quarter` or `year`. The Dates filter, the play button and charts over time all use it. Without this, it's the same as in the table. */
+  each?: Increment;
   look?: Look;
   /** What every chart's Menu leaves out. The page can leave these out too, with data-downloads="off" or data-check="off". */
   menu?: { downloads?: boolean; check?: boolean };
@@ -52,7 +55,7 @@ export type DashboardSpec = {
 export type Dashboard = {
   /** Keeps only these names. An empty list turns this column's filter off. */
   filter(column: string, names: string[]): Promise<void>;
-  /** Dates outside the table move to the nearest ones in it. A range with no data is refused. */
+  /** Days, months, quarters or years, such as `2026-10-31`, `2026-10`, `2026-Q4` or `2026`. Ones outside the table move to the nearest ones in it. A range with no data is refused. */
   dates(from: string, to: string): Promise<void>;
   /** Turns every filter off, and shows all of the dates again. */
   clear(): Promise<void>;
@@ -84,7 +87,7 @@ type Ready = Omit<DashboardSpec, "views"> & { views: AnyView[]; /** Headings, an
 
 export async function dashboard(element: HTMLElement, asked: DashboardSpec): Promise<Dashboard> {
   if (typeof element?.attachShadow !== "function") fail("The dashboard needs an element that's on the page to go in.");
-  onlyThese(asked, ["title", "table", "views", "filters", "find", "look", "menu", "worker", "level"], "The dashboard");
+  onlyThese(asked, ["title", "table", "views", "filters", "find", "each", "look", "menu", "worker", "level"], "The dashboard");
   if (typeof asked.title !== "string" || !asked.title.trim()) fail("The dashboard needs a title.");
   if (!asked.table?.coded) fail("The dashboard needs a table. Make one with table().");
   if (!Array.isArray(asked.views) || !asked.views.length) fail("The dashboard needs at least one view.");
@@ -94,6 +97,7 @@ export async function dashboard(element: HTMLElement, asked: DashboardSpec): Pro
   if (spec.find !== undefined && typeof spec.find !== "boolean") fail(`The dashboard's find is "${spec.find}". Use true or false.`);
   onlyThese(spec.menu ?? {}, ["downloads", "check"], "The dashboard's menu");
   for (const [name, on] of Object.entries(spec.menu ?? {})) if (on !== undefined && typeof on !== "boolean") fail(`The menu's ${name} is "${on}". Use true or false.`);
+  const each = checkEach(spec);
   checkLook(spec.look, spec.table); // Finds mistakes before anything is drawn.
   if (spec.views.some(v => v?.layers)) spec = { ...spec, ...partOf("map")?.map!.withLayers(spec.views, spec.table) };
   const call = ++calls, menus = spec.filters ?? [], questions = spec.views.flatMap(v => questionsFor(v, spec.table));
@@ -102,19 +106,31 @@ export async function dashboard(element: HTMLElement, asked: DashboardSpec): Pro
   /** What titles can ask about: everything people can filter by. */
   const tags = tagsFor([...new Set([...menus, ...spec.views.flatMap(splitBy)])].map(column => [column, whole.spec.columns[column]!.label]));
   for (const { title } of [spec, ...heads, ...spec.views]) checkTitle(title, tags);
-  const [counter] = await Promise.all([startCounter(spec.table, questions, menus, spec.worker), loadFont()]);
+  const [counter] = await Promise.all([startCounter(spec.table, questions, menus, each, spec.worker), loadFont()]);
   try {
     if ((drawn.get(element) ?? 0) > call) throw new DOMException("A newer dashboard took this one's place.", "AbortError");
-    const { length } = spec.table.coded[spec.table.spec.date]!.names; // Projected dates count too, because a chart draws every one.
-    if (length > MOST_CHOICES) fail(`The table has ${length} dates, and a dashboard can have up to ${MOST_CHOICES}. Group them by month or year first.`);
+    const length = new Set(spec.table.coded[spec.table.spec.date]!.names.map(date => periodOf(date, each ?? "day"))).size; // Projected dates count too, because a chart draws every one.
+    if (length > MOST_CHOICES) fail(`The table has ${length} dates, and a dashboard can have up to ${MOST_CHOICES}. Join them with each: "month" or each: "year".`);
     for (const column of menus) if (spec.table.coded[column]!.names.length > MOST_CHOICES) fail(`"${column}" has too many names for a menu, which can list up to ${MOST_CHOICES}.`);
     for (const { title, by, columns } of spec.views) if (columns && spec.table.coded[by!]!.names.length > MOST_CHOICES) fail(`"${title}" has ${spec.table.coded[by!]!.names.length} names, and it can have up to ${MOST_CHOICES}. Split it by something with fewer.`);
-    const notes = spec.views.map(v => v.description === undefined ? undefined : readNotes(whole, v.description, v.by, KINDS[v.kind].eachDate));
+    const notes = spec.views.map(v => v.description === undefined ? undefined : readNotes(whole, v.description, v.by, KINDS[v.kind].eachDate, each));
     boards.get(element)?.remove();
     const { api } = new Board(element, spec, counter, menus, notes, tags);
     boards.set(element, api); drawn.set(element, call);
     return api;
   } catch (error) { counter.stop(); throw error; }
+}
+
+/** How long the dates are joined, or nothing when the table's already are. */
+function checkEach({ each, table: { spec, coded }, views }: Ready): Joined | undefined {
+  if (each !== undefined && !INCREMENTS.includes(each)) fail(`The dashboard's each is "${each}". Use ${listOf([...INCREMENTS])}.`);
+  const own = lengthOf(coded[spec.date]!.names[0]!), least = each ?? own, isShort = (name: Increment, than: Increment) => INCREMENTS.indexOf(name) < INCREMENTS.indexOf(than);
+  for (const [what, name] of [["The dashboard", each], ...views.map(view => [`"${view.title}"`, INCREMENTS.find(name => name === view.each)] as const)] as const) {
+    if (!name) continue;
+    if (isShort(name, own)) fail(`${what} has each: "${name}", and the table's dates are months. Use month, quarter or year, or send days.`);
+    if (isShort(name, least)) fail(`${what} has each: "${name}", which is shorter than the dashboard's "${least}". Leave it out, or use a longer one.`);
+  }
+  return each === own || each === "day" ? undefined : each;
 }
 
 function checkLook(look: Look | undefined, { spec: { columns } }: Table) {
@@ -173,7 +189,7 @@ class Board {
   /** For map stacks, the part that shows, and the filters it was for. */
   private placed: { key: string; wheres: (Where | undefined)[] } = { key: "", wheres: [] };
   private player = new Player({
-    dates: () => this.counter.dates.filter(d => d >= this.range.from && d <= this.range.to), now: () => this.moment, isStill: () => this.board.hasAttribute("data-still"),
+    dates: () => this.counter.dates.filter(d => d >= this.range.from && d <= this.range.to), now: () => this.moment, step: () => this.spec.each ?? "date", isStill: () => this.board.hasAttribute("data-still"),
     go: date => this.change({ kind: "moment", at: date }),
     changed: isPlaying => { if (isPlaying) { this.closeReport(); this.announce("Playing. Press Pause to stop on a date."); } else if (!this.removed) { this.say(); this.repairSoon(); } },
   });

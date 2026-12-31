@@ -59,7 +59,7 @@ function moves(counties: Places): Input {
 
 export const GEOGRAPHIES: Sample[] = [
   {
-    name: "Home internet", title: "Homes with internet, county by county", data: internet, filters: ["state", "setting"],
+    name: "Home internet", dates: "year", title: "Homes with internet, county by county", data: internet, filters: ["state", "setting"],
     spec: {
       source: "Made-up internet data", asOf: "2026-12-31", date: "year",
       columns: {
@@ -100,19 +100,19 @@ export const GEOGRAPHIES: Sample[] = [
       { kind: "map", title: "Tree planted most in each state", value: "planted", by: "state", across: "tree", places: usStates },
       { kind: "map", title: "Share still alive", value: "share", by: "state", places: usStates, tiles: "hexagons" },
       { kind: "bars", title: "Kinds of tree", value: "planted", by: "tree" },
-      { kind: "trend", title: "Trees planted each month", value: "planted" },
+      { kind: "trend", title: "Trees planted over time", value: "planted" },
       { kind: "gauge", title: "Trees still alive after a year", value: "share", target: { min: 0.8 } },
       { kind: "distribution", title: "Trees planted, state by state", value: "planted", per: "state", width: "half" },
       { kind: "sankey", title: "From each nursery to the kinds of tree", value: "planted", stages: ["nursery", "tree"], width: "half" },
       { kind: "heat", title: "Trees from each nursery, by kind", value: "planted", by: "nursery", across: "tree", width: "half" },
       { kind: "change", title: "Trees planted, and alive a year later", value: "alive", by: "tree", compare: "planted", width: "half" },
-      { kind: "multiples", title: "Trees planted each month, for each kind", by: "tree", width: "full", chart: { kind: "trend", value: "planted" } },
+      { kind: "multiples", title: "Trees planted over time, by kind", by: "tree", width: "full", chart: { kind: "trend", value: "planted" } },
     ],
     ideas: ["The first map has the four regions of the US Census Bureau, pulled a little apart. The other maps have them together.", "Point at a state to read its number, or choose it, and Kinds of tree shows only its trees.", "With the keyboard, Tab to the map. The arrow keys go to the state beside it, and typing the start of a name goes straight there.", "Pick Pine from the Tree menu, and see which states get a stronger shade.",
-      "Choose Pine under Tree planted most in each state, and the other maps show only pines.", "Choose Denver in Trees from each nursery, and see which states its trees went to.", "Alaska, Hawaii and Puerto Rico have small maps of their own, and a line says they aren't to scale.", "In Share still alive, every state is a hexagon of the same size, so Rhode Island is as easy to see as Texas. Alaska, Hawaii and Puerto Rico are at the lower left.", "Press Play under Trees planted each month, and watch the maps change from month to month."],
+      "Choose Pine under Tree planted most in each state, and the other maps show only pines.", "Choose Denver in Trees from each nursery, and see which states its trees went to.", "Alaska, Hawaii and Puerto Rico have small maps of their own, and a line says they aren't to scale.", "In Share still alive, every state is a hexagon of the same size, so Rhode Island is as easy to see as Texas. Alaska, Hawaii and Puerto Rico are at the lower left.", "Press Play under Trees planted over time, and watch the maps change from month to month."],
   },
   {
-    name: "Moving house", title: "Where people moved, from county to county", data: moves, filters: ["reason"],
+    name: "Moving house", dates: "year", title: "Where people moved, from county to county", data: moves, filters: ["reason"],
     spec: {
       source: "Made-up moving data", asOf: "2026-12-31", date: "year",
       columns: { year: { type: "date", label: "Year" }, from: category("County they left"), to: category("County they moved to"), left: category("State they left"), arrived: category("State they moved to"), reason: category("Reason"), people: { ...sums, label: "People who moved", format: ",.0f" } },
@@ -137,14 +137,14 @@ export const GEOGRAPHIES: Sample[] = [
       // The page adds the counties, which are in a file of their own.
       { kind: "map", title: "Volunteer hours, from states to gardens", value: "hours", by: "garden", at: { latitude: "lat", longitude: "lon" }, layers: [{ places: usStates }, { places: COUNTIES, tiles: "hexagons" }, { dots: true }], width: "full" },
       { kind: "bars", title: "Hours by who runs the garden", value: "hours", by: "by" },
-      { kind: "trend", title: "Volunteer hours each month", value: "hours" },
+      { kind: "trend", title: "Volunteer hours over time", value: "hours" },
       { kind: "gauge", title: "Plots in use now", value: "full", target: { min: 0.8 }, earlier: true, width: "third" },
       { kind: "number", title: "Plots in use", value: "used", earlier: true, width: "third" },
       { kind: "map", title: "Plots, by who runs the garden", value: "plots", by: "by", tiles: "squares", width: "third" },
       { kind: "distribution", title: "Volunteer hours for each garden", value: "hours", per: "garden", width: "half", boxplot: true },
       { kind: "change", title: "Plots in use, before and after", value: "used", by: "by", width: "half" },
       { kind: "heat", title: "Hours over time, by who runs the garden", value: "hours", by: "by", width: "full" },
-      { kind: "table", title: "Who runs the gardens, at a glance", by: "by", width: "full", columns: [{ kind: "gauge", value: "full", target: { min: 0.8 } }, { kind: "bars", value: "plots" }, { kind: "trend", title: "Month by month", value: "hours" }] },
+      { kind: "table", title: "Who runs the gardens, at a glance", by: "by", width: "full", columns: [{ kind: "gauge", value: "full", target: { min: 0.8 } }, { kind: "bars", value: "plots" }, { kind: "trend", title: "Over time", value: "hours" }] },
     ],
     ideas: ["The first map is a map stack with three layers. Choose a state to see its counties, each a hexagon of the same size. Choose a county to see each garden as a dot.", "The names over the map go back up, one step at a time or all the way.", "The other charts follow, so in Texas they're only about gardens in Texas.", "The data only has where each garden is. Scrutable works out its state and county from the shapes.", "Pick Schools from the Run by menu to see only their gardens.", "With the keyboard, Tab to the map, and use the arrow keys and Enter to go in."],
   },

@@ -131,7 +131,7 @@ export const GENERAL: Sample[] = [
       "Open Info, the i beside Average pay now, to see how it was worked out, and what it's compared with."],
   },
   {
-    name: "Staff survey", title: "What people who work for the city said", data: staff, filters: ["office"],
+    name: "Staff survey", dates: "year", title: "What people who work for the city said", data: staff, filters: ["office"],
     spec: {
       source: "Made-up staff survey", asOf: "2026-10-31", date: "year",
       columns: { year: { type: "date", label: "Survey" }, office: category("Office"), question: category("Question"), answer: category("Answer"), people: { ...latest, label: "People", format: ",.0f" }, agreed: { ...latest, label: "Agreed", format: ",.0f" }, answered: { ...latest, label: "Answered", format: ",.0f" } },
@@ -155,12 +155,12 @@ export const GENERAL: Sample[] = [
     },
     views: [
       { kind: "number", title: "Visits", value: "visits" },
-      { kind: "trend", title: "Visits each month", value: "visits", by: "branch", tooltip: "all", description: "note" },
+      { kind: "trend", title: "Visits over time", value: "visits", by: "branch", tooltip: "all", description: "note" },
       { kind: "bars", title: "Busiest branches", value: "busy", by: "branch", description: "about" },
       { kind: "bars", title: "Loans by time of day", value: "loans", by: "time", upright: true },
       { kind: "map", title: "Visits to each branch", value: "visits", by: "branch", tiles: "circles" },
     ],
-    ideas: ["Slide across Visits each month to read every line at once. With the keyboard, Tab to the chart and use the arrow keys.", "Point at a bar in Busiest branches to read about that branch.", "Choose Lakeview. Its line has a gap, because nobody counted during repairs. A missing number is never shown as zero.", "Open Dates, type 2026 in From, and press Enter. Every total then covers only that year, and says so.",
+    ideas: ["Slide across Visits over time to read every line at once. With the keyboard, Tab to the chart and use the arrow keys.", "Point at a bar in Busiest branches to read about that branch.", "Choose Lakeview. Its line has a gap, because nobody counted during repairs. A missing number is never shown as zero.", "Open Dates, type 2026 in From, and press Enter. Every total then covers only that year, and says so.",
       "Pick Evening from the Time of day menu, and see which branch gets busier."],
   },
   {
@@ -192,14 +192,14 @@ export const GENERAL: Sample[] = [
     views: [
       { kind: "gauge", title: "Buses on time now", value: "punctual", target: { min: 0.9 }, earlier: true },
       { kind: "level", title: "All riders, against the plan", value: "riders", compare: "plan" },
-      { kind: "trend", title: "Buses on time each month", value: "punctual", target: { min: 0.9 } },
+      { kind: "trend", title: "Share of buses on time", value: "punctual", target: { min: 0.9 } },
       { kind: "bars", title: "Buses on time by route", value: "punctual", by: "route", target: { min: 0.9 } },
       { kind: "trend", title: "Riders against the plan", value: "riders", compare: "plan" },
       { kind: "trend", title: "Riders expected next year", value: "riders", projection: { value: "expected", ranges: [{ level: 80, low: "low80", high: "high80" }, { level: 95, low: "low95", high: "high95" }] } },
       { kind: "pill", title: "Routes that passed inspection", value: "inspected" },
       { kind: "table", title: "Every route at a glance", by: "route", width: "full", columns: [{ kind: "pill", value: "inspected" }, { kind: "bars", title: "Riders and plan", value: "riders", compare: "plan" }, { kind: "gauge", value: "punctual", target: { min: 0.9 } }] },
     ],
-    ideas: ["Choose Crosstown in Buses on time by route. The gauge drops below its target, and the bubble shows how far riders are from that route's own plan.", "Choose Harbor. The projection gets its 80% and 95% ranges, which can't be added up across routes.", "Look at Buses on time each month. The line should be in the shaded area, which is 90% or more.",
-      "See Every route at a glance for which route failed its inspection, and which result isn't known yet.", "Show Riders against the plan as a table to see the difference for each month."],
+    ideas: ["Choose Crosstown in Buses on time by route. The gauge drops below its target, and the bubble shows how far riders are from that route's own plan.", "Choose Harbor. The projection gets its 80% and 95% ranges, which can't be added up across routes.", "Look at Share of buses on time. The line should be in the shaded area, which is 90% or more.",
+      "See Every route at a glance for which route failed its inspection, and which result isn't known yet.", "Show Riders against the plan as a table to see the difference for each date."],
   },
 ];

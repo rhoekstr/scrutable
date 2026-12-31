@@ -19,22 +19,20 @@ test("capitals, accents and punctuation don't matter", () => {
 });
 
 test("dates read the ways people write them", () => {
-  for (const typed of ["Mar 2024", "march 2024", "3/2024", "03-2024", "2024-03", "2024/3", "March, 2024", "Mar. 2024"]) assert.equal(readTyped(typed, false, false), "2024-03", typed);
-  for (const typed of ["Mar 5, 2024", "5 March 2024", "March 5th, 2024", "3/5/2024", "2024-03-05", "5th of March 2024"]) {
-    assert.equal(readTyped(typed, true, true), "2024-03-05", typed);
-    assert.equal(readTyped(typed, true, false), "2024-03", `${typed}, for a table of months`);
-  }
+  for (const typed of ["Mar 2024", "march 2024", "3/2024", "03-2024", "2024-03", "2024/3", "March, 2024", "Mar. 2024"]) assert.equal(readTyped(typed, false), "2024-03-01", typed);
+  for (const typed of ["Mar 5, 2024", "5 March 2024", "March 5th, 2024", "3/5/2024", "2024-03-05", "5th of March 2024"]) assert.equal(readTyped(typed, true), "2024-03-05", typed);
+  assert.equal(readTyped("Week of Mar 4, 2024", false), "2024-03-04");
 });
 
 test("a year, a quarter or a month starts on its first day and ends on its last", () => {
-  const both = (typed: string, hasDays: boolean) => [readTyped(typed, false, hasDays), readTyped(typed, true, hasDays)];
-  assert.deepEqual(both("2024", false), ["2024-01", "2024-12"]); assert.deepEqual(both("2024", true), ["2024-01-01", "2024-12-31"]);
-  assert.deepEqual(both("Q1 2024", false), ["2024-01", "2024-03"]); assert.deepEqual(both("2024 q4", true), ["2024-10-01", "2024-12-31"]);
-  assert.deepEqual(both("Feb 2024", true), ["2024-02-01", "2024-02-29"]); assert.deepEqual(both("Feb 2023", true), ["2023-02-01", "2023-02-28"]);
+  const both = (typed: string) => [readTyped(typed, false), readTyped(typed, true)];
+  assert.deepEqual(both("2024"), ["2024-01-01", "2024-12-31"]);
+  assert.deepEqual(both("Q1 2024"), ["2024-01-01", "2024-03-31"]); assert.deepEqual(both("2024 q4"), ["2024-10-01", "2024-12-31"]);
+  assert.deepEqual(both("Feb 2024"), ["2024-02-01", "2024-02-29"]); assert.deepEqual(both("Feb 2023"), ["2023-02-01", "2023-02-28"]);
 });
 
 test("what isn't a date isn't guessed at", () => {
-  for (const typed of ["", "soon", "March", "3/5", "3/5/24", "13/2024", "Feb 30, 2024", "25/12/2024", "Q5 2024", "Q0 2024", "2024 2025", "1 2 3 2024", "Fire 2024", "Ma 2024", "Mar Apr 2024"]) assert.equal(readTyped(typed, false, true), undefined, typed);
+  for (const typed of ["", "soon", "March", "3/5", "3/5/24", "13/2024", "Feb 30, 2024", "25/12/2024", "Q5 2024", "Q0 2024", "2024 2025", "1 2 3 2024", "Fire 2024", "Ma 2024", "Mar Apr 2024", "week 5 2024"]) assert.equal(readTyped(typed, false), undefined, typed);
 });
 
 const months = (years: number) => Array.from({ length: years * 12 }, (_, i) => `${2020 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, "0")}`);

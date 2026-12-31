@@ -1,6 +1,7 @@
 // What a chart's numbers say: in its tooltip, its table, its sentences, its Info panel and its files.
 import { isOthers, partsOf, specOf, STATUS, type Answer } from "../data/answer.ts";
 import { fitted, format, LONGEST, readDate, type Format } from "../data/format.ts";
+import { lengthOf } from "../data/periods.ts";
 import { fill, fillAll } from "./sentence.ts";
 import type { Notes } from "../data/notes.ts";
 import type { NumberSpec, TableSpec } from "../data/table.ts";
@@ -11,9 +12,10 @@ import { WHOLE, type MarkName, type Spot, type Words } from "./tip.ts";
 import { readPill } from "./pill.ts";
 import { sayLine } from "./trend.ts";
 import type { AnyView, Chart, Settled, Shown } from "./view.ts";
-import { full, isHidden, keyOf, listAll, lower, nameBefore, nameItem, readPeriod, readRange, readSource, readValue, readWhole, sayHidden, someEmpty, someHidden, someMissing, upper, whyEmpty } from "./words.ts";
+import { full, sayDate, isHidden, keyOf, listAll, lower, nameBefore, nameItem, readPeriod, readRange, readSource, readValue, readWhole, sayHidden, someEmpty, someHidden, someMissing, upper, whyEmpty } from "./words.ts";
 import { lowHigh } from "./zero.ts";
 
+const LAST_IN = " Things counted at a moment use only the last date in it.";
 /** The filters that are on, in words. `names` and `dates` say whether other columns or the dates are filtered. */
 export type Filtered = { words: string[]; names: boolean; dates: boolean; /** The one date that's showing. */ moment?: string | undefined };
 
@@ -166,20 +168,21 @@ export class Reading {
     const { answer, extras, format, isRate } = this.shown, { items, values, projected, dates } = answer, last = projected - 1, { eachDate: isTrend, isOne, saysDistance } = this.kind;
     return [
       ...(!isTrend && !isOne || items.length > 1 ? [sayCount(answer, extras, isTrend ? "line" : this.spec.kind === "change" ? "row" : "bar", format)]
-        : [(!extras.before || extras.compare !== extras.before) && sayNow(values[last]!, last, extras, format, isTrend ? ` in ${readDate(dates[last]!)}` : "", saysDistance), sayChange(values[last]!, last, this.oneDate, format, isRate), last > 0 && sayDates(answer, extras)]),
+        : [(!extras.before || extras.compare !== extras.before) && sayNow(values[last]!, last, extras, format, isTrend ? ` in ${sayDate(dates[last]!)}` : "", saysDistance), sayChange(values[last]!, last, this.oneDate, format, isRate), last > 0 && sayDates(answer, extras)]),
       sayAhead(answer, extras, format),
     ];
   }
-  /** What a trend's latest number is compared with is one date, and not the whole range. */
-  private get oneDate() { const { extras } = this.shown; return this.kind.eachDate && extras.before ? { ...extras, before: { ...extras.before, from: extras.before.to } } : extras; }
+  /** What a trend's latest number is compared with is one date, or the days in a joined one, and not the whole range. */
+  private get oneDate() { const { extras } = this.shown; return this.kind.eachDate && extras.before ? { ...extras, before: { ...extras.before, from: extras.before.to, ...extras.before.newest } } : extras; }
   /** Whether the scale always has zero. Undefined for a chart that doesn't choose. */
   get hasZero() { const floats = this.chart.floats?.(this.shown); return floats === undefined ? undefined : !floats; }
   private sayCaveats() {
-    const { answer: { dates, items, also, leftOut }, extras } = this.shown;
+    const { answer: { dates, items, also, leftOut, cut = [], until = dates.at(-1)! }, extras } = this.shown;
     return [
       !!leftOut && `${items.length} of ${items.length + leftOut} are shown.`,
       extras.isTooEarly && "The data has no prior period to compare with. Choose later or fewer dates.",
-      extras.before && this.isUnfinished && `${readDate(dates.at(-1)!)} isn't complete, but it's compared with a full month.`,
+      ...cut.map(({ name, from, to }) => `${readDate(name)} has only ${readRange(from, to)}.`),
+      extras.before && this.isUnfinished && `${readDate(until)} isn't complete, but it's compared with a full month.`,
       extras.isCrossed && "Where a minimum is above its maximum, there's no target to meet.",
       extras.isPaused && "The target is for the unfiltered total, so it's hidden.",
       extras.gaps.length > 0 && `Some numbers behind the ${extras.gaps.join(" and the ")} are missing.`,
@@ -198,7 +201,7 @@ export class Reading {
 
   /** True when the last month showing adds up only the days so far. */
   private get isUnfinished() {
-    const { asOf, columns } = this.source, last = this.shown.answer.covers.filter(({ column }) => (columns[column] as NumberSpec | undefined)?.overTime === "sum").map(c => c.to).at(-1);
+    const { asOf, columns } = this.source, { covers, until } = this.shown.answer, sums = covers.filter(({ column }) => (columns[column] as NumberSpec | undefined)?.overTime === "sum"), last = sums.length ? until ?? sums.at(-1)!.to : undefined;
     return last?.length === 7 && asOf.startsWith(last) && new Date(Date.parse(asOf) + 864e5).toISOString().startsWith(last);
   }
 
@@ -213,7 +216,7 @@ export class Reading {
     if (this.chart.own) { const { lines, more } = this.describe({ d: WHOLE, k, shape: [] }); return [...lines.map(l => [l.name, l.value]), ...more].map(([name, value]) => `${name}: ${value}.`).join(" "); }
     const own = sentence && isLatest ? fill(sentence, k, this.kind.eachDate, { shown: this.shown, labelOf: this.labelOf }) : "";
     if (own) return own + (!this.kind.eachDate && answer.status[at] === STATUS.partial ? " Some numbers are missing." : "");
-    return [!isLatest ? `${this.readCell(at)} in ${readDate(answer.dates[d]!)}.` : this.kind.eachDate ? upper(sayLine(answer, k, format)) : `${this.readCell(k)}.`, sayNow(values[at]!, at, extras, format, "", this.kind.saysDistance), sayChange(values[at]!, at, isLatest ? this.oneDate : extras, format, isRate)].filter(Boolean).join(" ");
+    return [!isLatest ? `${this.readCell(at)} in ${sayDate(answer.dates[d]!)}.` : this.kind.eachDate ? upper(sayLine(answer, k, format)) : `${this.readCell(k)}.`, sayNow(values[at]!, at, extras, format, "", this.kind.saysDistance), sayChange(values[at]!, at, isLatest ? this.oneDate : extras, format, isRate)].filter(Boolean).join(" ");
   }
 
   /** Where the number comes from, for the Info panel. */
@@ -223,7 +226,7 @@ export class Reading {
     const others = answer.items.find(isOthers), shown = answer.items.length - (others ? 1 : 0), isShare = (!!answer.survey || hasLeaders(spec)) && splits.at(-1)!.kept.size > 0, isCompared = ["bars", "process"].includes(spec.kind) && splits[0]!.kept.size > 0;
     const making = (name: string) => { const parts = partsOf(source, name)!, answer = source.rates?.[name]?.answer; return answer ? `The share of known answers that are "${answer.yes}".` : parts.length > 1 ? `${this.labelOf(parts[0]!)} divided by ${this.labelOf(parts[1]!)}. Each is added up first.` : `${this.labelOf(name)}, added up from the rows that match.`; };
     const made = all.length > 1 ? all.map(v => partsOf(source, v)!.length > 1 ? `${this.labelOf(v)} is ${lower(making(v))}` : making(v)).join(" ") : making(spec.value);
-    const each = answer.grid?.each, when = each ? ` There's one for each ${each}.${isLast && each !== "date" ? " Things counted at a moment use only the last date in it." : ""}` : KINDS[spec.kind].eachDate ? " There's one for each date." : isLast ? " Things counted at a moment use only the latest date." : " Every date showing is included.";
+    const each = answer.grid?.each, when = each ? ` There's one for each ${each}.${isLast && each !== "date" ? LAST_IN : ""}` : KINDS[spec.kind].eachDate ? ` There's one for each ${answer.until === undefined ? "date" : lengthOf(answer.dates[0]!)}.${isLast && answer.until !== undefined ? LAST_IN : ""}` : isLast ? " Things counted at a moment use only the latest date." : " Every date showing is included.";
     const { regions = [] } = this.chart, { points } = this, about = this.chart.own ? this.chart.own.about(this.shown) : this.chart.about?.(this.shown);
     return [
       ...(points ? [["In short", points] as [string, string]] : []),

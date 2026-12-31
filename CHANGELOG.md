@@ -2,6 +2,20 @@
 
 A change that breaks code already using Scrutable raises the first number, something new raises the middle one, and a fix raises the last.
 
+## 2.6.0, December 31, 2026
+
+**One setting says what each date is:** a day, a week, a month, a quarter or a year.
+
+```js
+dashboard(element, { title, table, each: "quarter", views });
+```
+
+- **The Dates filter follows it.** It reads "Q1 2024 to Q4 2026", its slider moves a quarter at a time, and its buttons are in quarters too.
+- **So does the play button.** Each step is one quarter, on every chart.
+- **Charts over time have one point for each.** Totals add up, and something counted at a moment, such as employees, uses the last date.
+- **When the last one isn't over, a chart of totals over time says which dates it has.** It's compared with the same part of the year before.
+- **A heat table can have a column for each week,** up to 26, with `each: "week"` of its own.
+
 ## 2.5.0, December 31, 2026
 
 **A Flow Map shows what goes from place to place,** such as people moving between states. Give a map a column with where each row ends:

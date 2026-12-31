@@ -71,9 +71,9 @@ function sample({ name, title, items, idea, ...made }: Flow & { name: string; ti
       { kind: "density", title: `${Unit} and staff hours, phase by phase`, value: "work", along: "time", by: "kind", width: "half" },
       { kind: "bars", title: `Average ${unit} in each phase, against the plan`, value: "average", by: "phase", compare: "planned", width: "half" },
       { kind: "sankey", title: `From ${kind} to phase, and how it went`, value: "went", stages: ["kind", "phase", "how"], width: "full" },
-      { kind: "trend", title: "On time, by the month it started", value: "punctual", target: { min: 0.8 }, width: "half" },
+      { kind: "trend", title: "On time, by when it started", value: "punctual", target: { min: 0.8 }, width: "half" },
       { kind: "change", title: `Average ${unit}, against the plan`, value: "average", by: "kind", compare: "planned", width: "half" },
-      { kind: "table", title: `Every ${group} at a glance`, by: "group", width: "full", columns: [{ kind: "number", value: "here", title: "Waiting" }, { kind: "gauge", value: "punctual", target: { min: 0.8 } }, { kind: "distribution", title: `${Unit} in a phase`, value: "time" }, { kind: "trend", title: "Month by month", value: "punctual" }] },
+      { kind: "table", title: `Every ${group} at a glance`, by: "group", width: "full", columns: [{ kind: "number", value: "here", title: "Waiting" }, { kind: "gauge", value: "punctual", target: { min: 0.8 } }, { kind: "distribution", title: `${Unit} in a phase`, value: "time" }, { kind: "trend", title: "Over time", value: "punctual" }] },
     ],
     ideas: [`Choose a phase. The curve then shows how long each ${one} spent in that phase, and every other chart is only about it.`, "Scrutable works out when each one left a phase, and adds up the times it came back.", idea],
   };

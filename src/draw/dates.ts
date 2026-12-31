@@ -1,6 +1,7 @@
 // The dates over the charts: a button that opens typed dates, a slider with two handles, and the ranges people ask for most.
 import { rangesIn, readTyped } from "../data/find.ts";
 import { readDate } from "../data/format.ts";
+import { endOf, startOf } from "../data/periods.ts";
 import { button, html, newId } from "./dom.ts";
 import { Drop, opener } from "./drop.ts";
 import { readRange } from "./words.ts";
@@ -46,8 +47,8 @@ export class Dates extends Drop {
 
   /** Dates move to the nearest ones in the table. Ones that cross move together, so there's always at least one date showing. */
   private read(end: End) {
-    const input = this.typed[end], { dates } = this, first = dates[0]!, last = dates.at(-1)!, asked = readTyped(input.value, end === "to", first.length > 7);
-    const at = asked && (end === "from" ? dates.find(d => d >= asked) : dates.findLast(d => d <= asked));
+    const input = this.typed[end], { dates } = this, first = dates[0]!, last = dates.at(-1)!, asked = readTyped(input.value, end === "to");
+    const at = asked && (end === "from" ? dates.find(d => endOf(d) >= asked) : dates.findLast(d => startOf(d) <= asked));
     if (!at) {
       input.setAttribute("aria-invalid", "true");
       this.wrong.textContent = asked ? `The dates go from ${readDate(first)} to ${readDate(last)}.` : `Type a date such as ${readDate(last)}.`; this.wrong.hidden = false;

@@ -115,7 +115,8 @@ test("dates outside the table move to the nearest ones in it", () => {
   const answers = new Answers(table(small, input), [{ value: "people", eachDate: true }]);
   assert.deepEqual(answers.filter({ kind: "dates", from: "2020-01", to: "2026-01" })[0]!.dates, ["2026-01"]);
   assert.throws(() => answers.filter({ kind: "dates", from: "2027-01", to: "2027-02" }), /no data from/);
-  assert.throws(() => answers.filter({ kind: "dates", from: "2026-01-15", to: "2026-02" }), /isn't a date like the ones/);
+  assert.deepEqual(answers.filter({ kind: "dates", from: "2026-02-15", to: "2026-03-10" })[0]!.dates, ["2026-02"], "a day is in its month");
+  assert.throws(() => answers.filter({ kind: "dates", from: "soon", to: "2026-02" }), /isn't a date\. Use/);
 });
 
 test("a view says which dates each part of its number covers", () => {

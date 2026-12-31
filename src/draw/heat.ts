@@ -1,6 +1,6 @@
 // A heat table: a real table, with a stronger shade for more. The numbers are always there, so nobody has to tell one shade from the next.
 import type { GridColumn } from "../data/answer.ts";
-import { readSpan } from "../data/format.ts";
+import { readDate } from "../data/format.ts";
 import { keyList } from "./dial.ts";
 import { arrange, choice, html, remOf, tick, write } from "./dom.ts";
 import type { Cell } from "./export.ts";
@@ -13,7 +13,7 @@ import type { AnyView, Chart, Settled } from "./view.ts";
 import { full, keyOf, lower, nameItem, readRange, sayEnds } from "./words.ts";
 
 /** What a column is called. */
-const nameOf = ({ name, from }: GridColumn) => from ? readSpan(name) : name;
+const nameOf = ({ name, from }: GridColumn) => from ? readDate(name) : name;
 
 type Row = { item: HTMLElement; name: HTMLElement; text: HTMLElement; cells: Piece[] };
 const cell = (): Piece => { const what = html("span", { class: "what" }), amount = html("strong"); return { element: html("td", { role: "cell", "data-decoration": true }, what, amount), what, amount }; };

@@ -1,5 +1,6 @@
 // Heat tables.
-import { EACH, MOST_ACROSS } from "../data/answer.ts";
+import { MOST_ACROSS } from "../data/answer.ts";
+import { EACH } from "../data/periods.ts";
 import { fail } from "../data/error.ts";
 import type { Table } from "../data/table.ts";
 import { heat } from "../draw/heat.ts";

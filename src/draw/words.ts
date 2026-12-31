@@ -68,6 +68,8 @@ export const isHidden = (answer: Answer, at: number) => statuses(answer).some(s 
 export const sayHidden = ({ hide, columns }: TableSpec, per?: string) => hide ? `Hidden: any number from fewer than ${hide.below} ${hide.count ? lower(columns[hide.count]!.label) : per ? "items" : "rows"}, and any that would give one away.` : "";
 export const readSource = ({ source, asOf }: TableSpec) => `${source.replace(/\.$/, "")}. As of ${readDate(asOf)}.`;
 
+/** For the middle of a sentence, such as "the week of Dec 28, 2026". */
+export const sayDate = (date: string) => readDate(date).replace(/^Week/, "the week");
 export const readRange = (from: string, to: string, day = readDate) => from === to ? day(from) : `${day(from)} to ${day(to)}`;
 
 /** The dates behind an answer. The two halves of a rate can cover different ones. */

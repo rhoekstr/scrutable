@@ -115,6 +115,7 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 | --- | --- |
 | `title`, `table`, `views` | Required. A title can follow the filters, and a heading can go among the charts. See "Dynamic titles: name what's chosen" |
 | `filters` | Category or groups columns that get their own menu. Dates are there whenever the data has more than one |
+| `each` | What each date is: `day`, `week`, `month`, `quarter` or `year`. The same as in the table unless you say otherwise. See "Date increment: days, weeks, months, quarters or years" |
 | `find` | A search through every name that charts can be filtered to. It shows when there are more than 20, unless you say `true` or `false` |
 | `look` | `palette`, the colors for lines, bars and pieces: see "Colors". `colors`, the color for each name. `accent`, one color such as `#185FA5`, in place of the palette's first. `font`, one already on the page. `mode`: `light`, `dark` or `auto`, which follows the system. `auto` unless you say otherwise. `contrast`, `motion` and `textures` are under "Settings for the reader" |
 | `worker` | The address of `scrutable-worker.js`, which comes with Scrutable. It has to be on the page's own site. Without it, counting runs in the page, which is fine for small tables |
@@ -253,7 +254,7 @@ A Heat Table, or highlight table, is a real table with its cells shaded by value
 ```
 
 - **Choose it** to look up numbers and see where the high ones are, over time or for two categories at once. For the shape of a few lines, use a `trend`.
-- **Without `across`, each date is a column.** With more than 13 dates, they're joined into months, quarters or years, whichever is the shortest that makes 13 columns or fewer. `each: "quarter"` chooses one, and can make up to 26 columns. With more than that, it uses the next one up. Years are never joined, so 30 years are 30 columns. Filtering to fewer dates can bring the shorter ones back.
+- **Without `across`, each date is a column.** With more than 13 dates, they're joined into months, quarters or years, whichever is the shortest that makes 13 columns or fewer. Weeks show only when you ask for them. `each: "quarter"` chooses one, and can make up to 26 columns. With more than that, it uses the next one up. Years are never joined, so 30 years are 30 columns. Filtering to fewer dates can bring the shorter ones back.
 - **A joined column adds up its dates,** or uses the last one for something counted at a moment, such as employees. When a month, a quarter or a year starts late or ends early, a line at the bottom says which dates it has. It doesn't notice one missing from the middle.
 - **With `across`, names go in order by name.** `order: ["North", "South"]` picks which ones show, and puts them in that order. A line says how many aren't there. More than 13 is refused, because nobody could read them.
 - **Rows are in order of their totals,** largest first. For something counted at a moment, that's the latest number. A name with no rows in the dates and filters showing isn't there. The first 10 show, and a button shows 50 more at a time.
@@ -659,7 +660,7 @@ table({
 
 What it says about a trend is true of `lines` and `dual` too, but they can't have a `description`.
 
-`description: "note"` adds words from a `text` or `category` column. **They show only when every row behind a mark has the same ones,** because there's no honest way to pick. For bars, `change`, donuts and process maps, that means every row with that name. For a trend, it's every row with that name on that date. Filters don't change it. A hidden number has no description. The table and the CSV have the words too.
+`description: "note"` adds words from a `text` or `category` column. **They show only when every row behind a mark has the same ones,** because there's no honest way to pick. For bars, `change`, donuts and process maps, that means every row with that name. For a trend, it's every row with that name on that date, or in the whole week, month, quarter or year when `each` joins them. Filters don't change it. A hidden number has no description. The table and the CSV have the words too.
 
 - **By keyboard,** Tab to a bar or a name and its tooltip opens. Unless the tooltip is `"none"`, a trend with more than one date also has a slider over its lines, which is invisible until it has focus. The arrow keys move it a date at a time, Home and End go to the first and last, and it says every line's number.
 - **By touch,** tap or slide sideways. Tapping somewhere else closes it. A tap on a bar or a name filters by it too.
@@ -722,6 +723,25 @@ Scrutable writes a sentence or two about each chart's main points. Screen reader
 - **Warnings stay,** such as hidden or missing numbers. Your sentence can't take those away.
 - **A name that isn't in the table above is refused,** and so is a sentence with nothing in braces, because it would stay the same after a filter.
 
+### Date increment: days, weeks, months, quarters or years
+
+`each` joins the dates in the table into longer ones, for the whole dashboard:
+
+```js
+const board = await dashboard(element, { title: "Permits", table: permits, each: "quarter", views });
+```
+
+- **Filters use it.** The Dates menu reads "Q1 2024 to Q4 2026", its slider moves a quarter at a time, and its buttons are "Latest 4 quarters" and "Latest 8 quarters". A typed date moves to the quarter it's in.
+- **So does the play button.** Each step is one quarter, on every chart.
+- **Charts over time have one point for each quarter.** A number that adds up over dates, such as hires, is the total for the quarter. Something counted at a moment, such as employees, is the last date in it.
+- **Dates can be joined and not split.** A table of months can't show weeks, and says so.
+- **When the first or last one is missing dates at its outer end,** a chart of totals over time says which it has, such as "Q4 2026 has only Oct 2026 to Nov 2026." On every chart, it's compared with the same days or months a year earlier, not with a whole quarter. A week is compared with the one 52 weeks earlier, so the weekdays are the same.
+- **A fixed target is for each joined date.** On a total, a target of 100 a month is 300 a quarter, so change it too, or use a column, which adds up by itself.
+- **Weeks start on Monday,** and are named by that day, such as "Week of Dec 28, 2026".
+- **Projections start with the next whole one.** If the data ends in May, the first projected quarter is Q3, and June's projection isn't shown. When every projected date is in the last real one, such as the rest of this year, no projection shows. Confidence ranges can't be added up, so a projection made of several dates shows its line without them.
+- **A heat table still joins dates further** when there are more than 13 columns, or 26 with an `each` of its own. That can be longer than the dashboard's, and not shorter.
+- **In code,** `dates()` takes days, months, quarters and years: `board.dates("2026-Q1", "2026-Q2")`. A week is `2026-12-28w`, with its Monday.
+
 ### Play through the dates
 
 Charts over time (`trend`, `lines` and `dual`, a `heat` table of dates, and small charts with a `trend` in them) have a play button at the lower right when there's more than one date showing. There's nothing to set up. Without one of these charts, there's no button.
@@ -780,7 +800,7 @@ These go on a view. A view can have one of `target`, `compare` or `earlier`. The
 - **An earlier period is the same part of the year.** January to March 2026 is compared with January to March 2025. If the dates showing cover more than a year, it goes back as many years as it takes not to overlap, and says so. If the data doesn't go back that far, everything but a trend has no comparison, and the chart says why. A trend compares the dates it can, and the table says "No data" for the rest. For daily data, a day that isn't there uses the last one in the week before it.
 - **Choose dates first for a trend or a total.** Every date is showing when a dashboard loads, so there's nothing earlier to compare with. Call `board.dates("2026-01", "2026-12")` after it loads, or let people choose. Everything else that uses only the latest date compares right away.
 - **Amounts change by percent. Rates change by the difference:** points for a percentage, such as 2.1 points, and the plain amount for anything else, such as $518. There's no percent when the earlier number is zero, or when either one is below zero.
-- **A month that isn't over** is compared with a full month. Scrutable says so when `asOf` is before the month's end.
+- **In a table of months, one that isn't over** is compared with a full month. Scrutable says so when `asOf` is before the month's end. A table of days compares the same days.
 - **Projections come from your data.** Scrutable doesn't work them out. Give the later dates their own rows, with `null` in the real columns. Those dates show only in views with a `projection`, and can't be chosen in Dates. So another chart of a plan that runs into the future stops at the last real date too. That's `asOf`, or later if the projection's own `value` has real numbers after it.
 - **A projection shows only while To is the latest date.**
 - **`low` and `high` are number columns,** and not rates.
@@ -802,7 +822,7 @@ The table and the CSV have all the numbers, and the summary has the main ones in
 | `dashboard()` gives back | What it does |
 | --- | --- |
 | `filter(column, names)` | Keeps only these names. An empty list turns the filter off. It refuses a column or name that isn't there |
-| `dates(from, to)` | Moves each end to the nearest date inside the range you ask for. It refuses a range with no data |
+| `dates(from, to)` | Moves each end to the nearest date inside the range you ask for. When `each` joins the dates, one that's partly inside counts. It refuses a range with no data |
 | `clear()` | Turns every filter off, and shows all of the dates again if the play button was showing one |
 | `look(look)` | Changes only the settings you send, and keeps the filters. Send `accent: undefined` or `palette: undefined` to go back to Scrutable's own colors |
 | `check()` | Runs the 508 checker, and returns a list of results. Playing pauses, and a chart at full size goes back to its place first |
@@ -920,7 +940,7 @@ Each file and copy carries the title, dates, filters and source, and the date th
 - **Bars and process maps keep every name,** because one bar or one phase alone says little. The chosen one keeps its color, and the others fade.
 - **A menu takes several names.** Check as many as you like, and "Show all" lets them go. With more than 10 names, it has its own search. It shows 100 at once, with the chosen ones first when there are more.
 - **Find a name searches every column that charts are split by, or that has a menu.** The areas that a map stack works out are in it too. Names whose numbers are hidden are. Capitals, accents and punctuation don't matter, and the words can come in any order. Names are listed by column, and in each one, those that start with what you typed come first. Enter chooses the first one.
-- **Dates can be typed, dragged or picked.** Type "Mar 2024", "3/2024", "2024-03" or "Q1 2024". A year alone is January in From and December in To. When the data has days, "Mar 5, 2024" and "3/5/2024" work too, with the month first. A typed date moves to the nearest one in the data. If From would be after To, both become the date you typed. The slider has a handle for each end, and one stops at the other. The ranges, such as "Latest 12 months", end with the newest date in the data.
+- **Dates can be typed, dragged or picked.** Type "Mar 2024", "3/2024", "2024-03" or "Q1 2024". A year alone is January in From and December in To. When `each` joins the dates, a typed one moves to the week, month, quarter or year it's in. When the data has days, "Mar 5, 2024" and "3/5/2024" work too, with the month first. A typed date moves to the nearest one in the data. If From would be after To, both become the date you typed. The slider has a handle for each end, and one stops at the other. The ranges, such as "Latest 12 months", end with the newest date in the data.
 - **By keyboard,** the down arrow opens a menu and goes through its names, and Tab does too. Space chooses one. Escape closes what's open.
 - **To add a second name,** check it in the menu or in Find a name, or choose it in a bar chart or a process map. For a column without a menu, "Add another" beside the filter opens a list. A chosen name keeps its color. Choose it again to let it go.
 - **The shares in a survey and in a categorical map are still of everything there,** so one answer or category doesn't become 100%.
@@ -994,7 +1014,7 @@ The browser tests run in Chromium, Firefox and WebKit, the engine behind Safari.
 - It runs under a strict content security policy, with no inline code or styles. The worker needs `worker-src 'self'`.
 - With Trusted Types, allow the policy `scrutable-worker`. If the worker can't start within 5 seconds, crashes, or comes from a different build than the page, counting moves to the page and `background` is false. A page with two copies of Scrutable can only use the policy once, so the second copy counts in the page.
 - **Anyone who opens a page can read every row sent to it.** Filter or add up private data on the server first.
-- A dashboard that would need more than 20 million totals is refused, with a message. For each chart, that's its names, times its dates if it's a trend or a heat table of dates, times the columns it adds up. A distribution counts about 480 places for each name, and a density field about 6,000. A Sankey chart, a survey, a heat table with `across` or a categorical map counts every pair of names that some row has, and two columns next to each other can't have more than 20 million possible pairs. Group columns with thousands of names first. A rate uses two columns, and targets, comparisons and projections from columns count too. A dashboard is also refused with more than 10,000 dates, counting projected ones, or 10,000 names in a menu.
+- A dashboard that would need more than 20 million totals is refused, with a message. For each chart, that's its names, times its dates if it's a trend or a heat table of dates, times the columns it adds up. A distribution counts about 480 places for each name, and a density field about 6,000. A Sankey chart, a survey, a heat table with `across` or a categorical map counts every pair of names that some row has, and two columns next to each other can't have more than 20 million possible pairs. Group columns with thousands of names first. A rate uses two columns, and targets, comparisons and projections from columns count too. A dashboard is also refused with more than 10,000 dates, counting projected ones, or 10,000 names in a menu. `each` lowers the number of dates for that limit. The 20 million counts the table's own dates, so join those before you send them.
 
 ## The code
 

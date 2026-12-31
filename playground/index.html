@@ -85,6 +85,7 @@
         <div class="row">
           <label class="field">Palette <select id="palette"></select></label>
           <label class="field">Accent color <input type="color" id="accent" value="#4b3fa6"></label>
+          <label class="field" id="step">Each date is a <select id="each"><option value="">Month</option></select></label>
           <button type="button" id="pale">Try one that's too pale</button>
         </div>
         <div class="choices more">
@@ -242,10 +243,11 @@ import { usStates } from "@awrylabs/scrutable/us-states";</code></pre>
   <section aria-labelledby="new">
     <details>
       <summary><h3 id="new">What's new</h3></summary>
-      <p>This is version 2.5.0. More is on the way.</p>
+      <p>This is version 2.6.0. More is on the way.</p>
       <ul>
         <li><time datetime="2026-12-31">December 31, 2026</time>:
           <ul>
+            <li>Dates can be months, quarters or years. Choose one beside Palette, under Each date is a, then open Dates or press Play.</li>
             <li>A new map has arrows for what goes from place to place. Pick Moving house, under Geographies, and choose a state to see the moves between its counties.</li>
             <li>Titles can follow the filters. In Home internet, choose a state and watch the heading under the map.</li>
             <li>Maps can go in layers now. A filled map, tiles or dots can stand alone, or go together as a map stack, such as states over counties. Home internet and Community gardens, under Geographies, both open with one.</li>
@@ -269,7 +271,7 @@ import { usStates } from "@awrylabs/scrutable/us-states";</code></pre>
             <li>A pill says pass or fail, or yes or no, with an icon and a word. Pick Bus service to see which routes passed inspection.</li>
             <li>A map can pull its regions a little apart. Pick Tree planting, under Geographies, to see the US in its four Census regions. Each state keeps its shape, and they all have one scale.</li>
             <li>Choosing a name leaves only that name in most charts. Add another, beside the filters, brings in a second one.</li>
-            <li>Scales that leave zero out when it would flatten the changes, and say so. Pick Bus service and look at "Buses on time each month". When you add a chart that can do without zero, such as a trend, you can choose.</li>
+            <li>Scales that leave zero out when it would flatten the changes, and say so. Pick Bus service and look at "Share of buses on time". When you add a chart that can do without zero, such as a trend, you can choose.</li>
             <li>Maps, as they look from above a globe: places with a stronger shade for more, places in the color of their largest category, or a dot at each latitude and longitude. They come with US states, counties, metro areas and congressional districts, and an app can bring shapes of its own. City jobs has all three, and Tree planting has more.</li>
             <li>Heat tables: a real table with a stronger shade for a larger number. The columns are dates, or the names of a second category. City jobs has "Employees in each department" and "Average pay, by department and area", and you can add your own.</li>
             <li>Before and after: two dots for each name, with a line from where it was to where it is now. City jobs has one, called "Jobs filled, before and after", and you can add your own.</li>

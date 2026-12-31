@@ -227,6 +227,19 @@ test("a palette brings its own accent, and shows in the settings", async () => {
   await page.close();
 });
 
+test("each date can be a quarter or a year, and the next sample keeps the choice when it can", async () => {
+  const { page, complaints } = await browser.open("/playground/"), each = page.getByLabel("Each date is a"), dates = () => page.locator("#charts .opener").first().innerText();
+  assert.deepEqual(await each.locator("option").allInnerTexts(), ["Month", "Quarter", "Year"]);
+  await each.selectOption("quarter"); await page.locator("#said", { hasText: "Each date is a quarter now." }).waitFor();
+  assert.equal(await dates(), "Q1 2022 to Q4 2026"); assert.match((await page.locator("#code").textContent())!, /each: "quarter",/);
+  await pick(page, "Library visits"); await page.locator("#said", { hasText: "Showing Library visits." }).waitFor();
+  assert.equal(await dates(), "Q1 2023 to Q4 2026");
+  await pick(page, "Staff survey"); await page.locator("#said", { hasText: "Showing Staff survey." }).waitFor();
+  assert.ok(await each.isDisabled(), "a table of years can't be split"); assert.doesNotMatch((await page.locator("#code").textContent())!, /each: "/);
+  assert.deepEqual(complaints, []);
+  await page.close();
+});
+
 test("the header leads back to awrylabs.com", async () => {
   for (const width of [1280, 320]) {
     const { page } = await browser.open("/playground/", { viewport: { width, height: 800 } });

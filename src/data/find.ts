@@ -1,5 +1,6 @@
 // Finds names from what someone typed, and dates from the ways people write them.
 import { MONTHS } from "./format.ts";
+import { endOf, lengthOf, startOf } from "./periods.ts";
 import { isDate } from "./table.ts";
 
 /** A name that charts can be filtered to, and the column it's in. */
@@ -24,10 +25,11 @@ export function findNames(typed: string, all: Found[]): Found[] {
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
-/** Reads "Mar 2024", "3/2024", "2024-03", "March 15, 2024", "3/15/2024", "Q1 2024" or "2024" as a date like the ones in the table. A month or a year is read as its first day, or its last one when it's an end. */
-export function readTyped(text: string, isEnd: boolean, hasDays: boolean): string | undefined {
-  const parts = text.toLowerCase().match(/\p{L}+|\d+/gu) ?? [], years = parts.filter(p => /^\d{4}$/.test(p));
-  const words = parts.filter(p => /^\D/.test(p) && !["st", "nd", "rd", "th", "of"].includes(p)), numbers = parts.filter(p => /^\d{1,3}$/.test(p)).map(Number);
+/** Reads "Mar 2024", "3/2024", "2024-03", "March 15, 2024", "3/15/2024", "Q1 2024", "Week of Mar 4, 2024" or "2024" as a day. A month or a year is read as its first day, or its last one when it's an end. */
+export function readTyped(text: string, isEnd: boolean): string | undefined {
+  const parts: string[] = text.toLowerCase().match(/\p{L}+|\d+/gu) ?? [], years = parts.filter(p => /^\d{4}$/.test(p));
+  const words = parts.filter(p => /^\D/.test(p) && !["st", "nd", "rd", "th", "of", "week"].includes(p)), numbers = parts.filter(p => /^\d{1,3}$/.test(p)).map(Number);
+  if (parts.includes("week") && !words.length && numbers.length < 2) return undefined; // The number of a week isn't a month.
   if (years.length !== 1 || words.length > 1 || words.length + numbers.length > 2) return undefined;
   const [word] = words, month = word && word.length > 2 ? MONTHS.findIndex(m => word.startsWith(m.toLowerCase())) + 1 : 0;
   let from: number, to: number, day: number | undefined;
@@ -37,7 +39,7 @@ export function readTyped(text: string, isEnd: boolean, hasDays: boolean): strin
   else { from = 1; to = 12; }
   const at = isEnd ? to : from;
   const date = `${years[0]}-${pad(at)}`, last = new Date(Date.UTC(Number(years[0]), at, 0)).getUTCDate(), full = `${date}-${pad(day ?? (isEnd ? last : 1))}`;
-  return !isDate(full) ? undefined : hasDays ? full : date;
+  return isDate(full) ? full : undefined;
 }
 
 /** The day or month that's this many months or days before a date, counting the date itself. */
@@ -51,7 +53,11 @@ function back(date: string, months: number, days = 0) {
 }
 /** The ranges worth a button of their own: up to three that are shorter than all of the dates, and have more than one. They end with the newest date in the table. */
 export function rangesIn(dates: string[]) {
-  const to = dates.at(-1)!, days = to.length > 7 ? [["Latest 7 days", back(to, 0, 7)], ["Latest 30 days", back(to, 0, 30)]] as const : [];
-  return [...days, ["Latest 3 months", back(to, 3)] as const, ["Latest 12 months", back(to, 12)] as const, ["Latest 5 years", back(to, 60)] as const]
-    .filter(([, from]) => from > dates[0]! && dates.at(-2)! >= from).slice(-3).map(([name, from]) => ({ name, from: dates.find(d => d >= from)!, to }));
+  const to = dates.at(-1)!, kind = lengthOf(to), end = kind === "day" || kind === "week" ? endOf(to) : endOf(to).slice(0, 7);
+  const ways: [name: string, months: number, days?: number][] = kind === "week" ? [4, 13, 52].map(n => [`${n} weeks`, 0, 7 * n])
+    : kind === "quarter" ? [["4 quarters", 12], ["8 quarters", 24], ["5 years", 60]]
+    : kind === "year" ? [3, 5, 10].map(n => [`${n} years`, 12 * n])
+    : [["7 days", 0, 7], ["30 days", 0, 30], ["3 months", 3], ["12 months", 12], ["5 years", 60]].slice(kind === "day" ? 0 : 2) as typeof ways;
+  const first = startOf(dates[0]!), before = startOf(dates.at(-2) ?? to);
+  return ways.map(([name, months, days]) => [`Latest ${name}`, startOf(back(end, months, days))] as const).filter(([, from]) => from > first && before >= from).slice(-3).map(([name, from]) => ({ name, from: dates.find(d => startOf(d) >= from)!, to }));
 }

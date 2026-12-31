@@ -127,6 +127,7 @@ Two charts can share some code, and an app loads that once, so together they add
 - **Linked filters:** choosing a name in one chart filters every chart to it. People can pick several names from a menu, search the names in every chart, and type, drag or pick a date range.
 - **Dynamic titles:** a title can follow the filters. `Population: {state}` reads "Population: All states", then "Population: New Hampshire" once someone chooses it.
 - **A play button** on charts over time (an animated line chart), which moves every chart through the dates.
+- **Dates by day, week, month, quarter or year.** One setting joins them for the date filter, the play button and charts over time.
 - **Comparisons:** targets, plans, year-over-year, and projections with confidence ranges.
 - **A zero baseline when it helps:** a line chart's scale starts at zero unless that would flatten the changes. The chart says when zero is left out (a truncated y-axis), and you can choose.
 - **For every chart:** a table, a summary in words, tooltips by keyboard, mouse or touch, and exports as PNG, SVG, animated GIF or CSV.

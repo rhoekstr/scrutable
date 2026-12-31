@@ -2,6 +2,7 @@
 import { Answers, isOthers, type Answer, type Item, type Question } from "./answer.ts";
 import { fail, SpecError } from "./error.ts";
 import { placeOf, type Filter } from "./filter.ts";
+import type { Joined } from "./periods.ts";
 import type { CodedColumn, Table } from "./table.ts";
 
 /** Set when Scrutable is built. The page and the worker are separate files, and a browser can keep an old copy of one. */
@@ -9,7 +10,7 @@ declare const SCRUTABLE_BUILD: string | undefined;
 export const BUILD = typeof SCRUTABLE_BUILD === "string" ? SCRUTABLE_BUILD : "source";
 
 export type Ask =
-  | { kind: "load"; build: string; table: Table; questions: Question[]; filters: string[] }
+  | { kind: "load"; build: string; table: Table; questions: Question[]; filters: string[]; each: Joined | undefined }
   | { kind: "filter"; filters: Filter[] };
 export type Reply =
   | { kind: "ready" }
@@ -49,15 +50,15 @@ export type Counter = {
   stop(): void;
 };
 
-/** `worker` is the address of scrutable-worker.js. Without it, or if it can't run, counting happens in the page. */
-export async function startCounter(table: Table, questions: Question[], filters: string[], worker?: string): Promise<Counter> {
-  if (worker) try { return withBackup(await inWorker(table, questions, filters, ownAddress(worker)), () => inPage(table, questions, filters)); }
+/** `each` joins the table's dates. `worker` is the address of scrutable-worker.js. Without it, or if it can't run, counting happens in the page. */
+export async function startCounter(table: Table, questions: Question[], filters: string[], each?: Joined, worker?: string): Promise<Counter> {
+  if (worker) try { return withBackup(await inWorker(table, questions, filters, each, ownAddress(worker)), () => inPage(table, questions, filters, each)); }
     catch (error) { if (error instanceof SpecError) throw error; }
-  return inPage(table, questions, filters);
+  return inPage(table, questions, filters, each);
 }
 
-function inPage(table: Table, questions: Question[], filters: string[]): Counter {
-  const answers = new Answers(table, questions, filters);
+function inPage(table: Table, questions: Question[], filters: string[], each?: Joined): Counter {
+  const answers = new Answers(table, questions, filters, each);
   return {
     dates: answers.dates, rows: answers.small.rows, first: answers.all(), background: false,
     filter: async changes => answers.filter(...changes),
@@ -89,7 +90,7 @@ function withBackup(counter: Counter, makeBackup: () => Counter): Counter {
 /** How long a worker gets to start, in milliseconds. A file that isn't Scrutable's worker never says it's ready. */
 const PATIENCE = 5000;
 
-async function inWorker(table: Table, questions: Question[], filters: string[], address: string): Promise<Counter> {
+async function inWorker(table: Table, questions: Question[], filters: string[], each: Joined | undefined, address: string): Promise<Counter> {
   const worker = new Worker(trusted(address), { type: "module" });
   let waiting: { done(reply: Reply): void; failed(error: Error): void } | undefined;
   worker.onmessage = ({ data }: MessageEvent<Reply>) => waiting?.done(data);
@@ -110,7 +111,7 @@ async function inWorker(table: Table, questions: Question[], filters: string[], 
   try {
     if ((await next()).kind !== "ready") throw new Error("That isn't Scrutable's worker.");
     clearTimeout(timer);
-    const { dates, rows, answers } = await ask({ kind: "load", build: BUILD, table, questions, filters }, "loaded");
+    const { dates, rows, answers } = await ask({ kind: "load", build: BUILD, table, questions, filters, each }, "loaded");
     return {
       dates, rows, first: unpack(answers, questions, table), background: true, stop,
       filter: async changes => unpack((await ask({ kind: "filter", filters: changes }, "filtered")).answers, questions, table),

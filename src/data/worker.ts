@@ -10,7 +10,7 @@ page.onmessage = ({ data: ask }) => {
   try {
     if (ask.kind === "load") {
       if (ask.build !== BUILD) throw new Error("The worker is from a different version, so the page has to count.");
-      answers = new Answers(ask.table, ask.questions, ask.filters);
+      answers = new Answers(ask.table, ask.questions, ask.filters, ask.each);
       page.postMessage({ kind: "loaded", dates: answers.dates, rows: answers.small.rows, answers: pack(answers.all()) });
     } else page.postMessage({ kind: "filtered", answers: pack(answers!.filter(...ask.filters)) });
   } catch (error) {

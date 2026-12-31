@@ -1,5 +1,6 @@
 import { isOthers, STATUS, type Answer } from "../data/answer.ts";
 import { exactly, readDate, type Format } from "../data/format.ts";
+import { lengthOf, startOf, timeOf } from "../data/periods.ts";
 import { arrange, choice, html, remOf, svg, tick, widthOf, writePair } from "./dom.ts";
 import type { Extras } from "./extras.ts";
 import { moveFrom, partsThatMove, SHIFT, type Moves } from "./motion.ts";
@@ -7,7 +8,7 @@ import { textured } from "./texture.ts";
 import { cornersOf, type Kind, type Point as Place } from "./place.ts";
 import { spotFor, type Spot } from "./tip.ts";
 import type { Chart, Settled, Shown } from "./view.ts";
-import { isHidden, keyOf, lower, nameItem, readValue } from "./words.ts";
+import { isHidden, keyOf, lower, nameItem, readValue, sayDate } from "./words.ts";
 import { decider, FLAT, isOff, lowHigh, reachesZero, sayOff, usedOf, whyOff } from "./zero.ts";
 
 /** Sizes in rem, so the picture follows the reader's own text size. `LETTER` is about as wide as one gets in a label, for a reader who spaces letters out. */
@@ -184,12 +185,12 @@ const STEPS: [months: number, days: number][] = [...[1, 2, 7, 14].map((days): [n
 const MANY_DATES = 200, DAY = 864e5;
 /** Dates a day, a week, a month, a year or so apart, wherever there's room for all of them with this much space around each. The first and last already have their own words, and the last one here can be left out to make room for those. */
 export function datesBetween(dates: string[], x: (d: number) => number, room: (d: number) => number, apart: number): number[] {
-  const [year, month, day = 1] = dates[0]!.split("-").map(Number) as [number, number, number?], final = dates.length - 1, places = new Map(dates.map((date, d) => [Date.parse(date), d]));
-  const first = Date.parse(dates[0]!), end = Date.parse(dates[final]!), stop = x(final) - room(final) - apart, isMonthly = dates[0]!.length === 7;
-  const lastOf = (m: number) => new Date(new Date(0).setUTCFullYear(year, m + 1, 0)).getUTCDate(), isEnd = !isMonthly && day === lastOf(month - 1);
+  const [year, month, day] = startOf(dates[0]!).split("-").map(Number) as [number, number, number], final = dates.length - 1, places = new Map(dates.map((date, d) => [timeOf(date), d]));
+  const first = timeOf(dates[0]!), end = timeOf(dates[final]!), stop = x(final) - room(final) - apart, hasNoDays = !["day", "week"].includes(lengthOf(dates[0]!));
+  const lastOf = (m: number) => new Date(new Date(0).setUTCFullYear(year, m + 1, 0)).getUTCDate(), isEnd = !hasNoDays && day === lastOf(month - 1);
   next: for (const [months, days] of STEPS) {
     const step = (months * 30 + days) * DAY, found: number[] = [];
-    if (isMonthly && days || (end - first) / step > MANY_DATES) continue;
+    if (hasNoDays && days || (end - first) / step > MANY_DATES) continue;
     let edge = x(0) + room(0), known = 0, all = 0;
     for (let i = 1; ; i++) {
       // A month after January 31 is the end of February.
@@ -210,7 +211,7 @@ export function datesBetween(dates: string[], x: (d: number) => number, room: (d
 }
 /** The newest number on a line, and how it changed. `name` starts the sentence. A line on its own isn't the highest of anything, such as the one a filter leaves. */
 export function sayLine({ dates, items, values, status, largerInOthers, projected }: Answer, k: number, format: Format, name = "") {
-  const width = items.length, last = projected - 1, start = readDate(dates[0]!), end = readDate(dates[last]!), now = values[last * width + k]!, before = values[k]!;
+  const width = items.length, last = projected - 1, start = sayDate(dates[0]!), end = sayDate(dates[last]!), now = values[last * width + k]!, before = values[k]!;
   if (status[last * width + k] === STATUS.hidden) return `The number for ${end} is hidden.`;
   if (Number.isNaN(now)) return `There is no data for ${end}.`;
   const change = !last || Number.isNaN(before) ? "" : now === before ? `, the same as in ${start}` : `, ${now > before ? "up" : "down"} from ${format.spoken(before)} in ${start}`;
@@ -296,7 +297,7 @@ function namesBeside(lines: Element) {
 }
 /** Where each date goes. One on its own is in the middle. */
 export function placesFor(dates: string[], left: number, right: number) {
-  const times = dates.map(d => Date.parse(d)), first = times[0]!, span = times.at(-1)! - first;
+  const times = dates.map(timeOf), first = times[0]!, span = times.at(-1)! - first;
   return times.map(t => span ? left + (t - first) / span * (right - left) : (left + right) / 2);
 }
 /** Which one is the least far. One that's NaN never is, unless they all are. */

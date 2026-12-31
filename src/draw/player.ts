@@ -12,6 +12,8 @@ export type Needs = {
   /** The dates to go through, and the one showing now. */
   dates(): string[];
   now(): string | undefined;
+  /** What each step is, such as "quarter". */
+  step(): string;
   /** Shows one date, or all of them again. */
   go(date?: string): Promise<void>;
   /** True when people want less movement. Then each press goes to the next date, and nothing plays by itself. */
@@ -44,7 +46,7 @@ export class Player {
   update() {
     const { isPlaying } = this, dates = this.needs.dates(), now = this.needs.now(), isStill = this.needs.isStill(), isLast = now === dates.at(-1);
     if (isPlaying && isStill) { this.pause(); return; } // It comes back here, when it isn't playing.
-    const word = isPlaying ? "Pause" : !isStill ? "Play" : isLast ? "Show all dates" : now ? "Next date" : "Go through the dates";
+    const word = isPlaying ? "Pause" : !isStill ? "Play" : isLast ? "Show all dates" : now ? `Next ${this.needs.step()}` : "Go through the dates";
     for (const { all, play, stop, title } of this.sets) {
       all.hidden = dates.length < 2;
       if (now === undefined && stop.matches(":focus")) play.focus({ preventScroll: true });

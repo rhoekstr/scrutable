@@ -1,6 +1,7 @@
 // What people can filter by. Every filter is checked here before anything changes.
 import { fail, isGiven, list } from "./error.ts";
-import { isDate, type CodedColumn } from "./table.ts";
+import { endOf, isPeriod, startOf } from "./periods.ts";
+import type { CodedColumn } from "./table.ts";
 
 export type Filter =
   | { kind: "keep"; column: string; names: string[] }
@@ -14,8 +15,8 @@ export const placeOf = (filter: Filter) => filter.kind === "keep" ? filter.colum
 export function checkFilter(filter: Filter, { dates, coded }: { dates: string[]; coded: Record<string, CodedColumn> }): Filter {
   if (filter.kind === "dates") {
     const { from, to } = filter;
-    for (const date of [from, to]) if (!isDate(date) || date.length !== dates[0]!.length) fail(`"${date}" isn't a date like the ones in the table, such as ${dates[0]}.`);
-    const first = dates.find(d => d >= from), last = dates.findLast(d => d <= to);
+    for (const date of [from, to]) if (!isPeriod(date)) fail(`"${date}" isn't a date. Use a day, a month, a quarter or a year, such as 2026-10-31, 2026-10, 2026-Q4 or 2026.`);
+    const start = startOf(from), end = endOf(to), first = dates.find(d => endOf(d) >= start), last = dates.findLast(d => startOf(d) <= end);
     return first && last && first <= last ? { kind: "dates", from: first, to: last } : fail(`There is no data from ${from} to ${to}.`);
   }
   if (filter.kind === "moment") return filter.at === undefined || dates.includes(filter.at) ? filter : fail(`"${filter.at}" isn't one of the table's dates.`);

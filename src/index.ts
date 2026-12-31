@@ -3,6 +3,7 @@ export type { Places } from "./data/places.ts";
 export type { Actions, Phases, PhaseSpec } from "./data/phases.ts";
 export type { Tiles } from "./draw/tiles.ts";
 export type { LocationColumns } from "./data/spots.ts";
+export type { Increment } from "./data/periods.ts";
 export { SpecError } from "./data/error.ts";
 export { dashboard, type Dashboard, type DashboardSpec } from "./draw/dashboard.ts";
 export type { MapLayer, SmallSpec, TitleSpec, ViewSpec } from "./draw/view.ts";
