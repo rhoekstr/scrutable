@@ -2,6 +2,11 @@
 
 Something new raises the middle number, and a fix raises the last one.
 
+## 1.14.0, December 30, 2026
+
+- **Maps made of tiles** (`tiles`): a hexagon, a circle or a square for each place, all the same size, so a small state is as easy to see as a large one. Each tile is about where its place is, and most neighbors stay side by side. It works for the US states and for your own places.
+- **Tiles work without a map too,** for names such as teams. They go in order by name, and `places` can be left out.
+
 ## 1.13.0, December 30, 2026
 
 - **The 508 check is a table that shows how close each number is.** Zoom, contrast, control size, keyboard reach and movement each have a bar, with a line at what's needed. Every rule has a pill, such as "Pass" or "Fail". It used to be a list.

@@ -69,10 +69,11 @@ board.showCheck(); // The same results, as a table on the page.
 - **A highlight table** (or heat table): a real table with its cells shaded by value, like a heat map that keeps its numbers, for names over time or two categories at once.
 - **A choropleth map** shades each place by its number, or gives it the color of its largest category: a US state map, or your own shapes as GeoJSON. Each place has its name and number for a screen reader, and arrow keys go from one to the next.
 - **A bubble map** puts a dot at each latitude and longitude, sized by its number, or shaded when it's a rate, such as a percent. A second number can set the shade. Every number is in its table too.
+- **Tile maps** (hex maps, or tile grid maps) draw every place the same size, so a small state is as easy to see as a large one.
 - **A table with sparklines** or other small charts, where every small chart also has its value as text. Clicking one opens all of it.
-- **Pass or fail pills** (status badges), on their own or in a table, for answers that are true, false or not known.
+- **Status badges** (pills) for pass or fail, yes or no, or not known, on their own or in a table.
 - **Small multiples** (also called a trellis chart, or faceted or panel charts): the same small chart, once for each name.
-- **Linked filters:** choosing a name in one chart filters every chart to it.
+- **Linked filters:** choosing a name in one chart filters every chart to it. Add another name to compare them.
 - **A play button** on charts over time (an animated line chart), which moves every chart through the dates.
 - **Comparisons:** targets, plans, year-over-year, and projections with confidence ranges.
 - **A zero baseline when it helps:** a line chart's scale starts at zero unless that would flatten the changes. The chart says when zero is left out (a truncated y-axis), and you can choose.

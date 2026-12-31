@@ -311,7 +311,7 @@ In version 1.13.0. Robert asked for both on December 30:
 ### Then: more ways to compare
 - **On hold: a waterfall.** Robert finds the usual drawing hard to read, and wants to think about it more.
 
-### E. Maps, the first four parts built
+### E. Maps, the first five parts built
 In version 1.7.0:
 - **Places filled by a number,** with the heat table's shades.
 - **The US states and territories,** from the Census Bureau, in a file of their own. An app can bring its own places as GeoJSON.
@@ -328,10 +328,13 @@ In version 1.9.0:
 In version 1.12.0:
 - **Regions pulled apart,** such as the US in four parts. Each region keeps its shape and slides outward a little to leave a gap, and they all have one scale. An app can name its own regions.
 
+In version 1.14.0:
+- **Tiles** in hexagons, circles or squares, all the same size. They start from where places are on the map, or go in order by name when the data isn't about places.
+
 Next, one version at a time:
+- **Tiles sized by a number,** and tiles with regions pulled apart, if Robert wants them.
 - **Countries,** once Robert decides whose borders to use, and states or regions in other countries. Nothing smaller.
 - **The whole world, unrolled.** It's open in the middle and curves away at the left and right edges, and people can spin it. Spinning works from the keyboard too.
-- **Tiles** in hexagons, circles or squares. They start from where places are on the map, or go in sorted order when the data isn't about places.
 
 ### Rules for all of them
 - **Everything a tooltip says can be reached by keyboard and by touch,** and is in the table. A distribution's middle and percentiles are in Info instead. Escape closes it, and the pointer can move onto it. For the sliding kind, an ordinary slider does the same job.

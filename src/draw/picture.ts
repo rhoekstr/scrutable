@@ -44,8 +44,9 @@ function copy(element: Element, x: number, y: number, scale: number): Mark[] {
   if (element instanceof SVGGraphicsElement) {
     const { a, b, c, d, e, f } = element.getScreenCTM()!, matrix = [a, b, c, d, e - x, f - y].map(v => v / scale) as Matrix;
     if (element instanceof SVGTextElement) {
-      const mark = { matrix: moved(matrix, number(element, "x"), number(element, "y")), text: element.textContent!, color: style.fill, size, weight, family, anchor: style.textAnchor as "start" };
-      return style.stroke === "none" ? [mark] : [{ ...mark, color: style.stroke, halo: parseFloat(style.strokeWidth) }, mark];
+      // A name on more than one line has a piece for each, with its own place.
+      const all = (element.childElementCount ? [...element.children].filter(line => line.textContent!.trim()) : [element]).map(line => ({ matrix: moved(matrix, number(line, "x"), number(line, "y")), text: line.textContent!, color: style.fill, size, weight, family, anchor: style.textAnchor as "start" }));
+      return style.stroke === "none" ? all : [...all.map(mark => ({ ...mark, color: style.stroke, halo: parseFloat(style.strokeWidth) })), ...all];
     }
     const path = outline(element);
     return path ? [{ matrix, path, ...(texture ? { fill: "none", texture } : { fill: style.fill }), solid: parseFloat(style.fillOpacity), stroke: style.stroke, width: parseFloat(style.strokeWidth), dash: style.strokeDasharray.replaceAll("px", "") }] : [];

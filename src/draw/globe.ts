@@ -8,7 +8,8 @@ import type { AnyView } from "./view.ts";
 /** How much larger the picture is than the places in it. */
 const SPARE = 1.1;
 /** The most a map is tall, the least it is, and how wide a small map is, in rem. */
-const HEIGHT = 30, LEAST = 10, APART = 7;
+export const HEIGHT = 30;
+const LEAST = 10, APART = 7;
 /** The space between two small maps, in rem. */
 const GAP = 0.5;
 /** How far a region goes from the middle of the map when regions are pulled apart, next to how far away it already is. Every region keeps its size and shape. */
@@ -44,23 +45,25 @@ export function splitApart({ title, places: given, apart, regions }: Pick<AnyVie
   // Data for most of the land shows all of it, or the few places without any would be cut off at the edge.
   const usual = new Set([...main, ...alone, ...(places.apart ?? []).map(name => atlas.find(name))]), behind = atlas.places.filter(p => !usual.has(p)), land = [...main, ...behind], whole = cameraFor(land);
   const isMost = wideOf(camera.box) > wideOf(whole.box) / 2 && highOf(camera.box) > highOf(whole.box) / 2 && !isTooWide(land, whole);
-  const { at, box } = isMost ? whole : camera, regionOf = new Map(Object.entries(regionsOf(places, regions)).flatMap(([region, names]) => names.map(name => [atlas.find(name), region]))), sides = new Map<string | undefined, Camera["at"]>();
+  const shown = isMost ? land : main, seen = isMost ? whole : camera, { at, box } = seen, regionOf = new Map(Object.entries(regionsOf(places, regions)).flatMap(([region, names]) => names.map(name => [atlas.find(name), region]))), sides = new Map<string | undefined, Camera["at"]>();
   // Going through the places once for each region would freeze a page when a file has thousands of both.
   const parts = new Map<string | undefined, Place[]>();
   if (regionOf.size) for (const place of land) { const region = regionOf.get(place), part = parts.get(region); if (part) part.push(place); else parts.set(region, [place]); }
   // Where a region goes depends on the map and which places it shows, and never on their numbers.
   const [midX, midY] = middleOf(box), pulls = [...parts].map(([region, part]) => { const [x, y] = middleOf(boxOf(part.flatMap(p => p.rings.flat().map(at)))); return { region, x: x - midX, y: y - midY }; });
-  const inView = new Set((isMost ? land : main).map(p => regionOf.get(p))), farthest = Math.max(...pulls.map(({ region, x, y }) => inView.has(region) ? Math.hypot(x, y) : 0));
+  const inView = new Set(shown.map(p => regionOf.get(p))), farthest = Math.max(...pulls.map(({ region, x, y }) => inView.has(region) ? Math.hypot(x, y) : 0));
   // A map of a few places can be far from the middles of its regions, so they'd slide too far for it.
   const pull = PULL * Math.min(1, Math.max(wideOf(box), highOf(box)) / 2 / farthest);
   for (const { region, x, y } of pulls) sides.set(region, point => { const [px, py, isNear] = at(point); return [px + x * pull, py + y * pull, isNear]; });
   /** Where the points of a place are on the main map. */
   const atFor = (place: Place) => sides.get(regionOf.get(place)) ?? at;
-  return { main, alone, behind, atFor, /** The regions with a gap between them. */ regions: inView.size > 1 ? Object.keys(regionsOf(places, regions)).filter(region => inView.has(region)) : [], /** The name of its region. */ regionOf: (place: Place) => regionOf.get(place), /** The same, to go after its name, for people who can't see the gaps. */ regionFor: (place: Place) => regionOf.has(place) ? `, ${regionOf.get(place)}` : "", box: boxOf((isMost ? land : main).flatMap(p => p.rings.flat().map(atFor(p)))) };
+  return { main, alone, behind, atFor, /** Every place in the picture, apart from the small maps, and the view of them before regions move. */ shown, camera: seen, /** The regions with a gap between them. */ regions: inView.size > 1 ? Object.keys(regionsOf(places, regions)).filter(region => inView.has(region)) : [], /** The name of its region. */ regionOf: (place: Place) => regionOf.get(place), /** The same, to go after its name, for people who can't see the gaps. */ regionFor: (place: Place) => regionOf.has(place) ? `, ${regionOf.get(place)}` : "", box: boxOf((isMost ? land : main).flatMap(p => p.rings.flat().map(atFor(p)))) };
 }
 
+export type Split = ReturnType<typeof splitApart>;
+
 /** `main` go together, `alone` each get a small map, and `behind` is the land around them. */
-export function layout({ main, alone, behind, box: around, atFor }: ReturnType<typeof splitApart>) {
+export function layout({ main, alone, behind, box: around, atFor }: Split) {
   // Where a camera goes only depends on the places, so a new size keeps it.
   const cameras = alone.map(place => cameraFor([place]));
   /** Puts the places where they go. It only depends on the room there is, so a filter never moves anything. `reach` is how far a mark can go past the ones on the large map, in pixels. */

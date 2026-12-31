@@ -6,7 +6,7 @@ An app hands over one plain table. Scrutable draws the charts and links their fi
 
 Every chart can say where its numbers came from, and can be saved as a picture or a spreadsheet file.
 
-**Version 1.13.0.** [What changed in each version](CHANGELOG.md). The code is private for now, and the playground is public. The goal is a chart you can read in five seconds, and that hasn't been tested with people. Nobody who uses a screen reader every day has tested it either. [The plan](docs/PLAN.md) says what comes next.
+**Version 1.14.0.** [What changed in each version](CHANGELOG.md). The code is private for now, and the playground is public. The goal is a chart you can read in five seconds, and that hasn't been tested with people. Nobody who uses a screen reader every day has tested it either. [The plan](docs/PLAN.md) says what comes next.
 
 ![Two linked charts about made-up city jobs: a gauge that shows 94.2% of jobs filled, past a target of 90%, and a line chart of employees over time by department.](playground/share.png)
 
@@ -20,16 +20,17 @@ Every chart can say where its numbers came from, and can be saved as a picture o
 - **A highlight table** (or heat table): a real table with its cells shaded by value, like a heat map that keeps its numbers. It's for names over time or two categories at once, and nothing depends on telling shades apart.
 - **A choropleth map** shades each place by its number, or gives it the color of its largest category. A US state map comes with it, or bring your own shapes as GeoJSON. Every place has its name and number for a screen reader, and arrow keys go from one to the next.
 - **A bubble map** puts a dot at each latitude and longitude, sized by its number, or shaded when it's a rate, such as a percent. A second number can set the shade. Every number is in its table too.
+- **Tile maps** (hex maps, or tile grid maps) draw every place the same size, so a small state is as easy to see as a large one.
 - **A table with sparklines,** or with small bars, before and after charts, gauges, levels, distributions or surveys, where every small chart also has its value as text. Clicking one opens all of it, as large as the window.
 - **Small multiples** (also called a trellis chart, or faceted or panel charts): the same small chart, once for each name.
 - **Your layout:** each chart can be a third, half or all of a row wide, and short, medium or tall. People can make any chart as large as the window.
-- **Linked filters:** choosing a name in one chart filters every chart to it.
+- **Linked filters:** choosing a name in one chart filters every chart to it. Add another name to compare them.
 - **A play button** on charts over time, such as line charts (an animated line chart). A bar moves through the dates, and every other chart shows that date's numbers.
 - **Comparisons:** targets, plans, the same dates a year earlier (year-over-year), and projections with confidence ranges.
 - **A zero baseline when it helps:** a line chart's scale starts at zero unless that would flatten the changes. The chart says when zero is left out (a truncated y-axis), and you can choose.
 - **Tooltips** that work with a mouse, touch or the keyboard.
 - **A table for every chart,** and a summary in words, in Info and for screen readers.
-- **Pass or fail pills** (status badges), on their own or in a table, for answers that are true, false or not known.
+- **Status badges** (pills) for pass or fail, yes or no, or not known, on their own or in a table.
 - **A 508 checker** for each chart, and for the whole dashboard, where it also checks zoom. Its table shows how close each number is to what's needed, such as contrast and control size.
 - **Exports** as PNG, SVG, animated GIF or CSV, with the filters and source in the file.
 - **The reader's own settings:** light and dark, high contrast, patterns on colors, forced colors, and less movement (`prefers-reduced-motion`).

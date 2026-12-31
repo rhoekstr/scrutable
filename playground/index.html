@@ -92,7 +92,7 @@
     <fieldset>
       <legend>Add a chart</legend>
       <div class="row">
-        <label class="field">Kind <select id="kind"><option value="bars">Bars</option><option value="upright">Upright bars</option><option value="change">Before and after</option><option value="trend">Trend</option><option value="dual">Two numbers, two scales</option><option value="lines">Two numbers, one scale</option><option value="distribution">Distribution</option><option value="density">Density field</option><option value="overlap">Overlap donut</option><option value="sankey">Sankey</option><option value="heat">Heat table, over time</option><option value="names">Heat table, two categories</option><option value="map">Map of the states</option><option value="multiples">Small multiples</option><option value="number">One number</option><option value="gauge">Gauge</option><option value="level">Level, against the prior year</option></select></label>
+        <label class="field">Kind <select id="kind"><option value="bars">Bars</option><option value="upright">Upright bars</option><option value="change">Before and after</option><option value="trend">Trend</option><option value="dual">Two numbers, two scales</option><option value="lines">Two numbers, one scale</option><option value="distribution">Distribution</option><option value="density">Density field</option><option value="overlap">Overlap donut</option><option value="sankey">Sankey</option><option value="heat">Heat table, over time</option><option value="names">Heat table, two categories</option><option value="map">Map of the states</option><option value="hexagons">Tiles: hexagons</option><option value="circles">Tiles: circles</option><option value="squares">Tiles: squares</option><option value="multiples">Small multiples</option><option value="number">One number</option><option value="gauge">Gauge</option><option value="level">Level, against the prior year</option></select></label>
         <label class="field">Showing <select id="value"></select></label>
         <label class="field" id="across" hidden><span id="joined">Against</span> <select id="along"></select></label>
         <label class="field" id="split">Split by <select id="by"></select></label>
@@ -123,10 +123,11 @@
   <section aria-labelledby="new">
     <details>
       <summary><h2 id="new">What's new</h2></summary>
-      <p>This is version 1.13.0. More is on the way.</p>
+      <p>This is version 1.14.0. More is on the way.</p>
       <ul>
         <li><time datetime="2026-12-30">December 30, 2026</time>:
           <ul>
+            <li>Maps made of tiles: a hexagon, a circle or a square for each place, all the same size, so Rhode Island is as easy to see as Texas. Tree planting has one for the states. They work for names that aren't on a map too, such as the branches in Library visits, and you can add your own.</li>
             <li>The 508 check is a table now. Bars show how close each number is to what's needed, such as zoom and contrast. Try it under Check all of it.</li>
             <li>A pill says pass or fail, or yes or no, with an icon and a word. Pick Bus service above to see which routes passed inspection.</li>
             <li>A map can pull its regions a little apart. Pick Tree planting above to see the US in its four Census regions. Each state keeps its shape, and they all have one scale.</li>

@@ -3,7 +3,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { SAMPLES } from "../../playground/samples.ts";
-import { axe, said, start } from "./open.ts";
+import { axe, failed, said, start, view } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
@@ -204,4 +204,15 @@ test("the header leads back to awrylabs.com", async () => {
     assert.ok(await home.evaluate(a => a === document.activeElement));
     await page.close();
   }
+});
+
+test("anyone can add tiles, for the states and for names that aren't on a map", async () => {
+  const { page, complaints } = await browser.open("/playground/");
+  const add = async (kind: string, by: string) => { await page.locator("#kind").selectOption(kind); await page.locator("#value").selectOption({ label: "Employees" }); await page.locator("#by").selectOption({ label: by }); await page.getByRole("button", { name: "Add it" }).click(); };
+  await add("squares", "Department"); await view(page, "Employees, a tile for each department").waitFor();
+  await add("hexagons", "Home state"); await view(page, "Employees, a tile for each home state").waitFor();
+  assert.ok(await view(page, "Employees, a tile for each department").locator(".place").count() > 3);
+  assert.match(await page.locator("#code").textContent() ?? "", /tiles: "hexagons"/); assert.match(await page.locator("#code").textContent() ?? "", /places: usStates/);
+  assert.deepEqual([await failed(page), complaints], [[], []]);
+  await page.close();
 });

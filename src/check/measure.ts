@@ -55,8 +55,8 @@ export function measurer() {
     if (!filled.has(picture)) filled.set(picture, [...picture.querySelectorAll<SVGGeometryElement>(":is(path, rect, circle, ellipse, polygon):not(.texture)")].filter(s => getComputedStyle(s).fill !== "none" && isShown(s)).map(shape => ({ shape, box: shape.getBoundingClientRect() })));
     return filled.get(picture)!;
   };
-  /** What's under a piece of SVG text at three points along it, counting the filled shapes drawn before it. */
-  const under = (text: SVGTextElement, page: RGB): (RGB | undefined)[] => {
+  /** What's under a piece of SVG text, or one line of it, at three points along it, counting the filled shapes drawn before it. */
+  const under = (text: SVGTextContentElement, page: RGB): (RGB | undefined)[] => {
     // Most shapes on a map are nowhere near, and their boxes say so quickly.
     const box = text.getBoundingClientRect(), shapes = shapesIn(text.ownerSVGElement!).filter(({ shape: s, box: b }) => b.left <= box.right && b.right >= box.left && b.top <= box.bottom && b.bottom >= box.top && s.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING).map(({ shape }) => shape);
     if (!shapes.length) return [page];
@@ -69,7 +69,7 @@ export function measurer() {
   return (paint: Paint): Measured => {
     const { item, property } = paint, color = readColor(getComputedStyle(item)[property]), faded = fade(item);
     const page = behind(property === "backgroundColor" || property === "borderTopColor" ? parentOf(item) : item);
-    const backs = page && item instanceof SVGTextElement ? under(item, page) : [page];
+    const backs = page && item instanceof SVGTextContentElement ? under(item, page) : [page];
     if (!color || !backs.every(b => b !== undefined)) return { ...paint, seen: [0, 0, 0], behind: [0, 0, 0], solid: false };
     const all = backs.map(back => { const seen = over(color.rgb, color.alpha * faded, back); return { ratio: contrast(seen, back), seen, behind: back }; });
     // Text that crosses two colors is judged by the worse one, and no single new color is sure to fix it.

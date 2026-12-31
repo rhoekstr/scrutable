@@ -228,7 +228,7 @@ export class Reading {
       ...(points ? [["In short", points] as [string, string]] : []),
       ...(about ? [["How to read it", about] as [string, string]] : []),
       ["Source", readSource(source)],
-      ...(spec.places ? [["Map shapes", `${spec.places.source}.${regions.length ? ` Its regions are pulled apart: ${listAll(regions, true)}. Each one keeps its shape, and they all have one scale.` : ""}`] as [string, string]] : []),
+      ...(spec.places?.source ? [["Map shapes", `${spec.places.source}.${regions.length ? ` Its regions are pulled apart: ${listAll(regions, true)}. Each one keeps its shape, and they all have one scale.` : ""}`] as [string, string]] : []),
       ["How it's made", (this.chart.own?.made?.(this.shown) ?? made) + when],
       ...(this.shorts?.some((s, k) => s !== this.meaning.formats![k]) ? [["Rounding", "The chart shortens its numbers so they fit. The table has them in full."] as [string, string]] : !this.shorts && this.short !== this.meaning.format ? [["Rounding", `The chart ${this.short.unit === this.meaning.format.unit ? "leaves out some decimals" : `counts in ${this.short.unit}`}, so its numbers fit. The table has them in full.`] as [string, string]] : []),
       ["Dates", `${this.period}.`],

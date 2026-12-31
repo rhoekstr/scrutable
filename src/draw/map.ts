@@ -8,15 +8,16 @@ import { framesOf, isOver, landOf, layout, SMALL, SPACED, splitApart, type Drawn
 import { coloredIn, leaderOf, leadersOf, LED, sayLeader, sayLeaders, WHY } from "./leaders.ts";
 import { MOST_MOVING, moveFrom, SHIFT } from "./motion.ts";
 import { OTHERS, type Ink } from "./inks.ts";
+import { isListed, layoutNames, layoutTiles, LINE, type LayTiles } from "./tiles.ts";
 import { ramp, sayShades, shadeOf, shader, type Shading } from "./heat.ts";
 import { cornersOf, edgeOf } from "./place.ts";
 import { retexture, textured } from "./texture.ts";
 import type { AnyView, Chart, Settled } from "./view.ts";
 import { walker } from "./walk.ts";
-import { keyOf, nameItem, readValue, sayEnds, sayLost } from "./words.ts";
+import { keyOf, listAll, nameItem, readValue, sayEnds, sayLost } from "./words.ts";
 
 /** The names that are on the map, and those that aren't. Two ways to write one place would need one color for two numbers. */
-export function findPlaces(title: string, by: string, names: string[], places: Places) {
+export function findPlaces(title: string, by: string, names: string[], places: Places, isTiled = false) {
   const atlas = atlasOf(places), found = new Map<Place, string>();
   for (const name of names) {
     const place = atlas.find(name);
@@ -24,7 +25,7 @@ export function findPlaces(title: string, by: string, names: string[], places: P
     if (found.has(place)) fail(`"${title}" has "${found.get(place)}" and "${name}" in "${by}", which are the same ${places.what}. Write it one way in the data.`);
     found.set(place, name);
   }
-  if (!found.size) fail(`"${title}" can't find any names from "${by}" on its map, such as ${list(names.slice(0, 3))}. Its places have names like ${list(atlas.places.slice(0, 3).map(p => p.name))}. To put a dot at each name, add at: { latitude: "...", longitude: "..." }.`);
+  if (!found.size) fail(`"${title}" can't find any names from "${by}" on its map, such as ${list(names.slice(0, 3))}. Its places have names like ${list(atlas.places.slice(0, 3).map(p => p.name))}. ${isTiled ? "If they aren't places, leave out places, and their tiles go in order by name." : `To put a dot at each name, add at: { latitude: "...", longitude: "..." }.`}`);
   return found;
 }
 
@@ -51,19 +52,22 @@ const TRIES = 16;
 export const isInside = (ring: [number, number][], x: number, y: number) => ring.reduce((isIn, [ax, ay], i) => { const [bx, by] = ring[(i + 1) % ring.length]!; return ay > y !== by > y && x < ax + (bx - ax) * (y - ay) / (by - ay) ? !isIn : isIn; }, false);
 
 export function map(view: AnyView & { names: string[] }): Chart {
-  const { title, by, places, scale: asked, names, across } = view, atlas = atlasOf(places!), found = findPlaces(title, by!, names, places!);
-  const split = splitApart(view, [...found.keys()]), { alone, behind, regionFor, regionOf, regions } = split, lay = layout(split);
+  const { title, by, places, scale: asked, names, across, tiles } = view, atlas = atlasOf(places!), isNames = isListed(places!);
+  // Names that aren't places are never looked up, so two that differ only in capitals are two tiles, as they're two bars.
+  const found = isNames ? new Map(atlas.places.map(place => [place, place.name])) : findPlaces(title, by!, names, places!, !!tiles);
+  const split = isNames ? undefined : splitApart(view, [...found.keys()]), { alone = [], behind = [], regionFor = () => "", regionOf = () => undefined, regions = [] } = split ?? {}, onGlobe = split && !tiles ? layout(split) : undefined;
+  const lay: LayTiles = onGlobe ? (wide, tall, rem) => onGlobe(wide, tall, rem) : split ? layoutTiles(tiles!, places!, split) : layoutNames(tiles!, atlas.places);
 
   const { element, picture, parts, nameAt, mark, show } = walker("path", {
     title, outline: (name): string => parts.get(name)!.shape.getAttribute("d")!, pick: name => shown?.pick?.(name),
     middles: () => [...found].flatMap(([place, name]) => { const made = drawn.get(place); return made ? [[name, middleOf(made.box)] as const] : []; }),
   }), back = svg("g", { "aria-hidden": "true" });
   const key = keyList(), shadesFor = shader(asked);
-  const sorted = [...found].sort(([, a], [, b]) => a.localeCompare(b, "en"));
+  /** The order for the keyboard and screen readers. Tiles of names are already in the order they're drawn in, with "Team 2" before "Team 10". */
+  const sorted = isNames ? [...found] : [...found].sort(([, a], [, b]) => a.localeCompare(b, "en"));
   let shown: Settled | undefined, shading: Shading | undefined, laid = "", drawn = new Map<Place, Drawn>(), labels = new Map<Place, [x: number, y: number] | undefined>();
-
-  /** Its code when it has one, because short labels fit in more places, and the same kind everywhere is easier to read. */
-  const labelFor = (place: Place) => place.code ?? found.get(place)!;
+  /** The lines of each place's label, or one that's empty when nothing fits. */
+  let words = new Map<Place, string[]>();
 
   const isLed = across !== undefined, choices = new Map<string, HTMLElement>();
   /** Puts a category's color and pattern on a place, and takes away the last one's. Nothing can be told by color alone. */
@@ -99,17 +103,19 @@ export function map(view: AnyView & { names: string[] }): Chart {
     },
     draw(now, moves) {
       shown = now;
-      const { answer, format, kept, tall } = now, { items, values, status } = answer, rem = remOf(), wide = Math.max(160, element.clientWidth), size = [wide, tall, rem].join(), pen = measure(element, false), isNew = !parts.size;
-      if (size !== laid) {
+      const { answer, format, kept, tall } = now, { items, values, status } = answer, rem = remOf(), wide = Math.max(160, element.clientWidth), size = [wide, tall, rem].join(), pen = measure(element, false), isNew = !parts.size, isLaid = size !== laid;
+      if (isLaid) {
         laid = size;
-        const { frames, high, ...made } = lay(wide, tall, rem);
+        const letter = SMALL * rem, wideOf = (text: string) => pen(text, letter, 700), { frames, high, linesFor = (text: string) => [text], ...made } = lay(wide, tall, rem, text => wideOf(text) + SPACED * letter * (text.length - 1));
         drawn = made.drawn;
-        const taken: Box[] = [], letter = SMALL * rem;
+        const taken: Box[] = [];
+        // Its code when it has one, because short labels fit in more places, and the same kind everywhere is easier to read.
+        words = new Map([...found.keys()].map(place => [place, linesFor(place.code ?? found.get(place)!)]));
         labels = new Map([...found.keys()].map(place => {
-          const made = drawn.get(place), words = labelFor(place), wide = pen(words, letter, 700), spot = made && roomIn(made.ring, wide, letter, made.others);
-          if (!spot) return [place, undefined];
+          const made = drawn.get(place), label = words.get(place)!.join(" "), wide = wideOf(label), spot = tiles ? label ? [...middleOf(made!.box)] as [number, number] : undefined : made && roomIn(made.ring, wide, letter, made.others);
+          if (!spot || tiles) return [place, spot];
           // Each fits its own place, and could still reach the next one's when people space their letters out.
-          const [x, y] = spot, half = wide / 2 + letter * SPACED * words.length / 2, box = { left: x - half, right: x + half, top: y - letter / 3, bottom: y + letter / 3 };
+          const [x, y] = spot, half = wide / 2 + letter * SPACED * label.length / 2, box = { left: x - half, right: x + half, top: y - letter / 3, bottom: y + letter / 3 };
           if (taken.some(t => isOver(t, box))) return [place, undefined];
           taken.push(box);
           return [place, spot];
@@ -125,23 +131,29 @@ export function map(view: AnyView & { names: string[] }): Chart {
       for (const [place, name] of sorted) {
         const made = drawn.get(place);
         if (!made) continue;
-        const k = at.get(name) ?? -1, isOut = k < 0 && (isLed && now.splits[1]!.kept.size > 0 || kept.size > 0 && !kept.has(name)), value = values[k] ?? NaN, leader = leaders[k], spot = labels.get(place), label = spot ? labelFor(place) : "", [x, y] = spot ?? [0, 0];
-        const { shape: path, text } = mark(name, `${name}${label && label !== name ? `, ${label}` : ""}${regionFor(place)}: ${k < 0 ? isOut ? WHY.out : WHY.empty : leader ? sayLeader(now, leader) : readValue(answer, k, format)}`, now), shade = shadeOf(value, shading), before = befores.get(name);
+        const k = at.get(name) ?? -1, isOut = k < 0 && (isLed && now.splits[1]!.kept.size > 0 || kept.size > 0 && !kept.has(name)), value = values[k] ?? NaN, leader = leaders[k], spot = labels.get(place), lines = spot ? words.get(place)! : [], label = lines.join(" "), [x, y] = spot ?? [0, 0];
+        const { shape: path, text } = mark(name, `${name}${label && place.code !== undefined && place.code !== name ? `, ${place.code}` : ""}${regionFor(place)}: ${k < 0 ? isOut ? WHY.out : WHY.empty : leader ? sayLeader(now, leader) : readValue(answer, k, format)}`, now), shade = shadeOf(value, shading), before = befores.get(name);
         set(path, "d", made.path); set(path, "data-shade", shade); set(path, "class", isOut ? "out" : leader ? leader.why ?? "led" : status[k] === STATUS.hidden ? "gone" : Number.isNaN(value) ? "empty" : "");
         const isWon = leader && !leader.why;
         if (isWon) wins.add(leader.name);
         if (isLed) paint(name, made.path, isWon ? inkOf(leader) : undefined, !!label); else path.style.fill = shade ? `var(--${shade})` : "";
         if (before) moves!.add(() => () => moveFrom(path, { fill: before }, SHIFT));
-        write(text, label); set(text, "x", px(x)); set(text, "y", px(y + SMALL * rem * 0.35));
+        const middle = y + SMALL * rem * 0.35;
+        // A space between two lines has a place of its own, so it doesn't push either of them to the side.
+        const put = (line: string, i: number) => svg("tspan", { x: px(x), y: px(middle + (i - (lines.length - 1) / 2) * LINE * rem) }, line);
+        // Lines only move when the room does, and making them again for every filter would be slow. A name that had lines can be on one now.
+        if (lines.length < 2 && !text.childElementCount) write(text, label);
+        else if (isLaid || text.textContent !== label) text.replaceChildren(...lines.length < 2 ? [label] : lines.flatMap((line, i) => i ? [put(" ", i), put(line, i)] : [put(line, i)]));
+        set(text, "x", px(x)); set(text, "y", px(middle));
       }
       show(back, name => Number(kept.has(name)));
       key.draw([...(isLed ? drawCategories(now, wins, inkOf) : []), ...(shading ? [ramp(shading, format)] : []), ...Object.entries(WHY).flatMap(([name, words]) => picture.querySelector(name === "empty" ? ".empty, .land" : `.${name}`) ? [{ words, icon: svg("svg", { "aria-hidden": "true", viewBox: "0 0 14 14" }, svg("rect", { class: name, x: 1, y: 1, width: 12, height: 12, rx: 2 })) }] : [])]);
     },
     summary: now => isLed ? sayLeaders(now) : sayEnds(now.answer, now.format, k => nameItem(now.answer.items[k]!)),
     ...(isLed && { own: LED }),
-    about: () => sayShades(shading),
+    about: () => [tiles && (isNames ? "Every tile is the same size, and they're in order by name." : `Every ${places!.what} is a tile of the same size, about where it is on a map.${alone.length ? ` ${listAll(alone.map(p => found.get(p)!), true)} ${alone.length === 1 ? "is" : "are"} at the lower left instead.` : ""}`), sayShades(shading)].filter(Boolean).join(" "),
     ...(view.regions && { regions, regionOf: (name: string) => { const place = atlas.find(name); return place && regionOf(place); } }),
     // The largest category has a comma in it.
-    caveat: now => sayLost(alone.map(p => found.get(p)!), now.answer, name => !!atlas.find(name), k => isLed ? sayLeader(now, leaderOf(now, k)) : readValue(now.answer, k, now.format), isLed ? "; " : undefined),
+    caveat: now => sayLost(tiles ? [] : alone.map(p => found.get(p)!), now.answer, name => !!atlas.find(name), k => isLed ? sayLeader(now, leaderOf(now, k)) : readValue(now.answer, k, now.format), isLed ? "; " : undefined),
   };
 }

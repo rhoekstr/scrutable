@@ -112,7 +112,7 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 | `sankey` | `title`, `value`, and `stages`, two to four category or groups columns in order. `value` can't be a rate. See "Follow a total from one column to the next" | A column of names for each stage, with bands between them. Up to 6 names in each. With more names than that, the 5 largest and "Others" |
 | `survey` | `title`, `value`, `by`, the column with the questions, and `answers`. `sides` puts the bars on both sides of a line, and `questions` says which come first. `value` can't be a rate. See "Likert charts for survey answers" | A row for each question, with the share of people who gave each answer. The first 10 questions, and a button for more |
 | `heat` | `title`, `value`, `by`, and `across` for a column for each name in a second category. Without `across`, there's a column for each date. See "Highlight tables: a heat map with its numbers" | A real table with shaded cells. The first 10 names, and a button for more. Up to 13 columns, or more dates if you ask for them |
-| `map` | `title`, `value`, `by`, a category column with places, and `places`, their shapes. See "Choropleth maps: shade each place by its number" | Places filled with a stronger shade for more, as they look from above a globe. With `across`, each place has the color of its largest category. See "Categorical maps: color each place by its largest category". With `at`, there's a dot for each name instead, and `shade` can add a second number. See "Bubble maps: put a dot at each place, sized by its number" |
+| `map` | `title`, `value`, `by`, a category column with places, and `places`, their shapes. `tiles` makes every place the same size, and also works without `places`, for names that aren't on a map. See "Choropleth maps: shade each place by its number" and "Tile maps: give every place the same size" | Places filled with a stronger shade for more, as they look from above a globe. With `across`, each place has the color of its largest category. See "Categorical maps: color each place by its largest category". With `at`, there's a dot for each name instead, and `shade` can add a second number. See "Bubble maps: put a dot at each place, sized by its number" |
 | `number` | `title`, `value` | One number |
 | `gauge` | `title`, `value`. `scale: { from, to }` sets its ends | One number, as half a ring that fills up to it |
 | `level` | `title`, `value`, and `target`, `compare` or `earlier`. `reach` sets how far past the target its ends are | A builder's level. Its bubble shows how far one number is from where it should be |
@@ -251,7 +251,7 @@ import { usStates } from "./us-states.js";
 { kind: "map", title: "Trees planted in each state", value: "planted", by: "state", places: usStates, width: "full" }
 ```
 
-- **Choose it** when where things are matters. To compare numbers, bars are easier to read, because a large place looks like more even when its number is small.
+- **Choose it** when where things are matters. To compare numbers, bars are easier to read, because a large place looks like more even when its number is small. A tile map gives every place the same size.
 - **`by` is a category column with places.** For `usStates`, a name can be "North Carolina", "NC" or its Census number, "37". Capitals don't matter. The number needs both digits, such as "01" for Alabama. It has the 50 states, the District of Columbia, and 5 territories. Two ways to write the same place in one column are refused, because one place can't have two numbers.
 - **A name that isn't on the map is never lost.** A line at the bottom has up to three of them with their numbers, and says how many more there are. All of them are in the table.
 - **It's what you'd see from above a globe,** and not a flat map. The view is centered on the places in the data, with 10% to spare around them. So a map of three states shows those three, with their neighbors in outline. When the data covers most of the land, all of it shows.
@@ -263,7 +263,7 @@ import { usStates } from "./us-states.js";
 - **Shades work as they do in a heat table:** 7 of them, with a second color below zero, and a key with both ends.
 - **Each place has its letters where they fit,** such as NC. A place without a code has its name, as your data writes it.
 - **By keyboard,** the map is one stop for Tab. The arrow keys go to the place beside this one, Page Up and Page Down go through every name in order, and Home and End go to the first and the last. Typing the start of a name goes straight to it. Space or Enter filters by it, and its tooltip says its number.
-- **A small place can be hard to press,** and Rhode Island can be a few pixels wide. It's easier with the arrow keys, at full size, or from a menu, so add `by` to the dashboard's `filters`.
+- **A small place can be hard to press,** and Rhode Island can be a few pixels wide. It's easier with the arrow keys, at full size, as a tile, or from a menu, so add `by` to the dashboard's `filters`.
 - It can't have a target, a comparison, a projection, a description or a sentence of its own, and it can't be a small chart.
 
 **Your own places,** such as districts, come from GeoJSON:
@@ -279,12 +279,39 @@ Then use `places: districts` in the view.
 - `name` is the property with each one's name. `code` is one with a short code, such as "D1", for the label on the map. `also: ["..."]` lists any others that your data might use in place of the name.
 - **A name wins over another place's code.** A code that two places share finds neither of them, and it's listed at the bottom as not on the map.
 - `source` says who made the shapes, for Info, and `what` is what one of them is called.
-- `apart` lists the ones that get small maps, unless a view says otherwise.
+- `apart` lists the ones that get small maps, or tiles at the lower left, unless a view says otherwise.
 - `regions` has the names in each region, such as `regions: { North: ["1", "2"], South: ["3"] }`. A view with `regions: true` then pulls them apart.
 - **Up to about 500 places and 100,000 points in all works well.** Filters stay fast with more, but loading, resizing, full size and the 508 checker slow down. More than a million points is refused, because it would freeze the page.
 - **Each place needs one entry,** in a list of shapes (a FeatureCollection). Two entries with the same name are refused, so put a place with several parts in one entry, as a MultiPolygon.
 - **It fills areas only,** so points and lines are skipped. It needs longitudes and latitudes, as GeoJSON always has. Simplify very detailed shapes first, because every point is drawn.
 - **Every border is someone's choice.** Scrutable comes with the US states, from the US Census Bureau, and Info always names the source of the shapes.
+
+### Tile maps: give every place the same size
+
+On an ordinary map, Texas is easy to see and Rhode Island isn't. A tile map draws every place as a hexagon, a circle or a square of the same size, about where the place is. It's also called a hex map, a hexbin map of states, or a tile grid map.
+
+```js
+import { usStates } from "./us-states.js";
+
+// Places on a map. Each tile is about where its place is.
+{ kind: "map", title: "Share still alive", value: "share", by: "state", places: usStates, tiles: "hexagons" }
+
+// Names that aren't on a map. Leave out places, and the tiles go in order by name.
+{ kind: "map", title: "Visits to each branch", value: "visits", by: "branch", tiles: "circles" }
+```
+
+- **Choose it** when small places matter as much as large ones. The size of a tile says nothing about the size of its place, so when real borders or distances matter, leave out `tiles`.
+- **`tiles` is `"hexagons"`, `"circles"` or `"squares"`.** A hexagon or a circle can have six others beside it, and a square has four. So more neighbors stay together with hexagons and circles.
+- **`by` is a category column.** With `places`, its names are written as they are for any other map.
+- **With `places`, each tile is about where its place is.** Scrutable works out where the tiles go from the shapes, so it works for your own places too. It starts with the land, then moves tiles to bring neighbors side by side. It can't keep all of them together, so a tile map shows roughly where places are, and not their borders. The same places always get the same tiles, whatever the numbers are.
+- **When the data covers most of the map,** a place with no data gets an empty tile, apart from the far ones. Otherwise, only the places in the data have tiles.
+- **Far places,** such as Alaska and Hawaii, go together at the lower left. `apart` chooses which ones, the same as on a map of shapes.
+- **A tile has its place's code,** such as NC. A place without a code has its name, which wraps and is cut short with "…" when it still doesn't fit. So give your own places a `code`.
+- **Without `places`, the names go in order,** for things that aren't on a map, such as teams. Long names wrap onto up to three lines, and are cut short when that isn't enough. Bars are better for comparing numbers, so use this for a quick look at many names.
+- **The whole name is never lost.** It's in the tooltip and the table, and a screen reader hears it.
+- **Everything else is the same as on a map of shapes:** the shades, `scale`, `across` for color by category, choosing a place, the keyboard, the tooltip and the table.
+- **It can't have** dots (`at`) or `regions`. Without `places`, it can't have `apart` either.
+- **Up to 200 tiles,** and that counts the empty ones.
 
 ### Categorical maps: color each place by its largest category
 

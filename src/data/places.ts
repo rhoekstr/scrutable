@@ -63,7 +63,8 @@ export function atlasOf(places: Places): Atlas {
   // A name always wins over another place's code. A code that two places have finds neither, because either could be wrong.
   const names = new Map(all.map(place => [plain(place.name), place])), codes = new Map<string, Place | undefined>();
   all.forEach((place, i) => { const { code, also = [] } = places.places[i]!; for (const word of new Set([...code === undefined ? [] : [code], ...also].map(plain))) codes.set(word, codes.has(word) ? undefined : place); });
-  const atlas = { places: all, find: (name: string) => names.get(plain(name)) ?? codes.get(plain(name)) };
+  const exact = new Map(all.map(place => [place.name, place])); // Names in a list can differ only in their capitals.
+  const atlas = { places: all, find: (name: string) => exact.get(name) ?? names.get(plain(name)) ?? codes.get(plain(name)) };
   made.set(places, atlas);
   return atlas;
 }

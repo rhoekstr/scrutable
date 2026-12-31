@@ -20,6 +20,7 @@ import { KINDS, kindsThat, listOf, refuse, SETTINGS, type Kind } from "./kinds.t
 import { heat } from "./heat.ts";
 import { hasLeaders } from "./leaders.ts";
 import { splitApart } from "./globe.ts";
+import { listed, MOST_TILES, TILES, type Tiles } from "./tiles.ts";
 import { findPlaces, map } from "./map.ts";
 import { atlasOf, isPlaces, isRegions, regionsOf, whyNotRegions, type Places } from "../data/places.ts";
 import { checkAt, readSpots, type LocationColumns, type Spots } from "../data/spots.ts";
@@ -69,7 +70,7 @@ export type ViewSpec = { title: string } & SizeSpec & (
   /** A real table with shaded cells. It has a row for each name in `by`. */
   | { kind: "heat"; by: string; /** Where the shades start and end, and whether each step multiplies. Without it, the numbers decide. */ scale?: Scale } & HeatSpec & Pick<WordSpec, "tooltip">
   /** Places filled with a stronger shade for a larger number, in the color of their largest category with `across`, or a dot for each name with `at`. `by` is a category column with the names or codes of the places, or the names of the dots. */
-  | { kind: "map"; by: string; /** Where the shades start and end, and whether each step multiplies. Without it, the numbers decide. A map without shades can't have one. */ scale?: Scale } & MapSpec & MapLook & Pick<WordSpec, "tooltip">
+  | { kind: "map"; by: string; /** Where the shades start and end, and whether each step multiplies. Without it, the numbers decide. A map without shades can't have one. */ scale?: Scale } & MapSpec & MapBase & MapLook & Pick<WordSpec, "tooltip">
   | ({ by?: undefined } & Omit<ExtraSpec, "projection"> & SaidSpec & (
     | { kind: "number" }
     /** Half a ring that fills up to the number. */
@@ -107,19 +108,23 @@ type HeatSpec = {
   each?: Each;
 };
 type MapSpec = {
-  /** The shapes to fill, or the ones behind the dots: `usStates`, which comes with Scrutable, or your own from `placesFrom()`. */
-  places: Places;
+  /** The shapes to fill, or the ones behind the dots: `usStates`, which comes with Scrutable, or your own from `placesFrom()`. Only `tiles` work without them. */
+  places?: Places;
+  /** Draws every place as a tile of the same size, so a small one is as easy to see as a large one: `hexagons`, `circles` or `squares`. With `places`, each tile is about where its place is. Without them, the names in `by` go in order. There can be 200 at most, and they don't go with `at` or `regions`. */
+  tiles?: Tiles;
   /** Draws a dot for each name in `by`, in place of filling shapes. It names the two number columns with where each one is, in degrees. A number that adds up sets how large a dot is, and a rate sets its shade. */
   at?: LocationColumns;
   /** A category column, with 13 names at most. Each place gets the color and pattern of the category with the largest number there. It's for filled places, and not for dots. */
   across?: string;
   /** A second number for dots, an amount or a rate, that sets their shade. `value` sets how large they are, so that has to add up. It goes with `at`. */
   shade?: string;
-  /** Which places get a small map of their own, when they're far from the rest. Without it, the places say. An empty list puts them all on one map. */
+  /** Which places get a small map of their own, when they're far from the rest. Without it, the places say. An empty list puts them all on one map. With `tiles`, these places go at the lower left. */
   apart?: string[];
-  /** Pulls the regions of a map a little apart, with a gap between them. `true` uses the ones that come with the places, such as the four Census regions of the US. Or name your own, with the places in each: `{ Pacific: ["CA", "OR", "WA"], "New England": ["CT", "ME", "MA", "NH", "RI", "VT"] }`. Places in none of them stay together, as a part of their own. Regions slide away from the middle of the map, so one with others all around it can cover part of a neighbor. */
+  /** Pulls the regions of a map a little apart, with a gap between them. `true` uses the ones that come with the places, such as the four Census regions of the US. Or name your own, with the places in each: `{ Pacific: ["CA", "OR", "WA"], "New England": ["CT", "ME", "MA", "NH", "RI", "VT"] }`. Places in none of them stay together, as a part of their own. Regions slide away from the middle of the map, so one with others all around it can cover part of a neighbor. It doesn't go with `tiles`. */
   regions?: boolean | Record<string, string[]>;
 };
+/** What a map is made of: shapes, tiles about where places are, or tiles for names that aren't places. */
+type MapBase = { places: Places; tiles?: undefined } | { places: Places; tiles: Tiles; at?: undefined; regions?: false } | { places?: undefined; tiles: Tiles; at?: undefined; apart?: undefined; regions?: false };
 /** What goes together on a map: dots, places with shades, or places with the colors of categories. */
 type MapLook = { at: LocationColumns; across?: undefined } | { at?: undefined; shade?: undefined; across?: undefined } | { at?: undefined; shade?: undefined; across: string; scale?: undefined };
 type ScalesSpec = {
@@ -322,13 +327,19 @@ function checkHeat({ title, by, across, order, each }: AnyView, table: Table) {
 }
 
 function checkMap(view: AnyView, table: Table) {
-  const { title, by, value, places: given, at, apart, regions, scale, across, shade } = view;
+  const { title, by, value, at, apart, regions, scale, across, shade, tiles } = view;
   const { spec } = table, parts = partsOf(spec, value)?.length;
-  const places = given as Places; // Checked right here, because specs can come from anywhere.
-  if (!isPlaces(places)) fail(`"${title}" needs places, the shapes to ${at === undefined ? "fill" : "go behind its dots"}. Use usStates, which comes with Scrutable, or make your own with placesFrom().`);
+  if (tiles !== undefined) {
+    if (!TILES.includes(tiles)) fail(`"${title}" has tiles: "${tiles}". Use ${listOf([...TILES])}.`);
+    if (at !== undefined) fail(`"${title}" has dots, and tiles take the place of shapes. Leave out tiles, or leave out at.`);
+    if (regions) fail(`"${title}" has regions pulled apart, and tiles don't move apart. Leave out regions, or leave out tiles.`);
+    if (!view.places && apart !== undefined) fail(`"${title}" has an apart, and its tiles go in order by name. Leave out apart, or add places.`);
+  }
+  const isNames = tiles !== undefined && view.places === undefined, places = (isNames ? listed(namesIn(table, by!) ?? [], "name") : view.places) as Places; // Checked right here, because specs can come from anywhere.
+  if (!isNames && !isPlaces(places)) fail(`"${title}" needs places, the shapes to ${at === undefined ? "fill" : "go behind its dots"}. Use usStates, which comes with Scrutable, or make your own with placesFrom().${at === undefined ? ` For names that aren't on a map, use tiles: "squares" and leave out places.` : ""}`);
   const names = namesIn(table, by!);
   if (!names) return; // It's refused later, with the ones to choose from.
-  if (spec.columns[by!]!.type === "groups") fail(`"${title}" is split by "${by}", a groups column, and a row can be in only one ${at === undefined ? places.what : "place"}. Use a category column.`);
+  if (spec.columns[by!]!.type === "groups") fail(`"${title}" is split by "${by}", a groups column, and a row can be in only one ${isNames ? "tile" : at === undefined ? places.what : "place"}. Use a category column.`);
   if (apart !== undefined && !isList(apart, 0)) fail(`"${title}" has an apart that isn't a list of different names. Use apart: ["...", "..."].`);
   const lost = apart?.filter(name => !atlasOf(places).find(name)) ?? [];
   if (lost.length) fail(`"${title}" puts places apart that aren't on its map: ${list(lost)}. Check how they're written.`);
@@ -351,14 +362,21 @@ function checkMap(view: AnyView, table: Table) {
     if (shade === value) fail(`"${title}" uses "${value}" for the size of its dots and their shade. Use two different numbers, or leave out shade.`);
     if (parts === 2) fail(`"${title}" can't size its dots by "${value}", because it's a rate. Use a number that adds up as the value, and the rate as the shade.`);
   }
-  if (at === undefined) { splitApart(view, [...findPlaces(title, by!, names, places).keys()]); return; } // It refuses places that are too far apart.
+  if (isNames && names.length > MOST_TILES) fail(`"${title}" would have ${names.length} tiles, and there's room for ${MOST_TILES}. Join the smallest ones in the data.`);
+  if (isNames) return;
+  if (at === undefined) { // Splitting them refuses places that are too far apart.
+    const { shown, alone } = splitApart(view, [...findPlaces(title, by!, names, places, tiles !== undefined).keys()]), many = shown.length + alone.length;
+    if (tiles !== undefined && many > MOST_TILES) fail(`"${title}" would have ${many} tiles, and there's room for ${MOST_TILES}. Use larger places, or fewer.`);
+    return;
+  }
   checkAt(title, at, spec);
   if (scale !== undefined && shade === undefined && parts === 1) fail(`"${title}" has a scale, and the size of its dots always starts at zero and ends at the largest number. Leave out scale, or add a shade.`);
 }
 
-/** Finds where a map's dots go, before the table gives up the columns that nothing counts. */
+/** Finds what a map needs from the whole table, before it gives up the columns that nothing counts: where dots go, or the names that get tiles when there are no places. */
 export function withSpots(view: AnyView, table: Table): AnyView {
-  const { title, by, at, places } = view;
+  const { title, by, at, places, tiles } = view;
+  if (tiles && !places) return { ...view, places: listed(namesIn(table, by!)!, "name") };
   if (!at) return view;
   const spots = readSpots(title, table, by!, at, places!);
   settle(view, spots); // It refuses dots that can't be shown together, while the last dashboard is still there.
