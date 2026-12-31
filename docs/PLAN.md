@@ -280,6 +280,22 @@ In version 1.6.0. Robert picked it on December 30:
 - **7 shades, and at most 13 columns,** or 26 when an app says how to join the dates. Years are never joined, so there can be more of those. The strongest shade stops where its number would get hard to read.
 - **It has no small size.** A table of shades without numbers would depend on color alone.
 
+### Next, after 1.9.0: whether a scale includes zero
+Robert asked for this on December 30:
+- **An app can choose,** on every chart that can do without zero: always include it, or let the scale float.
+- **Without a choice, the data decides.** Zero stays while people can still plainly see the changes. If it would flatten them, the scale floats.
+
+How it works today: `trend`, `lines`, `dual` and the small trends always include zero. `change` never adds it. A gauge starts at 0 unless `scale` says otherwise. Distributions and density fields follow their data.
+
+Details to settle while building it, suggested and not yet Robert's decisions:
+- **The setting is `zero: true` or `zero: false`.** Leaving it out means the data decides.
+- **The threshold is how much of the height the numbers would use** on a scale with zero. Start near a quarter, then try it on real shapes of data and adjust. Targets, comparisons and projections count too.
+- **Decide once, from all the data,** so zero doesn't come and go as people filter.
+- **Bars always start at zero,** because people read their length. The same goes for anything else read by its size, such as donuts, Sankey bands and dots on a map. `zero: false` is refused there, and the message says why.
+- **A line on a floating scale isn't shaded underneath,** because that shading is read as an amount.
+- **The chart says so when zero is left out,** in a short footnote and in Info, so nobody mistakes a small change for a large one.
+- **The two scales of a `dual` chart decide together.** Zero is at the same height on both today. If only one floated, one line would look steeper for no reason.
+
 ### Then: more ways to compare
 - **On hold: a waterfall.** Robert finds the usual drawing hard to read, and wants to think about it more.
 
