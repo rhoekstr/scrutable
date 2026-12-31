@@ -14,10 +14,10 @@ export function readValue({ values, status }: Numbers, at: number, format: Forma
 /** A number for a tooltip or a table, which also say when some of what's behind it is missing. */
 export const readWhole = (numbers: Numbers, at: number, format: Format) => readValue(numbers, at, format) + (numbers.status[at] === STATUS.partial ? " (some missing)" : "");
 
-/** Which small maps have a scale of their own, and which names aren't on a map, with their numbers. */
-export function sayLost(alone: string[], answer: Answer, format: Format, isThere: (name: string) => boolean) {
-  const lost = answer.items.flatMap((item, k) => !isThere(nameItem(item)) ? [`${nameItem(item)}: ${readValue(answer, k, format)}`] : []);
-  return [alone.length && `Not to scale: ${listAll(alone, true)}.`, lost.length && `Not on the map: ${lost.slice(0, 3).join(", ")}${lost.length > 3 ? `, and ${lost.length - 3} more` : ""}.`].filter(Boolean).join(" ");
+/** Which small maps have a scale of their own, and which names aren't on a map, with what `read` says about them. */
+export function sayLost(alone: string[], { items }: Answer, isThere: (name: string) => boolean, read: (at: number) => string, between = ", ") {
+  const lost = items.flatMap((item, k) => !isThere(nameItem(item)) ? [`${nameItem(item)}: ${read(k)}`] : []);
+  return [alone.length && `Not to scale: ${listAll(alone, true)}.`, lost.length && `Not on the map: ${lost.slice(0, 3).join(between)}${lost.length > 3 ? `${between}and ${lost.length - 3} more` : ""}.`].filter(Boolean).join(" ");
 }
 /** The highest and the lowest of some numbers, for a summary. `name` says whose each one is. */
 export function sayEnds(numbers: Numbers, format: Format, name: (at: number) => string, isWhole = true) {

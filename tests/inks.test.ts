@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Inks } from "../src/draw/inks.ts";
+import { random } from "./made-up.ts";
 import { contrast, distance, readHex } from "../src/look/color.ts";
 import { makeTheme, SHAPE } from "../src/look/theme.ts";
 
@@ -85,4 +86,16 @@ test("names without a color of their own stay away from the ones an app chose", 
   inks.update([["North", "South"]]);
   assert.equal(look(inks, "North"), "series-2");
   assert.equal(look(inks, "South"), "own-0-0");
+});
+
+test("a name that gets another look in one chart never looks like another name there", () => {
+  const next = random(17), names = Array.from({ length: 9 }, (_, i) => `N${i}`);
+  for (let round = 0; round < 60; round++) {
+    const inks = new Inks();
+    for (let step = 0; step < 4; step++) {
+      const lists = [0, 1, 2].map(i => names.filter(() => next() < 0.7).slice(...(i ? [0, 5] : [-5])));
+      inks.update(lists);
+      lists.forEach((all, i) => { const looks = all.map(name => inks.of({ name }, i)).map(({ color, texture }) => `${color} ${texture}`); assert.equal(new Set(looks).size, looks.length, `${JSON.stringify(lists)} ${i}: ${looks}`); });
+    }
+  }
 });

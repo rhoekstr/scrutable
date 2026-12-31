@@ -5,6 +5,7 @@ import { fail, onlyThese } from "../data/error.ts";
 import { checkFilter, groupsIn, keeps, placeOf, type Filter } from "../data/filter.ts";
 import { readDate } from "../data/format.ts";
 import { readNotes, type Notes } from "../data/notes.ts";
+import { atlasOf } from "../data/places.ts";
 import { nameGroups, type CodedColumn, type Table } from "../data/table.ts";
 import { Checker, type Result } from "../check/check508.ts";
 import { makeTheme, type Look, type Mode } from "../look/theme.ts";
@@ -17,7 +18,7 @@ import { Full } from "./full.ts";
 import { Grid, only } from "./grid.ts";
 import { Inks, MAIN } from "./inks.ts";
 import { KINDS } from "./kinds.ts";
-import { coloredIn, hasLeaders, leadersOf } from "./leaders.ts";
+import { coloredIn, hasLeaders } from "./leaders.ts";
 import { Moves, settle } from "./motion.ts";
 import { Player } from "./player.ts";
 import { hasDates, questionsFor, readView, View, withSpots, type AnyView, type ViewSpec } from "./view.ts";
@@ -380,10 +381,14 @@ class Board {
     const moves = this.board.hasAttribute("data-still") ? undefined : new Moves(this.root);
     const hadFocus = this.root.activeElement, filters = this.filtersOn.map(f => f.words);
     const { views } = this.spec, namesIn = (items: Item[]) => items.flatMap(item => isOthers(item) ? [] : [item.name]);
+    /** How the names in a chart over time look. Another chart can need new colors on a new date, and then its lines have to change too. */
+    const looksIn = (view: AnyView, i: number) => isStep && view.by && hasDates(view) && KINDS[view.kind].tellsApart ? JSON.stringify(this.answers[i]![0]!.items.map(item => this.inks.get(view.by!)!.of(item, i))) : "", looks = views.map(looksIn);
+    // A place that isn't on the map doesn't use up a color.
+    const leaders = views.map((view, i) => hasLeaders(view) ? coloredIn({ answer: this.answers[i]![0]!, isRate: Object.hasOwn(this.spec.table.spec.rates ?? {}, view.value) }, atlasOf(view.places!)) : []);
     for (const [column, inks] of this.inks) inks.update(views.map((view, i) => {
-      const { kind, by } = view, answer = this.answers[i]![0]!, { items, flow } = answer;
+      const { kind, by } = view, { items, flow } = this.answers[i]![0]!;
       // The smallest ones share the look of "Others".
-      if (hasLeaders(view)) return column === view.across ? coloredIn(leadersOf({ answer, isRate: Object.hasOwn(this.spec.table.spec.rates ?? {}, view.value) })) : [];
+      if (hasLeaders(view)) return column === view.across ? leaders[i]! : [];
       if (!columnsOf(view).includes(column) || !KINDS[kind].tellsApart) return [];
       if (flow) return this.colored.has(column) ? namesIn(flow.stages.find(s => s.column === column)!.items) : [];
       // A donut has one color for each group, whether or not it has a piece of its own right now.
@@ -392,7 +397,7 @@ class Board {
     this.numberInks.update(views.map(({ values = [] }) => values.map(v => specOf(this.spec.table.spec, v).label)));
     this.answers.forEach((answers, i) => {
       const own = columnsOf(views[i]!), eachDate = hasDates(views[i]!);
-      if (!isStep || !eachDate) this.views[i]!.show(answers as [Answer], own.map(column => this.keptIn(column)), this.filtered(own, filters), moves);
+      if (!isStep || !eachDate || looksIn(views[i]!, i) !== looks[i]) this.views[i]!.show(answers as [Answer], own.map(column => this.keptIn(column)), this.filtered(own, filters), moves);
       if (eachDate) (this.views[i] as View).follow(this.moment, moves);
     });
     this.opened?.show(moves);

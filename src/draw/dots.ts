@@ -121,7 +121,7 @@ export function dots({ title, places, scale: asked, apart }: AnyView, all: Spots
       order ??= names.toSorted((a, b) => (Math.abs(valueAt(b)) || 0) - (Math.abs(valueAt(a)) || 0));
       const befores = new Map(isMoving ? [...parts].map(([name, { shape }]) => { const { r, fill } = getComputedStyle(shape); return [name, { r, fill }] as const; }) : []);
       for (const name of names) {
-        const k = at.get(name) ?? -1, value = valueAt(name), dot = drawn.get(name)!, { at: [x, y] } = dot, r = dot.r = radiusOf(value), color = tones?.[k] ?? NaN, shade = shadeOf(color, shading);
+        const k = at.get(name) ?? -1, value = valueAt(name), dot = drawn.get(name)!, { at: [x, y] } = dot, r = dot.r = radiusOf(value), color = tones?.[k] ?? NaN, shade = Number.isNaN(value) ? "" : shadeOf(color, shading);
         const { shape } = mark(name, `${name}: ${k < 0 ? "No data" : readValue(answer, k, format)}${second && k >= 0 ? `, ${second.label}: ${readValue(also[0]!, k, tone)}` : ""}`, now), before = befores.get(name);
         for (const [key, n] of [["cx", x], ["cy", y], ["r", r]] as const) set(shape, key, px(n));
         set(shape, "class", status[k] === STATUS.hidden ? "gone" : Number.isNaN(value) ? "empty" : tones ? `${Number.isNaN(color) ? "blank" : "shaded"}${second && value < 0 ? " under" : ""}` : value < 0 ? "under" : "sized");
@@ -139,6 +139,6 @@ export function dots({ title, places, scale: asked, apart }: AnyView, all: Spots
     },
     summary({ answer, format, shade }) { const name = (k: number) => nameItem(answer.items[k]!), more = shade && sayEnds(answer.also[0]!, shade.format, name); return sayEnds(answer, format, name) + (more ? ` ${shade.label}. ${more}` : ""); },
     about: () => shown?.isRate ? sayShades(shading) : `A dot covers more area for a larger number.${shown?.shade ? ` Its shade is ${lower(shown.shade.label)}. ${sayShades(shading)}` : ""}${picture.querySelector("circle.under") ? shown?.shade ? " Dots with a dashed edge are below zero." : " Hollow dots are below zero." : ""}`,
-    caveat: ({ answer, format }) => sayLost(alone.map(p => p.name), answer, format, name => spots.has(name)),
+    caveat: ({ answer, format }) => sayLost(alone.map(p => p.name), answer, name => spots.has(name), k => readValue(answer, k, format)),
   };
 }

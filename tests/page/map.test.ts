@@ -291,6 +291,32 @@ test("past five categories, the rest share one look", async () => {
   await page.close();
 });
 
+test("a place that isn't on the map says its largest category, and doesn't use up a color", async () => {
+  const { page } = await browser.open("/try"), rows: Row[] = [["Atlantis", "A", 9], ["Atlantis", "B", 4], ["Lemuria", "A", 3], ...["Texas", "Ohio", "Utah", "Iowa", "Maine"].map((s, i): Row => [s, `K${i}`, 9])];
+  await byKind(page, [LED], { rows });
+  assert.match(await view(page, "Most").innerText(), /Not on the map: Atlantis: A, 9; Lemuria: A, 3\./, "the total isn't in its table");
+  assert.doesNotMatch(await view(page, "Most").locator(".marks").innerText(), /Others/, "five categories lead on the map, and there are five colors");
+  await page.close();
+});
+
+test("from date to date, a trend's lines keep the colors that their names have in the other charts", async () => {
+  const { page } = await browser.open("/try");
+  await page.evaluate(async () => {
+    const { table, dashboard, usStates } = window.scrutable, states = ["Texas", "Ohio", "Utah", "Iowa", "Maine", "Idaho", "Nevada", "Oregon"], months = ["2026-08", "2026-09", "2026-10", "2026-11", "2026-12"];
+    // Who leads changes on every date.
+    const rows = months.flatMap((month, m) => states.flatMap((state, s) => Array.from({ length: 9 }, (_, k) => ({ month, state, kind: `K${k}`, n: (s * 7 + k * 13 + m * 5 + s * k * m) % 31 }))));
+    window.board = await dashboard(document.getElementById("charts")!, { title: "Map", look: { motion: "reduced" }, table: table({ source: "Test", asOf: "2026-12-31", date: "month", columns: { month: { type: "date", label: "Month" }, state: { type: "category", label: "State" }, kind: { type: "category", label: "Kind" }, n: { type: "number", label: "Trees", format: ",.0f", across: "sum", overTime: "sum" } } }, { month: rows.map(r => r.month), state: rows.map(r => r.state), kind: rows.map(r => r.kind), n: rows.map(r => r.n) }),
+      views: [{ kind: "map", title: "Most", value: "n", by: "state", across: "kind", places: usStates }, { kind: "trend", title: "Lines", value: "n", by: "kind" }] });
+  });
+  const lines = () => view(page, "Lines").locator(".line-name svg path:first-child").evaluateAll(all => all.map(p => getComputedStyle(p).stroke));
+  for (let date = 0; date < 5; date++) {
+    await view(page, "Lines").locator(".player button").last().click(); await page.waitForTimeout(100);
+    const now = await lines(); await page.evaluate(() => window.board.look({})); // Draws everything again.
+    assert.deepEqual(now, await lines(), `date ${date + 1}`);
+  }
+  await page.close();
+});
+
 test("a map of categories passes the checks on every screen, in every look, and its picture has the patterns", async () => {
   for (const [name, screen] of SCREENS) {
     const { page, complaints } = await browser.open("/try", screen);

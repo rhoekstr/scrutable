@@ -5,7 +5,7 @@ import { atlasOf, boxOf, middleOf, type Place, type Places } from "../data/place
 import { keyList, px } from "./dial.ts";
 import { choice, html, measure, remOf, set, svg, tick, write } from "./dom.ts";
 import { framesOf, landOf, layout, SMALL, splitApart, type Drawn } from "./globe.ts";
-import { coloredIn, leadersOf, LED, sayLeader, sayLeaders, WHY } from "./leaders.ts";
+import { coloredIn, leaderOf, leadersOf, LED, sayLeader, sayLeaders, WHY } from "./leaders.ts";
 import { MOST_MOVING, moveFrom, SHIFT } from "./motion.ts";
 import { OTHERS, type Ink } from "./inks.ts";
 import { ramp, sayShades, shadeOf, shader, type Shading } from "./heat.ts";
@@ -109,7 +109,7 @@ export function map({ title, by, places, scale: asked, names, apart: own, across
         back.replaceChildren(...behind.flatMap(p => drawn.has(p) ? [landOf(drawn.get(p)!.path)] : []), ...framesOf(frames));
       }
       if (!isLed) shading = shadesFor(now, values);
-      const wins = new Set<string>(), leaders = isLed ? leadersOf(now) : [], colored = coloredIn(leaders), inkOf = (item: Item) => isOthers(item) || !colored.includes(item.name) ? OTHERS : now.splits[1]!.ink(item);
+      const wins = new Set<string>(), leaders = isLed ? leadersOf(now) : [], colored = isLed ? coloredIn(now, atlas) : [], inkOf = (item: Item) => isOthers(item) || !colored.includes(item.name) ? OTHERS : now.splits[1]!.ink(item);
       const isMoving = moves && !isNew && found.size <= MOST_MOVING, at = new Map(items.map((item, k) => [nameItem(item), k]));
       // All the asking comes before any change, or the browser would work out the styles again for each place.
       const befores = new Map(isMoving ? [...parts].map(([name, { shape: path }]) => [name, path.dataset.shade !== shadeOf(values[at.get(name) ?? -1] ?? NaN, shading) ? getComputedStyle(path).fill : undefined] as const) : []);
@@ -131,6 +131,7 @@ export function map({ title, by, places, scale: asked, names, apart: own, across
     summary: now => isLed ? sayLeaders(now) : sayEnds(now.answer, now.format, k => nameItem(now.answer.items[k]!)),
     ...(isLed && { own: LED }),
     about: () => sayShades(shading),
-    caveat: ({ answer, format }) => sayLost(alone.map(p => found.get(p)!), answer, format, name => !!atlas.find(name)),
+    // The largest category has a comma in it.
+    caveat: now => sayLost(alone.map(p => found.get(p)!), now.answer, name => !!atlas.find(name), k => isLed ? sayLeader(now, leaderOf(now, k)) : readValue(now.answer, k, now.format), isLed ? "; " : undefined),
   };
 }

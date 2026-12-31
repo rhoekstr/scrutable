@@ -48,7 +48,7 @@ export class Inks {
       const isNew = (place: number) => !taken.has(place), hasPattern = (place: number) => !beside.some(b => patternAt(b) === patternAt(place)), hasColor = (place: number) => !beside.some(b => colorAt(b) === colorAt(place));
       const was = this.before.get(name), all = [...was === undefined ? [] : [was], ...PLACES.filter(p => !this.own.near.includes(colorAt(p))), ...PLACES];
       // In one chart, every name has its own pattern, and its own color too while there are enough. With more names than patterns, no two have the same color and pattern.
-      const place = all.find(p => isNew(p) && hasPattern(p) && hasColor(p)) ?? all.find(p => isNew(p) && hasPattern(p)) ?? all.find(hasPattern) ?? (isFinal ? 0 : undefined);
+      const place = all.find(p => isNew(p) && hasPattern(p) && hasColor(p)) ?? all.find(p => isNew(p) && hasPattern(p)) ?? all.find(hasPattern) ?? (isFinal ? all.find(isNew) ?? 0 : undefined);
       if (place === undefined) return;
       now.set(name, place);
     }

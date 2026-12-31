@@ -14,15 +14,15 @@ after(() => browser.stop());
 type City = [name: string, lat: number | null, lon: number | null, n: number | null, members?: number];
 const DOTS = { kind: "map", title: "Visits", value: "n", by: "city", at: { latitude: "lat", longitude: "lon" } };
 const CITIES: City[] = [["New York", 40.71, -74.01, 900, 300], ["Newark", 40.74, -74.17, 100, 90], ["Denver", 39.74, -104.99, 225, 100], ["Miami", 25.76, -80.19, 400, 100], ["Seattle", 47.61, -122.33, 100, 20], ["Anchorage", 61.22, -149.9, 36, 9], ["Toronto", 43.65, -79.38, 77, 7]];
-const show = (page: Page, views: object[] = [DOTS], { cities = CITIES, look, hide }: { cities?: City[]; look?: object; hide?: number } = {}) => page.evaluate(async ({ views, cities, look, hide }) => {
+const show = (page: Page, views: object[] = [DOTS], { cities = CITIES, look, hide, isLast }: { cities?: City[]; look?: object; hide?: number; /** Members are counted at a moment. */ isLast?: boolean } = {}) => page.evaluate(async ({ views, cities, look, hide, isLast }) => {
   const { table, dashboard, usStates } = window.scrutable, degrees = { type: "number", format: ".2f", across: "none", overTime: "all" } as const, sums = { type: "number", format: ",.0f", across: "sum", overTime: "sum" } as const, rows = cities.flatMap(c => [["2026-11", ...c], ["2026-12", ...c]] as const);
   try {
     window.board = await dashboard(document.getElementById("charts")!, { title: "Dots", filters: ["city"], look: { motion: "reduced", ...look }, views: views.map(v => "kind" in v && v.kind === "map" ? { places: usStates, ...v } : v) as DashboardSpec["views"],
-      table: table({ source: "Test", asOf: "2026-12-31", date: "month", ...(hide && { hide: { below: hide, count: "members" } }), columns: { month: { type: "date", label: "Month" }, city: { type: "category", label: "City" }, lat: { ...degrees, label: "Latitude" }, lon: { ...degrees, label: "Longitude" }, n: { ...sums, label: "Visits" }, members: { ...sums, label: "Members" } }, rates: { share: { label: "Share", format: ".0%", divide: ["members", "n"] } } },
+      table: table({ source: "Test", asOf: "2026-12-31", date: "month", ...(hide && { hide: { below: hide, count: "members" } }), columns: { month: { type: "date", label: "Month" }, city: { type: "category", label: "City" }, lat: { ...degrees, label: "Latitude" }, lon: { ...degrees, label: "Longitude" }, n: { ...sums, label: "Visits" }, members: { ...sums, label: "Members", ...(isLast && { overTime: "last" }) } }, rates: { share: { label: "Share", format: ".0%", divide: ["members", "n"] } } },
         { month: rows.map(r => r[0]), city: rows.map(r => r[1]), lat: rows.map(r => r[2]), lon: rows.map(r => r[3]), n: rows.map(r => r[4] === null ? null : r[4] / 2), members: rows.map(r => (r[5] ?? 10) / 2) }) });
     return "";
   } catch (error) { return (error as Error).message; }
-}, { views, cities, look, hide });
+}, { views, cities, look, hide, isLast });
 const place = (page: Page, name: string, title = "Visits") => view(page, title).locator(`.place[aria-label^="${name}:"]`);
 const dot = (page: Page, name: string, title = "Visits") => place(page, name, title).locator("circle").evaluate(c => Object.fromEntries(["cx", "cy", "r"].map(n => [n, Number(c.getAttribute(n))])) as { cx: number; cy: number; r: number });
 const now = (page: Page) => page.evaluate(() => document.querySelector("#charts")!.shadowRoot!.activeElement?.getAttribute("aria-label")?.split(":")[0]);
@@ -160,6 +160,26 @@ test("a second number shades the dots while the first sizes them", async () => {
   assert.equal(await place(page, "Boise").locator("circle").evaluate(c => getComputedStyle(c).fillOpacity), "1", "its shade is the one in the key");
   assert.match(await show(page, [{ ...DOTS, value: "share", shade: "n" }]), /it's a rate/); assert.match(await show(page, [{ ...DOTS, shade: "n" }]), /Use two different numbers/); assert.match(await show(page, [{ ...DOTS, shade: "nope" }]), /nope/);
   assert.match(await show(page, [{ ...DOTS, across: "month" }]), /color by category is for filled places/); assert.equal(await show(page, [{ ...DOTS, shade: "share", scale: { from: 0, to: 1 } }]), "");
+  await page.close();
+});
+
+test("a shade of zero, a size below zero and a missing number each look and read as they should", async () => {
+  const { page } = await browser.open("/try"), cities: City[] = [["Boise", 43.62, -116.2, -50, 20], ["Denver", 39.74, -104.99, 200, 40], ["Miami", 25.76, -80.19, 0, 30], ["Reno", 39.53, -119.81, 100, 0], ["Seattle", 47.61, -122.33, null, 30]];
+  const look = (name: string) => place(page, name).locator("circle").evaluate(c => { const { fill, fillOpacity, strokeDasharray } = getComputedStyle(c); return { fill, fillOpacity, isDashed: strokeDasharray !== "none" }; }), white = "rgb(255, 255, 255)";
+  await show(page, [{ ...DOTS, shade: "share" }], { cities });
+  assert.equal((await look("Reno")).fill, white, "with shades on both sides of zero, zero has none, and it isn't black");
+  const boise = await look("Boise"); assert.notEqual(boise.fill, white); assert.deepEqual([boise.fillOpacity, boise.isDashed], ["1", true], "its shade is the one in the key");
+  const icon = view(page, "Visits").locator(".marks li", { hasText: "Below zero" }).locator("circle"); assert.notEqual(await icon.evaluate(c => getComputedStyle(c).strokeDasharray), "none", "the key looks like the dot");
+  await view(page, "Visits").getByRole("button", { name: /^Table/ }).click();
+  assert.deepEqual(await view(page, "Visits").locator("tbody tr", { hasText: "Miami" }).locator("th, td").allInnerTexts(), ["Miami", "0", "Can't divide by 0"]);
+  // Only the shade is missing in one, and only the size in another.
+  await show(page, [{ ...DOTS, value: "members", shade: "n" }], { cities: [["Denver", 39.74, -104.99, 200, 40], ["Seattle", 47.61, -122.33, null, 30]] });
+  assert.match(await view(page, "Visits").innerText(), /No visits[\s\S]*Some numbers are missing\./);
+  await view(page, "Visits").getByRole("button", { name: /^Info/ }).click();
+  assert.match(await view(page, "Visits").innerText(), /Members, added up from the rows that match\. Visits, added up[\s\S]*Some are missing/);
+  await show(page, [{ ...DOTS, shade: "members" }], { cities, isLast: true }); await view(page, "Visits").getByRole("button", { name: /^Info/ }).click();
+  assert.match(await view(page, "Visits").innerText(), /Things counted at a moment use only the latest date/);
+  assert.equal((await look("Seattle")).fill, white, "the key says that no data is white");
   await page.close();
 });
 

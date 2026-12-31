@@ -1,5 +1,6 @@
 // Which category has the largest number in each place, for a map colored by category.
 import { STATUS } from "../data/answer.ts";
+import type { Atlas } from "../data/places.ts";
 import { INSIDES } from "../look/theme.ts";
 import type { Cell } from "./export.ts";
 import { rowOf } from "./heat.ts";
@@ -40,8 +41,8 @@ export function winsIn(leaders: Leader[]): [name: string, many: number][] {
   for (const { name, why } of leaders) if (!why) wins.set(name, (wins.get(name) ?? 0) + 1);
   return [...wins].sort(([a, m], [b, n]) => n - m || a.localeCompare(b, "en"));
 }
-/** The categories with a color of their own. The rest are "Others", because there are only this many patterns to tell them apart by. */
-export const coloredIn = (leaders: Leader[]) => winsIn(leaders).slice(0, INSIDES.length).map(([name]) => name);
+/** The categories with a color of their own. The rest are "Others", because there are only this many patterns to tell them apart by. A place that isn't on the map doesn't count. */
+export const coloredIn = (now: Given, { find }: Pick<Atlas, "find">) => winsIn(leadersOf(now).filter((_, k) => find(nameItem(now.answer.items[k]!)))).slice(0, INSIDES.length).map(([name]) => name);
 /** Such as "Pine, 12,000". */
 export const sayLeader = ({ answer, format }: Settled, { name, at }: Leader) => at === undefined ? name : `${name}, ${readValue(answer.grid!, at, format)}`;
 
