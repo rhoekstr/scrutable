@@ -33,7 +33,7 @@ Every column needs the same number of rows.
 | `text` | Words to show with a number, such as why a month looks odd. `null` or empty text means there are none. Nothing can be split or filtered by it. See "Add tooltips and descriptions" |
 | `number` | Numbers, with `null` for missing. Needs `format`, `across` and `overTime` |
 
-**`across: "sum"`** adds rows up. **`across: "none"`** is for numbers that mean nothing added up, such as ages. Only a distribution or a density field can show those, apart from the latitude and longitude of a map's dots, and their `overTime` is `"last"`, or `"all"` to count every row. **`overTime`** is `"sum"` for things that happen, such as hires, or `"last"` for things you count at a moment, such as employees.
+**`across: "sum"`** adds rows up. **`across: "none"`** is for numbers that mean nothing added up, such as ages. Their `overTime` is `"last"`, or `"all"` to count every row. Only a distribution or a density field can show them. A map can also use two of them, a latitude and a longitude, to say where its dots go. **`overTime`** is `"sum"` for things that happen, such as hires, or `"last"` for things you count at a moment, such as employees.
 
 **For a large table,** send a column as `{ codes, names }`, where each code points into the list of names, and send numbers as a `Float64Array`. In a `Float64Array`, write a missing number as `NaN`. JavaScript turns `null` into 0 there, and Scrutable can't tell that it was missing.
 
@@ -261,7 +261,7 @@ Then use `places: districts` in the view.
 
 ### Bubble maps: put a dot at each place, sized by its number
 
-A bubble map puts a dot at each latitude and longitude, and a larger number covers more area. With a percent, it's a point map: the dots are one size, and their shade shows the number. Mapmakers call the first kind a proportional symbol map. It needs two more number columns, with the latitude and the longitude of each row in degrees:
+A bubble map puts a dot at each latitude and longitude, and a larger number covers more area. With a rate, such as a percent, it's a point map: the dots are one size, and their shade shows the number. Mapmakers call the first kind a proportional symbol map. It needs two more number columns, with the latitude and the longitude of each row in degrees:
 
 ```js
 const visits = table({
@@ -278,16 +278,19 @@ const visits = table({
 ```
 
 - **Choose it** when the data is about points, such as cities, clinics or stations. For whole states or districts, shade them instead.
-- **A number that adds up sets the size.** Four times the number is four times the area, so the dot is twice as wide. The key shows two sizes. The smallest dots are 6 pixels wide, so they can still be seen. Below zero, dots are hollow.
+- **A number that adds up sets the size.** Four times the number is four times the area, so the dot is twice as wide. The key shows two sizes. No dot is less than 6 pixels wide, so very small numbers and zero can still be seen, and they all look the same size. Below zero, dots are hollow.
+- **The largest number showing has the largest dot,** except while the play button goes from date to date. So after a filter, the same size can stand for a different number, and the key says which. That's why an amount can't have a `scale`.
 - **People aren't good at judging the size of circles.** So every number is also in words, in the tooltip, in the table and for a screen reader. To compare numbers closely, put bars beside the map.
-- **A rate sets the shade,** and those dots are all one size, because a percent isn't an amount. Shades work as they do on other maps, and `scale` can set them.
-- **`places` are the shapes behind the dots.** Each dot belongs to the place it's in, so a dot in Alaska goes on Alaska's small map. Shapes are simpler than real coasts, so a dot just off one still counts.
-- **A dot outside every place is never lost,** and neither is a name with no location. They're listed at the bottom as not on the map, with their numbers.
+- **A rate sets the shade,** and those dots are all one size, because a rate isn't an amount. Shades work as they do on other maps, and `scale` can set them.
+- **`places` are the shapes behind the dots.** Each dot belongs to the place it's in, so a dot in Alaska goes on Alaska's small map. Shapes are simpler than real coasts, so a dot a little outside one still counts: up to about 110 kilometers from Alaska, and less from a smaller state. That can include a city just over a border. It's still drawn where it really is.
+- **A dot outside every place is never lost,** and neither is a name with no location. A line at the bottom has up to three of them with their numbers, and says how many more there are. All of them are in the table.
 - **One name is one dot.** Two locations more than about a kilometer apart are refused, such as two cities called Springfield. Write "Springfield, IL" and "Springfield, MO" instead.
-- **Names are written beside the dots where they fit,** up to 40 of them, and the largest numbers go first. The others are in the tooltip, the table and what a screen reader hears.
-- **Dots can overlap.** Small ones go on top, and people can see through all of them. A tap or a click within 12 pixels of a dot counts. The keys are the same as on other maps.
+- **Names are written beside the dots where they fit,** up to 40 of them. The largest numbers go first, as they were when the map loaded, so a filter doesn't change which names come first. The others are in the tooltip, the table and what a screen reader hears.
+- **Dots can overlap.** Small ones go on top, and people can see through the ones that show an amount. Shaded dots are solid and all one size, so one can cover another. The keyboard and the table still reach every dot.
+- **A tap or a click just outside a dot counts,** up to about 12 pixels from its edge. The keys are the same as on other maps, and so is what it can't have, such as a target.
 - **Up to 1,000 dots.** With more names, use a larger area, such as cities in place of addresses.
 - **A dot can be one person.** A map of homes can say who someone is, even with no name on it. Whoever provides the data decides whether that's all right.
+- **Hiding small counts doesn't hide where they are.** A hidden number still has a small gray dot at its exact place, with its name. Leave out any place that shouldn't show.
 
 ### Show one number against its target
 
@@ -469,7 +472,7 @@ Charts over time (`trend`, `lines` and `dual`, a `heat` table of dates, and smal
 
 - **A bar goes through the dates** on every chart over time together, with a dot on each line. In a heat table of dates, the column with that date is marked instead. If its dates are joined, it still has the numbers for all of them. The numbers beside the lines are for that date.
 - **Every other chart shows that date alone,** and says so under its title. Something counted at a moment, such as employees, is as of that date. Something added up over time, such as hires, is for that date only, and not a running total.
-- **Names, their order, and the scales of bars, `change`, gauges and levels stay the same** from date to date, so a longer bar always means a larger number. With more than 12 names, the scale of a `change` chart can get longer as it plays, but never shorter. In a heat table with `across`, the scale of the shades works the same way with any number of names, so a number can get paler as it plays, but never stronger. A map's shades do the same. A distribution, a density field, a donut and a Sankey chart always fill their space, so read the numbers to compare their totals. With more than 2 million dates times names, such as 3,650 days of 600 names, finding one scale would take too long, so each date gets its own.
+- **Names, their order, and the scales of bars, `change`, gauges and levels stay the same** from date to date, so a longer bar always means a larger number. With more than 12 names, the scale of a `change` chart can get longer as it plays, but never shorter. In a heat table with `across`, the scale of the shades works the same way with any number of names, so a number can get paler as it plays, but never stronger. A map's shades do the same, and so do the sizes of its dots, which can get smaller for the same number but never larger. A distribution, a density field, a donut and a Sankey chart always fill their space, so read the numbers to compare their totals. With more than 2 million dates times names, such as 3,650 days of 600 names, finding one scale would take too long, so each date gets its own.
 - **Pause holds a date,** and filters still work there. The date is beside the play button, and not in the list of filters. The ✕ shows all of the dates again, and so does reaching the end or choosing dates that leave that one out.
 - **An earlier period is that one date a year before.** Dates in the first year of the data have nothing to compare with, and the charts say so.
 - **A target for the whole range is hidden** while one date shows, just as it is with a filter on dates.
@@ -576,17 +579,17 @@ look: { colors: { department: { Fire: "#b3261e", Parks: "#2e7d32" } } }
 | --- | --- | --- | --- |
 | **High contrast:** black or white backgrounds, thicker lines, and at least 7 to 1 for text, chart lines and shapes, apart from the shades of heat tables and maps | `contrast: "high"` | `data-contrast="high"` | "Increase contrast" or similar |
 | **Less movement** | `motion: "reduced"` | `data-motion="reduced"` | "Reduce motion" |
-| **Patterns:** tilted lines on each fill color, apart from the dots of `change` and the shades of heat tables and maps. Lines always have their own marks inside | `textures: true` | `data-textures="on"` | No device has this |
+| **Patterns:** tilted lines on each fill color, apart from the dots of `change`, the dots on a map, and the shades of heat tables and maps. Lines always have their own marks inside | `textures: true` | `data-textures="on"` | No device has this |
 
 Any one of the three is enough, and none can turn off what another asked for. The charts change as soon as an attribute or the device does, and keep their filters.
 
-**Charts move when they load and when their numbers change.** At first, bars grow, before and after goes from the old number to the new one, distributions stand up from the floor, lines and density fields run across from left to right, a donut opens, a gauge fills, and a level's bubble slides into place. After that, each part shifts from where it was to where it's going. A density field fades to its new shape instead, and heat tables and maps fade to their new shades. A trend with more than 5,000 points changes shape at once, because moving that many would stutter. Nothing repeats, and it all stops in under a second. Only the play button goes on for longer, and people start and pause it themselves. With less movement, the finished chart is simply there, and pictures that move are left out of the Menu.
+**Charts move when they load and when their numbers change.** At first, bars grow, before and after goes from the old number to the new one, distributions stand up from the floor, lines and density fields run across from left to right, a donut opens, a gauge fills, and a level's bubble slides into place. After that, each part shifts from where it was to where it's going. A density field fades to its new shape instead, heat tables and maps fade to their new shades, and dots on a map grow or shrink. A trend with more than 5,000 points changes at once, because moving that many would stutter. So does a map with more than 120 places or dots. Nothing repeats, and it all stops in under a second. Only the play button goes on for longer, and people start and pause it themselves. With less movement, the finished chart is simply there, and pictures that move are left out of the Menu.
 
 The page has the finished numbers, words and table from the start, so motion never delays a screen reader, a copy or the 508 checker. Nothing moves in a `number` view, and heat tables and maps don't move when they load. Safari can't change a shape this way, so there the lines, donuts and gauges should go straight to their new places. That hasn't been tested.
 
 Patterns are in downloaded pictures too. The middle of a donut stays solid, and so do the small donuts in the key or the list.
 
-A device's forced colors, such as Windows contrast themes, replace all of these colors with the reader's own. Bars, gauges and levels are solid then. In `change`, the solid dots stay solid and the hollow ones stay hollow. In a survey, the pale bars are only outlines. A heat table has no shades then, only its numbers. A map keeps its shades, because without them it would show only where places are.
+A device's forced colors, such as Windows contrast themes, replace all of these colors with the reader's own. Bars, gauges and levels are solid then. In `change`, the solid dots stay solid and the hollow ones stay hollow. In a survey, the pale bars are only outlines. A heat table has no shades then, only its numbers. A map keeps its shades, because without them it would show only where places are. Its dots keep their color too.
 
 ## Table, Info and Menu
 
@@ -664,8 +667,8 @@ The checker measures what the browser drew, and not a list of colors, so the two
 - Anything that's hidden, such as a closed menu, Info panel or tooltip, or a chart while its table is showing. For a closed table, it checks only the caption and headers. Show it, then run `board.check()`. "Check 508" closes the menu and Info first.
 - Whether a control works when you press a key. It only checks that the control can take focus.
 - Whether filled shapes in different colors also have labels. It asks a person to look.
-- The shades of a heat table or a map against the page. They can't all reach 3 to 1. It does check the number in each cell, and the letters on each place.
-- The size of places on a map, which can be smaller than 24 by 24 pixels.
+- The shades of a heat table or a map against the page. They can't all reach 3 to 1. It does check the number in each cell, and the names or letters on a map.
+- The size of places and dots on a map, which can be smaller than 24 by 24 pixels.
 - Valid ARIA.
 
 The browser tests run only in Chromium. They cover ARIA with axe, use the charts by keyboard, and open every playground sample at 200% and 400% zoom and with text at twice the size. Safari and Firefox haven't been tested. Charts that are hidden get one entry, which says to show them and check again.

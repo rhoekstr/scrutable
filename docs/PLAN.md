@@ -276,7 +276,7 @@ In version 1.6.0. Robert picked it on December 30:
 ### Then: more ways to compare
 - **On hold: a waterfall.** Robert finds the usual drawing hard to read, and wants to think about it more.
 
-### E. Maps, the first part built
+### E. Maps, the first two parts built
 In version 1.7.0:
 - **Places filled by a number,** with the heat table's shades.
 - **The US states and territories,** from the Census Bureau, in a file of their own. An app can bring its own places as GeoJSON.

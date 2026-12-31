@@ -3,7 +3,7 @@ import { fail, list } from "./error.ts";
 import { atlasOf, dot, onGlobe, sized, viewFrom, type Place, type Places, type Vector } from "./places.ts";
 import type { NumberSpec, Table } from "./table.ts";
 
-/** The number columns with each row's latitude and longitude, in degrees. */
+/** The number columns with each row's latitude and longitude, in degrees. They need `across: "none"`. */
 export type LocationColumns = { latitude: string; longitude: string };
 /** Where each name is, and the place it's in. Names that aren't in any place, or have no location, aren't here. */
 export type Spots = Map<string, { at: Vector; home: Place }>;
@@ -16,6 +16,9 @@ const MOST = 1000;
 /** Rows for one name can differ by this many degrees, which is about a kilometer. */
 const SAME = 0.01;
 
+/** How far apart two longitudes are, either way around. 179 and -181 are the same. */
+const turn = (degrees: number) => Math.abs(degrees - 360 * Math.round(degrees / 360));
+
 /** Reads where every name is. Filters can't move a dot, so it's read once. */
 export function readSpots(title: string, { coded, numbers, rows }: Table, by: string, { latitude, longitude }: LocationColumns, places: Places): Spots {
   const { codes, names } = coded[by]!, lats = numbers[latitude]!, lons = numbers[longitude]!, found = new Float64Array(names.length * 2).fill(NaN);
@@ -26,8 +29,9 @@ export function readSpots(title: string, { coded, numbers, rows }: Table, by: st
     if (Number.isNaN(found[k]!)) {
       if (Math.abs(lat) > 90 || Math.abs(lon) > 360) fail(`"${title}" has "${names[codes[i]!]}" at latitude ${lat} and longitude ${lon}, which isn't on a globe. Check that "${latitude}" and "${longitude}" are in degrees, and aren't the wrong way around.`);
       found[k] = lat; found[k + 1] = lon;
-    } else if (Math.abs(lat - found[k]!) > SAME || Math.abs(lon - found[k + 1]!) > SAME) fail(`"${title}" has "${names[codes[i]!]}" in more than one place: ${found[k]}, ${found[k + 1]} and ${lat}, ${lon}. Give each one its own name, or one location.`);
+    } else if (Math.abs(lat - found[k]!) > SAME || turn(lon - found[k + 1]!) > SAME) fail(`"${title}" has "${names[codes[i]!]}" in more than one place: ${found[k]}, ${found[k + 1]} and ${lat}, ${lon}. Give each one its own name, or one location.`);
   }
+  if (found.every(Number.isNaN)) fail(`"${title}" has no dots on its map, because no row has both a "${latitude}" and a "${longitude}".`);
   const { places: all } = atlasOf(places), spots: Spots = new Map();
   names.forEach((name, i) => {
     if (Number.isNaN(found[i * 2]!)) return;
@@ -55,7 +59,7 @@ function circleOf(place: Place) {
   }
   return made;
 }
-/** The place a point is in. Shapes are simpler than real coasts, so a harbor can be just outside, and it still counts. */
+/** The place a point is in. Shapes are simpler than real coasts, so a harbor can be just outside, and it still counts. So can a town just over a border. */
 function homeOf(at: Vector, places: Place[]): Place | undefined {
   const look = viewFrom(at), near: { place: Place; far: number }[] = [];
   for (const place of places) {
@@ -64,6 +68,7 @@ function homeOf(at: Vector, places: Place[]): Place | undefined {
     let isIn = false, best = -1;
     // From straight above it, the point is at 0, 0.
     for (const ring of place.rings) {
+      if (!ring.length) continue; // One with a single point, which has no area.
       let [ax, ay] = look(ring.at(-1)!);
       for (const point of ring) {
         const [bx, by] = look(point);

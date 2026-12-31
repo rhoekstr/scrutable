@@ -195,7 +195,7 @@ export const SAMPLES: Sample[] = [
     name: "Tree planting", title: "Trees planted by state", data: trees, filters: ["state", "tree"],
     spec: {
       source: "Made-up planting data", asOf: "2026-12-31", date: "month",
-      columns: { month, state: { type: "category", label: "State" }, nursery: { type: "category", label: "Nursery" }, lat: { ...degrees, label: "Latitude" }, lon: { ...degrees, label: "Longitude" }, tree: { type: "category", label: "Tree" }, planted: { ...sums, label: "Trees planted", format: ",.0f" }, alive: { ...sums, label: "Alive a year later", format: ",.0f" } },
+      columns: { month, state: { type: "category", label: "State" }, nursery: { type: "category", label: "Nursery" }, tree: { type: "category", label: "Tree" }, planted: { ...sums, label: "Trees planted", format: ",.0f" }, alive: { ...sums, label: "Alive a year later", format: ",.0f" }, lat: { ...degrees, label: "Latitude" }, lon: { ...degrees, label: "Longitude" } },
       rates: { share: { label: "Share still alive", format: ".0%", divide: ["alive", "planted"] } },
     },
     views: [

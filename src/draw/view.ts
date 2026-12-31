@@ -65,8 +65,8 @@ export type ViewSpec = { title: string } & SizeSpec & (
   | { kind: "survey"; by: string; /** Which names in `by` come first, in order. Without it, they're in order by name. */ questions?: string[] } & SurveySpec & Pick<WordSpec, "tooltip">
   /** A real table with shaded cells. It has a row for each name in `by`. */
   | { kind: "heat"; by: string; /** Where the shades start and end, and whether each step multiplies. Without it, the numbers decide. */ scale?: Scale } & HeatSpec & Pick<WordSpec, "tooltip">
-  /** Places filled with a stronger shade for a larger number. `by` is a category column with their names or codes. With `at`, it's a dot for each name in `by` instead. */
-  | { kind: "map"; by: string; /** Where the shades start and end, and whether each step multiplies. Without it, the numbers decide. */ scale?: Scale } & MapSpec & Pick<WordSpec, "tooltip">
+  /** Places filled with a stronger shade for a larger number, or a dot for each name with `at`. `by` is a category column with the names or codes of the places, or the names of the dots. */
+  | { kind: "map"; by: string; /** Where the shades start and end, and whether each step multiplies. Without it, the numbers decide. Dots sized by an amount can't have one. */ scale?: Scale } & MapSpec & Pick<WordSpec, "tooltip">
   | ({ by?: undefined } & Omit<ExtraSpec, "projection"> & SaidSpec & (
     | { kind: "number" }
     /** Half a ring that fills up to the number. */
@@ -101,7 +101,7 @@ type HeatSpec = {
   each?: Each;
 };
 type MapSpec = {
-  /** Their shapes: `usStates`, which comes with Scrutable, or your own from `placesFrom()`. */
+  /** The shapes to fill, or the ones behind the dots: `usStates`, which comes with Scrutable, or your own from `placesFrom()`. */
   places: Places;
   /** Draws a dot for each name in `by`, in place of filling shapes. It names the two number columns with where each one is, in degrees. A number that adds up sets how large a dot is, and a rate sets its shade. */
   at?: LocationColumns;
@@ -288,7 +288,7 @@ function checkHeat({ title, by, across, order, each }: AnyView, table: Table) {
 
 function checkMap({ title, by, value, places: given, at, apart, scale }: AnyView, { coded, spec }: Table) {
   const places = given as Places; // Checked right here, because specs can come from anywhere.
-  if (!isPlaces(places)) fail(`"${title}" needs places, the shapes to fill. Use usStates, which comes with Scrutable, or make your own with placesFrom().`);
+  if (!isPlaces(places)) fail(`"${title}" needs places, the shapes to ${at === undefined ? "fill" : "go behind its dots"}. Use usStates, which comes with Scrutable, or make your own with placesFrom().`);
   const column = Object.hasOwn(coded, by!) ? coded[by!]! : undefined;
   if (!column) return; // It's refused later, with the ones to choose from.
   if (spec.columns[by!]!.type === "groups") fail(`"${title}" is split by "${by}", a groups column, and a row can be in only one ${at === undefined ? places.what : "place"}. Use a category column.`);

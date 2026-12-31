@@ -19,7 +19,7 @@ Every chart can say where its numbers came from, and can be saved as a picture o
 - **Before and after:** a dumbbell chart (also called a dumbbell plot or a connected dot plot), with two dots for each name, a line between them and every number beside it.
 - **A highlight table** (or heat table): a real table with its cells shaded by value, like a heat map that keeps its numbers. It's for names over time or two categories at once, and nothing depends on telling shades apart.
 - **A choropleth map** shades each place by its number. A US state map comes with it, or bring your own shapes as GeoJSON. Every place has its name and number for a screen reader, and arrow keys go from one to the next.
-- **A bubble map** puts a dot at each latitude and longitude, sized by its number, or shaded when it's a percent. Every number is in its table too.
+- **A bubble map** puts a dot at each latitude and longitude, sized by its number, or shaded when it's a rate, such as a percent. Every number is in its table too.
 - **A table with sparklines,** or with small bars, before and after charts, gauges, levels, distributions or surveys, where every small chart also has its value as text. Clicking one opens all of it, as large as the window.
 - **Small multiples** (also called a trellis chart, or faceted or panel charts): the same small chart, once for each name.
 - **Your layout:** each chart can be a third, half or all of a row wide, and short, medium or tall. People can make any chart as large as the window.

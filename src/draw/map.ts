@@ -24,7 +24,7 @@ export function findPlaces(title: string, by: string, names: string[], places: P
     if (found.has(place)) fail(`"${title}" has "${found.get(place)}" and "${name}" in "${by}", which are the same ${places.what}. Write it one way in the data.`);
     found.set(place, name);
   }
-  if (!found.size) fail(`"${title}" can't find any names from "${by}" on its map, such as ${list(names.slice(0, 3))}. Its places have names like ${list(atlas.places.slice(0, 3).map(p => p.name))}.`);
+  if (!found.size) fail(`"${title}" can't find any names from "${by}" on its map, such as ${list(names.slice(0, 3))}. Its places have names like ${list(atlas.places.slice(0, 3).map(p => p.name))}. To put a dot at each name, add at: { latitude: "...", longitude: "..." }.`);
   return found;
 }
 

@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkAt, readSpots } from "../src/data/spots.ts";
+import { placesFrom } from "../src/data/places.ts";
 import { table, type TableSpec } from "../src/data/table.ts";
 import { usStates } from "../src/places/us-states.ts";
 
@@ -27,7 +28,13 @@ test("dots that aren't in any place, or have no location, are left out for the c
 
 test("rows for one name can be a little apart, and not more", () => {
   assert.equal(spots(["Boise", 43.62, -116.2], ["Boise", null, null], ["Boise", 43.621, -116.201]).size, 1);
+  assert.equal(spots(["Attu", 52.9, 172.9], ["Attu", 52.9, -187.1]).size, 1, "one spot, with its longitude written two ways");
   assert.throws(() => spots(["Springfield", 39.8, -89.64], ["Springfield", 37.21, -93.29]), /"Springfield" in more than one place: 39.8, -89.64 and 37.21, -93.29/);
+});
+
+test("a shape with a stray point in it still finds its dots", () => {
+  const square = [[-100, 35], [-90, 35], [-90, 45], [-100, 45], [-100, 35]], places = placesFrom({ data: { features: [{ properties: { name: "Box" }, geometry: { type: "Polygon", coordinates: [square, [[-95, 40]]] } }] }, name: "name", source: "Test", what: "box" });
+  assert.equal(readSpots("Visits", made(["Omaha", 41.26, -95.94]), "city", AT, places).get("Omaha")!.home.name, "Box");
 });
 
 test("mistakes are refused with a reason", () => {

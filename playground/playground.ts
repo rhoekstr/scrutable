@@ -63,7 +63,7 @@ async function draw(next: typeof views, message: string | (() => string)) {
 function showSample() {
   const { columns, rates = {} } = sample.spec, option = ([name, { label }]: [string, { label: string }]) => make("option", { value: name }, label);
   const all = Object.entries(columns);
-  const numbers = () => [...all.filter(([, c]) => c.type === "number"), ...Object.entries(rates)].map(option);
+  const numbers = () => [...all.filter(([name, c]) => c.type === "number" && name !== "lat" && name !== "lon"), ...Object.entries(rates)].map(option);
   value.replaceChildren(...numbers()); along.replaceChildren(...numbers());
   const splits = () => all.filter(([, c]) => c.type === "category" || c.type === "groups").map(option);
   by.replaceChildren(...splits()); then.replaceChildren(...splits());

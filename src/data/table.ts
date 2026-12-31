@@ -4,7 +4,7 @@ import { format } from "./format.ts";
 
 export type NumberSpec = {
   type: "number"; label: string; format: string;
-  /** How rows combine on one date. "none" is for a number about one thing, such as an age, that means nothing when it's added up. */
+  /** How rows combine on one date. "none" is for a number about one thing, such as an age or a latitude, that means nothing when it's added up. */
   across: "sum" | "none";
   /** How dates combine. "last" is for things you count at a moment, such as employees. With across: "none", use "all" for things that happen, so every date counts. A distribution or a density field uses only the latest date when any of its columns is "last". */
   overTime: "sum" | "last" | "all";

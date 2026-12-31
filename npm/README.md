@@ -67,7 +67,7 @@ const results = board.check(); // What passed, what was fixed, what failed, and 
 - **Before and after:** a dumbbell chart (or connected dot plot), with two dots for each name and a line between them.
 - **A highlight table** (or heat table): a real table with its cells shaded by value, like a heat map that keeps its numbers, for names over time or two categories at once.
 - **A choropleth map** shades each place by its number: a US state map, or your own shapes as GeoJSON. Each place has its name and number for a screen reader, and arrow keys go from one to the next.
-- **A bubble map** puts a dot at each latitude and longitude, sized by its number, or shaded when it's a percent. Every number is in its table too.
+- **A bubble map** puts a dot at each latitude and longitude, sized by its number, or shaded when it's a rate, such as a percent. Every number is in its table too.
 - **A table with sparklines** or other small charts, where every small chart also has its value as text. Clicking one opens all of it.
 - **Small multiples** (also called a trellis chart, or faceted or panel charts): the same small chart, once for each name.
 - **Linked filters:** choosing a name in one chart filters the others.
