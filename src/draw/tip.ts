@@ -25,6 +25,8 @@ export type Pointed = {
   mark?(spot?: Spot): void;
   /** Moves along the dates. It's the keyboard's way to every number. */
   slider?: HTMLInputElement;
+  /** What the slider is on, when that isn't simply its value. */
+  stopAt?(value: number): number;
   /** A sample of the line, to go beside its name. */
   sample?(k: number): Element;
 };
@@ -153,7 +155,7 @@ export class Tip {
   private tell() {
     const { slider } = this.at;
     if (!slider || slider.hidden) return;
-    const { title, about, lines, more } = this.read({ d: Number(slider.value), shape: [] });
+    const { title, about, lines, more } = this.read({ d: this.at.stopAt?.(Number(slider.value)) ?? Number(slider.value), shape: [] });
     slider.setAttribute("aria-valuetext", [title, ...(about ? [about] : []), ...lines.map(({ name, value, note }) => `${name}: ${value}${note ? `, ${note}` : ""}`), ...more.map(([name, value]) => `${name}: ${value}`)].join(". "));
   }
 }

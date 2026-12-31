@@ -87,6 +87,20 @@ function roundLog(low: number, high: number) {
   return all.slice(start, Math.max(end, start + 1) + 1);
 }
 
+/** The part of a scale that shows, in steps. */
+export type Part = { from: number; to: number };
+/** How much of its scale a chart can use and still zoom in, and the fewest ranges it shows then. */
+const ZOOMS = 0.8, FEWEST = 3;
+/** The ranges that hold everything from `low` to `high`, so the ends are still round numbers. It's the whole scale when that's most of it. `starts` is where each range starts, and the end of the last one. */
+export function partFor(starts: number[], low: number, high: number): Part {
+  const end = starts.length - 1, whole = { from: starts[0]!, to: starts[end]! };
+  if (!(low <= high)) return whole;
+  let first = Math.max(0, starts.findLastIndex(s => s <= low)), last = starts.findIndex((s, i) => i > first && s >= high);
+  if (last < 0) last = end;
+  while (last - first < Math.min(FEWEST, end)) { if (last < end) last++; if (last - first < FEWEST && first > 0) first--; }
+  return starts[last]! - starts[first]! > ZOOMS * (whole.to - whole.from) ? whole : { from: starts[first]!, to: starts[last]! };
+}
+
 /** Every row's place. A number on the line between two ranges goes in the higher one, and the last range keeps its own end. */
 export function placesOn(axis: Axis, values: ArrayLike<number>): Uint16Array {
   const { edges, parts, isLog } = axis, steps = stepsIn(axis), places = new Uint16Array(values.length), read = isLog ? Math.log : Number;

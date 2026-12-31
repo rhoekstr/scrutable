@@ -150,6 +150,86 @@ test("an outline and a middle line show for one name, and an app can always or n
   await page.close();
 });
 
+test("a distribution and a density field zoom in to what's left, and back out", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 1100, height: 900 } });
+  /** Three groups with numbers of their own: Low near 10, High near 90, and Wide everywhere. */
+  const draw = (views: object[]) => page.evaluate(async views => {
+    const { table, dashboard } = window.scrutable, team: string[] = [], size: number[] = [], age: number[] = [], month: string[] = [];
+    for (const when of ["2026-11", "2026-12"]) for (let i = 0; i < 300; i++) { const k = i % 3; team.push(["Low", "High", "Wide"][k]!); size.push(k === 0 ? 5 + i % 11 : k === 1 ? 85 + i % 11 : i / 3); age.push(k === 0 ? 20 + i % 7 : k === 1 ? 60 + i % 7 : 20 + i % 47); month.push(when); }
+    const number = { type: "number", format: ",.0f", across: "none", overTime: "last" } as const;
+    window.board = await dashboard(document.getElementById("charts")!, { title: "Teams", filters: ["team"], look: { motion: "reduced" }, views: views as DashboardSpec["views"], table: table({ source: "Test", asOf: "2026-12-31", date: "month", columns: { month: { type: "date", label: "Month" }, team: { type: "category", label: "Team" }, size: { ...number, label: "Size" }, age: { ...number, label: "Age" }, n: { type: "number", label: "People", format: ",.0f", across: "sum", overTime: "last" } } }, { month, team, size, age, n: team.map(() => 1) }) });
+  }, views);
+  /** The first and last number on each scale, across and then up. */
+  const ends = (title: string) => view(page, title).locator(".trend > svg").evaluate(svg => {
+    const all = [...svg.querySelectorAll("text:not(.axis)")].map(t => ({ n: Number(t.textContent), end: t.getAttribute("text-anchor") === "end" })), of = (end: boolean) => { const some = all.filter(t => t.end === end).map(t => t.n); return some.length ? [Math.min(...some), Math.max(...some)] : []; };
+    return [of(false), of(true)];
+  });
+  const only = async (...teams: string[]) => { await page.evaluate(teams => window.board.filter("team", teams), teams); };
+  await draw([{ kind: "distribution", title: "Curve", value: "size" }, { kind: "density", title: "Field", value: "size", along: "age", by: "team" }, { kind: "distribution", title: "Zero", value: "size", zero: true }, { kind: "distribution", title: "Own", value: "size", scale: { from: 0, to: 120 } }, { kind: "trend", title: "People", value: "n" }]);
+  const before = [await ends("Curve"), await ends("Field")];
+  assert.ok(before[0]![0]![0]! <= 5 && before[0]![0]![1]! >= 95, JSON.stringify(before));
+  await only("High");
+  const [curve] = await ends("Curve"), [across, up] = await ends("Field");
+  assert.ok(curve![0]! >= 60 && curve![1]! >= 95, JSON.stringify(curve)); assert.ok(across![0]! >= 45 && up![0]! >= 60, JSON.stringify([across, up]));
+  assert.deepEqual([(await ends("Zero"))[0]![0], (await ends("Own"))[0]], [0, [0, 120]], "zero stays when an app asked for it, and so does its own scale");
+  // Pointing and the slider only go through what's on the chart, and say the right numbers.
+  for (const title of ["Curve", "Field"]) {
+    const card = view(page, title), slide = card.locator(".slide"), low = title === "Curve" ? curve![0]! : across![0]!;
+    await slide.focus(); await page.keyboard.press("Home");
+    assert.equal(Number(/(\d+) to/.exec((await slide.getAttribute("aria-valuetext"))!)![1]), low, title);
+    const picture = (await card.locator(".trend > svg").boundingBox())!, ring = (await card.locator(title === "Curve" ? ".slot" : ".ring").first().boundingBox())!;
+    assert.ok(ring.x >= picture.x - 1 && ring.x + ring.width <= picture.x + picture.width + 1, title);
+    await page.mouse.move(ring.x + ring.width / 2, ring.y + ring.height / 2);
+    assert.match(await card.locator(".tip").innerText(), new RegExp(`\\b${low} to`), title);
+    await page.mouse.move(1, 1);
+  }
+  assert.deepEqual(await failed(page), []);
+  // While the dates play, it holds still.
+  await view(page, "People").getByRole("button", { name: "Go through the dates" }).click();
+  await page.waitForFunction(() => /2026/.test(document.querySelector("#charts")!.shadowRoot!.querySelector(".player span")!.textContent!));
+  assert.deepEqual([(await ends("Curve"))[0], await ends("Field")], [curve, [across, up]]);
+  // Another filter zooms it again, on the same date.
+  await only("Low");
+  const [low] = await ends("Curve");
+  assert.ok(low![1]! <= 40, JSON.stringify(low));
+  await page.evaluate(() => window.board.clear()); await only();
+  assert.deepEqual([await ends("Curve"), await ends("Field")], before);
+  await page.close();
+});
+
+test("a filter that leaves nothing keeps the whole scale, and pointing there does nothing", async () => {
+  const { page, complaints } = await browser.open("/try", { viewport: { width: 1100, height: 900 } });
+  await page.evaluate(async () => {
+    const { table, dashboard } = window.scrutable, rows = Array.from({ length: 200 }, (_, i) => i), number = { type: "number", format: ",.0f", across: "none", overTime: "last" } as const;
+    window.board = await dashboard(document.getElementById("charts")!, { title: "None", filters: ["side"], look: { motion: "reduced" },
+      views: [{ kind: "distribution", title: "Curve", value: "size", by: "team", zero: true }, { kind: "density", title: "Field", value: "size", along: "age", by: "team" }],
+      table: table({ source: "Test", asOf: "2026-12-31", date: "month", columns: { month: { type: "date", label: "Month" }, team: { type: "category", label: "Team" }, side: { type: "category", label: "Side" }, size: { ...number, label: "Size" }, age: { ...number, label: "Age" } } },
+        { month: rows.map(() => "2026-12"), team: rows.map(i => i % 2 ? "Red" : "Blue"), side: rows.map(i => i % 2 ? "Left" : "Right"), size: rows.map(i => i % 101), age: rows.map(i => 20 + i % 50) }) });
+  });
+  const marks = () => view(page, "Curve").locator(".trend > svg text:not(.axis)").allTextContents().then(all => [all[0], all.at(-1)]), before = await marks();
+  for (const title of ["Curve", "Field"]) await view(page, title).locator(".trend > svg").hover();
+  await page.evaluate(() => window.board.filter("team", ["Red"])); await page.evaluate(() => window.board.filter("side", ["Right"]));
+  assert.deepEqual(await marks(), before);
+  for (const title of ["Curve", "Field"]) { await view(page, title).locator(".trend > svg").hover(); assert.equal(await view(page, title).locator(".tip:visible").count(), 0, title); }
+  assert.deepEqual([await failed(page), complaints], [[], []]);
+  await page.close();
+});
+
+test("with small counts hidden, a density field still shows every range that its table lists", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 1100, height: 900 } });
+  await page.evaluate(async () => {
+    const { table, dashboard } = window.scrutable, rows = Array.from({ length: 6000 }, (_, i) => i), number = { type: "number", format: ",.0f", across: "none", overTime: "last" } as const;
+    // Most are from 40 to 60, and 8 are near 100.
+    const size = rows.map(i => i < 8 ? 97 + i % 4 : 40 + i * 7 % 21);
+    window.board = await dashboard(document.getElementById("charts")!, { title: "Hidden", look: { motion: "reduced" }, views: [{ kind: "density", title: "Free", value: "age", along: "size" }],
+      table: table({ source: "Test", asOf: "2026-12-31", date: "month", hide: { below: 5 }, columns: { month: { type: "date", label: "Month" }, size: { ...number, label: "Size" }, age: { ...number, label: "Age" } } }, { month: rows.map(() => "2026-12"), size, age: rows.map(i => 20 + i * 11 % 50) }) });
+  });
+  const free = view(page, "Free"), slide = free.locator(".slide");
+  await slide.focus(); await page.keyboard.press("End");
+  assert.match((await slide.getAttribute("aria-valuetext"))!, /How many: 8$/);
+  await page.close();
+});
+
 test("with small counts hidden, no dots are drawn, listed or downloaded", async () => {
   const { page } = await browser.open("/try");
   await show(page, VIEWS, { hide: { below: 5 } });
@@ -188,12 +268,12 @@ test("what's past an end is one bar, with how many and how far, and the table sa
   assert.match(rows[0]!, /^−288 to under/); assert.match(rows.at(-1)!, /^Over [\d,]+, up to 510/);
   assert.match((await view(page, "Split").locator(".trend > svg").textContent())!, /12.*510/);
   assert.deepEqual([await failed(page), await axe(page)], [[], []]);
-  // A filter that leaves none past the end takes the bar away. The scale keeps its numbers, and gets the room.
+  // A filter that leaves none past the end takes the bar away. The curve gets its room, and zooms in to the numbers that are left.
   await draw(page, [curve, { ...curve, title: "Split", by: "team" }], { size, team: size.map((_, i) => i < 15 ? "Far" : "Near") }, { format: ",.0f" });
   const ticks = () => one.locator(".trend > svg .grid").evaluateAll(all => all.map(g => Number(g.getAttribute("x1")))), was = await ticks();
   await page.evaluate(() => window.board.filter("team", ["Near"]));
   const then = await ticks();
-  assert.ok(then.length === was.length && then.at(-1)! - then[0]! > was.at(-1)! - was[0]!, `${was} became ${then}`);
+  assert.ok(then.length < was.length && then.at(-1)! - then[0]! > was.at(-1)! - was[0]!, `${was} became ${then}`);
   assert.doesNotMatch((await words()).join(), /to 510|from/);
   await page.close();
 });

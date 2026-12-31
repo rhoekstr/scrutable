@@ -1,10 +1,10 @@
 // How two numbers go together: shaded where the crowd is, with a line through its middle and dots for the ones farthest from it.
 import { isOthers, MOST_FAR, STATUS, type Answer, type Field } from "../data/answer.ts";
 import { type Format } from "../data/format.ts";
-import { placeOf, rangesFrom, stepsIn, valueAt } from "../data/shape.ts";
+import { endsIn, placeOf, rangesFrom, stepsIn, valueAt, type Part, type Scale } from "../data/shape.ts";
 import { crowdRows, crowdsOf, pairsOf, readInside, sayCrowds } from "./crowd.ts";
 import { keyList } from "./dial.ts";
-import { readBetween, readRangeOf, readStep, roundStep, ticksFor } from "./distribution.ts";
+import { readBetween, readRangeOf, readStep, roundStep, ticksFor, zoomer } from "./distribution.ts";
 import { html, linesOf, measure, newId, remOf, svg } from "./dom.ts";
 import type { Cell } from "./export.ts";
 import { GROW, moveFrom, REVEAL, SHIFT } from "./motion.ts";
@@ -36,10 +36,10 @@ function shaded({ color, pattern, texture }: Paint, d: string, kind: string) {
   return [fill, lines];
 }
 
-export function density({ title, outline, middle }: { title: string; outline?: boolean; middle?: boolean }): Chart {
+export function density({ title, outline, middle, scale, alongScale, zero }: { title: string; outline?: boolean; middle?: boolean; scale?: Scale; alongScale?: Scale; zero?: boolean }): Chart {
   const { element, picture, lines, slider, cover, beside } = plotFor(`Ranges and outliers: ${title}`), key = keyList();
-  const id = newId();
-  let plot: { shown: Shown; x(step: number): number; y(step: number): number; dots: { x: number; y: number }[]; look: LineLook[]; paints: Paint[]; wide: number; top: number; bottom: number } | undefined, slot: SVGElement | undefined;
+  const id = newId(), zoomX = zoomer(alongScale, zero), zoomY = zoomer(scale, zero);
+  let plot: { shown: Shown; x(step: number): number; y(step: number): number; dots: { x: number; y: number }[]; /** The ranges on the chart, and then the dots. */ stops: number[]; look: LineLook[]; paints: Paint[]; wide: number; top: number; bottom: number } | undefined, slot: SVGElement | undefined;
   /** Outlines and middle lines on top of each other are hard to read, so unless an app says otherwise, they only show when there's one name. */
   const shows = (setting: boolean | undefined, items: Answer["items"]) => setting ?? items.length === 1;
 
@@ -57,16 +57,18 @@ export function density({ title, outline, middle }: { title: string; outline?: b
     fitsWidth: true,
     pointed: {
       slider,
+      stopAt: i => plot!.stops[i]!,
       sample: k => swatch(plot!.paints[k]!),
       find(target, place, isAll) {
         if (!plot) return;
         const name = target.closest(".line-name");
+        if (place && !plot.shown.answer.items.length) return; // A filter left nothing to point at.
         if (name) return spotFor(name, place, WHOLE);
         if (place && !picture.contains(target)) return;
-        const { shown: { answer }, x, y, dots, wide, top, bottom } = plot, { starts, middles, far } = answer.field!, ranges = starts.length - 1;
+        const { shown: { answer }, x, y, dots, stops, wide, top, bottom } = plot, { starts, middles, far } = answer.field!, ranges = starts.length - 1;
         const { at, spotAt } = within(picture, wide, place);
         const away = (i: number) => Math.hypot(dots[i]!.x - at!.x, dots[i]!.y - at!.y), closest = at && dots.length ? nearest(dots.length, away) : -1;
-        const d = !at ? Number(slider.value) : closest >= 0 && away(closest) <= NEAR ? ranges + closest : Math.max(0, Math.min(ranges - 1, starts.findLastIndex(s => x(s) <= at.x)));
+        const d = !at ? stops[Number(slider.value)]! : closest >= 0 && away(closest) <= NEAR ? ranges + closest : stops.findLast(d => d < ranges && x(starts[d]!) <= at.x) ?? stops[0]!;
         if (d >= ranges) { const { x, y } = dots[d - ranges]!; return { ...spotAt(d, x - DOT - 2, x + DOT + 2, y - DOT - 2, y + DOT + 2), k: far[d - ranges]!.k }; }
         const spot = spotAt(d, x(starts[d]!), x(starts[d + 1]!), top, bottom, "column");
         const k = isAll || !at ? undefined : nearest(answer.items.length, k => Math.abs(y(middles[(k * ranges + d) * 3 + 1]!) - at.y)), one = k ?? (answer.items.length === 1 ? 0 : undefined);
@@ -85,7 +87,7 @@ export function density({ title, outline, middle }: { title: string; outline?: b
       },
     },
     draw(shown, moves) {
-      const { answer, format, along, label } = shown, { items, values, status } = answer, field = answer.field!, across = stepsIn(field.x), up = stepsIn(field.y), isOne = items.length === 1, isAlone = isOne && !nameItem(items[0]!);
+      const { answer, format, along, label } = shown, { items, values, status } = answer, field = answer.field!, isOne = items.length === 1, isAlone = isOne && !nameItem(items[0]!);
       const look = looksOf(shown), paints = items.map((item, k): Paint => ({ color: look[k]!.color, texture: shown.ink(item).texture, pattern: `${id}-${k}` }));
       lines.hidden = isAlone;
       if (!isAlone) beside(shown, look, k => status[k] === STATUS.hidden ? "Hidden" : shown.counted!.format.short(values[k]!), k => swatch(paints[k]!));
@@ -95,18 +97,26 @@ export function density({ title, outline, middle }: { title: string; outline?: b
       const [upName, overName] = [label, along!.label].map(name => linesOf(name, wide, text => width(text, letters, 600))) as [string[], string[]], LINE = SPACE.line * rem, more = [upName, overName].map(l => (l.length - 1) * LINE) as [number, number];
       const TOP = SPACE.top * rem + more[0], HEIGHT = SPACE.height * shown.tall * rem + more[0] + more[1], floor = HEIGHT - SPACE.bottom * rem - more[1];
       picture.style.height = `${HEIGHT}px`;
-      const ups = ticksFor(field.y, format, () => 1.5 * rem, floor - TOP), left = Math.max(...ups.map(t => room(t.text))) + 8, right = wide - SPACE.end * rem, overs = ticksFor(field.x, along!.format, text => room(text) + rem, right - left);
-      const x = (step: number) => left + step / across * (right - left), y = (step: number) => floor - step / up * (floor - TOP);
+      const crowds = crowdsOf(answer), hasOutlines = shows(outline, items), hasMiddles = shows(middle, items);
+      // It zooms in to the shading, the dots, and every range that the table lists. With small counts hidden, there are no dots to say where the last ones are.
+      const ranges = field.starts.length - 1, used = [...field.counts].flatMap((n, at) => n > 0 ? [field.starts[at % ranges]!, field.starts[at % ranges + 1]!] : []);
+      const [across, up] = ([[field.x, "x", zoomX, field.starts], [field.y, "y", zoomY, endsIn(field.y)]] as const).map(([axis, way, zoom, starts], i) => {
+        const all = [...crowds.flatMap(c => c ? c.bands[0]!.flatMap(loop => loop.map(point => point[i]!)) : []), ...field.far.map(dot => placeOf(axis, dot[way])), ...(i ? [] : used)];
+        return zoom(shown, axis, starts, all.reduce((a, b) => Math.min(a, b), Infinity), all.reduce((a, b) => Math.max(a, b), -Infinity));
+      }) as [Part, Part];
+      const ups = ticksFor(field.y, format, () => 1.5 * rem, floor - TOP, up), left = Math.max(...ups.map(t => room(t.text))) + 8, right = wide - SPACE.end * rem, overs = ticksFor(field.x, along!.format, text => room(text) + rem, right - left, across);
+      const x = (step: number) => left + (step - across.from) / (across.to - across.from) * (right - left), y = (step: number) => floor - (step - up.from) / (up.to - up.from) * (floor - TOP);
       const dots = field.far.map(({ x: a, y: b }) => ({ x: x(placeOf(field.x, a)), y: y(placeOf(field.y, b)) }));
       picture.setAttribute("viewBox", `0 0 ${wide} ${HEIGHT}`);
-      const ranges = field.starts.length - 1, isNew = plot?.shown.answer.field!.starts.join() !== field.starts.join();
-      slider.max = String(ranges + dots.length - 1);
-      if (isNew) slider.value = String(Math.floor(ranges / 2));
+      const isIn = (s: number) => s >= across.from && s < across.to, stops = [...field.starts.slice(0, -1).flatMap((s, d) => isIn(s) ? [d] : []), ...dots.map((_, i) => ranges + i)];
+      const old = plot && plot.shown.answer.field!.starts.join() === field.starts.join() ? stops.indexOf(plot.stops[Number(slider.value)]!) : -1;
+      slider.max = String(stops.length - 1);
+      slider.value = String(old >= 0 ? old : Math.floor((stops.length - dots.length) / 2));
       cover(left, right, floor);
       const wasDrawn = !!plot;
-      plot = { shown, x, y, dots, look, paints, wide, top: TOP, bottom: floor };
+      plot = { shown, x, y, dots, stops, look, paints, wide, top: TOP, bottom: floor };
 
-      const crowds = crowdsOf(answer), hasOutlines = shows(outline, items), hasMiddles = shows(middle, items), shapes = items.flatMap((_, k) => {
+      const shapes = items.flatMap((_, k) => {
         const crowd = crowds[k];
         if (!crowd?.bands[0]!.length) return [];
         const trace = (loops: [number, number][][]) => loops.map(loop => `M${loop.map(([a, b]) => `${x(a).toFixed(1)} ${y(b).toFixed(1)}`).join("L")}Z`).join("");

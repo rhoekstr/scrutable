@@ -300,7 +300,7 @@ Details chosen while building it:
 Version 1.11.0 left only the chosen name in every chart. On December 31, Robert set a rule for each kind: if a filter takes away distractions and adds context, the chart filters and zooms in.
 - **Maps zoom in** to the places chosen, with their neighbors around them. The card stays the same size. Maps of dots zoom to the places the dots are in.
 - **Bars don't.** One bar alone says nothing, so the others stay and fade.
-- **Trends, distributions, density fields, before and after charts, heat tables, Sankey charts, donuts, surveys and tables** leave only the chosen names. Distributions and density fields don't fit their scales to them yet.
+- **Trends, distributions, density fields, before and after charts, heat tables, Sankey charts, donuts, surveys and tables** leave only the chosen names, and fit their scales to them.
 - **Maps made of tiles stay whole.** A larger tile has nothing more to show.
 - **"Add another" brings in a second name,** for the charts that don't have the others any more.
 - **A click only filters, and pointing always opens the numbers.** On a density field, the outline and the line through the middle show once there's one name, so they don't depend on pointing. High contrast always shows the outline. This is Robert's rule from December 31, and it replaces a click for the numbers.

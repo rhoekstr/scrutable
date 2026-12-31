@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { Answers, type Answer, type Question } from "../src/data/answer.ts";
 import { exactly, format } from "../src/data/format.ts";
 import { levelsFor } from "../src/data/field.ts";
-import { ABOVE, axisFor, BELOW, joinSmall, MISSING, placeOf, placesOn, stepOf, stepsIn, valueAt } from "../src/data/shape.ts";
+import { ABOVE, axisFor, BELOW, joinSmall, MISSING, partFor, placeOf, placesOn, stepOf, stepsIn, valueAt } from "../src/data/shape.ts";
 import { table } from "../src/data/table.ts";
 import { contours } from "../src/draw/contour.ts";
 import { linesOf } from "../src/draw/dom.ts";
@@ -297,4 +297,13 @@ test("with small counts hidden, choosing a name doesn't move the ranges, or two 
       assert.deepEqual([now!.items, now!.spread!.starts], [[{ name }], starts]);
     }
   }
+});
+
+test("a scale zooms to whole ranges, never fewer than three, and not when most of it is in use", () => {
+  const starts = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
+  assert.deepEqual(partFor(starts, 23, 55), { from: 20, to: 60 });
+  assert.deepEqual(partFor(starts, 20, 60), { from: 20, to: 60 }, "an end that's already on a range stays there");
+  assert.deepEqual(partFor(starts, 44, 44), { from: 30, to: 60 }); assert.deepEqual(partFor(starts, 0, 1), { from: 0, to: 30 }); assert.deepEqual(partFor(starts, 100, 100), { from: 70, to: 100 });
+  assert.deepEqual(partFor(starts, 5, 78), { from: 0, to: 80 }); assert.deepEqual(partFor(starts, 5, 85), { from: 0, to: 100 });
+  assert.deepEqual(partFor(starts, Infinity, -Infinity), { from: 0, to: 100 }, "nothing is left"); assert.deepEqual(partFor([0, 50, 100], 60, 70), { from: 0, to: 100 });
 });

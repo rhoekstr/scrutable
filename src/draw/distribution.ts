@@ -1,7 +1,7 @@
 // How a number is spread out: a smooth curve that's higher where there are more.
 import { isOthers, STATUS, type Answer } from "../data/answer.ts";
 import { exactly, readGrowth, type Format } from "../data/format.ts";
-import { endsIn, rangesFrom, stepOf, stepsIn, valueAt, type Axis } from "../data/shape.ts";
+import { endsIn, partFor, placeOf, rangesFrom, stepOf, stepsIn, valueAt, type Axis, type Part, type Scale } from "../data/shape.ts";
 import { keyList } from "./dial.ts";
 import { measure, remOf, svg } from "./dom.ts";
 import type { Cell } from "./export.ts";
@@ -21,12 +21,25 @@ const TALLEST = 0.87;
 /** Every curve has this many points, so one can turn into another. A curve this smooth needs no more. */
 const POINTS = 200;
 
-export function distribution({ title, boxplot }: { title: string; boxplot?: boolean }): Chart {
-  const { element, picture, lines, slider, cover, beside } = plotFor(`Ranges: ${title}`), key = keyList(), startMoving = partsThatMove();
+/** Zooms a scale in to what a chart draws. A scale that an app set stays as it is, and `zero` keeps zero on it. While dates play, it holds still, or gets longer when it has to. */
+export function zoomer(scale?: Scale, zero?: boolean) {
+  let last: { within: string; part: Part } | undefined;
+  return ({ moment, within }: Shown, axis: Axis, starts: number[], low: number, high: number): Part => {
+    if (scale?.from !== undefined || scale?.to !== undefined) return { from: 0, to: stepsIn(axis) };
+    if (zero && low <= high) { const none = placeOf(axis, 0); low = Math.min(low, none); high = Math.max(high, none); }
+    const held = moment !== undefined && last?.within === within ? last.part : undefined, part = partFor(starts, low, high);
+    // With small counts hidden, a date can have other ranges, and the ends have to be on those.
+    last = { within, part: held ? { from: starts.findLast(s => s <= Math.min(held.from, part.from)) ?? starts[0]!, to: starts.find(s => s >= Math.max(held.to, part.to)) ?? starts.at(-1)! } : part };
+    return last.part;
+  };
+}
+
+export function distribution({ title, boxplot, scale: asked, zero }: { title: string; boxplot?: boolean; scale?: Scale; zero?: boolean }): Chart {
+  const { element, picture, lines, slider, cover, beside } = plotFor(`Ranges: ${title}`), key = keyList(), startMoving = partsThatMove(), zoom = zoomer(asked, zero);
   type Curve = /** NaN past its ends. */ ((step: number) => number) | undefined;
   /** Where one range is, in the order of the table. A bar past an end of the scale has no steps. */
   type Place = { id: number | "below" | "above"; from: number; to: number; step?: number; /** Where each name's own bar is. */ bars?: number[] };
-  let plot: { shown: Shown; places: Place[]; curves: Curve[]; boxes: number[]; look: LineLook[]; wide: number; top: number; bottom: number } | undefined, slot: SVGElement | undefined;
+  let plot: { shown: Shown; places: Place[]; /** Which of them the slider goes through. Zoomed in, it leaves out the ones that aren't on the chart. */ stops: number[]; curves: Curve[]; boxes: number[]; look: LineLook[]; wide: number; top: number; bottom: number } | undefined, slot: SVGElement | undefined;
   /** How the ends were last written, and the most room each has had, so a filter doesn't move the scale. */
   let held = { size: "", way: 0, rooms: [] as { room: number; gap: number }[] };
 
@@ -35,15 +48,17 @@ export function distribution({ title, boxplot }: { title: string; boxplot?: bool
     fitsWidth: true,
     pointed: {
       slider,
+      stopAt: i => plot!.stops[i]!,
       sample: k => sampleOf(plot!.look[k]!),
       find(target, place, isAll) {
         if (!plot) return;
-        const { places, curves, boxes, wide, top, bottom } = plot, name = target.closest(".line-name");
+        const { places, stops, curves, boxes, wide, top, bottom } = plot, name = target.closest(".line-name");
+        if (place && !curves.length) return; // A filter left nothing to point at.
         // A name's own box is about all of it, and not one range.
         if (name) return spotFor(name, place, WHOLE);
         if (place && !picture.contains(target)) return;
         const { at, spotAt } = within(picture, wide, place);
-        const d = !at ? Number(slider.value) : boxes.length && at.y < top - SPACE.over * remOf() / 2 ? WHOLE : Math.max(0, places.findLastIndex(p => p.from <= at.x));
+        const d = !at ? stops[Number(slider.value)]! : boxes.length && at.y < top - SPACE.over * remOf() / 2 ? WHOLE : stops.findLast(d => d !== WHOLE && places[d]!.from <= at.x) ?? stops.find(d => d !== WHOLE)!;
         if (d === WHOLE) {
           if (isAll || !at) return spotAt(d, 0, wide, 0, top);
           const k = nearest(boxes.length, k => Math.abs(boxes[k]! - at.y)), half = SPACE.box * remOf() / 2;
@@ -98,7 +113,7 @@ export function distribution({ title, boxplot }: { title: string; boxplot?: bool
       held.rooms = rooms;
       // On a very narrow screen even bare bars can want more than their half. They get thinner then, and lose a number that no longer fits.
       if (taken > most) rooms = rooms.map(({ room, gap }) => ({ room: room * most / taken, gap: gap * most / taken }));
-      const stem = Math.min(SPACE.stem * rem, ...ends.flatMap((end, i) => end ? [rooms[i]!.room / items.length] : [])), [before, after] = rooms as [typeof rooms[0], typeof rooms[0]], left = side + before.room + before.gap, right = wide - side - after.room - after.gap, x = (step: number) => left + step / many * (right - left), ticks = ticksFor(axis, format, text => width(text, size) + rem, right - left);
+      const stem = Math.min(SPACE.stem * rem, ...ends.flatMap((end, i) => end ? [rooms[i]!.room / items.length] : [])), [before, after] = rooms as [typeof rooms[0], typeof rooms[0]], left = side + before.room + before.gap, right = wide - side - after.room - after.gap;
       // Numbers that only come in certain sizes, such as whole years of age, would turn into a row of spikes. So would ranges that stand for many.
       const least = leastWidth(answer, step);
       const heights = items.map((_, k) => {
@@ -109,12 +124,15 @@ export function distribution({ title, boxplot }: { title: string; boxplot?: bool
         const spare = Math.max(0, Math.ceil((6 * wide - (ends.last - ends.first)) / 2)), first = Math.max(0, ends.first - spare), last = Math.min(many - 1, ends.last + spare);
         return { first, last, shares: smooth(mine.subarray(first, last + 1), wide).map(c => c / all) };
       });
+      // Past an end of the scale, there's a bar, so that end stays.
+      const drawn = heights.flatMap(h => h ? [h] : []), part = zoom(shown, axis, starts, total(below) > 0 ? 0 : Math.min(...drawn.map(h => h.first)), total(above) > 0 ? many : Math.max(...drawn.map(h => h.last + 1))), long = part.to - part.from;
+      const x = (step: number) => left + (step - part.from) / long * (right - left), ticks = ticksFor(axis, format, text => width(text, size) + rem, right - left, part);
       // Each name's bar takes up as much space for each one as its curve does.
       const bars = ends.map((end, isAbove) => {
         if (!end) return;
         // With more than one name, each is a stem as thick as its line.
         const { room, gap } = rooms[isAbove]!, from = isAbove ? right + gap : side, thick = isAlone ? Math.min(1.75 * rem, room) : 4.5, first = from + room / 2 - (items.length - 1) / 2 * stem;
-        return { ...end, most: width(end.most, size) > room ? "" : end.most, from, to: from + room, thick, all: end.counts.map((n, k) => ({ share: values[k]! > 0 ? n / values[k]! / (thick / (right - left) * many) : 0, at: first + k * stem })) };
+        return { ...end, most: width(end.most, size) > room ? "" : end.most, from, to: from + room, thick, all: end.counts.map((n, k) => ({ share: values[k]! > 0 ? n / values[k]! / (thick / (right - left) * long) : 0, at: first + k * stem })) };
       });
       // The curves set the height, because a lot past an end would flatten them. A bar that needs more is cut short, with a gap to show it. The number over it still says how many.
       const tops = heights.flatMap(h => h ? [h.shares.reduce((a, b) => Math.max(a, b))] : []), high = Math.max(...tops.length ? tops : bars.flatMap(b => b ? b.all.map(({ share }) => share / TALLEST) : []), 1e-12), barTop = (share: number) => y(Math.min(share, high * TALLEST)), y = (share: number) => floor - share / high * (floor - TOP);
@@ -123,13 +141,13 @@ export function distribution({ title, boxplot }: { title: string; boxplot?: bool
       const placeOf = (bar: (typeof bars)[number], id: "below" | "above"): Place[] => bar ? [{ id, from: bar.from, to: bar.to, bars: bar.all.map(b => b.at) }] : [];
       const places = [...placeOf(bars[0], "below"), ...starts.slice(0, -1).map((s, i): Place => ({ id: s, from: x(s), to: x(starts[i + 1]!), step: (s + starts[i + 1]!) / 2 })), ...placeOf(bars[1], "above")];
       // The slider stays on the same range, wherever that is now. It starts at the middle, and goes back there when its range is gone.
-      const old = Number(slider.value), same = plot ? places.findIndex(p => p.id === plot!.places[old]?.id) : -1, isWhole = !!plot && old === WHOLE && parts.length > 0;
-      slider.min = String(parts.length ? WHOLE : 0);
-      slider.max = String(places.length - 1);
-      slider.value = String(isWhole ? WHOLE : same >= 0 ? same : Math.max(0, places.findLastIndex(p => p.from <= x(middles[0]?.step || 0))));
+      const stops = [...(parts.length ? [WHOLE] : []), ...places.flatMap(({ step }, d) => step === undefined || step > part.from && step < part.to ? [d] : [])];
+      const old = plot?.stops[Number(slider.value)], same = old === undefined ? -1 : old === WHOLE ? stops.indexOf(WHOLE) : stops.findIndex(d => d !== WHOLE && places[d]!.id === plot!.places[old]?.id);
+      slider.max = String(stops.length - 1);
+      slider.value = String(same >= 0 ? same : Math.max(0, stops.findLastIndex(d => d !== WHOLE && places[d]!.from <= x(middles[0]?.step || 0))));
       cover(ends[0] ? 0 : left, ends[1] ? wide : right, floor);
       const boxes = parts.map((_, k) => (SPACE.top / 2 + (k + 0.5) * SPACE.box) * rem);
-      plot = { shown, places, curves, boxes, look, wide, top: TOP, bottom: floor };
+      plot = { shown, places, stops, curves, boxes, look, wide, top: TOP, bottom: floor };
 
       const { named, go } = startMoving(moves);
       /** A line that looks like one name's, and moves on its own. */
@@ -277,9 +295,9 @@ export function roundStep(axis: Axis, step: number, format: Format) {
 export const readStep = (axis: Axis, step: number, format: Format, isSpoken = false) => format[isSpoken ? "spoken" : "short"](roundStep(axis, step, format));
 
 /** As many of the axis's round numbers as there's room for. Long ones are shortened when that loses nothing. On a logarithmic scale, each one is on its own, because they're so far apart in size. */
-export function ticksFor(axis: Axis, format: Format, room: (text: string) => number, wide: number) {
-  const { edges, isLog } = axis, places = endsIn(axis), many = stepsIn(axis), size = (edges.at(-2) ?? 1) - (edges[1] ?? 0), unit = edges.length > 3 ? size / (edges.length - 3) : edges.at(-1)! - edges[0]!;
-  const shared = isLog ? format : exactly(format, edges), all = edges.map((edge, i) => ({ edge, step: places[i]!, text: (isLog ? exactly(format, [edge]) : shared).short(edge) }));
+export function ticksFor(axis: Axis, format: Format, room: (text: string) => number, wide: number, part: Part = { from: 0, to: stepsIn(axis) }) {
+  const { edges, isLog } = axis, places = endsIn(axis), many = part.to - part.from, size = (edges.at(-2) ?? 1) - (edges[1] ?? 0), unit = edges.length > 3 ? size / (edges.length - 3) : edges.at(-1)! - edges[0]!;
+  const shared = isLog ? format : exactly(format, edges), all = edges.map((edge, i) => ({ edge, step: places[i]!, text: (isLog ? exactly(format, [edge]) : shared).short(edge) })).filter(({ step }) => step >= part.from && step <= part.to);
   const digit = (edge: number) => Number(edge.toExponential()[0]);
   const rules = isLog ? [() => true, (e: number) => digit(e) !== 2, (e: number) => digit(e) === 1, (e: number) => digit(e) === 1 && Math.round(Math.log10(e)) % 2 === 0, (e: number) => digit(e) === 1 && Math.round(Math.log10(e)) % 3 === 0]
     : [1, 2, 4, 5, 10].map(n => (e: number) => Math.abs(e / unit / n - Math.round(e / unit / n)) < 1e-6);

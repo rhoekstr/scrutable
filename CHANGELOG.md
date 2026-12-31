@@ -2,6 +2,11 @@
 
 Something new raises the middle number, and a fix raises the last one.
 
+## 1.17.0, December 31, 2026
+
+- **Distributions and density fields zoom in to what's left after a filter,** and back out when it's gone. The scale still ends on round numbers, and holds still while dates play. A scale that an app sets with `scale` stays as it is, and `zero: true` keeps zero.
+- **Pointing at one of them after a filter leaves nothing** no longer causes an error.
+
 ## 1.16.0, December 31, 2026
 
 - **A click on a density field only filters, and pointing always opens the numbers.** Its outline and the line through the middle show when there's one name, such as after a filter. They used to follow the pointer.
