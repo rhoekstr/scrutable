@@ -3,7 +3,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
 import type { DashboardSpec } from "../../src/index.ts";
-import { start } from "./open.ts";
+import { opener, pickIn, start } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
@@ -53,7 +53,7 @@ test("dates outside the table move to the nearest ones", async () => {
   await show(page, { data: { month: ["2026-01", "2026-02", "2026-03"], n: [1, 2, 3] }, views: [trend] });
   await page.evaluate(() => window.board.dates("2025-01", "2026-02"));
   assert.match((await texts(page, ".active"))[0]!, /^Jan 2026 to Feb 2026 ✕$/);
-  assert.deepEqual(await page.locator("#charts select").evaluateAll(all => all.map(s => (s as HTMLSelectElement).value)), ["2026-01", "2026-02"]);
+  assert.equal(await opener(page, "Dates").textContent(), "Jan 2026 to Feb 2026");
   await page.close();
 });
 
@@ -114,20 +114,20 @@ test("focus moves to a neighbor when the focused line leaves the chart", async (
 test("menus and marks say what's really chosen", async () => {
   const { page } = await browser.open("/try");
   await show(page, { data: { g: [["Safety"], ["Safety", "Training"], ["Wages"], []], n: [1, 2, 4, 8] }, views: [{ ...bars, by: "g" }, number], filters: ["g"] });
-  const menu = page.locator("#charts select").last(), state = async () => ({
-    menu: await menu.evaluate(s => (s as HTMLSelectElement).selectedOptions[0]!.text),
+  const menu = page.locator("#charts .opener").last(), state = async () => ({
+    menu: await menu.textContent(),
     on: (await texts(page, "[aria-pressed=true] .label > :last-child")).sort(), total: (await texts(page, ".number"))[0],
   });
   const settled = async (total: string) => { await page.locator("#charts .number", { hasText: new RegExp(`^${total}$`) }).waitFor(); return state(); };
   assert.deepEqual(await state(), { menu: "All", on: [], total: "15" });
-  await menu.selectOption("Safety");
+  await pickIn(menu, "Safety");
   assert.deepEqual(await settled("3"), { menu: "Safety", on: ["Safety + Training", "Safety only"], total: "3" });
   await page.locator("#charts .bar", { hasText: "Safety only" }).click();
   assert.deepEqual(await settled("2"), { menu: "Safety + Training", on: ["Safety + Training"], total: "2" });
-  await page.getByRole("button", { name: /^Add another/ }).click();
-  await page.getByRole("combobox", { name: /^Add another/ }).selectOption("Wages"); await page.getByRole("button", { name: "Add", exact: true }).click();
+  assert.equal(await page.getByRole("button", { name: /^Add another/ }).count(), 0, "the menu already lists them all");
+  await pickIn(menu, "Wages");
   assert.deepEqual(await settled("6"), { menu: "2 chosen", on: ["Safety + Training", "Wages only"], total: "6" });
-  await menu.selectOption("");
+  await menu.click(); await page.locator("#charts").getByRole("button", { name: "Show all", exact: true }).click();
   assert.deepEqual(await settled("15"), { menu: "All", on: [], total: "15" });
   await page.close();
 });

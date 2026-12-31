@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
 import type { DashboardSpec } from "../../src/index.ts";
-import { axe, failed, SCREENS, start, view } from "./open.ts";
+import { axe, failed, opener, pickIn, SCREENS, start, view } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
@@ -275,7 +275,7 @@ test("a filter never changes whether the shades are logarithmic", async () => {
       { month: rows.map(() => "2026-12"), kind: rows.map(r => r.kind), area: rows.map(r => r.area), job: rows.map(r => r.job), n: rows.map(r => r.n) }) });
   }, [JOBS]);
   assert.equal(await isLog(), true);
-  await page.locator("#charts").getByLabel("Kind").selectOption("near");
+  await pickIn(opener(page, "Kind"), "near");
   assert.equal(await isLog(), true);
   await page.close();
 });

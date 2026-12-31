@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
 import type { DashboardSpec } from "../../src/index.ts";
-import { axe, failed, said, SCREENS, start, view } from "./open.ts";
+import { axe, failed, pickIn, said, SCREENS, start, view } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
@@ -53,7 +53,7 @@ test("its table, file, tooltip and announcement have the counts, and filters cha
   await view(page, "All rules").getByRole("button", { name: /^Menu/ }).click();
   const [csv] = await Promise.all([page.waitForEvent("download"), view(page, "All rules").getByRole("button", { name: /Download.*CSV/ }).click()]);
   assert.match(await readFile((await csv.path())!, "utf8"), /Dates,Result,Pass,Fail,Not known[\s\S]*,4,2,2/);
-  await page.locator("#charts select").last().selectOption("Blue");
+  await pickIn(page.locator("#charts .opener").last(), "Blue");
   assert.deepEqual(await pills(page, "All rules"), ["some: Pass: 2 of 2, 1 not known"]);
   await page.waitForFunction(() => /Result: Pass: 2 of 2/.test(document.querySelector("#charts")!.shadowRoot!.querySelector("[role=status]")!.textContent!));
   assert.match((await said(page))!, /Result: Pass: 2 of 2, 1 not known/);

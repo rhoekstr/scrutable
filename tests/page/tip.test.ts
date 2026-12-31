@@ -129,7 +129,7 @@ test("a tap opens it, and a tap somewhere else closes it", async () => {
 test("the keyboard gets the same words, and a button points to what it doesn't say itself", async () => {
   const { page } = await browser.open("/try");
   await show(page, [{ ...BARS, target: { min: 900 } }]);
-  await page.locator("#charts select").last().focus();
+  await page.locator("#charts .opener").last().focus();
   for (let i = 0; i < 5; i++) await page.keyboard.press(TAB);
   const focused = page.locator("#charts .bar:focus");
   assert.match((await focused.textContent())!, /North/);
@@ -138,13 +138,13 @@ test("the keyboard gets the same words, and a button points to what it doesn't s
   assert.equal(await page.locator(`#charts #${id}`).textContent(), "Minimum900TargetMet");
   await page.keyboard.press(TAB);
   assert.equal((await words(page))[0], "South");
-  assert.equal(await page.locator("#charts [aria-describedby]").count(), 1);
+  assert.equal(await page.locator("#charts .views [aria-describedby]").count(), 1);
   await page.keyboard.press("Escape");
   assert.equal(await tip(page).count(), 0);
   assert.equal(await page.locator("#charts .bar:focus").count(), 1);
   // A description isn't on the button either.
   await show(page, [{ ...BARS, target: { min: 900 }, description: "about" }]);
-  await page.locator("#charts select").last().focus();
+  await page.locator("#charts .opener").last().focus();
   for (let i = 0; i < 5; i++) await page.keyboard.press(TAB);
   const ids = (await page.locator("#charts .bar:focus").getAttribute("aria-describedby"))!.split(" ");
   assert.deepEqual(await Promise.all(ids.map(id => page.locator(`#charts #${id}`).textContent())), ["North is an area", "Minimum900TargetMet"]);

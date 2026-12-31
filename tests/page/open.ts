@@ -53,6 +53,21 @@ export async function start(rules?: string) {
     },
   };
 }
+/** A button over the charts that opens a list or the dates. Its name is its label and what's chosen. */
+export const opener = (page: Page, label: string) => page.locator("#charts .field", { has: page.getByText(label, { exact: true }) }).locator(".opener");
+/** Chooses names in the list that a button opens, or lets them go, and closes it. */
+export async function pickIn(button: Locator, ...names: string[]) {
+  await button.click();
+  for (const name of names) await button.page().locator("#charts").getByRole("checkbox", { name, exact: true }).click();
+  await button.page().keyboard.press("Escape");
+}
+/** Types a date over the charts. */
+export async function typeDate(page: Page, end: "From" | "To", date: string) {
+  const button = opener(page, "Dates");
+  if (await button.getAttribute("aria-expanded") === "false") await button.click();
+  const field = page.locator("#charts").getByLabel(end, { exact: true }).and(page.locator("[type=text]"));
+  await field.fill(date); await field.press("Enter");
+}
 /** One chart, by its title. */
 export const view = (page: Page, title: string) => page.locator("#charts .view", { has: page.getByRole("heading", { name: title, exact: true }) });
 /** Rules that Scrutable's own checker says are broken. */

@@ -2,7 +2,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
-import { BROWSER, said, start, TAB } from "./open.ts";
+import { BROWSER, said, start, TAB, typeDate } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
@@ -30,19 +30,18 @@ test("filter, combine, remove and read the table by keyboard alone", async () =>
   assert.notEqual(parks, all);
 
   // Only Parks is left in the charts, so the others are beside the filter.
-  await page.locator("#charts select").first().focus();
+  await page.locator("#charts .opener").first().focus();
   await tabTo(page, /^Add another: Department/);
   await page.keyboard.press("Enter");
-  assert.equal((await focused(page)).tag, "SELECT");
-  await page.keyboard.type("Water");
-  await tabTo(page, /^Add$/);
+  await tabTo(page, /^Water/);
   await page.keyboard.press("Space");
   await settle(page, /^Filtered to Parks, Water\./);
   const number = (s: string | null) => Number(s!.replace(/\D/g, ""));
   assert.ok(number(await page.locator("#charts .number").first().textContent()) > number(parks), "a second choice of the same kind widens the result");
+  await page.keyboard.press("Escape");
   assert.match((await focused(page)).name, /^Add another/, "focus goes back to where it started");
 
-  await page.locator("#charts select").first().focus();
+  await page.locator("#charts .opener").first().focus();
   await tabTo(page, /^Remove filter: Department: Parks, Water/);
   await page.keyboard.press("Enter");
   await settle(page, /^Showing all\./);
@@ -73,10 +72,10 @@ test("focus is always visible, and never gets stuck", async () => {
 
 test("dates filter every chart, and crossed dates move together", async () => {
   const { page } = await browser.open();
-  await page.locator("#charts select").nth(1).selectOption("2023-06");
+  await typeDate(page, "To", "6/2023");
   await settle(page, /Jan 2022 to Jun 2023/);
   assert.deepEqual(await page.locator("#charts .view > .soft").allTextContents().then(t => t.map(x => /2023/.test(x))), Array(6).fill(true));
-  await page.locator("#charts select").first().selectOption("2024-01");
+  await typeDate(page, "From", "Jan 2024");
   await settle(page, /^Filtered to Jan 2024\./);
   await page.close();
 });

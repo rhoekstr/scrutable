@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
 import type { DashboardSpec } from "../../src/index.ts";
-import { axe, CLIPBOARD, SCREENS, start } from "./open.ts";
+import { axe, CLIPBOARD, opener, SCREENS, start } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
@@ -92,10 +92,10 @@ test("the table and the file have the target, the difference and the projections
   await page.close();
 });
 
-test("projections stay out of the date menus and every other chart", async () => {
+test("projections stay out of Dates and every other chart", async () => {
   const { page } = await browser.open("/try");
   await show(page, [{ ...trend, value: "n", projection: { value: "guess" } }, { ...one, value: "n" }]);
-  assert.equal(await page.locator("#charts select").nth(1).locator("option").last().textContent(), "Apr 2026");
+  assert.equal(await opener(page, "Dates").textContent(), "Jan 2026 to Apr 2026");
   assert.equal(await page.locator("#charts .number").textContent(), "72");
   assert.equal(await page.locator("#charts .future").count(), 1);
   assert.deepEqual(await page.locator("#charts .trend > svg .path").evaluateAll(all => all.map(p => p.nextElementSibling?.matches(".inlay") ? getComputedStyle(p.nextElementSibling).strokeDasharray : "solid")), ["solid", "none"], "projected numbers are hollow");

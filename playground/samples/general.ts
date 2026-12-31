@@ -123,7 +123,7 @@ export const GENERAL: Sample[] = [
       ] },
       { kind: "multiples", title: "Jobs filled, in each area", by: "area", width: "full", chart: { kind: "trend", value: "filled" } },
     ],
-    ideas: ["Choose a department in any chart that lists them. Every chart changes to match.", "Choose a state on the map to zoom in to it, and see only the people who grew up there.", "Scroll down after you filter. The funnel on each chart lists the filters, and pressing it clears them.", "To see two departments together, choose one, then Add another beside the filters. Choose a name again to let it go.",
+    ideas: ["Choose a department in any chart that lists them. Every chart changes to match.", "Choose a state on the map to zoom in to it, and see only the people who grew up there.", "Scroll down after you filter. The funnel on each chart lists the filters, and pressing it clears them.", "Type part of a name in Find a name, such as park. It looks through every chart at once.", "Open Dates, and drag either end of the slider. Or type a year.", "To see two departments together, choose one, then Add another beside the filters. Choose a name again to let it go.",
       "Choose The military in Where people came from. The bands show only those people, through their departments to their hours.",
       "Click a dot in Pay and years worked to read its numbers. Each one is a team far from the rest. With the keyboard, Tab to the chart and hold the right arrow key.",
       "Press Play under a chart over time, and watch the other charts follow. Press it again to stop on a date.",
@@ -160,7 +160,7 @@ export const GENERAL: Sample[] = [
       { kind: "bars", title: "Loans by time of day", value: "loans", by: "time", upright: true },
       { kind: "map", title: "Visits to each branch", value: "visits", by: "branch", tiles: "circles" },
     ],
-    ideas: ["Slide across Visits each month to read every line at once. With the keyboard, Tab to the chart and use the arrow keys.", "Point at a bar in Busiest branches to read about that branch.", "Choose Lakeview. Its line has a gap, because nobody counted during repairs. A missing number is never shown as zero.", "Set From to Jan 2026. Every total then covers only that year, and says so.",
+    ideas: ["Slide across Visits each month to read every line at once. With the keyboard, Tab to the chart and use the arrow keys.", "Point at a bar in Busiest branches to read about that branch.", "Choose Lakeview. Its line has a gap, because nobody counted during repairs. A missing number is never shown as zero.", "Open Dates, type 2026 in From, and press Enter. Every total then covers only that year, and says so.",
       "Pick Evening from the Time of day menu, and see which branch gets busier."],
   },
   {
@@ -176,7 +176,7 @@ export const GENERAL: Sample[] = [
       { kind: "overlap", title: "Why repairs are open", value: "open", by: "reasons" },
       { kind: "trend", title: "Open repairs over time", value: "open", by: "trail" },
     ],
-    ideas: ["One repair can have several reasons. Pick Safety from the Reasons menu to keep every repair that includes it.", "Set Reasons back to All, then choose the Safety piece in the donut, for repairs with no other reason.",
+    ideas: ["One repair can have several reasons. Pick Safety from the Reasons menu to keep every repair that includes it.", "Press Show all in the Reasons menu, then choose the Safety piece in the donut, for repairs with no other reason.",
       "Choose a trail, open the Menu on a chart, and download it. The file says which filters were on.", "This data hides any number that comes from fewer than 5 repairs. Choose the Access piece in the donut, and see which months of the trend are hidden."],
   },
   {

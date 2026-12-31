@@ -2,7 +2,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
-import { axe, failed, said, SCREENS, start, view } from "./open.ts";
+import { axe, failed, pickIn, said, SCREENS, start, view } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
@@ -99,6 +99,18 @@ test("choosing a county stays there when the filter that led to its state is gon
   await page.close();
 });
 
+test("adding a county from another state adds its state too", async () => {
+  const { page } = await browser.open("/try");
+  await show(page);
+  await place(page, "North Carolina").click(); await place(page, "Wake County").click();
+  await page.locator("#charts").getByRole("button", { name: "Add another: County" }).click();
+  await page.locator("#charts").getByRole("checkbox", { name: /^Dallas County/ }).click();
+  await page.waitForFunction(() => /110$/.test([...document.querySelector("#charts")!.shadowRoot!.querySelectorAll(".number")].at(-1)!.textContent!.trim()));
+  await page.locator("#charts").getByRole("checkbox", { name: /^Wake County/ }).click();
+  await page.waitForFunction(() => /40$/.test([...document.querySelector("#charts")!.shadowRoot!.querySelectorAll(".number")].at(-1)!.textContent!.trim()));
+  await page.close();
+});
+
 test("locations outside every shape are counted, and listed under the map", async () => {
   const { page } = await browser.open("/try");
   assert.equal(await show(page, { sites: [...SITES, PARIS] }), "");
@@ -180,7 +192,7 @@ test("filters that leave nothing at a level still draw it", async () => {
   assert.equal(await place(page, "").count(), 0); assert.match((await said(page))!, /Dallas/);
   await page.evaluate(() => window.board.filter("site", [])); await page.evaluate(() => window.board.filter("kind", []));
   // The locations that are in no county, and then only those.
-  await page.locator("#charts").getByRole("button", { name: "Add another: County" }).click(); await page.locator("#charts").getByRole("combobox", { name: "Add another: County" }).selectOption("Not in any county"); await page.locator("#charts").getByRole("button", { name: "Add", exact: true }).click();
+  await pickIn(page.locator("#charts").getByRole("button", { name: "Add another: County" }), "Not in any county");
   assert.deepEqual(await trail(page), ["All states", "North Carolina"]);
   await place(page, "Wake County").click();
   assert.match((await place(page, "Wake County").getAttribute("aria-label"))!, /Filtered out/); assert.match(await view(page, "All").innerText(), /No data/);

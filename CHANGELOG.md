@@ -2,6 +2,23 @@
 
 A change that breaks code already using Scrutable raises the first number, something new raises the middle one, and a fix raises the last.
 
+## 2.3.0, December 31, 2026
+
+The filters over the charts do more:
+
+- **Menus take several names.** Check as many as you like. A menu with more than 10 names has its own search.
+- **Find a name searches the names in all of your charts at once.** It shows when there are more than 20 of them. `find` turns it on or off.
+- **Dates open a box with three ways to choose:** type them, drag a slider with two handles, or press a range such as "Latest 12 months". Typing takes "Mar 2024", "3/2024", "Q1 2024" and "2024". A mistake says what to type.
+- **"Add another" opens the same kind of list,** beside a filter that has no menu.
+
+Fixed:
+
+- **Focus stays where you put it.** Moving on right after pressing a button could send focus back to that button.
+- **The charts keep up while the dates are dragged,** even with millions of rows.
+- **The 508 check measures the borders of text fields,** as it does for buttons.
+
+The main import is 95 KB zipped, up from 90.
+
 ## 2.2.0, December 31, 2026
 
 - **Every chart shows when it's filtered.** A funnel joins the buttons at its upper right. Point at it to see the filters, or press it to clear them all.

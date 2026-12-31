@@ -31,10 +31,12 @@ const isLarge = ({ fontSize, fontWeight }: CSSStyleDeclaration) => { const px = 
 export const textPaints = (all: Element[]): Paint[][] => all.filter(hasWords).map(item => [
   { item, property: item instanceof SVGElement ? "fill" : "color", least: isLarge(getComputedStyle(item)) ? 3 : TEXT }]);
 
-/** Every shape in a chart and the border of every button and menu, with each color it's drawn in. Only one of them has to stand out. */
-export const shapePaints = (all: Element[]): Paint[][] => all.filter(e => e.matches("button, select") || e.closest("[data-view]") && !e.matches("[data-decoration]")).flatMap((item): Paint[][] => {
+/** What has a border that says where it is. */
+const BORDERED = "button, select, input:not([type=range])";
+/** Every shape in a chart and the border of every button, menu and text field, with each color it's drawn in. Only one of them has to stand out. */
+export const shapePaints = (all: Element[]): Paint[][] => all.filter(e => e.matches(BORDERED) || e.closest("[data-view]") && !e.matches("[data-decoration]")).flatMap((item): Paint[][] => {
   const style = getComputedStyle(item), paints: Property[] = [];
-  if (item.matches("button, select")) {
+  if (item.matches(BORDERED)) {
     if (parseFloat(style.borderTopWidth) > 0 && readColor(style.borderTopColor)?.alpha !== 0) paints.push("borderTopColor");
   } else if (item instanceof SVGGeometryElement) {
     if (style.stroke !== "none" && parseFloat(style.strokeWidth) > 0) paints.push("stroke");

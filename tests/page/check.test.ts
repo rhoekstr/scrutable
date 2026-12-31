@@ -126,7 +126,7 @@ test("checking leaves the page and the focus as they were", async () => {
 
 test("parts that a filter adds are fixed too, and dark mode starts fresh", async () => {
   const { page } = await browser.open();
-  await page.evaluate(() => { const root = document.querySelector("#charts")!.shadowRoot!, extra = new CSSStyleSheet(); extra.replaceSync(".active button { color: #bbbbbb; min-height: 10px; padding: 0; line-height: 1; }"); root.adoptedStyleSheets = [...root.adoptedStyleSheets, extra]; });
+  await page.evaluate(() => { const root = document.querySelector("#charts")!.shadowRoot!, extra = new CSSStyleSheet(); extra.replaceSync(".active button, .active .plain { color: #bbbbbb; min-height: 10px; padding: 0; line-height: 1; }"); root.adoptedStyleSheets = [...root.adoptedStyleSheets, extra]; });
   await page.evaluate(() => window.board.filter("department", ["Parks"]));
   const chip = page.locator("#charts .active button").first();
   await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelector<HTMLElement>(".active button")!.style.color !== "");
@@ -216,8 +216,10 @@ test("text on a shape is measured against the shape, and borders are measured to
   }, long);
   assert.deepEqual(more, ["unknown", true]);
 
-  await page.evaluate(() => { document.querySelector("#charts")!.shadowRoot!.querySelector("select")!.style.borderColor = "#f4f4f4"; });
+  await page.evaluate(() => { document.querySelector("#charts")!.shadowRoot!.querySelector<HTMLElement>(".opener")!.style.borderColor = "#f4f4f4"; });
   assert.ok(only(await check(page), "fixed").includes("Shape contrast"));
+  await page.evaluate(() => { document.querySelector("#charts")!.shadowRoot!.querySelector<HTMLElement>(".find")!.style.borderColor = "#f3f3f3"; });
+  assert.match(JSON.stringify(await page.evaluate(() => window.board.check().find(r => r.rule === "Shape contrast"))), /<input>/, "a text field's border counts too");
   await page.close();
 });
 

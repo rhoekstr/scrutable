@@ -105,7 +105,7 @@ export function readGrowth(share: number) {
   return percent && percent < 0.05 ? "less than 0.1%" : `${TENTHS.format(percent)}%`;
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** A date, or several together: "2026-Q4" reads as "Q4 2026", and "2026" stays as it is. */
 export const readSpan = (span: string) => /^\d+$/.test(span) ? span : span.includes("Q") ? span.split("-").reverse().join(" ") : readDate(span);
 /** "2026-10" reads as "Oct 2026", and "2026-10-31" as "Oct 31, 2026". */

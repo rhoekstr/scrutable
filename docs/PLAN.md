@@ -251,9 +251,17 @@ Robert asked for this on December 31, and it's in version 2.2.0:
 - **A funnel shows at the upper right while a filter is on,** before the other buttons. It lists the filters when someone points at it, and clears them all when it's pressed. The chart itself doesn't list them.
 - **The buttons sit closer together,** so a title has more room on a small card. Each is 28 pixels wide, over the 24 that WCAG 2.5.8 asks for.
 
+### Built: more ways to filter
+Robert asked for these on December 31, and they're in version 2.3.0:
+- **A menu takes several names,** with a checkbox for each. The browser's own menus take one name, or need a key held down for more.
+- **A search finds names in every chart.** It shows by itself when there are more than 20 names, so nobody has to decide. All of the finding is one function in `src/data/find.ts`, from what someone typed to a list in order. A search that knows what words mean could take its place.
+- **Dates have a slider, typing and ready-made ranges,** behind one button that says which dates are showing. Dragging is never the only way, which WCAG 2.5.7 asks for.
+- **The same list opens everywhere:** from a menu, from the search and from "Add another".
+- **Not built:** a calendar for picking a day.
+
 ### Built: load only the charts you need
 Robert asked for this on December 31, before the package goes on npm. It's version 2.0.0, because apps have to add a line for each chart they use:
-- **The main import has bars, line charts, single numbers and pills,** with filters, tables, exports and the 508 check. It's 90 KB zipped, and everything together is 222 KB.
+- **The main import has bars, line charts, single numbers and pills,** with filters, tables, exports and the 508 check. It's 95 KB zipped, and everything together is 228 KB.
 - **Every other chart is one line, named after its kind,** and so is the Inter font. A missing one stops with a message that has the line to add.
 - **One line can still bring in everything,** and one file has it all, for pages without a build step.
 
@@ -328,7 +336,7 @@ Version 1.11.0 left only the chosen name in every chart. On December 31, Robert 
 - **Bars don't.** One bar alone says nothing, so the others stay and fade. The phases of a process map do the same.
 - **Trends, distributions, density fields, before and after charts, heat tables, Sankey charts, donuts, surveys and tables** leave only the chosen names, and fit their scales to them.
 - **Maps made of tiles stay whole.** A larger tile has nothing more to show.
-- **"Add another" brings in a second name,** for the charts that don't have the others any more.
+- **"Add another" brings in a second name,** for the charts that don't have the others any more. Since version 2.3.0, a column with a menu uses that instead.
 - **A click only filters, and pointing always opens the numbers.** On a density field, the outline and the line through the middle show once there's one name, so they don't depend on pointing. High contrast always shows the outline. This is Robert's rule from December 31, and it replaces a click for the numbers.
 - **Shares in a survey and in a categorical map are still of everything there.** Otherwise one answer alone would always be 100%.
 

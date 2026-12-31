@@ -84,10 +84,10 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 
 | Import | Adds | Zipped |
 | --- | --- | --- |
-| `@awrylabs/scrutable` | Bars, trends, `lines`, `dual`, `number`, `pill`, filters, tables, exports and the 508 check | 90 KB |
+| `@awrylabs/scrutable` | Bars, trends, `lines`, `dual`, `number`, `pill`, filters, tables, exports and the 508 check | 95 KB |
 | `/gauge` | Gauges | 3 KB |
 | `/level` | Levels | 3 KB |
-| `/change` | Before and after | 4 KB |
+| `/change` | Before and after | 5 KB |
 | `/heat` | Highlight tables | 5 KB |
 | `/process` | Process maps, and `phasesFrom()` | 5 KB |
 | `/overlap` | Overlap donuts | 6 KB |
@@ -103,7 +103,7 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 | `/us-congress` | Congressional districts | 46 KB |
 | `/us-metro-areas` | Metro areas | 75 KB |
 | `/us-counties` | Counties | 291 KB |
-| `/all` | Every chart and the font, without the shapes | 222 KB in all |
+| `/all` | Every chart and the font, without the shapes | 228 KB in all |
 
 Two charts can share some code, and an app loads that once, so together they add less than this.
 
@@ -123,7 +123,7 @@ Two charts can share some code, and an app loads that once, so together they add
 - **A table with sparklines** or other small charts, where every small chart also has its value as text. Clicking one opens all of it.
 - **Status badges** (pills) for pass or fail, yes or no, or not known, on their own or in a table.
 - **Small multiples** (also called a trellis chart, or faceted or panel charts): the same small chart, once for each name.
-- **Linked filters:** choosing a name in one chart filters every chart to it. Add another name to compare them.
+- **Linked filters:** choosing a name in one chart filters every chart to it. People can pick several names from a menu, search the names in every chart, and type, drag or pick a date range.
 - **A play button** on charts over time (an animated line chart), which moves every chart through the dates.
 - **Comparisons:** targets, plans, year-over-year, and projections with confidence ranges.
 - **A zero baseline when it helps:** a line chart's scale starts at zero unless that would flatten the changes. The chart says when zero is left out (a truncated y-axis), and you can choose.

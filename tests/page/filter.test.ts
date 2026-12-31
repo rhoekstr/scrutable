@@ -2,7 +2,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
-import { axe, failed, pick, said, SCREENS, start, view } from "./open.ts";
+import { axe, failed, pick, said, SCREENS, opener, start, view } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
@@ -44,19 +44,16 @@ test("a second name comes from beside the filter, by keyboard, and its color doe
   assert.equal(await color("Health"), was[0]);
   const add = page.getByRole("button", { name: "Add another: Department" });
   await add.focus(); await page.keyboard.press("Enter");
-  assert.equal(await focus(), "Add another: Department", "focus goes to the menu");
-  const menu = page.getByRole("combobox", { name: "Add another: Department" });
-  assert.deepEqual(await menu.locator("option").allTextContents().then(all => all.toSorted()), DEPARTMENTS.filter(n => n !== NAME).toSorted());
+  const list = page.locator("#charts").getByRole("group", { name: "Department", exact: true });
+  assert.deepEqual(await list.getByRole("checkbox").allTextContents().then(all => all.toSorted()), DEPARTMENTS.toSorted());
   assert.deepEqual([await failed(page), await axe(page)], [[], []]);
-  await page.getByRole("button", { name: "Cancel" }).press("Enter");
-  assert.equal(await focus(), "Add another: Department"); assert.equal(await menu.count(), 0);
-  await page.keyboard.press("Enter"); await menu.selectOption("Fire"); await page.getByRole("button", { name: "Add", exact: true }).press("Enter");
+  await page.keyboard.press("Escape");
+  assert.equal(await focus(), "Add another: Department"); assert.equal(await list.getByRole("checkbox").count(), 0);
+  await page.keyboard.press("Enter"); await list.getByRole("checkbox", { name: "Fire" }).press("Space");
   await page.locator("#charts [role=status]", { hasText: /Filtered to (Fire, Health|Health, Fire)/ }).waitFor();
-  assert.equal(await focus(), "Add another: Department");
+  await page.keyboard.press("Escape"); assert.equal(await focus(), "Add another: Department");
   assert.deepEqual([await color("Health"), await color("Fire")], was);
   assert.deepEqual((await shown(page))["Employees over time"], ["Fire", "Health"]);
-  // With every name chosen, there's nothing left to add.
-  await choose(page, DEPARTMENTS); assert.equal(await add.count(), 0);
   await page.close();
 });
 
@@ -193,18 +190,20 @@ test("a place that's hidden stays hidden when a category is chosen, because it c
 });
 
 test("choosing another name isn't interrupted when the dates or the filters change", async () => {
-  const { page } = await small(), menu = page.getByRole("combobox", { name: "Add another: Department" }), focus = () => page.evaluate(() => document.querySelector("#charts")!.shadowRoot!.activeElement?.getAttribute("aria-label"));
+  const { page } = await small(), focus = () => page.evaluate(() => document.querySelector("#charts")!.shadowRoot!.activeElement?.textContent);
   await choose(page, ["Fire"]);
-  await page.getByRole("button", { name: "Add another: Department" }).click(); await menu.selectOption("Parks");
+  await opener(page, "Department").click();
+  const list = page.locator("#charts").getByRole("group", { name: "Department", exact: true }), on = () => list.locator("[aria-checked=true]").allTextContents();
+  await list.getByRole("checkbox", { name: "Parks" }).focus();
   // Each press goes on by one date, as playing does.
   await page.evaluate(() => { [...document.querySelector("#charts")!.shadowRoot!.querySelectorAll("button")].find(b => /^Go through the dates/.test(b.getAttribute("aria-label") ?? ""))!.click(); });
   await page.locator("#charts [role=status]", { hasText: "Jan 2025" }).waitFor();
-  assert.deepEqual([await menu.inputValue(), await focus()], ["Parks", "Add another: Department"]);
+  assert.deepEqual([await on(), await focus()], [["Fire"], "Parks"]);
   await choose(page, ["Field"], "job");
-  assert.deepEqual([await menu.inputValue(), await focus()], ["Parks", "Add another: Department"]);
+  assert.deepEqual([await on(), await focus()], [["Fire"], "Parks"]);
   await choose(page, ["Fire", "Parks"]);
-  assert.deepEqual([await menu.inputValue(), await focus()], ["Health", "Add another: Department"]);
-  await choose(page, []); assert.equal(await menu.count(), 0); assert.match((await focus())!, /^Remove filter: Job/);
+  assert.deepEqual([(await on()).toSorted(), await focus()], [["Fire", "Parks"], "Parks"]);
+  await choose(page, []); assert.deepEqual([await on(), await focus()], [[], "Parks"]);
   await page.close();
 });
 
@@ -223,18 +222,19 @@ test("a second name doesn't change the colors that come back afterwards", async 
   await page.close();
 });
 
-test("adding a name works whatever a column is called, and isn't offered with too many names for a list", async () => {
+test("adding a name works whatever a column is called, and with more names than a list can show", async () => {
   const { page, complaints } = await browser.open("/try"), column = 'a"]\n\\b';
   const offers = (many: number) => page.evaluate(async ({ many, column }) => {
     const { table, dashboard } = window.scrutable, names = Array.from({ length: many }, (_, i) => `<b>${i}</b>`), columns = { day: { type: "date", label: "Day" }, [column]: { type: "category", label: "Name" }, n: { type: "number", label: "People", format: ",.0f", across: "sum", overTime: "sum" } } as const;
     window.board = await dashboard(document.getElementById("charts")!, { title: "Names", views: [{ kind: "bars", title: "Names", value: "n", by: column }], table: table({ source: "Test", asOf: "2026-12-31", date: "day", columns }, { day: names.map(() => "2026-01-01"), [column]: names, n: names.map((_, i) => i + 1) }) });
     await window.board.filter(column, [names[0]!]);
-    const root = document.querySelector("#charts")!.shadowRoot!, add = () => root.querySelector<HTMLElement>("[data-add]");
-    if (!add()) return "";
-    add()!.click(); [...root.querySelectorAll<HTMLElement>(".adding button")].at(-1)!.click();
-    return root.activeElement === add() ? "focus comes back" : "focus is lost";
+    const root = document.querySelector("#charts")!.shadowRoot!, add = root.querySelector<HTMLElement>(".filter-on .plain")!;
+    add.click();
+    const rows = root.querySelectorAll<HTMLElement>("[role=checkbox]"); rows[1]!.focus();
+    rows[1]!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true }));
+    return [rows.length, rows[0]!.textContent, root.activeElement === add];
   }, { many, column });
-  assert.deepEqual([await offers(3), await offers(10_002)], ["focus comes back", ""]);
+  assert.deepEqual([await offers(3), await offers(10_002)], [[3, "<b>0</b>", true], [100, "<b>0</b>", true]]);
   assert.deepEqual(complaints, []);
   await page.close();
 });

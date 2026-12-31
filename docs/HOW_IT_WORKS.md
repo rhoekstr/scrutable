@@ -25,10 +25,10 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 
 | Import | Adds | Zipped |
 | --- | --- | --- |
-| `@awrylabs/scrutable` | Bars, trends, `lines`, `dual`, `number`, `pill`, filters, tables, exports and the 508 check | 90 KB |
+| `@awrylabs/scrutable` | Bars, trends, `lines`, `dual`, `number`, `pill`, filters, tables, exports and the 508 check | 95 KB |
 | `/gauge` | Gauges | 3 KB |
 | `/level` | Levels | 3 KB |
-| `/change` | Before and after | 4 KB |
+| `/change` | Before and after | 5 KB |
 | `/heat` | Highlight tables | 5 KB |
 | `/process` | Process maps, and `phasesFrom()` | 5 KB |
 | `/overlap` | Overlap donuts | 6 KB |
@@ -44,7 +44,7 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 | `/us-congress` | Congressional districts | 46 KB |
 | `/us-metro-areas` | Metro areas | 75 KB |
 | `/us-counties` | Counties | 291 KB |
-| `/all` | Every chart and the font, without the shapes | 222 KB in all |
+| `/all` | Every chart and the font, without the shapes | 228 KB in all |
 
 **One file with everything** is `scrutable.js`, for a page without a build step. The examples in this guide import from it. In an app that uses npm, import `placesFrom` and `readShapefile` from `@awrylabs/scrutable/map`, `phasesFrom` from `@awrylabs/scrutable/process`, and everything else from `@awrylabs/scrutable`.
 
@@ -114,7 +114,8 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 | Setting | What it is |
 | --- | --- |
 | `title`, `table`, `views` | Required |
-| `filters` | Category or groups columns that get their own menu. From and To are there whenever the data has more than one date |
+| `filters` | Category or groups columns that get their own menu. Dates are there whenever the data has more than one |
+| `find` | A search through every name that charts can be filtered to. It shows when there are more than 20, unless you say `true` or `false` |
 | `look` | `palette`, the colors for lines, bars and pieces: see "Colors". `colors`, the color for each name. `accent`, one color such as `#185FA5`, in place of the palette's first. `font`, one already on the page. `mode`: `light`, `dark` or `auto`, which follows the system. `auto` unless you say otherwise. `contrast`, `motion` and `textures` are under "Settings for the reader" |
 | `worker` | The address of `scrutable-worker.js`, which comes with Scrutable. It has to be on the page's own site. Without it, counting runs in the page, which is fine for small tables |
 | `menu` | What every chart's Menu leaves out, such as `{ downloads: false }`. See "Table, Info and Menu" |
@@ -709,7 +710,7 @@ These go on a view. A view can have one of `target`, `compare` or `earlier`. The
 - **Choose dates first for a trend or a total.** Every date is showing when a dashboard loads, so there's nothing earlier to compare with. Call `board.dates("2026-01", "2026-12")` after it loads, or let people choose. Everything else that uses only the latest date compares right away.
 - **Amounts change by percent. Rates change by the difference:** points for a percentage, such as 2.1 points, and the plain amount for anything else, such as $518. There's no percent when the earlier number is zero, or when either one is below zero.
 - **A month that isn't over** is compared with a full month. Scrutable says so when `asOf` is before the month's end.
-- **Projections come from your data.** Scrutable doesn't work them out. Give the later dates their own rows, with `null` in the real columns. Those dates show only in views with a `projection`, and aren't in the date menus. So another chart of a plan that runs into the future stops at the last real date too. That's `asOf`, or later if the projection's own `value` has real numbers after it.
+- **Projections come from your data.** Scrutable doesn't work them out. Give the later dates their own rows, with `null` in the real columns. Those dates show only in views with a `projection`, and can't be chosen in Dates. So another chart of a plan that runs into the future stops at the last real date too. That's `asOf`, or later if the projection's own `value` has real numbers after it.
 - **A projection shows only while To is the latest date.**
 - **`low` and `high` are number columns,** and not rates.
 - **Ranges can't be added up.** The 95% range for two departments isn't the sum of their ranges. Where several rows are combined, the range is hidden and the chart says why.
@@ -846,7 +847,11 @@ Each file and copy carries the title, dates, filters and source, and the date th
 - Two choices of the same kind widen the result. Two different kinds narrow it.
 - **A chart narrows and zooms in when that helps people see more.** A map goes to the places chosen. A trend, a distribution and a density field fit their scales to what's left. A Sankey chart keeps what goes to and from the name.
 - **Bars and process maps keep every name,** because one bar or one phase alone says little. The chosen one keeps its color, and the others fade.
-- **To add a second name,** choose "Add another" beside the filter, or choose it in a bar chart or a process map. A chosen name keeps its color. Choose it again to let it go.
+- **A menu takes several names.** Check as many as you like, and "Show all" lets them go. With more than 10 names, it has its own search. It shows 100 at once, with the chosen ones first when there are more.
+- **Find a name searches every column that charts are split by, or that has a menu.** The areas that a drill-down map works out by itself aren't in it. Names whose numbers are hidden are. Capitals, accents and punctuation don't matter, and the words can come in any order. Names are listed by column, and in each one, those that start with what you typed come first. Enter chooses the first one.
+- **Dates can be typed, dragged or picked.** Type "Mar 2024", "3/2024", "2024-03" or "Q1 2024". A year alone is January in From and December in To. When the data has days, "Mar 5, 2024" and "3/5/2024" work too, with the month first. A typed date moves to the nearest one in the data. If From would be after To, both become the date you typed. The slider has a handle for each end, and one stops at the other. The ranges, such as "Latest 12 months", end with the newest date in the data.
+- **By keyboard,** the down arrow opens a menu and goes through its names, and Tab does too. Space chooses one. Escape closes what's open.
+- **To add a second name,** check it in the menu or in Find a name, or choose it in a bar chart or a process map. For a column without a menu, "Add another" beside the filter opens a list. A chosen name keeps its color. Choose it again to let it go.
 - **The shares in a survey and in a categorical map are still of everything there,** so one answer or category doesn't become 100%.
 - For groups, choosing "Safety" keeps everyone in Safety. "Safety only" is people in no other group, and "Safety + Training" is people in exactly those two. On the donut, the piece for "Safety only" reads "Safety", with "alone" after its number. Choosing a name that's already kept takes it out. So if Safety is on, choosing "Safety only" leaves the people who are in Safety and another group.
 - Every active filter is listed, with a button that removes it.

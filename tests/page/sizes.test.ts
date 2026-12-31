@@ -60,7 +60,7 @@ for (const [name, options] of SCREENS) test(`every kind passes both checkers whe
     assert.deepEqual([await failed(page), await axe(page)], [[], []], size.width);
   }
   for (const { title } of EVERY) {
-    await full(page, title).click();
+    await full(page, title).press("Enter"); // A mouse left over the chart would open its tooltip, and Escape closes that first.
     const { over, tall } = await page.locator("#charts dialog").evaluate(d => ({ over: d.scrollWidth - d.clientWidth, tall: d.querySelector<HTMLElement>(".view")!.getBoundingClientRect().height / innerHeight }));
     assert.ok(over <= 0, `${title} is ${over} px too wide`);
     assert.ok(tall > 0.8, `${title} fills ${tall} of the window`);
