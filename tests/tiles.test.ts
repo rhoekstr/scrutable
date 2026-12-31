@@ -174,3 +174,12 @@ export const DOTTED: ViewSpec = { ...MAP, tiles: "squares", at };
 export const PULLED: ViewSpec = { ...MAP, tiles: "squares", regions: true };
 // @ts-expect-error Names that aren't places have none to put apart.
 export const APART: ViewSpec = { ...NAMES, apart: ["A"] };
+
+test("a place with many others around it gets a layout, and doesn't run away", () => {
+  for (const many of [18, 40, 200]) {
+    const at = (k: number, r: number) => [r * Math.cos(k * 2 * Math.PI / many), r * Math.sin(k * 2 * Math.PI / many)], feature = (name: string, ring: number[][]) => ({ properties: { name }, geometry: { type: "Polygon", coordinates: [[...ring, ring[0]!]] } });
+    const places = placesFrom({ data: { features: [feature("Hub", Array.from({ length: many }, (_, k) => at(k, 2))), ...Array.from({ length: many }, (_, k) => feature(`Side ${k}`, [at(k, 2), at(k, 4), at(k + 1, 4), at(k + 1, 2)]))] }, name: "name", source: "Test", what: "place" });
+    const { spots } = lay("hexagons", places);
+    assert.equal(spots.size, many + 1); assert.equal(new Set([...spots.values()].map(s => `${Math.round(s.x)},${Math.round(s.y)}`)).size, many + 1);
+  }
+});

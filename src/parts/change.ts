@@ -31,5 +31,5 @@ addPart("change", {
   styles: [ROWED, STYLE], make: change, small,
   // Without anything to compare with, it uses the earlier period.
   fill: view => view.compare === undefined && view.earlier === undefined ? { ...view, earlier: true } : view,
-  check({ title, compare, earlier }) { if (compare === undefined && !earlier) fail(`"${title}" is a before and after chart, so it needs something to compare with. Leave out earlier: false, or use compare.`); },
+  check({ title, compare, earlier }) { if (compare === undefined && !earlier) fail(`"${title}" is a Before/After, so it needs something to compare with. Leave out earlier: false, or use compare.`); },
 });

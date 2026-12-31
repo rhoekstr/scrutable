@@ -84,26 +84,26 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 
 | Import | Adds | Zipped |
 | --- | --- | --- |
-| `@awrylabs/scrutable` | Bars, trends, `lines`, `dual`, `number`, `pill`, filters, tables, exports and the 508 check | 95 KB |
-| `/gauge` | Gauges | 3 KB |
-| `/level` | Levels | 3 KB |
-| `/change` | Before and after | 5 KB |
-| `/heat` | Highlight tables | 5 KB |
-| `/process` | Process maps, and `phasesFrom()` | 5 KB |
-| `/overlap` | Overlap donuts | 6 KB |
-| `/sankey` | Sankey charts | 6 KB |
-| `/table` | Tables of small charts | 7 KB |
-| `/multiples` | A small chart for each name | 7 KB |
-| `/survey` | Survey answers | 8 KB |
-| `/distribution` | Distributions and box plots | 8 KB |
-| `/density` | Density fields | 10 KB |
-| `/map` | Every kind of map, with `placesFrom()` and `readShapefile()` | 27 KB |
+| `@awrylabs/scrutable` | Trend, Multi-Line, Dual Axis, Horizontal Bar, Vertical Bar, Card, Pill, filters, tables, exports and the 508 check | 95 KB |
+| `/gauge` | Gauge | 3 KB |
+| `/level` | Level | 3 KB |
+| `/change` | Before/After | 5 KB |
+| `/heat` | Heat Table | 5 KB |
+| `/process` | Process Map, and `phasesFrom()` | 5 KB |
+| `/overlap` | Overlap | 6 KB |
+| `/sankey` | Sankey | 6 KB |
+| `/table` | Chart Table | 7 KB |
+| `/multiples` | Small Multiples | 7 KB |
+| `/survey` | Survey | 8 KB |
+| `/distribution` | Distribution, with its box plot | 8 KB |
+| `/density` | Density | 10 KB |
+| `/map` | Every type of map, and map stacks, with `placesFrom()` and `readShapefile()` | 28 KB |
 | `/inter` | The Inter font | 50 KB |
 | `/us-states` | The shapes of US states | 20 KB |
 | `/us-congress` | Congressional districts | 46 KB |
 | `/us-metro-areas` | Metro areas | 75 KB |
 | `/us-counties` | Counties | 291 KB |
-| `/all` | Every chart and the font, without the shapes | 228 KB in all |
+| `/all` | Every chart and the font, without the shapes | 229 KB in all |
 
 Two charts can share some code, and an app loads that once, so together they add less than this.
 
@@ -115,11 +115,11 @@ Two charts can share some code, and an app loads that once, so together they add
 - **A process map:** a box for each phase of a process. Its height is how many are there now, and its width is how long the phase takes on average. `phasesFrom()` works both out from a list of when each item arrived in each phase.
 - **Likert charts for survey answers:** a small bar for each answer, or bars on both sides of a line (a diverging stacked bar chart). "Not applicable" is counted apart.
 - **Before and after:** a dumbbell chart (or connected dot plot), with two dots for each name and a line between them.
-- **A highlight table** (or heat table): a real table with its cells shaded by value, like a heat map that keeps its numbers, for names over time or two categories at once.
-- **A choropleth map** shades each place by its number, or gives it the color of its largest category. US states, counties, metro areas and congressional districts come with it, or bring your own shapes as GeoJSON or a shapefile. Each place has its name and number for a screen reader, and arrow keys go from one to the next.
-- **A drill-down map** (or zoom map) goes from states to counties to a dot for each location. Your data only needs a latitude and longitude for each one.
-- **A bubble map** puts a dot at each latitude and longitude, sized by its number, or shaded when it's a rate, such as a percent. A second number can set the shade. Every number is in its table too.
-- **Tile maps** (hex maps, or tile grid maps) draw every place the same size, so a small state is as easy to see as a large one.
+- **Heat Table** (a highlight table): a real table with its cells shaded by value, like a heat map that keeps its numbers, for names over time or two categories at once.
+- **Filled Map** (a choropleth map) shades each place by its number, or gives it the color of its largest category. US states, counties, metro areas and congressional districts come with it, or bring your own shapes as GeoJSON or a shapefile. Each place has its name and number for a screen reader, and arrow keys go from one to the next.
+- **Map Stack** (a drill-down map, or zoom map) is a map made of layers, such as states, then counties as hexagons, then a point for each location. Choosing a place goes in to the next layer. Your data needs a latitude and longitude for each location, or the names of the places in the last layer.
+- **Point Map** (a bubble map) puts a dot at each latitude and longitude, sized by its number, or shaded when it's a rate, such as a percent. A second number can set the shade. Every number is in its table too.
+- **Tile Map** (a hex map, or tile grid map) draws every place the same size, so a small state is as easy to see as a large one.
 - **A table with sparklines** or other small charts, where every small chart also has its value as text. Clicking one opens all of it.
 - **Status badges** (pills) for pass or fail, yes or no, or not known, on their own or in a table.
 - **Small multiples** (also called a trellis chart, or faceted or panel charts): the same small chart, once for each name.

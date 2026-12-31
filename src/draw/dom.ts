@@ -12,7 +12,7 @@ export const html = <T extends keyof HTMLElementTagNameMap>(tag: T, props: Props
 export const svg = <T extends keyof SVGElementTagNameMap>(tag: T, props: Props = {}, ...children: Child[]) =>
   fill(document.createElementNS("http://www.w3.org/2000/svg", tag), props, children);
 
-export function button(act: () => void, props: Props, ...children: Child[]) {
+export function button(act: (event: MouseEvent) => void, props: Props, ...children: Child[]) {
   const made = html("button", { type: "button", ...props }, ...children);
   made.addEventListener("click", act);
   return made;

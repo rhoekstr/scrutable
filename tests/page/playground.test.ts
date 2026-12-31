@@ -145,7 +145,7 @@ test("a refused chart, or another sample, doesn't lose its turn while the counti
     pick("kind", "overlap"); add();
   });
   await count(11);
-  assert.match((await page.locator("#code").textContent())!, /levels: \[usStates, usCounties\]/);
+  assert.match((await page.locator("#code").textContent())!, /layers: \[\{ places: usStates \}, \{ places: usCounties, tiles: "hexagons" \}, \{ dots: true \}\]/);
   assert.match((await page.locator("#said").textContent())!, /a groups column/);
   assert.deepEqual(complaints, []);
   await page.close();
@@ -393,5 +393,14 @@ test("timing stops when its tab is closed, because hidden charts draw nothing", 
 test("before and after is offered only where there's a year before", async () => {
   const { page } = await browser.open("/playground/"), isOffered = () => page.locator("#kind option[value=change]").evaluate(option => !(option as HTMLOptionElement).disabled);
   for (const { name, hasPriorYear } of SAMPLES) { await pick(page, name); await page.waitForFunction(name => document.getElementById("said")!.textContent!.includes(name) || name === "City jobs", name); assert.equal(await isOffered(), hasPriorYear !== false, name); }
+  await page.close();
+});
+
+test("a target stays inside its trend when the filters leave nothing", async () => {
+  const { page, complaints } = await browser.open("/playground/#geographies");
+  await page.waitForFunction(() => document.querySelector("#charts")?.shadowRoot?.querySelector("[data-view=map] .trail"));
+  await page.evaluate(() => { void window.board.filter("state", ["District of Columbia"]); return window.board.filter("setting", ["Rural"]); });
+  assert.deepEqual(await page.locator("#charts .view").evaluateAll(cards => cards.filter(card => { const { top, bottom } = card.getBoundingClientRect(); return [...card.querySelectorAll(".trend svg *")].some(e => { const b = e.getBoundingClientRect(); return b.height > 0 && (b.top < top - 20 || b.bottom > bottom + 20); }); }).map(card => card.querySelector("h2, h3")!.textContent)), []);
+  assert.deepEqual(complaints, []);
   await page.close();
 });

@@ -216,7 +216,7 @@ test("what can't be drawn is refused with a reason", async () => {
   assert.match(await show(page, [{ ...DOTS, at: { latitude: "lat" } }]), /needs at: \{ latitude/);
   assert.match(await show(page, [{ ...DOTS, scale: { log: true } }]), /has a scale, and the size of its dots always starts at zero/);
   assert.equal(await show(page, [{ ...DOTS, value: "share", scale: { from: 0, to: 1 } }]), "");
-  assert.match(await show(page, [{ kind: "bars", title: "Bars", value: "n", by: "city", at: DOTS.at }]), /a bar chart, which can't have a latitude and longitude\. Use map/);
+  assert.match(await show(page, [{ kind: "bars", title: "Bars", value: "n", by: "city", at: DOTS.at }]), /a Bar, which can't have a latitude and longitude\. Use map/);
   assert.match(await show(page, [{ ...DOTS, by: "town" }]), /town/);
   assert.match(await show(page, [{ ...DOTS, spots: {} }]), /spots/);
   await page.close();

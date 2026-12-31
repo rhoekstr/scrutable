@@ -23,7 +23,7 @@ const turn = (degrees: number) => Math.abs(degrees - 360 * Math.round(degrees / 
 /** Where every name with a location is, on the globe. */
 export function pointsOf(title: string, table: Table, by: string, { latitude, longitude }: LocationColumns, most: number): Map<string, Vector> {
   const { coded, numbers, rows } = table, { codes, names } = coded[by]!, lats = numbers[latitude]!, lons = numbers[longitude]!, found: Point[] = [];
-  if (names.length > most) fail(`"${title}" would have ${names.length.toLocaleString("en")} dots, and a map${most > MOST ? " with levels" : ""} can have up to ${most.toLocaleString("en")}. Use a column with fewer names, such as cities in place of addresses.`);
+  if (names.length > most) fail(`"${title}" would have ${names.length.toLocaleString("en")} ${most > MOST ? "locations" : "dots"}, and a map can have up to ${most.toLocaleString("en")}. Use a column with fewer names, such as cities in place of addresses.`);
   for (let i = 0; i < rows; i++) {
     const lat = lats[i]!, lon = lons[i]!, k = codes[i]!, was = found[k];
     if (Number.isNaN(lat) || Number.isNaN(lon)) continue;
@@ -66,12 +66,15 @@ export function circleOf(place: Place): Circle {
 const spareFor = (reach: number) => Math.min(reach / 10, Math.PI / 180);
 /** How far outside counts for a place that fits, such as a county in the right state. Borders from two files can be this far from each other. */
 const WIDE = 0.2 * Math.PI / 180;
+/** How many more points of edges can be looked at. Working out areas sets it, so detailed shapes with many locations are refused, and don't freeze the page. */
+export const looks = { left: 0 };
 /** How far a point is from the edge of a place, and below zero inside it. Distances this short are the same on a globe and in its picture. */
 function pastEdge(at: Vector, { edges }: Circle) {
   // From straight above it, the point is at 0, 0. This runs for every point of every place that's close, so it makes nothing new.
   const [[ex, ey, ez], [nx, ny, nz]] = waysFrom(at), [mx, my, mz] = at;
   let isIn = false, far = Infinity;
   for (const edge of edges) {
+    looks.left -= edge.length / 3;
     let ax = 0, ay = 0, isFirst = true;
     for (let i = edge.length - 3, n = edge.length / 3; n >= 0; n--, i = (i + 3) % edge.length) {
       const x = edge[i]!, y = edge[i + 1]!, z = edge[i + 2]!, isNear = x * mx + y * my + z * mz >= 0;

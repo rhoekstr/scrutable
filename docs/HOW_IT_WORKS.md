@@ -25,26 +25,26 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 
 | Import | Adds | Zipped |
 | --- | --- | --- |
-| `@awrylabs/scrutable` | Bars, trends, `lines`, `dual`, `number`, `pill`, filters, tables, exports and the 508 check | 95 KB |
-| `/gauge` | Gauges | 3 KB |
-| `/level` | Levels | 3 KB |
-| `/change` | Before and after | 5 KB |
-| `/heat` | Highlight tables | 5 KB |
-| `/process` | Process maps, and `phasesFrom()` | 5 KB |
-| `/overlap` | Overlap donuts | 6 KB |
-| `/sankey` | Sankey charts | 6 KB |
-| `/table` | Tables of small charts | 7 KB |
-| `/multiples` | A small chart for each name | 7 KB |
-| `/survey` | Survey answers | 8 KB |
-| `/distribution` | Distributions and box plots | 8 KB |
-| `/density` | Density fields | 10 KB |
-| `/map` | Every kind of map, with `placesFrom()` and `readShapefile()` | 27 KB |
+| `@awrylabs/scrutable` | Trend, Multi-Line, Dual Axis, Horizontal Bar, Vertical Bar, Card, Pill, filters, tables, exports and the 508 check | 95 KB |
+| `/gauge` | Gauge | 3 KB |
+| `/level` | Level | 3 KB |
+| `/change` | Before/After | 5 KB |
+| `/heat` | Heat Table | 5 KB |
+| `/process` | Process Map, and `phasesFrom()` | 5 KB |
+| `/overlap` | Overlap | 6 KB |
+| `/sankey` | Sankey | 6 KB |
+| `/table` | Chart Table | 7 KB |
+| `/multiples` | Small Multiples | 7 KB |
+| `/survey` | Survey | 8 KB |
+| `/distribution` | Distribution, with its box plot | 8 KB |
+| `/density` | Density | 10 KB |
+| `/map` | Every type of map, and map stacks, with `placesFrom()` and `readShapefile()` | 28 KB |
 | `/inter` | The Inter font | 50 KB |
 | `/us-states` | The shapes of US states | 20 KB |
 | `/us-congress` | Congressional districts | 46 KB |
 | `/us-metro-areas` | Metro areas | 75 KB |
 | `/us-counties` | Counties | 291 KB |
-| `/all` | Every chart and the font, without the shapes | 228 KB in all |
+| `/all` | Every chart and the font, without the shapes | 229 KB in all |
 
 **One file with everything** is `scrutable.js`, for a page without a build step. The examples in this guide import from it. In an app that uses npm, import `placesFrom` and `readShapefile` from `@awrylabs/scrutable/map`, `phasesFrom` from `@awrylabs/scrutable/process`, and everything else from `@awrylabs/scrutable`.
 
@@ -97,7 +97,7 @@ This is often called small-number suppression, and it has limits, which are belo
 - A name with no rows says "No data", because nothing was counted.
 - Hidden numbers read "Hidden" in the chart, the table and the files. A line on the chart and Info say what the rule is.
 
-**Hiding is for presentation, and it doesn't protect the data.** The numbers are still in the page, and comparing charts, dates or filters can show what some of them are. If the data has to be protected, do that before you send it.
+**Hiding is for presentation, and it doesn't protect the data.** The numbers are still in the page, and comparing charts, the layers of a map, dates or filters can show what some of them are. If the data has to be protected, do that before you send it.
 
 ## Formats
 
@@ -121,27 +121,29 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 | `menu` | What every chart's Menu leaves out, such as `{ downloads: false }`. See "Table, Info and Menu" |
 | `level` | The heading level of the title, from 1 to 5. 2 unless you say otherwise. Chart titles are one level below it |
 
-| View | Needs | Shows |
-| --- | --- | --- |
-| `trend` | `title`, `value`, and `by` for a line for each name | Up to 5 lines. With more names than that, the 4 largest and "Others" |
-| `lines` | `title`, and `values`, two to five numbers in the same unit. See "Show different numbers together" | A line for each number, on one scale |
-| `dual` | `title`, and `values`, two numbers | Two lines. The first has its scale on the left, and the second on the right |
-| `bars` | `title`, `value`, `by`. `upright: true` stands them up. Without a `width`, they take the whole row when their names need it. With one, they stay that wide. They lie down when there isn't enough room | Up to 12 bars. With more names than that, the 11 largest and "Others" |
-| `change` | `title`, `value`, `by`, and `compare` to use another column or rate instead of the prior year. See "Dumbbell charts: show before and after" | Two dots for each name, with a line between them. Up to 12 names. With more than that, the 11 largest, and a note with the number for all of the others together |
-| `overlap` | `title`, `value`, and `by`, a groups column with 2 or 3 groups. `value` can't be a rate, because the pieces of a rate don't add up. `list: true` adds a list beside it, with every combination in words | A donut with a piece for each group alone and each overlap. Every number is just outside its piece, apart from the middle's. The pieces are buttons. Rows in no group aren't drawn, and a line under the donut says how many there are. If any number is below zero, there's no donut, only a line that says so, the table, and the list if you asked for one |
-| `distribution` | `title`, `value`, and `by` for a curve for each name. See "Show how numbers are spread out" | A smooth curve, highest where most of the numbers are, with a line at the middle. Up to 5 curves. With more names than that, the 4 largest and "Others" |
-| `process` | `title` and `by`, the phases. `value` sets the height of each box, and `wide` the width. Without them, it uses the columns from `phasesFrom()`. `order` lists the phases. See "Process maps: how many are in each phase, and how long it takes" | A box for each phase, in order, with arrows between them. Up to 12 phases |
-| `density` | `title`, `value`, `along`, a number to go across, and `by` for a color for each name | Shading that gets stronger where there are more rows, and dots for the ones farthest away. Up to 3 colors. With more names than that, the 2 largest and "Others" |
-| `sankey` | `title`, `value`, and `stages`, two to four category or groups columns in order. `value` can't be a rate. See "Follow a total from one column to the next" | A column of names for each stage, with bands between them. Up to 6 names in each. With more names than that, the 5 largest and "Others" |
-| `survey` | `title`, `value`, `by`, the column with the questions, and `answers`. `sides` puts the bars on both sides of a line, and `questions` says which come first. `value` can't be a rate. See "Likert charts for survey answers" | A row for each question, with the share of people who gave each answer. The first 10 questions, and a button for more |
-| `heat` | `title`, `value`, `by`, and `across` for a column for each name in a second category. Without `across`, there's a column for each date. See "Highlight tables: a heat map with its numbers" | A real table with shaded cells. The first 10 names, and a button for more. Up to 13 columns, or more dates if you ask for them |
-| `map` | `title`, `value`, `by`, a category column with places, and `places`, their shapes. `tiles` makes every place the same size, and also works without `places`, for names that aren't on a map. See "Choropleth maps: shade each place by its number" and "Tile maps: give every place the same size" | Places filled with a stronger shade for more, as they look from above a globe. With `levels`, choosing a place goes in to smaller ones. See "Drill-down maps: go from states to counties to dots". With `across`, each place has the color of its largest category. See "Categorical maps: color each place by its largest category". With `at`, there's a dot for each name instead, and `shade` can add a second number. See "Bubble maps: put a dot at each place, sized by its number" |
-| `number` | `title`, `value` | One number |
-| `gauge` | `title`, `value`. `scale: { from, to }` sets its ends | One number, as half a ring that fills up to it |
-| `level` | `title`, `value`, and `target`, `compare` or `earlier`. `reach` sets how far past the target its ends are | A builder's level. Its bubble shows how far one number is from where it should be |
-| `pill` | `title`, and `value`, a yesno column. See "Pills: pass or fail, yes or no" | An icon and a word, such as "Pass", and how many when there are several answers |
-| `table` | `title`, `by`, and `columns`, one to six small charts. See "Put small charts side by side" | A row for each name, with a small chart in each column |
-| `multiples` | `title`, `by`, and `chart`, the small chart to repeat | The same small chart once for each name |
+Each kind of chart has a short name, for people, and a word in code, for `kind`:
+
+| Chart | `kind` | Needs | Shows |
+| --- | --- | --- | --- |
+| **Trend** | `trend` | `title`, `value`, and `by` for a line for each name | Up to 5 lines. With more names than that, the 4 largest and "Others" |
+| **Multi-Line** | `lines` | `title`, and `values`, two to five numbers in the same unit. See "Show different numbers together" | A line for each number, on one scale |
+| **Dual Axis** | `dual` | `title`, and `values`, two numbers | Two lines. The first has its scale on the left, and the second on the right |
+| **Horizontal Bar, Vertical Bar** | `bars` | `title`, `value`, `by`. `upright: true` stands them up. Without a `width`, they take the whole row when their names need it. With one, they stay that wide. They lie down when there isn't enough room | Up to 12 bars. With more names than that, the 11 largest and "Others" |
+| **Before/After** | `change` | `title`, `value`, `by`, and `compare` to use another column or rate instead of the prior year. See "Dumbbell charts: show before and after" | Two dots for each name, with a line between them. Up to 12 names. With more than that, the 11 largest, and a note with the number for all of the others together |
+| **Overlap** | `overlap` | `title`, `value`, and `by`, a groups column with 2 or 3 groups. `value` can't be a rate, because the pieces of a rate don't add up. `list: true` adds a list beside it, with every combination in words | A donut with a piece for each group alone and each overlap. Every number is just outside its piece, apart from the middle's. The pieces are buttons. Rows in no group aren't drawn, and a line under the donut says how many there are. If any number is below zero, there's no donut, only a line that says so, the table, and the list if you asked for one |
+| **Distribution** | `distribution` | `title`, `value`, and `by` for a curve for each name. See "Show how numbers are spread out" | A smooth curve, highest where most of the numbers are, with a line at the middle. Up to 5 curves. With more names than that, the 4 largest and "Others" |
+| **Process Map** | `process` | `title` and `by`, the phases. `value` sets the height of each box, and `wide` the width. Without them, it uses the columns from `phasesFrom()`. `order` lists the phases. See "Process maps: how many are in each phase, and how long it takes" | A box for each phase, in order, with arrows between them. Up to 12 phases |
+| **Density** | `density` | `title`, `value`, `along`, a number to go across, and `by` for a color for each name | Shading that gets stronger where there are more rows, and dots for the ones farthest away. Up to 3 colors. With more names than that, the 2 largest and "Others" |
+| **Sankey** | `sankey` | `title`, `value`, and `stages`, two to four category or groups columns in order. `value` can't be a rate. See "Follow a total from one column to the next" | A column of names for each stage, with bands between them. Up to 6 names in each. With more names than that, the 5 largest and "Others" |
+| **Survey** | `survey` | `title`, `value`, `by`, the column with the questions, and `answers`. `sides` puts the bars on both sides of a line, and `questions` says which come first. `value` can't be a rate. See "Likert charts for survey answers" | A row for each question, with the share of people who gave each answer. The first 10 questions, and a button for more |
+| **Heat Table,** or **Heat Timeline** with dates | `heat` | `title`, `value`, `by`, and `across` for a column for each name in a second category. Without `across`, there's a column for each date. See "Highlight tables: a heat map with its numbers" | A real table with shaded cells. The first 10 names, and a button for more. Up to 13 columns, or more dates if you ask for them |
+| **Map, Map Stack** | `map` | `title`, `value`, `by`, a category column with places, and `places`, their shapes. `tiles` makes every place the same size, and also works without `places`, for names that aren't on a map. `across` colors each place by its largest category. `at` puts a dot at each location. `layers` makes a stack. See "Maps: one layer, or a stack of them" | Places as they look from above a globe, filled, as tiles, or with dots. In a stack, choosing a place goes in to smaller ones |
+| **Card** | `number` | `title`, `value` | One number |
+| **Gauge** | `gauge` | `title`, `value`. `scale: { from, to }` sets its ends | One number, as half a ring that fills up to it |
+| **Level** | `level` | `title`, `value`, and `target`, `compare` or `earlier`. `reach` sets how far past the target its ends are | A builder's level. Its bubble shows how far one number is from where it should be |
+| **Pill** | `pill` | `title`, and `value`, a yesno column. See "Pills: pass or fail, yes or no" | An icon and a word, such as "Pass", and how many when there are several answers |
+| **Chart Table** | `table` | `title`, `by`, and `columns`, one to six small charts. See "Put small charts side by side" | A row for each name, with a small chart in each column |
+| **Small Multiples** | `multiples` | `title`, `by`, and `chart`, the small chart to repeat | The same small chart once for each name |
 
 A chart refuses settings it can't show, and says which kinds can.
 
@@ -195,7 +197,7 @@ columns: { inspected: { type: "yesno", label: "Yearly inspection", yes: "Pass", 
 
 ### Put small charts side by side
 
-**Table with sparklines.** A table with sparklines has a row for each name and a small chart in each column, with its value beside it as text.
+**Chart Table.** A Chart Table, or table with sparklines, has a row for each name and a small chart in each column, with its value beside it as text.
 
 **Small multiples.** Small multiples draw the same small chart once for each name, so you can compare them side by side. They're also called trellis or faceted charts.
 
@@ -223,7 +225,7 @@ A small chart has only its marks and one number: the latest for a trend, the mid
 
 ### Dumbbell charts: show before and after
 
-A dumbbell chart shows two values for each name as dots, with a line between them, so the longest lines are the biggest changes. It's also called a dumbbell plot or a connected dot plot. The two values are the prior year and now, or two number columns or two rates, such as a plan and what happened:
+A Before/After chart, or dumbbell chart, shows two values for each name as dots, with a line between them, so the longest lines are the biggest changes. It's also called a dumbbell plot or a connected dot plot. The two values are the prior year and now, or two number columns or two rates, such as a plan and what happened:
 
 ```js
 { kind: "change", title: "Jobs filled, before and after", value: "filled", by: "department" }
@@ -243,7 +245,7 @@ A dumbbell chart shows two values for each name as dots, with a line between the
 
 ### Highlight tables: a heat map with its numbers
 
-A highlight table is a real table with its cells shaded by value, like a heat map that keeps its numbers. It's a heat table here, for short, and spreadsheets call the shading a color scale. The shades compare every cell in the table, and not only those in the same row or column:
+A Heat Table, or highlight table, is a real table with its cells shaded by value, like a heat map that keeps its numbers. Spreadsheets call the shading a color scale. The shades compare every cell in the table, and not only those in the same row or column:
 
 ```js
 { kind: "heat", title: "Employees in each department", value: "employees", by: "department", width: "full" },
@@ -264,9 +266,48 @@ A highlight table is a real table with its cells shaded by value, like a heat ma
 - **By keyboard,** Tab goes to each name, across the top and then down the side, and Space or Enter filters by it. A name at the side opens a tooltip with its whole row. There's no slider, because every number is already in the table.
 - It can't have a target, a comparison, a projection, a description or a sentence of its own, and it can't be a small chart.
 
-### Choropleth maps: shade each place by its number
+### Maps: one layer, or a stack of them
 
-A choropleth map, or filled map, shades each place by its number, and a larger number gets a stronger shade. A map of the US by state comes with Scrutable, and your own shapes can come from GeoJSON. The shapes are in files of their own, so a page loads only the ones it uses:
+Every map is made of layers, and each layer is one of these types:
+
+| Map type | A layer has | Shows |
+| --- | --- | --- |
+| **Filled Map** | `places` | Each place in its own shape, with a shade for its number, or with `across`, the color of its largest category |
+| **Tile Map:** a Hex Map, a Circle Map or a Square Map | `places` and `tiles` | Each place as a hexagon, a circle or a square of the same size |
+| **Point Map** | `dots: true` | A dot at each location, sized or shaded by its number |
+
+**A map with one layer needs no list.** Its settings go right on the view, as in the examples under each type below. For a Point Map, that's `at` and `places`, and not `dots: true`. The one exception is a map that adds up locations without showing them: write `layers: [{ places: usStates }]` with `at`. **A map with more is a map stack.**
+
+### Map stacks: go from states to counties to dots
+
+A map stack starts with its first layer. Choose a state there, and it goes in and shows that state's counties. Choose a county, and there's a dot for each location in it. It's also called a drill-down map or a zoom map.
+
+```js
+import { usCounties } from "./us-counties.js";
+import { usStates } from "./us-states.js";
+
+{ kind: "map", title: "Volunteer hours", value: "hours", by: "garden", at: { latitude: "lat", longitude: "lon" },
+  layers: [{ places: usStates }, { places: usCounties, tiles: "hexagons" }, { dots: true }] }
+```
+
+- **`layers` has one to five maps, the largest places first.** Any of them can be filled or tiles, and your own shapes work too. Dots go last, because there's nothing to go into after those.
+- **Each layer has its own settings:** `places`, `tiles`, `across` and `scale`, or `shade` and `scale` for dots. `apart` and `regions` are for the first layer, which is the only one that shows every place at once.
+- **The data can start from locations, or from the names of places:**
+  - **With locations,** `by` has the name of each one, and `at` has the columns with its latitude and longitude. Scrutable works out which state and county each one is in from the shapes, and adds them up. Without a layer of dots, the map stops at the areas.
+  - **With names,** `by` has the places of the last layer, such as counties, and there's no `at` and no dots. The state in a county's name says where it belongs, and with other places, it's whichever larger one most of the shape is in.
+- **Choosing an area filters every chart,** the same as choosing a name anywhere else. So does going back up.
+- **A column that says the same thing is the same filter.** If your data has a column of states, and it matches the map in every row, then its menu, its bars and the map all move together.
+- **The names over the map are the way back,** such as "All states › Texas › Travis County". Choose one before the last to go back to it. It's only text when another filter is what leads past it.
+- **Other filters move it too,** apart from dates. When one leaves locations in only one state, the map goes in to that state, and comes back out when the filter is gone.
+- **A location outside every shape is still counted,** and a line under the map lists it, such as "Not in any state: Paris".
+- **Areas are worked out once,** when the data loads. That takes less than a second for 20,000 locations, based on testing on our own system, and 20,000 is the most there can be. New data is worked out again, and another map with the same layers isn't.
+- **An area with too much in it doesn't open:** more than 1,000 locations for dots, or 300 places for tiles. Choosing it still filters every chart.
+- Each layer counts toward the 8 columns that a dashboard can split and filter by. One that matches a column in your data shares that column.
+- **`levels: [usStates, usCounties]` is a short way to write** filled layers with dots after them.
+
+### Filled maps: shade each place by its number
+
+A filled map, or choropleth map, shades each place by its number, and a larger number gets a stronger shade. A map of the US by state comes with Scrutable, and your own shapes can come from GeoJSON. The shapes are in files of their own, so a page loads only the ones it uses:
 
 ```js
 import { usStates } from "./us-states.js";
@@ -292,7 +333,7 @@ All four are from the US Census Bureau, 2025, with simpler outlines. The numbers
   - Name your own with the places in each: `regions: { Pacific: ["CA", "OR", "WA"], "New England": ["CT", "ME", "MA", "NH", "RI", "VT"] }`. Places in none of them stay together, as a part of their own. A place can be in only one.
   - Choose regions at the edges of the map, or ones side by side that fill it, as the Census regions do. Each region slides away from the middle of the map, so one with others all around it can cover part of a neighbor. Colorado and Utah on their own would cover part of Nevada.
 - **A place with no number is empty,** and the key says "No data". A hidden one is gray, and the key says "Hidden".
-- **Choosing a place zooms in to it,** with its neighbors around it. They're empty, and the key says "Filtered out". Choose one to add it, or choose the first again to go back. A map made of tiles stays whole, because a tile is as easy to read at any size.
+- **Choosing a place zooms in to it,** with its neighbors around it. They're empty, and the key says "Filtered out". Choose one to add it, or choose the first again to go back. A tile map on its own stays whole, because a tile is as easy to read at any size.
 - **Shades work as they do in a heat table:** 7 of them, with a second color below zero, and a key with both ends.
 - **With patterns on, each shade has dots,** closer together for a stronger one. Below zero, they're rings. The key has them too.
 - **Each place has its letters where they fit,** such as NC. A place without a code has its name, as your data writes it.
@@ -332,29 +373,6 @@ const wards = placesFrom({ data: await readShapefile(zip), name: "WARD", source:
 
 The zip needs one shapefile, with its .shp and .dbf files, and its shapes have to be polygons in degrees (WGS 84 or NAD 83).
 
-### Drill-down maps: go from states to counties to dots
-
-A map with `levels` starts with filled states. Choose one, and it goes in and shows that state's counties. Choose a county, and there's a dot for each location in it. It's also called a zoom map.
-
-```js
-import { usCounties } from "./us-counties.js";
-import { usStates } from "./us-states.js";
-
-{ kind: "map", title: "Volunteer hours", value: "hours", by: "garden", at: { latitude: "lat", longitude: "lon" }, levels: [usStates, usCounties] }
-```
-
-- **The data only needs locations.** `by` has the name of each one, and `at` has the columns with its latitude and longitude, as in a bubble map. Scrutable works out which state and county each one is in from the shapes, and adds them up.
-- **`levels` has one to four sets of places, the largest first.** The map starts at the first and shows dots after the last. So `[usStates]` goes from states to dots, and `[usCounties]` starts with counties. Your own shapes work at any level.
-- **Choosing an area filters every chart,** the same as choosing a name anywhere else. So does going back up.
-- **The names over the map are the way back,** such as "All states › Texas › Travis County". Choose one before the last to go back to it. It's only text when another filter is what leads past it.
-- **Other filters move it too.** When one leaves locations in only one state, the map goes in to that state, and comes back out when the filter is gone. While the dates play, the map stays where it is.
-- **A location outside every shape is still counted,** and a line under the map lists it, such as "Not in any state: Paris".
-- **Areas are worked out once,** when the data loads. That takes less than a second for 20,000 locations, based on testing on our own system, and 20,000 is the most there can be. New data is worked out again, and another map with the same levels isn't.
-- Each level shades places as other filled maps do, and its dots work as they do in a bubble map. `apart` and `regions` are for the first level.
-- **An area with more than 1,000 locations doesn't open into dots.** Choosing it still filters every chart.
-- `by` and each level count toward the 8 columns that a dashboard can split and filter by.
-- It can't have `places`, `tiles`, `across`, `shade` or `scale`.
-
 ### Tile maps: give every place the same size
 
 On an ordinary map, Texas is easy to see and Rhode Island isn't. A tile map draws every place as a hexagon, a circle or a square of the same size, about where the place is. It's also called a hex map, a hexbin map of states, or a tile grid map.
@@ -379,12 +397,12 @@ import { usStates } from "./us-states.js";
 - **Without `places`, the names go in order,** for things that aren't on a map, such as teams. Long names wrap onto up to three lines, and are cut short when that isn't enough. Bars are better for comparing numbers, so use this for a quick look at many names.
 - **The whole name is never lost.** It's in the tooltip and the table, and a screen reader hears it.
 - **Everything else is the same as on a map of shapes:** the shades, `scale`, `across` for color by category, choosing a place, the keyboard, the tooltip and the table.
-- **It can't have** dots (`at`) or `regions`. Without `places`, it can't have `apart` either.
-- **Up to 200 tiles,** and that counts the empty ones.
+- **It can't have** `regions`, or dots in the same layer. In a map stack, dots can be the layer after it. Without `places`, it can't have `apart` either.
+- **Up to 300 tiles,** and that counts the empty ones. Every county in one state fits, and the whole country's don't, so put them under the states in a map stack.
 
 ### Categorical maps: color each place by its largest category
 
-A categorical map can color each state by the tree planted most there. Each place gets the color and pattern of the category with the largest number, and Esri calls this a predominance map. It's a choropleth map with `across`, a category column:
+A categorical map can color each state by the tree planted most there. Each place gets the color and pattern of the category with the largest number, and Esri calls this a predominance map. It's a filled map with `across`, a category column:
 
 ```js
 { kind: "map", title: "Tree planted most in each state", value: "planted", by: "state", across: "tree", places: usStates }
@@ -397,11 +415,11 @@ A categorical map can color each state by the tree planted most there. Each plac
 - **Two that are exactly even are "Tied",** in dark gray. A hidden place is pale gray. A place with no numbers at all says "No data".
 - **When small counts are hidden,** a place says "Hidden" if a hidden category could be the largest. If the numbers that do show already rule that out, it has its color as usual. Nothing can rule it out with a rate, or when any number in that column is below zero, on any date and whatever the filters.
 - **With a rate, the largest is the highest rate,** and not the most people or things. So a category with very few of them can lead. A rate has no share to show.
-- It can't have dots (`at`). It can't have a `scale` either, because its colors aren't shades. Everything else works as it does on other maps.
+- It can't have dots in the same layer, though a map stack can have them after it. It can't have a `scale` either, because its colors aren't shades. Everything else works as it does on other maps.
 
-### Bubble maps: put a dot at each place, sized by its number
+### Point maps: put a dot at each place, sized by its number
 
-A bubble map puts a dot at each latitude and longitude, and a larger number covers more area. With a rate, such as a percent, it's a point map: the dots are one size, and their shade shows the number. Mapmakers call the first kind a proportional symbol map. It needs two more number columns, with the latitude and the longitude of each row in degrees:
+A point map, or bubble map, puts a dot at each latitude and longitude, and a larger number covers more area. With a rate, such as a percent, the dots are one size, and their shade shows the number. Mapmakers call the first kind a proportional symbol map. It needs two more number columns, with the latitude and the longitude of each row in degrees:
 
 ```js
 const visits = table({
@@ -554,7 +572,7 @@ A Sankey chart shows how a total splits up, and how the parts mix again. It's al
 
 ### Likert charts for survey answers
 
-These show answers on a scale, such as strongly disagree to strongly agree:
+A Survey chart, or Likert chart, shows answers on a scale, such as strongly disagree to strongly agree:
 
 ```js
 { kind: "survey", title: "What people said", value: "people", by: "question", sides: true,
@@ -792,7 +810,7 @@ look: { colors: { department: { Fire: "#b3261e", Parks: "#2e7d32" } } }
 | --- | --- | --- | --- |
 | **High contrast:** black or white backgrounds, thicker lines, and at least 7 to 1 for text, chart lines and shapes, apart from the shades of heat tables and maps | `contrast: "high"` | `data-contrast="high"` | "Increase contrast" or similar |
 | **Less movement** | `motion: "reduced"` | `data-motion="reduced"` | "Reduce motion" |
-| **Patterns:** tilted lines on each fill color, and dots on shaded maps, closer together for a stronger shade. The dots of `change`, the dots of a bubble map and the shades of heat tables have none. Lines always have their own marks inside, and a categorical map always has its patterns, stronger with this | `textures: true` | `data-textures="on"` | No device has this |
+| **Patterns:** tilted lines on each fill color, and dots on shaded maps, closer together for a stronger shade. The dots of `change`, the dots of a map and the shades of heat tables have none. Lines always have their own marks inside, and a categorical map always has its patterns, stronger with this | `textures: true` | `data-textures="on"` | No device has this |
 
 Any one of the three is enough, and none can turn off what another asked for. The charts change as soon as an attribute or the device does, and keep their filters.
 
@@ -808,7 +826,7 @@ A device's forced colors, such as Windows contrast themes, replace all of these 
 
 Every chart has four buttons at its upper right: a grid for the table, two arrows for full size, an i for Info, and three dots for Menu. They're ordinary buttons. Escape closes Info and Menu.
 
-**While a filter is on, every chart also has a funnel,** so it's clear that a chart far down the page is filtered. Pointing at it, or moving to it with the keyboard, lists the filters, and the date that Play is on. Pressing it clears them all, for every chart.
+**While a filter is on, every chart also has a funnel,** so it's clear that a chart far down the page is filtered. Pointing at it, or moving to it with the keyboard, lists the filters, and the date that Play is on. Pressing it clears them all, for every chart. On a touch screen, the first tap lists them and the second clears them.
 
 An app can leave choices out of every chart's Menu:
 
@@ -848,7 +866,7 @@ Each file and copy carries the title, dates, filters and source, and the date th
 - **A chart narrows and zooms in when that helps people see more.** A map goes to the places chosen. A trend, a distribution and a density field fit their scales to what's left. A Sankey chart keeps what goes to and from the name.
 - **Bars and process maps keep every name,** because one bar or one phase alone says little. The chosen one keeps its color, and the others fade.
 - **A menu takes several names.** Check as many as you like, and "Show all" lets them go. With more than 10 names, it has its own search. It shows 100 at once, with the chosen ones first when there are more.
-- **Find a name searches every column that charts are split by, or that has a menu.** The areas that a drill-down map works out by itself aren't in it. Names whose numbers are hidden are. Capitals, accents and punctuation don't matter, and the words can come in any order. Names are listed by column, and in each one, those that start with what you typed come first. Enter chooses the first one.
+- **Find a name searches every column that charts are split by, or that has a menu.** The areas that a map stack works out are in it too. Names whose numbers are hidden are. Capitals, accents and punctuation don't matter, and the words can come in any order. Names are listed by column, and in each one, those that start with what you typed come first. Enter chooses the first one.
 - **Dates can be typed, dragged or picked.** Type "Mar 2024", "3/2024", "2024-03" or "Q1 2024". A year alone is January in From and December in To. When the data has days, "Mar 5, 2024" and "3/5/2024" work too, with the month first. A typed date moves to the nearest one in the data. If From would be after To, both become the date you typed. The slider has a handle for each end, and one stops at the other. The ranges, such as "Latest 12 months", end with the newest date in the data.
 - **By keyboard,** the down arrow opens a menu and goes through its names, and Tab does too. Space chooses one. Escape closes what's open.
 - **To add a second name,** check it in the menu or in Find a name, or choose it in a bar chart or a process map. For a column without a menu, "Add another" beside the filter opens a list. A chosen name keeps its color. Choose it again to let it go.

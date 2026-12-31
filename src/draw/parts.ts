@@ -5,8 +5,8 @@ import type { Table } from "../data/table.ts";
 import type { Grid, only } from "./grid.ts";
 import { KINDS } from "./kinds.ts";
 import type { coloredIn, onlyLed } from "./leaders.ts";
-import type { aboveOf, trailOf, whereIn, withLevels } from "./levels.ts";
 import type { Small } from "./mini.ts";
+import type { aboveOf, trailOf, whereIn, withLayers } from "./stack.ts";
 import type { AnyView, Chart, Made, ViewSpec } from "./view.ts";
 
 /** What a chart brings with it. */
@@ -15,7 +15,7 @@ export type Part = {
   styles: string[];
   /** Builds the chart. The two kinds made of small charts have `grid` instead. */
   make?(spec: Made): Chart;
-  /** Adds what a view can leave out. */
+  /** Writes out a view's short forms, and adds what it can leave out. */
   fill?(view: AnyView): AnyView;
   /** Refuses mistakes that only this kind can have, and gives back what the question needs besides the usual. */
   check?(view: AnyView, table: Table): Partial<Question> | void;
@@ -26,7 +26,7 @@ export type Part = {
   /** What only maps need from the dashboard. */
   map?: MapPart;
 };
-type MapPart = { withSpots(view: AnyView, table: Table): AnyView; atlasOf: typeof atlasOf; withLevels: typeof withLevels; whereIn: typeof whereIn; aboveOf: typeof aboveOf; trailOf: typeof trailOf; coloredIn: typeof coloredIn; onlyLed: typeof onlyLed };
+type MapPart = { withSpots(view: AnyView, table: Table): AnyView; atlasOf: typeof atlasOf; withLayers: typeof withLayers; whereIn: typeof whereIn; aboveOf: typeof aboveOf; trailOf: typeof trailOf; coloredIn: typeof coloredIn; onlyLed: typeof onlyLed };
 type Kind = ViewSpec["kind"];
 
 const PARTS = new Map<Kind, Part>();

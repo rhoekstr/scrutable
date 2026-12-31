@@ -9,7 +9,7 @@ import { closer, framesOf, isOver, landOf, layout, SMALL, SMALLER, SPACED, split
 import { coloredIn, leaderOf, leadersOf, LED, sayLeader, sayLeaders, WHY } from "./leaders.ts";
 import { MOST_MOVING, moveFrom, SHIFT } from "./motion.ts";
 import { OTHERS, type Ink } from "./inks.ts";
-import { isListed, layoutNames, layoutTiles, LINE, type LayTiles } from "./tiles.ts";
+import { isListed, layoutNames, layoutTiles, LINE, splitFor, type LayTiles } from "./tiles.ts";
 import { ramp, sayShades, shadeOf, shader, type Shading } from "./shades.ts";
 import { cornersOf, edgeOf } from "./place.ts";
 import { retexture, textured, type Texture } from "./texture.ts";
@@ -60,10 +60,10 @@ export function map(view: AnyView & { names: string[] }): Chart {
   const { title, by, places, scale: asked, names, across, tiles } = view, atlas = atlasOf(places!), isNames = isListed(places!);
   // Names that aren't places are never looked up, so two that differ only in capitals are two tiles, as they're two bars.
   const found = isNames ? new Map(atlas.places.map(place => [place, place.name])) : findPlaces(title, by!, names, places!, !!tiles);
-  // A level under the first one only ever shows a part, and all of it could be more than one side of the globe.
-  const level = view.zoom, isPart = !!level?.at, split = isNames || isPart ? undefined : splitApart(view, [...found.keys()]), { alone = [], regionFor = () => "", regionOf = () => undefined, regions = [] } = split ?? {}, onGlobe = split && !tiles ? layout(split) : undefined;
+  // A layer under the first one only ever shows a part, and all of it could be more than one side of the globe.
+  const stack = view.zoom, isPart = !!stack?.layer, split = isNames || isPart ? undefined : splitFor(view, [...found.keys()]), { alone = [], regionFor = () => "", regionOf = () => undefined, regions = [] } = split ?? {}, onGlobe = split && !tiles ? layout(split) : undefined;
   const lay: LayTiles = onGlobe ? (wide, tall, rem) => onGlobe(wide, tall, rem) : split ? layoutTiles(tiles!, places!, split) : layoutNames(tiles!, atlas.places);
-  if (level && onGlobe) level.frame.high = (wide, tall, rem) => whole && room === JSON.stringify([wide, tall, rem]) ? whole.high : onGlobe(wide, tall, rem).high;
+  if (stack && split) stack.frame.high = (wide, tall, rem) => whole && room === JSON.stringify([wide, tall, rem]) ? whole.high : lay(wide, tall, rem, () => 0).high;
 
   const { element, picture, stage, parts, nameAt, mark, show, focusOn, clear } = walker("path", {
     title, outline: (name): string => parts.get(name)!.shape.getAttribute("d")!, pick: name => shown?.pick?.(name),
@@ -103,19 +103,21 @@ export function map(view: AnyView & { names: string[] }): Chart {
   /** Lays it all out. A place has its code when there is one, because short labels fit in more places, and the same kind everywhere is easier to read. */
   function layOut(lay: LayTiles, wide: number, tall: number, rem: number): Laid {
     const pen = measure(element, false);
-    let letter = 0, words = new Map<Place, string[]>();
+    let letter = 0, words = new Map<Place, string[]>(), here: Place[] = [];
     const wideOf = (text: string) => pen(text, letter, 700), layAt = (large: number) => {
       letter = large * rem;
       const made = lay(wide, tall, rem, text => wideOf(text) + SPACED * letter * (text.length - 1)), linesFor = made.linesFor ?? (text => [text]);
-      words = new Map([...found].map(([place, name]) => [place, linesFor(place.code ?? name)]));
+      // Every place on a map of tiles has one, and a shape can be past the edge.
+      here = [...found.keys()].filter(place => made.drawn.has(place));
+      words = new Map(here.map(place => [place, linesFor(place.code ?? found.get(place)!)]));
       return made;
     };
     let made = layAt(SMALL);
     // On the narrowest screens the letters are a little smaller, so every tile still has its code.
-    if (split && tiles && [...words.values()].some(lines => /^…?$/.test(lines.join("")))) made = layAt(SMALLER);
+    if (!isNames && tiles && [...words.values()].some(lines => /^…?$/.test(lines.join("")))) made = layAt(SMALLER);
     const { drawn, frames, high } = made, taken: Box[] = [];
-    return { drawn, frames, high, letter, words, labels: new Map([...found.keys()].map(place => {
-      const made = drawn.get(place), label = words.get(place)!.join(" "), wide = wideOf(label), spot = tiles ? label ? [...middleOf(made!.box)] as [number, number] : undefined : made && roomIn(made.ring, wide, letter, made.others);
+    return { drawn, frames, high, letter, words, labels: new Map(here.map(place => {
+      const made = drawn.get(place)!, label = words.get(place)!.join(" "), wide = wideOf(label), spot = tiles ? label ? [...middleOf(made.box)] as [number, number] : undefined : roomIn(made.ring, wide, letter, made.others);
       if (!spot || tiles) return [place, spot];
       // Each fits its own place, and could still reach the next one's when people space their letters out.
       const [x, y] = spot, half = wide / 2 + letter * SPACED * label.length / 2, box = { left: x - half, right: x + half, top: y - letter / 3, bottom: y + letter / 3 };
@@ -124,17 +126,17 @@ export function map(view: AnyView & { names: string[] }): Chart {
       return [place, spot];
     })) };
   }
-  /** For a level under the first one: the places in some larger areas, such as the counties in a state. */
+  /** For a layer under the first one: the places in some larger areas, such as the counties in a state. */
   function partIn(areas: ReadonlySet<string>) {
     const id = JSON.stringify([...areas]);
     if (part?.id === id) return part;
-    const inside = areasIn(level!.areas, level!.at, areas), all = atlas.places.filter(p => inside.has(p.name));
-    return part = { id, inside, split: closer(() => splitApart(view, all)), chosen: all };
+    const inside = areasIn(stack!.areas, stack!.layer, areas), all = atlas.places.filter(p => inside.has(p.name));
+    return part = { id, inside, split: closer(() => splitFor(view, all, true)), chosen: all };
   }
   let part: { id: string; inside: Set<string>; chosen: Place[]; split: Split | undefined } | undefined;
   /** The places people chose, and how to look closer at them. A tile is as easy to read at any size, so a map of them stays whole. */
   function closeTo(kept: ReadonlySet<string>, areas?: ReadonlySet<string>) {
-    const part = areas && partIn(areas), chosen = (onGlobe || isPart) && kept.size ? sorted.flatMap(([place, name]) => kept.has(name) && (!part || part.inside.has(name)) ? [place] : []) : [];
+    const part = areas && partIn(areas), chosen = !tiles && kept.size ? sorted.flatMap(([place, name]) => kept.has(name) && (!part || part.inside.has(place.name)) ? [place] : []) : [];
     // The chosen ones can all be somewhere else, or be the locations that aren't in any place.
     if (part && !chosen.length) return part;
     const id = JSON.stringify([[...areas ?? []], chosen.map(p => p.name)]);
@@ -144,19 +146,19 @@ export function map(view: AnyView & { names: string[] }): Chart {
   let parted: Set<string> | undefined;
   let close: { id: string; chosen: Place[]; split?: Split | undefined } = { id: "", chosen: [] };
   /** A closer look at some places. It's as tall as the whole map, so the card doesn't change its size. */
-  const layNear = (high: number, split: Split): LayTiles => { const onGlobe = layout(split); return (wide, tall, rem) => onGlobe(wide, tall, rem, 0, high); };
+  const layNear = (high: number, split: Split): LayTiles => { if (tiles) return layoutTiles(tiles, places!, split, high); const onGlobe = layout(split); return (wide, tall, rem) => onGlobe(wide, tall, rem, 0, high); };
 
   /** What a small map is called: its place, as the data writes it, or its group. */
   const nameOf = ({ name, places }: Inset) => Object.hasOwn(view.places!.groups ?? {}, name) ? name : found.get(places[0]!) ?? name;
   const caveat = (now: Settled) => {
-    const { where, answer, kept, format } = now, none = level && noneOf(places!), read = (k: number) => isLed ? sayLeader(now, leaderOf(now, k)) : readValue(answer, k, format), k = none ? answer.items.findIndex(item => nameItem(item) === none) : -1;
-    const lost = where?.lost ?? [], small = tiles ? [] : (closeTo(kept, where?.inside[level?.at ?? 0]).split?.alone ?? alone).map(nameOf);
+    const { where, answer, kept, format } = now, none = stack && noneOf(places!), read = (k: number) => isLed ? sayLeader(now, leaderOf(now, k)) : readValue(answer, k, format), k = none ? answer.items.findIndex(item => nameItem(item) === none) : -1;
+    const lost = where?.lost ?? [], small = tiles ? [] : (closeTo(kept, where?.inside[stack?.layer ?? 0]).split?.alone ?? alone).map(nameOf);
     // The largest category has a comma in it.
     return [sayLost(small, answer, name => name === none || !!atlas.find(name), read, isLed ? "; " : undefined), lost.length && k >= 0 && `${none}: ${listAll(lost.length > 3 ? [...lost.slice(0, 2), `${lost.length - 2} more`] : lost, true)}, at ${read(k)}.`].filter(Boolean).join(" ");
   };
   return {
     element, key: key.list, fitsWidth: true,
-    ...(level && { zoom: {
+    ...(stack && { zoom: {
       boxOf: names => around([...drawn].flatMap(([place, { box }]) => (names ? names.has(place.name) : !parted || parted.has(place.name)) ? [box] : [])),
       move: (moves, was, now) => zoom(moves, stage, was, now), focus: focusOn, canShow: areas => !!partIn(areas).split,
     } }),
@@ -172,14 +174,14 @@ export function map(view: AnyView & { names: string[] }): Chart {
     draw(now, moves) {
       shown = now;
       const { answer, format, kept, tall } = now, { items, values, status } = answer, rem = remOf(), wide = Math.max(160, widthOf(element)), isNew = !parts.size;
-      const areas = now.where?.inside[level?.at ?? 0], { inside } = areas ? partIn(areas) : {}, { chosen, id, split: close } = closeTo(kept, areas), size = JSON.stringify([wide, tall, rem]), next = size + id, isLaid = next !== laid;
+      const areas = now.where?.inside[stack?.layer ?? 0], { inside } = areas ? partIn(areas) : {}, { chosen, id, split: close } = closeTo(kept, areas), size = JSON.stringify([wide, tall, rem]), next = size + id, isLaid = next !== laid;
       const isHere = (place: Place) => !inside || inside.has(place.name);
       if (isLaid) {
         const was = drawn, isSame = size === room;
         laid = next; room = size;
         if (isPart) {
           if (inside !== parted) { parted = inside; clear(); }
-          at = layOut(layNear(level.frame.high(wide, tall, rem), close!), wide, tall, rem);
+          at = layOut(layNear(stack.frame.high(wide, tall, rem), close!), wide, tall, rem);
         } else {
           if (!isSame || !whole) whole = layOut(lay, wide, tall, rem);
           at = close ? layOut(layNear(whole.high, close), wide, tall, rem) : whole;
@@ -207,7 +209,7 @@ export function map(view: AnyView & { names: string[] }): Chart {
         if (!made || !isHere(place)) continue;
         shows.add(name);
         const k = placeOf.get(name) ?? -1, isOut = k < 0 && (isLed && now.splits[1]!.kept.size > 0 || kept.size > 0 && !kept.has(name)), value = values[k] ?? NaN, leader = leaders[k], spot = labels.get(place), lines = spot ? words.get(place)! : [], label = lines.join(" "), [x, y] = spot ?? [0, 0];
-        const { shape: path, text } = mark(name, `${name}${label && place.code !== undefined && !name.startsWith(place.code) ? `, ${place.code}` : ""}${regionFor(place)}: ${k < 0 ? isOut ? WHY.out : WHY.empty : leader ? sayLeader(now, leader) : readValue(answer, k, format)}`, now, !!level), shade = shadeOf(value, shading), before = befores.get(name);
+        const { shape: path, text } = mark(name, `${name}${label && place.code !== undefined && !name.startsWith(place.code) ? `, ${place.code}` : ""}${regionFor(place)}: ${k < 0 ? isOut ? WHY.out : WHY.empty : leader ? sayLeader(now, leader) : readValue(answer, k, format)}`, now, !!stack), shade = shadeOf(value, shading), before = befores.get(name);
         set(path, "d", made.path); set(path, "data-shade", shade); set(path, "class", isOut ? "out" : leader ? leader.why ?? "led" : status[k] === STATUS.hidden ? "gone" : Number.isNaN(value) ? "empty" : "");
         const isWon = leader && !leader.why;
         if (isWon) wins.add(leader.name);
@@ -226,7 +228,7 @@ export function map(view: AnyView & { names: string[] }): Chart {
     },
     summary(now) {
       if (isLed) return sayLeaders(now);
-      const { answer, format } = now, none = level && noneOf(places!), all = [...answer.items.keys()].filter(k => nameItem(answer.items[k]!) !== none);
+      const { answer, format } = now, none = stack && noneOf(places!), all = [...answer.items.keys()].filter(k => nameItem(answer.items[k]!) !== none);
       return sayEnds({ values: Float64Array.from(all, k => answer.values[k]!), status: Uint8Array.from(all, k => answer.status[k]!) }, format, k => nameItem(answer.items[all[k]!]!));
     },
     ...(isLed && { own: LED }),

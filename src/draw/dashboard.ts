@@ -21,11 +21,11 @@ import { Full } from "./full.ts";
 import type { Grid } from "./grid.ts";
 import { Inks, MAIN } from "./inks.ts";
 import { hasLeaders, KINDS } from "./kinds.ts";
-import type { Where } from "./levels.ts";
 import { Moves, settle } from "./motion.ts";
 import { loadFont, mapPart, partOf, partStyles } from "./parts.ts";
 import { Player } from "./player.ts";
 import type { Filtered } from "./reading.ts";
+import type { Where } from "./stack.ts";
 import { patterns } from "./texture.ts";
 import { hasDates, questionsFor, readView, View, type AnyView, type ViewSpec } from "./view.ts";
 import { lower, readRange, readSource } from "./words.ts";
@@ -91,7 +91,7 @@ export async function dashboard(element: HTMLElement, asked: DashboardSpec): Pro
   onlyThese(spec.menu ?? {}, ["downloads", "check"], "The dashboard's menu");
   for (const [name, on] of Object.entries(spec.menu ?? {})) if (on !== undefined && typeof on !== "boolean") fail(`The menu's ${name} is "${on}". Use true or false.`);
   checkLook(spec.look, spec.table); // Finds mistakes before anything is drawn.
-  if (spec.views.some(v => v?.levels)) spec = { ...spec, ...partOf("map")?.map!.withLevels(spec.views, spec.table) };
+  if (spec.views.some(v => v?.layers)) spec = { ...spec, ...partOf("map")?.map!.withLayers(spec.views, spec.table) };
   const call = ++calls, menus = spec.filters ?? [], questions = spec.views.flatMap(v => questionsFor(v, spec.table));
   const whole = spec.table, slimmed = slim(whole, questions, menus); // It also refuses columns that aren't there.
   spec = { ...spec, views: spec.views.map(v => partOf(v.kind)?.map?.withSpots(v, whole) ?? v), table: slimmed };
@@ -147,7 +147,7 @@ class Board {
   private range: { from: string; to: string };
   /** The one date that charts show when they aren't over time. Without one, they show the whole range. */
   private moment: string | undefined;
-  /** For maps with levels, the part that shows, and the filters it was for. */
+  /** For map stacks, the part that shows, and the filters it was for. */
   private placed: { key: string; wheres: (Where | undefined)[] } = { key: "", wheres: [] };
   private player = new Player({
     dates: () => this.counter.dates.filter(d => d >= this.range.from && d <= this.range.to), now: () => this.moment, isStill: () => this.board.hasAttribute("data-still"),
@@ -392,15 +392,15 @@ class Board {
     return this.working ??= this.work();
   }
   private wait(f: Filter) { this.waiting.set(placeOf(f), f); }
-  /** Another choice at one level of a map takes back the ones under it, because they were in the last one. It also chooses the areas above it, so the map stays there when the filter that led to them is gone. */
+  /** Another choice on one layer of a map takes back the ones under it, because they were in the last one. It also chooses the areas above it and no others, so the map stays there when the filter that led to them is gone. */
   private keep(column: string, names: string[]) {
-    const above = new Map(this.spec.views.flatMap(({ steps = [] }) => { const at = steps.findIndex(s => s.by === column); return at < 0 ? [] : mapPart().aboveOf(steps, at, names).filter(([larger, all]) => all.some(name => !this.chosen.get(larger)?.has(name))); }));
+    const above = new Map(this.spec.views.flatMap(({ steps = [] }) => { const at = steps.findIndex(s => s.by === column); return at < 0 ? [] : mapPart().aboveOf(steps, at, names).filter(([larger, all]) => all.length && (all.length !== this.chosen.get(larger)?.size || all.some(name => !this.chosen.get(larger)!.has(name)))); }));
     return this.change(...this.letGo(this.under(column)), ...[...above, [column, names] as const].map(([column, names]): Filter => ({ kind: "keep", column, names })));
   }
-  /** The levels under one, in every map that has it. */
+  /** The layers under one, in every map that has it. */
   private under(column: string) { return this.spec.views.flatMap(({ steps = [] }) => { const at = steps.findIndex(s => s.by === column); return at < 0 ? [] : steps.slice(at + 1).map(s => s.by!); }); }
   private letGo(columns: string[]) { return [...new Set(columns)].filter(c => this.chosen.has(c)).map((column): Filter => ({ kind: "keep", column, names: [] })); }
-  /** Goes back up to one level of a map. */
+  /** Goes back up to one layer of a map. */
   private goUp(steps: AnyView[], step: number) { return this.change(...this.letGo(steps.slice(step).flatMap(s => [s.by!, ...this.under(s.by!)]))); }
   private pickDates(from: string, to: string) { return this.change({ kind: "dates", from, to }); }
   private clear() {
@@ -463,7 +463,7 @@ class Board {
     const hadFocus = this.root.activeElement, filters = this.filtersOn.map(f => f.words);
     // One date can have fewer places than the rest, so a map stays where it is while the dates play.
     const key = JSON.stringify([...this.chosen].map(([column, names]) => [column, ...names]));
-    if (this.moment === undefined || key !== this.placed.key) this.placed = { key, wheres: this.spec.views.map(({ steps }, i) => steps && mapPart().whereIn(steps, this.chosen, this.answers[i]!.at(-1)!, this.moment !== undefined, (step, inside) => (this.views[i] as View).canShow(step, inside))) };
+    if (this.moment === undefined || key !== this.placed.key) this.placed = { key, wheres: this.spec.views.map(({ steps }, i) => steps && mapPart().whereIn(steps, this.chosen, this.answers[i]!.at(-1)!, this.moment !== undefined, this.placed.wheres[i], (step, inside) => (this.views[i] as View).canShow(step, inside))) };
     const { wheres } = this.placed;
     const views = this.spec.views.map((view, i) => view.steps?.[wheres[i]!.step] ?? view), namesIn = (items: Item[]) => items.flatMap(item => isOthers(item) ? [] : [item.name]);
     /** How the names in a chart over time look. Another chart can need new colors on a new date, and then its lines have to change too. */
@@ -500,7 +500,7 @@ class Board {
   /** The columns whose names need colors in a Sankey chart or a survey: the ones that have them in another kind of chart, or that the look gives colors. Without either, a Sankey chart gets them for one stage, and the same one in as many Sankey charts as possible. Colors in every stage would look like the same names. */
   private get colored() {
     const { views } = this.spec, flows = views.flatMap(({ stages }) => stages ? [stages] : []), many = (stage: string) => flows.filter(s => s.includes(stage)).length;
-    const colored = new Set([...views.flatMap(view => hasLeaders(view) ? [view.across!] : view.by && KINDS[view.kind].tellsApart ? [view.by] : []), ...[...this.inks].flatMap(([column, { own }]) => Object.keys(own.colors).length ? [column] : [])]);
+    const colored = new Set([...views.flatMap(view => view.steps ?? [view]).flatMap(view => hasLeaders(view) ? [view.across!] : view.by && KINDS[view.kind].tellsApart ? [view.by] : []), ...[...this.inks].flatMap(([column, { own }]) => Object.keys(own.colors).length ? [column] : [])]);
     /** Whether every chart that has it still needs a color. */
     const isFree = (stage: string) => !flows.some(s => s.includes(stage) && s.some(other => colored.has(other)));
     for (const stages of flows) if (!stages.some(s => colored.has(s))) colored.add(stages.toSorted((a, b) => Number(isFree(b)) - Number(isFree(a)) || many(b) - many(a))[0]!);

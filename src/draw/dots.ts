@@ -40,8 +40,8 @@ export function settle(view: AnyView, all: Spots) {
 type Settling = ReturnType<typeof settle>;
 
 export function dots(view: AnyView, given: Spots): Chart {
-  // The dots of a map with levels are only ever shown a part at a time, and all of them could be more than one side of the globe.
-  const { title, scale: asked, zoom: level } = view, whole = level ? undefined : settle(view, given), { spots = given, regionFor = () => "", regionOf = () => undefined, regions = [] } = whole ?? {};
+  // The dots of a map stack are only ever shown a part at a time, and all of them could be more than one side of the globe.
+  const { title, scale: asked, zoom: stack } = view, whole = stack ? undefined : settle(view, given), { spots = given, regionFor = () => "", regionOf = () => undefined, regions = [] } = whole ?? {};
   const { element, picture, stage, parts, nameAt, mark, show, focusOn, clear } = walker("circle", {
     title, pick: name => shown?.pick?.(name),
     outline(name) { const { at: [x, y], r } = drawn.get(name)!; return circleAt(x, y, r); },
@@ -51,13 +51,13 @@ export function dots(view: AnyView, given: Spots): Chart {
   element.classList.add("dots");
   /** The names that aren't filtered out. */
   let here = names;
-  /** For a map with levels: the areas it's a closer look at. */
+  /** For a map stack: the areas it's a closer look at. */
   let areas: ReadonlySet<string> | undefined;
   const isInside = (name: string, inside = areas) => !inside || inside.has(spots.get(name)!.home.name), isIn = (name: string) => isInside(name) && (!shown!.kept.size || shown!.kept.has(name));
   /** The part of the map that shows: all of it, or a closer look at the places of the chosen dots. */
   function partFor(here: string[], inside = areas) {
-    const id = level || here.length < names.length ? JSON.stringify([[...inside ?? []], here]) : "";
-    // Another filter can leave none of a level's dots, and then it shows where they'd be.
+    const id = stack || here.length < names.length ? JSON.stringify([[...inside ?? []], here]) : "";
+    // Another filter can leave none of a layer's dots, and then it shows where they'd be.
     if (close.id !== id) close = { id, part: lookAt(here) ?? whole ?? lookAt(names.filter(name => isInside(name, inside))) };
     return close.part!;
   }
@@ -113,7 +113,7 @@ export function dots(view: AnyView, given: Spots): Chart {
 
   return {
     element, key: key.list, fitsWidth: true,
-    ...(level && { zoom: {
+    ...(stack && { zoom: {
       boxOf: names => around([...land].flatMap(([place, { box }]) => (names ?? areas)?.has(place.name) ? [box] : [])),
       move: (moves, was, now) => zoom(moves, stage, was, now), focus: focusOn,
       canShow(inside) { const all = names.filter(name => isInside(name, inside)); return all.length <= MOST && !!lookAt(all); },
@@ -137,7 +137,7 @@ export function dots(view: AnyView, given: Spots): Chart {
       if (!isLaid) {
         const was = land, isSame = size === room;
         laid = laying; room = size;
-        all = isSame && all ? all : whole ? whole.lay(wide, tall, rem, biggest + EDGE) : { high: level!.frame.high(wide, tall, rem) };
+        all = isSame && all ? all : whole ? whole.lay(wide, tall, rem, biggest + EDGE) : { high: stack!.frame.high(wide, tall, rem) };
         // A closer look is as tall as the whole map, so the card doesn't change its size.
         const { high } = all, made = part === whole ? all as ReturnType<Settling["lay"]> : part.lay(wide, tall, rem, biggest + EDGE, high), { cameraOf, small, frames } = made;
         land = made.drawn; framed = frames;

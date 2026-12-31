@@ -57,6 +57,8 @@ export class Tools {
   private filterButton: HTMLButtonElement;
   private filters: FilterWords[] = [];
   private filterTip: Tip;
+  /** Whether the newest press was a finger's, and whether it's the first one, which only opens the list. A mouse opens it by pointing. */
+  private touch = { isTouch: false, isFirst: false };
   private downloads: { item: HTMLElement; kind: "download" | "moving" }[] = [];
   private checkItem: HTMLElement;
   private done = html("span", { class: "soft", "aria-hidden": "true" });
@@ -84,9 +86,17 @@ export class Tools {
       needs.showTable(on);
     }, { class: "icon", title: "Show as a table", "aria-label": `Table: ${title}`, "aria-pressed": "false" }, GRID());
     this.fullButton = button(() => needs.toggleFull(), { class: "icon", title: "Full size", "aria-label": `Full size: ${title}`, "aria-pressed": "false" }, FULL());
-    this.filterButton = button(() => needs.clearFilters(), { class: "icon filtered", hidden: true }, FUNNEL());
+    this.filterButton = button(event => {
+      const { isFirst } = this.touch;
+      this.touch.isFirst = false;
+      // A key's click has no count, so it always clears.
+      if (isFirst && event.detail) needs.say(`${this.filterWords}. Tap again to clear`); else needs.clearFilters();
+    }, { class: "icon filtered", hidden: true }, FUNNEL());
+    // This has to come before the tooltip's own, which opens the list.
+    this.filterButton.addEventListener("pointerdown", event => { const isTouch = event.pointerType === "touch"; this.touch = { isTouch, isFirst: isTouch && !!this.filterTip.element.hidden }; });
+    this.filterButton.addEventListener("pointermove", event => { this.touch.isTouch = event.pointerType === "touch"; });
     this.filterTip = new Tip(this.filterButton, { find: (_, at) => ({ d: 0, shape: cornersOf(this.filterButton.getBoundingClientRect()), at, kind: "row" }) }, true,
-      () => ({ title: "Filtered to", lines: this.filters.map((f, k, all) => ({ name: f.name, value: few(f.values), k, ...(k === all.length - 1 && { note: all.length > 1 ? "Click to clear them all." : "Click to clear it." }) })), more: [] }));
+      () => ({ title: "Filtered to", lines: this.filters.map((f, k, all) => ({ name: f.name, value: few(f.values), k, ...(k === all.length - 1 && { note: `${this.touch.isTouch ? "Tap again" : "Click"} to clear ${all.length > 1 ? "them all" : "it"}.` }) })), more: [] }));
     this.bar = html("div", { class: "tools" }, this.done, this.filterButton, this.filterTip.element, this.tableButton, this.fullButton, this.infoButton, this.menuButton, this.menu);
     this.panels = html("div", { class: "panels" }, this.info, this.results);
 
@@ -109,6 +119,7 @@ export class Tools {
     for (const { item, on } of items) item.hidden = !on;
   }
 
+  private get filterWords() { return `Filtered to ${this.filters.map(f => `${f.name}: ${few(f.values)}`).join("; ")}`; }
   /** Its tooltip listens to the whole page while it's open. */
   leave() { this.filterTip.close(); }
   /** Shows what every chart is filtered to, or that nothing is. */
@@ -119,7 +130,7 @@ export class Tools {
       if ((this.bar.getRootNode() as ShadowRoot).activeElement === this.filterButton) this.tableButton.focus({ preventScroll: true }); // It's about to go away.
     }
     this.filterButton.hidden = !filters.length;
-    this.filterButton.setAttribute("aria-label", `Clear filters: ${this.needs.title}. Filtered to ${filters.map(f => `${f.name}: ${few(f.values)}`).join("; ")}`);
+    this.filterButton.setAttribute("aria-label", `Clear filters: ${this.needs.title}. ${this.filterWords}`);
     this.filterTip.update();
   }
 

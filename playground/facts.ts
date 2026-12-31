@@ -9,10 +9,10 @@ const added = (label: string) => ({ type: "number", label, format: ",.0f", acros
 /** What each filter took, whether it was measured before or on this device. */
 const TIMES = { ms: each("Milliseconds for each filter", ",.1f"), wait: added("Milliseconds, added up"), filtered: added("Filters changed") }, FILTER = { label: "Milliseconds for a filter", format: ",.0f", divide: ["wait", "filtered"] as [string, string] };
 const ROWS: Record<number, string> = { 1e5: "100,000 rows", 1e6: "1 million rows", 5e6: "5 million rows" };
-const CHARTS: Record<string, string> = { linked: "Bars and trends", shapes: "Distributions and density fields", flows: "Sankey charts", heats: "Heat tables", maps: "Maps" };
+const CHARTS: Record<string, string> = { linked: "Bars and Trend", shapes: "Distribution and Density", flows: "Sankey", heats: "Heat Table", maps: "Maps" };
 /** What people see for each import, and which group it's in. */
-const NAMES: Record<string, string> = { index: "The main import", inter: "The Inter font", density: "Density fields", sankey: "Sankey charts", overlap: "Overlap donuts", table: "Tables, small multiples", survey: "Survey answers", change: "Before and after", heat: "Heat tables", process: "Process maps", "us-states": "US states", "us-counties": "US counties", "us-metro-areas": "US metro areas", "us-congress": "US House districts" };
-const nameOf = (id: string) => NAMES[id] ?? `${id[0]!.toUpperCase()}${id.slice(1)}s`;
+const NAMES: Record<string, string> = { index: "The main import", inter: "The Inter font", density: "Density", sankey: "Sankey", overlap: "Overlap", table: "Chart Table, Small Multiples", survey: "Survey", change: "Before/After", heat: "Heat Table", process: "Process Map", distribution: "Distribution", gauge: "Gauge", level: "Level", map: "Maps and map stacks", "us-states": "US states", "us-counties": "US counties", "us-metro-areas": "US metro areas", "us-congress": "US House districts" };
+const nameOf = (id: string) => NAMES[id] ?? id;
 /** The main import, the font and the shapes. Everything else is a chart. */
 const isChart = (id: string) => id !== "index" && id !== "inter" && !id.startsWith("us-");
 

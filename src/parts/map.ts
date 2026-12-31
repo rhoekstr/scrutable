@@ -1,18 +1,17 @@
-// Maps of shapes, dots or tiles, with placesFrom() and readShapefile(), which make places from other files.
+// Maps of shapes, dots or tiles, on their own or in a stack, with placesFrom() and readShapefile(), which make places from other files.
 import { MOST_ACROSS, partsOf } from "../data/answer.ts";
-import { fail, list } from "../data/error.ts";
+import { fail, list, onlyThese } from "../data/error.ts";
 import { atlasOf, insetFor, isPlaces, isRegions, regionsOf, whyNotRegions, type Places } from "../data/places.ts";
 import { checkAt, readSpots } from "../data/spots.ts";
 import type { Table } from "../data/table.ts";
 import { dots, settle } from "../draw/dots.ts";
-import { splitApart } from "../draw/globe.ts";
-import { hasLeaders, listOf } from "../draw/kinds.ts";
+import { listOf } from "../draw/kinds.ts";
 import { coloredIn, onlyLed } from "../draw/leaders.ts";
-import { aboveOf, trailOf, whereIn, withLevels } from "../draw/levels.ts";
 import { findPlaces, map } from "../draw/map.ts";
 import { addPart } from "../draw/parts.ts";
-import { listed, MOST_TILES, TILES } from "../draw/tiles.ts";
-import { isList, namesIn, type AnyView } from "../draw/view.ts";
+import { aboveOf, trailOf, whereIn, withLayers } from "../draw/stack.ts";
+import { listed, MOST_TILES, splitFor, TILES } from "../draw/tiles.ts";
+import { askLeaders, checkSettings, isList, namesIn, type AnyView } from "../draw/view.ts";
 import { RAMP } from "../look/ramp.ts";
 import { checkAcross } from "./checks.ts";
 
@@ -23,28 +22,61 @@ const STYLE = `
 @media (forced-colors: active) { path.led { fill: Canvas !important; stroke: CanvasText; } .led + .texture { fill-opacity: 1; } .place .led ~ text { fill: CanvasText !important; stroke: Canvas; } }
 `;
 
-/** The most levels a map can zoom through. */
-const MOST_LEVELS = 4;
+/** The most maps in a stack, and what each can have. */
+const MOST_LAYERS = 5, IN_LAYERS = ["places", "tiles", "across", "shade", "scale", "apart", "regions"] as const;
+/** A map with one layer is that layer, and `levels` is short for filled layers with dots after them. */
+function fillMap(view: AnyView): AnyView {
+  const { levels, apart, regions, ...rest } = view, [only, ...others] = Array.isArray(view.layers) ? view.layers : [];
+  if (view.layers === undefined && Array.isArray(levels) && levels.length && levels.length < MOST_LAYERS && view.at && !IN_LAYERS.some(s => (rest as AnyView)[s] !== undefined)) return { ...rest, layers: [...levels.map((places, i) => ({ places, ...(!i && { apart, regions }) })), { dots: true }] };
+  // Filled places with a latitude and longitude are worked out from those, as they are in a taller stack.
+  if (typeof only !== "object" || !only || others.length || !only.dots !== !view.at || IN_LAYERS.some(s => view[s] !== undefined)) return view;
+  const { dots, ...layer } = only;
+  onlyThese(only, ["dots", ...IN_LAYERS], `Layer 1 of "${view.title}"`);
+  return { ...view, layers: undefined, ...layer };
+}
+function checkStack(view: AnyView, table: Table) {
+  const { title, by, at, levels, layers } = view, { spec } = table;
+  if (levels !== undefined && Array.isArray(levels) && levels.length && levels.length < MOST_LAYERS && at === undefined) fail(`"${title}" has levels, which end with dots, so it needs at: { latitude: "...", longitude: "..." }, the two number columns that say where each one goes. For a map without dots, use layers.`);
+  if (levels !== undefined) fail(`"${title}" needs levels: [usStates, usCounties], one to ${MOST_LAYERS - 1} sets of places with the largest first, and nothing else about its places. For more than that, use layers: [{ places: usStates }, { places: usCounties, tiles: "hexagons" }, { dots: true }].`);
+  if (!Array.isArray(layers) || !layers.length || layers.length > MOST_LAYERS || !layers.every(l => typeof l === "object" && l)) return fail(`"${title}" needs layers: [{ places: usStates }, { places: usCounties }], one to ${MOST_LAYERS} maps with the largest places first.`);
+  for (const setting of IN_LAYERS) if (view[setting] !== undefined) fail(`"${title}" has layers and ${setting}. Put ${setting} in the layer it's for.`);
+  const last = layers.at(-1)!, filled = layers.filter(l => !l.dots);
+  if (last.dots && at === undefined) fail(`"${title}" has a layer of dots, so it needs at: { latitude: "...", longitude: "..." }, the two number columns that say where each one goes.`);
+  layers.forEach((layer, i) => {
+    const what = `Layer ${i + 1} of "${title}"`;
+    onlyThese(layer, layer.dots ? ["dots", "shade", "scale"] : ["dots", ...IN_LAYERS], what);
+    if (layer.dots && layer !== last) fail(`${what} has dots, and there's nothing to go into after those. Put them last.`);
+    for (const setting of ["apart", "regions"] as const) if (i && layer[setting] !== undefined) fail(`${what} has ${setting}, and only the first layer shows every place at once. Leave it out.`);
+    if (!layer.dots && !isPlaces(layer.places)) fail(`${what} needs places, such as usStates, or your own from placesFrom().`);
+    if (filled.slice(0, i).some(l => l.places.what === layer.places?.what)) fail(`"${title}" has two layers of places called "${layer.places!.what}". Use each kind of place once.`);
+    checkSettings({ kind: "map", title: what, scale: layer.scale } as AnyView);
+    // On its own it would be a map like any other, so it's checked like one. Which places it has isn't known until the locations are.
+    checkLook({ ...view, layers: undefined, at: layer.dots ? at : undefined, ...layer, places: layer.places ?? filled.at(-1)!.places, title: layers.length > 1 ? `${title}, layer ${i + 1}` : title }, table);
+  });
+  const names = namesIn(table, by!);
+  if (at !== undefined) checkAt(title, at, spec); else if (names) findPlaces(title, by!, names, last.places!);
+}
 function checkMap(view: AnyView, table: Table) {
-  const { title, by, value, at, apart, regions, scale, across, shade, tiles, levels } = view;
-  const { spec } = table, parts = partsOf(spec, value)?.length;
-  if (levels !== undefined) {
-    if (!Array.isArray(levels) || !levels.length || levels.length > MOST_LEVELS || !levels.every(isPlaces)) fail(`"${title}" needs levels: [usStates, usCounties], one to ${MOST_LEVELS} sets of places with the largest first.`);
-    const twice = levels.find((l, i) => levels.findIndex(o => o.what === l.what) < i);
-    if (twice) fail(`"${title}" has two levels called "${twice.what}". Use each kind of place once.`);
-    if (at === undefined) fail(`"${title}" has levels, so it needs at: { latitude: "...", longitude: "..." }, the two number columns that say where each location is.`);
-    for (const [setting, given] of Object.entries({ places: view.places, tiles, across, shade, scale })) if (given !== undefined) fail(`"${title}" has levels and ${setting}. ${setting === "places" ? "The levels are its places" : "A map with levels can't have that"}, so leave out ${setting}.`);
-    view = { ...view, places: levels[0]! };
-  }
+  if (view.layers !== undefined || view.levels !== undefined) return checkStack(view, table);
+  const { title, by, at, tiles } = view, names = checkLook(view, table), places = view.places!;
+  if (!names) return;
+  if (!view.places) { if (names.length > MOST_TILES) fail(`"${title}" would have ${names.length} tiles, and there's room for ${MOST_TILES}. Join the smallest ones in the data.`); return; }
+  // Splitting them refuses places that are too far apart.
+  if (at === undefined) splitFor(view, [...findPlaces(title, by!, names, places, tiles !== undefined).keys()]);
+  else checkAt(title, at, table.spec);
+}
+/** Checks everything about one map but where its places are, and gives back its names. */
+function checkLook(view: AnyView, table: Table) {
+  const { title, by, value, at, apart, regions, scale, across, shade, tiles } = view;
+  const { spec } = table, parts = partsOf(spec, value)?.length, names = namesIn(table, by!);
   if (tiles !== undefined) {
     if (!TILES.includes(tiles)) fail(`"${title}" has tiles: "${tiles}". Use ${listOf([...TILES])}.`);
-    if (at !== undefined) fail(`"${title}" has dots, and tiles take the place of shapes. Leave out tiles, or leave out at.`);
+    if (at !== undefined) fail(`"${title}" has dots, and tiles take the place of shapes. Leave out tiles, or leave out at. To add up the locations in each place instead, use layers: [{ places: usStates, tiles: "hexagons" }].`);
     if (regions) fail(`"${title}" has regions pulled apart, and tiles don't move apart. Leave out regions, or leave out tiles.`);
     if (!view.places && apart !== undefined) fail(`"${title}" has an apart, and its tiles go in order by name. Leave out apart, or add places.`);
   }
-  const isNames = tiles !== undefined && view.places === undefined, places = (isNames ? listed(namesIn(table, by!) ?? [], "name") : view.places) as Places; // Checked right here, because specs can come from anywhere.
+  const isNames = tiles !== undefined && view.places === undefined, places = (isNames ? listed(names ?? [], "name") : view.places) as Places; // Checked right here, because specs can come from anywhere.
   if (!isNames && !isPlaces(places)) fail(`"${title}" needs places, the shapes to ${at === undefined ? "fill" : "go behind its dots"}. Use usStates, which comes with Scrutable, or make your own with placesFrom().${at === undefined ? ` For names that aren't on a map, use tiles: "squares" and leave out places.` : ""}`);
-  const names = namesIn(table, by!);
   if (!names) return; // It's refused later, with the ones to choose from.
   if (spec.columns[by!]!.type === "groups") fail(`"${title}" is split by "${by}", a groups column, and a row can be in only one ${isNames ? "tile" : at === undefined ? places.what : "place"}. Use a category column.`);
   if (apart !== undefined && !isList(apart, 0)) fail(`"${title}" has an apart that isn't a list of different names. Use apart: ["...", "..."].`);
@@ -69,21 +101,20 @@ function checkMap(view: AnyView, table: Table) {
     if (shade === value) fail(`"${title}" uses "${value}" for the size of its dots and their shade. Use two different numbers, or leave out shade.`);
     if (parts === 2) fail(`"${title}" can't size its dots by "${value}", because it's a rate. Use a number that adds up as the value, and the rate as the shade.`);
   }
-  if (isNames && names.length > MOST_TILES) fail(`"${title}" would have ${names.length} tiles, and there's room for ${MOST_TILES}. Join the smallest ones in the data.`);
-  if (isNames) return;
-  if (at === undefined) { // Splitting them refuses places that are too far apart.
-    const { shown, alone } = splitApart(view, [...findPlaces(title, by!, names, places, tiles !== undefined).keys()]), many = shown.length + alone.flatMap(a => a.places).length;
-    if (tiles !== undefined && many > MOST_TILES) fail(`"${title}" would have ${many} tiles, and there's room for ${MOST_TILES}. Use larger places, or fewer.`);
-    return;
-  }
-  checkAt(title, at, spec);
-  if (scale !== undefined && shade === undefined && parts === 1) fail(`"${title}" has a scale, and the size of its dots always starts at zero and ends at the largest number. Leave out scale, or add a shade.`);
+  if (at !== undefined && scale !== undefined && shade === undefined && parts === 1) fail(`"${title}" has a scale, and the size of its dots always starts at zero and ends at the largest number. Leave out scale, or add a shade.`);
+  return names;
+}
+/** The same as `withLayers`, and it refuses a first layer that can't be drawn, while the last dashboard is still there. */
+function stack(views: AnyView[], table: Table) {
+  const made = withLayers(views, table);
+  for (const { steps: [first] = [] } of made.views) if (first) splitFor(first, [...new Set(first.zoom!.areas.layers[0]!.homes.values())]);
+  return made;
 }
 /** Finds what a map needs from the whole table, before it gives up the columns that nothing counts: where dots go, or the names that get tiles when there are no places. */
 function withSpots(view: AnyView, table: Table): AnyView {
   const { title, by, at, places, tiles } = view;
   if (tiles && !places) return { ...view, places: listed(namesIn(table, by!)!, "name") };
-  if (!at || view.levels) return view;
+  if (!at || view.layers) return view;
   const spots = readSpots(title, table, by!, at, places!);
   settle(view, spots); // It refuses dots that can't be shown together, while the last dashboard is still there.
   return { ...view, spots };
@@ -91,6 +122,7 @@ function withSpots(view: AnyView, table: Table): AnyView {
 
 addPart("map", {
   styles: [RAMP, STYLE], make: spec => spec.spots ? dots(spec, spec.spots) : map(spec),
-  check(view, table) { checkMap(view, table); return hasLeaders(view) ? { across: view.across, grid: { order: view.order, each: view.each, isWhole: true } } : undefined; },
-  map: { withSpots, atlasOf, withLevels, whereIn, aboveOf, trailOf, coloredIn, onlyLed },
+  fill: fillMap,
+  check(view, table) { checkMap(view, table); return askLeaders(view); },
+  map: { withSpots, atlasOf, withLayers: stack, whereIn, aboveOf, trailOf, coloredIn, onlyLed },
 });

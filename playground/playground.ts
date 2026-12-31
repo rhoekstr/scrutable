@@ -32,8 +32,10 @@ function settings(sample: Sample, views: DashboardSpec["views"], counties?: Plac
 
 /** Everyone waits for the same load, so charts are drawn in the order people asked. Two imports of one file can finish in either order. */
 let counties: Promise<typeof import("scrutable/us-counties")> | undefined;
+type ViewSpec = DashboardSpec["views"][number];
 /** The counties are a large file, so they only load for a map that shows them. */
-const needsCounties = (view: DashboardSpec["views"][number]) => "levels" in view || "places" in view && view.places === COUNTIES;
+const needsCounties = (view: ViewSpec) => "layers" in view && !!view.layers?.some(layer => layer.places === COUNTIES);
+const withCounties = (view: ViewSpec, counties: Places) => !needsCounties(view) ? view : { ...view, layers: (view as { layers: { places?: Places }[] }).layers.map(layer => layer.places === COUNTIES ? { ...layer, places: counties } : layer) } as ViewSpec;
 async function getCounties(): Promise<Places> {
   const { usCounties } = await (counties ??= import("scrutable/us-counties").catch(error => { counties = undefined; throw error; })); // The next one tries again.
   return usCounties;
@@ -41,7 +43,7 @@ async function getCounties(): Promise<Places> {
 
 /** The settings as an app would write them. */
 function showCode() {
-  const write = (o: object) => `{ ${Object.entries(o).map(([k, v]) => `${k}: ${k === "places" ? v === COUNTIES ? "usCounties" : "usStates" : k === "levels" ? "[usStates, usCounties]" : JSON.stringify(v)}`).join(", ")} }`;
+  const write = (o: object): string => `{ ${Object.entries(o).map(([k, v]) => `${k}: ${k === "places" ? v === COUNTIES ? "usCounties" : "usStates" : k === "layers" ? `[${(v as object[]).map(write).join(", ")}]` : JSON.stringify(v)}`).join(", ")} }`;
   get("code").textContent = `const board = await dashboard(document.getElementById("charts"), {
   title: ${JSON.stringify(sample.title)},
   table: ${sample.name.toLowerCase().replace(/ (.)/, (_, c: string) => c.toUpperCase())}, // Made with table(spec, columns)
@@ -60,7 +62,7 @@ async function draw(next: typeof wanted, message: string | (() => string)) {
   const mine = ++turn, own = sample, before = about === own ? wanted : next; // Another sample's charts can't be drawn from this one's data. Someone can also pick another sample while this one loads.
   wanted = next; about = own;
   try {
-    const counties = next.some(needsCounties) ? await getCounties() : undefined, ready = counties ? next.map(v => !needsCounties(v) ? v : "levels" in v ? { ...v, levels: [usStates, counties] } : { ...v, places: counties }) as typeof next : next;
+    const counties = next.some(needsCounties) ? await getCounties() : undefined, ready = counties ? next.map(v => withCounties(v, counties)) : next;
     if (mine < drawn) return; // Something newer was drawn while the counties were on their way.
     drawn = mine;
     board = await dashboard(get("charts"), settings(own, ready, counties));

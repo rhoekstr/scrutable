@@ -80,7 +80,7 @@ test("a table of charts without columns is told about those first", async () => 
 
 test("a small chart needs its own import too, and the order of imports changes nothing", async () => {
   const { page } = await browser.open("/try"), views: Views = [{ kind: "table", title: "Teams", by: "team", columns: [{ kind: "gauge", value: "count", target: { min: 40 } }] }, ONE["survey"]!, ONE["change"]!];
-  assert.match(await draw(page, ["table", "survey", "change"], views), /^"Teams: Count" is a gauge, .* import "@awrylabs\/scrutable\/gauge";$/);
+  assert.match(await draw(page, ["table", "survey", "change"], views), /^"Teams: Count" is a Gauge, .* import "@awrylabs\/scrutable\/gauge";$/);
   const look = (on: typeof page) => on.evaluate(() => [...document.getElementById("charts")!.shadowRoot!.adoptedStyleSheets[0]!.cssRules].map(r => r.cssText).join("\n"));
   assert.equal(await draw(page, ["gauge"], views), "");
   const first = await look(page), { page: other } = await browser.open("/try");

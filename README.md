@@ -6,7 +6,7 @@ An app hands over one plain table. Scrutable draws the charts and links their fi
 
 Every chart can say where its numbers came from, and can be saved as a picture or a spreadsheet file.
 
-**Version 2.3.0.** [What changed in each version](CHANGELOG.md). The code is private for now, and the playground is public. The goal is a chart you can read in five seconds. The charts are tested in Chromium (the browser behind Chrome and Edge), Firefox and WebKit (the engine behind Safari), and version 2.1.0 was checked in Safari on a simulated iPhone. Testing with people, including those who use a screen reader every day, is still to come. [The plan](docs/PLAN.md) says what comes next.
+**Version 2.4.0.** [What changed in each version](CHANGELOG.md). The code is private for now, and the playground is public. The goal is a chart you can read in five seconds. The charts are tested in Chromium (the browser behind Chrome and Edge), Firefox and WebKit (the engine behind Safari), and version 2.1.0 was checked in Safari on a simulated iPhone. Testing with people, including those who use a screen reader every day, is still to come. [The plan](docs/PLAN.md) says what comes next.
 
 ![Two linked charts about made-up city jobs: a gauge that shows 94.2% of jobs filled, past a target of 90%, and a line chart of employees over time by department.](playground/share.png)
 
@@ -26,19 +26,33 @@ Give Scrutable a table and say which charts you want. You don't have to decide a
 
 ## What it does
 
-- **Charts:** a trend (line chart), several numbers on one scale (multi-line chart), two numbers with a scale each (dual-axis chart), bars across or upright (column chart), single numbers, a gauge chart (or KPI gauge), a level, and an overlap donut, which works like a Venn diagram with numbers. The level shows how far one number is from its target, like the bubble in a builder's level. It can do some of the work of a bullet chart.
-- **How numbers are spread out:** a distribution (a density plot), instead of a histogram, with a box plot (box-and-whisker plot) over it if you like, and a density field, which is a 2D density plot that keeps the outliers as dots. It's for when a scatter plot would have too many points to read (overplotting). A density field also describes its shape in words and in a table.
-- **How things flow:** a Sankey chart (also called a Sankey diagram or flow diagram, and close to an alluvial diagram) follows a total from the names in one column to the names in the next. Choosing a name leaves only what goes to and from it, all the way across.
-- **A process map:** a box for each phase of a process, in order. Its height is how many are there now, and its width is how long the phase takes on average. Scrutable can work both out from a list of when each item arrived in each phase.
-- **Likert charts for survey answers:** a small bar for each answer, or bars on both sides of a line (a diverging stacked bar chart), with neutral across the middle and "Not applicable" counted apart.
-- **Before and after:** a dumbbell chart (also called a dumbbell plot or a connected dot plot), with two dots for each name, a line between them and every number beside it.
-- **A highlight table** (or heat table): a real table with its cells shaded by value, like a heat map that keeps its numbers. It's for names over time or two categories at once, and nothing depends on telling shades apart.
-- **A choropleth map** shades each place by its number, or gives it the color of its largest category. US states, counties, metro areas and congressional districts come with it, or bring your own shapes as GeoJSON or a shapefile. Every place has its name and number for a screen reader, and arrow keys go from one to the next.
-- **A drill-down map** (or zoom map) goes from states to counties to a dot for each location. Your data only needs a latitude and longitude for each one.
-- **A bubble map** puts a dot at each latitude and longitude, sized by its number, or shaded when it's a rate, such as a percent. A second number can set the shade. Every number is in its table too.
-- **Tile maps** (hex maps, or tile grid maps) draw every place the same size, so a small state is as easy to see as a large one.
-- **A table with sparklines,** or with small bars, before and after charts, gauges, levels, distributions or surveys, where every small chart also has its value as text. Clicking one opens all of it, as large as the window.
-- **Small multiples** (also called a trellis chart, or faceted or panel charts): the same small chart, once for each name.
+**The charts,** each with the short name that Scrutable uses for it:
+
+- **Trend:** a line chart, with a line for each name. **Multi-Line** has several numbers on one scale, and **Dual Axis** is a line chart with a second y-axis.
+- **Horizontal Bar** and **Vertical Bar:** a bar chart, and a column chart.
+- **Card:** a single number, also called a KPI card. **Pill** is a status badge, for pass or fail, yes or no, or not known.
+- **Gauge:** a gauge chart, or KPI gauge. **Level** shows how far one number is from its target, like the bubble in a builder's level. It can do some of the work of a bullet chart.
+- **Before/After:** a dumbbell chart (also called a dumbbell plot or a connected dot plot), with two dots for each name, a line between them and every number beside it.
+- **Overlap:** an overlap donut, which works like a Venn diagram with numbers.
+- **Distribution:** how numbers are spread out (a density plot), instead of a histogram, with a box plot (box-and-whisker plot) over it if you like.
+- **Density:** a density field, which is a 2D density plot that keeps the outliers as dots. It's for when a scatter plot would have too many points to read (overplotting). It also describes its shape in words and in a table.
+- **Sankey:** a Sankey diagram (also called a flow diagram, and close to an alluvial diagram). It follows a total from the names in one column to the names in the next. Choosing a name leaves only what goes to and from it, all the way across.
+- **Process Map:** a process flow with a box for each phase, in order. Its height is how many are there now, and its width is how long the phase takes on average, so a bottleneck is easy to see. Scrutable can work both out from a list of when each item arrived in each phase.
+- **Survey:** a Likert chart for survey answers, with a small bar for each answer, or bars on both sides of a line (a diverging stacked bar chart), with neutral across the middle and "Not applicable" counted apart.
+- **Heat Table:** a highlight table, which is a real table with its cells shaded by value, like a heat map that keeps its numbers. It's for names over time or two categories at once, and nothing depends on telling shades apart.
+- **Chart Table:** a table with sparklines, or with small bars, gauges, levels, distributions and more, where every small chart also has its value as text. Clicking one opens all of it, as large as the window.
+- **Small Multiples:** the same small chart, once for each name (also called a trellis chart, or faceted or panel charts).
+
+**The maps,** alone or in layers:
+
+- **Filled Map:** a choropleth map, which shades each place by its number, or gives it the color of its largest category (a categorical map).
+- **Tile Map:** every place the same size, as hexagons (a hexagon map, or hex map), circles or squares (a tile grid map), so a small state is as easy to see as a large one.
+- **Point Map:** a bubble map, with a dot at each latitude and longitude, sized by its number, or shaded when it's a rate, such as a percent.
+- **Map Stack:** a drill-down map made of layers, such as states, then counties as hexagons, then a point for each location. Choosing a place goes in to the next layer. Your data only needs a latitude and longitude for each location, or the names of the places in the last layer, such as counties.
+- **Their shapes:** US states and counties, metro areas and congressional districts come with Scrutable, or bring your own as GeoJSON or a shapefile. Every place has its name and number for a screen reader, and arrow keys go from one to the next.
+
+**In every chart:**
+
 - **Your layout:** each chart can be a third, half or all of a row wide, and short, medium or tall. People can make any chart as large as the window.
 - **Linked filters:** choosing a name in one chart filters every chart to it. People can pick several names from a menu, search the names in every chart, and type, drag or pick a date range.
 - **A play button** on charts over time, such as line charts (an animated line chart). A bar moves through the dates, and every other chart shows that date's numbers.
@@ -46,7 +60,6 @@ Give Scrutable a table and say which charts you want. You don't have to decide a
 - **A zero baseline when it helps:** a line chart's scale starts at zero unless that would flatten the changes. The chart says when zero is left out (a truncated y-axis), and you can choose.
 - **Tooltips** that work with a mouse, touch or the keyboard.
 - **A table for every chart,** and a summary in words, in Info and for screen readers.
-- **Status badges** (pills) for pass or fail, yes or no, or not known, on their own or in a table.
 - **A 508 checker** for each chart, and for the whole dashboard, where it also checks zoom. Its table shows how close each number is to what's needed, such as contrast and control size.
 - **Exports** as PNG, SVG, animated GIF or CSV, with the filters and source in the file.
 - **The reader's own settings:** light and dark, high contrast, patterns on colors, forced colors, and less movement (`prefers-reduced-motion`).
@@ -125,7 +138,7 @@ How it works, and every setting: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 
 ### Load only the charts you need
 
-The npm package comes in pieces. The main import is 95 KB zipped, and has bars, line charts, single numbers, pills, filters, tables, exports and the 508 check. Each other chart is one more line, such as `import "@awrylabs/scrutable/map"`, and most add 3 to 10 KB. Everything together is 228 KB. [Every import and its size](docs/HOW_IT_WORKS.md#add-the-charts-you-need).
+The npm package comes in pieces. The main import is 95 KB zipped, and has bars, line charts, single numbers, pills, filters, tables, exports and the 508 check. Each other chart is one more line, such as `import "@awrylabs/scrutable/map"`, and most add 3 to 10 KB. Everything together is 229 KB. [Every import and its size](docs/HOW_IT_WORKS.md#add-the-charts-you-need).
 
 ## License
 

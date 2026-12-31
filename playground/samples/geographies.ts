@@ -54,7 +54,7 @@ export const GEOGRAPHIES: Sample[] = [
       rates: { connected: { label: "Homes with internet", format: ".1%", divide: ["online", "homes"] }, average: { label: "Average speed in Mbps", format: ",.0f", divide: ["total", "online"] } },
     },
     views: [
-      { kind: "map", title: "Homes with internet in each county", value: "connected", by: "county", places: COUNTIES, width: "full", height: "tall" },
+      { kind: "map", title: "Homes with internet, from states to counties", value: "connected", by: "county", layers: [{ places: usStates }, { places: COUNTIES }], width: "full", height: "tall" },
       { kind: "gauge", title: "Homes with internet now", value: "connected", target: { min: 0.9 }, earlier: true, width: "third" },
       { kind: "number", title: "Average speed now, in Mbps", value: "average", earlier: true, width: "third" },
       { kind: "bars", title: "Homes without internet", value: "offline", by: "setting", upright: true, width: "third" },
@@ -68,7 +68,7 @@ export const GEOGRAPHIES: Sample[] = [
       { kind: "heat", title: "Average speed each year", value: "average", by: "setting", width: "half" },
       { kind: "table", title: "Every setting at a glance", by: "setting", width: "full", columns: [{ kind: "gauge", value: "connected", target: { min: 0.9 } }, { kind: "trend", title: "Year by year", value: "connected" }, { kind: "distribution", title: "Speed", value: "speed" }, { kind: "number", value: "average", earlier: true }] },
     ],
-    ideas: ["Pick your state from the State menu. The map shades only its counties, and the curve and the shaded field show only those.", "Choose a county. The gauge, the numbers and the lines are then about that county alone.", "Choose Rural in any chart that lists it, and see where those counties are.", "Click a dot in Speed and homes with internet to read its numbers. Each one is a county far from the rest."],
+    ideas: ["The first map is a map stack: states on top, and counties under them. Choose your state to see its counties. The curve and the shaded field then show only those.", "Choose a county, and the gauge, the numbers and the lines are about that county alone. The names over the map go back up.", "The State menu and the map are one filter, so use either.", "Choose Rural in any chart that lists it, and see where those counties are.", "Click a dot in Speed and homes with internet to read its numbers. Each one is a county far from the rest."],
   },
   {
     name: "Tree planting", title: "Trees planted by state", data: trees, filters: ["state", "tree"],
@@ -103,7 +103,7 @@ export const GEOGRAPHIES: Sample[] = [
     },
     views: [
       // The page adds the counties, which are in a file of their own.
-      { kind: "map", title: "Volunteer hours, from states to gardens", value: "hours", by: "garden", at: { latitude: "lat", longitude: "lon" }, levels: [usStates], width: "full" },
+      { kind: "map", title: "Volunteer hours, from states to gardens", value: "hours", by: "garden", at: { latitude: "lat", longitude: "lon" }, layers: [{ places: usStates }, { places: COUNTIES, tiles: "hexagons" }, { dots: true }], width: "full" },
       { kind: "bars", title: "Hours by who runs the garden", value: "hours", by: "by" },
       { kind: "trend", title: "Volunteer hours each month", value: "hours" },
       { kind: "gauge", title: "Plots in use now", value: "full", target: { min: 0.8 }, earlier: true, width: "third" },
@@ -114,6 +114,6 @@ export const GEOGRAPHIES: Sample[] = [
       { kind: "heat", title: "Hours over time, by who runs the garden", value: "hours", by: "by", width: "full" },
       { kind: "table", title: "Who runs the gardens, at a glance", by: "by", width: "full", columns: [{ kind: "gauge", value: "full", target: { min: 0.8 } }, { kind: "bars", value: "plots" }, { kind: "trend", title: "Month by month", value: "hours" }] },
     ],
-    ideas: ["Choose a state, and the map goes into it and shows its counties. Choose a county to see each garden as a dot.", "The names over the map go back up, one step at a time or all the way.", "The other charts follow, so in Texas they're only about gardens in Texas.", "The data only has where each garden is. Scrutable works out its state and county from the shapes.", "Pick Schools from the Run by menu to see only their gardens.", "With the keyboard, Tab to the map, and use the arrow keys and Enter to go in."],
+    ideas: ["The first map is a map stack with three layers. Choose a state to see its counties, each a hexagon of the same size. Choose a county to see each garden as a dot.", "The names over the map go back up, one step at a time or all the way.", "The other charts follow, so in Texas they're only about gardens in Texas.", "The data only has where each garden is. Scrutable works out its state and county from the shapes.", "Pick Schools from the Run by menu to see only their gardens.", "With the keyboard, Tab to the map, and use the arrow keys and Enter to go in."],
   },
 ];

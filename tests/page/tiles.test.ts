@@ -15,11 +15,11 @@ after(() => browser.stop());
 const HEX = { kind: "map", title: "Tiles", value: "n", by: "state", tiles: "hexagons", places: true }, NAMES = { kind: "map", title: "Teams", value: "n", by: "team", tiles: "circles" }, BARS = { kind: "bars", title: "Bars", value: "n", by: "team" };
 const STATES = usStates.places.slice(0, 51).map(p => p.name), TEAMS = ["Research and policy", "Field", "Data", "Legal", "People", "Grants", "Team 10", "Team 9"];
 const show = (page: Page, views: object[], teams = TEAMS) => page.evaluate(async ({ views, states, teams }) => {
-  const { table, dashboard, usStates } = window.scrutable;
+  const { table, dashboard, usStates } = window.scrutable, rows = Math.max(204, teams.length);
   try {
     window.board = await dashboard(document.getElementById("charts")!, { title: "T", look: { motion: "reduced" }, views: views.map(v => "places" in v && v.places === true ? { ...v, places: usStates } : v) as DashboardSpec["views"],
       table: table({ source: "Test", asOf: "2026-12-31", date: "month", columns: { month: { type: "date", label: "Month" }, state: { type: "category", label: "State" }, team: { type: "category", label: "Team" }, n: { type: "number", label: "Grants", format: ",.0f", across: "sum", overTime: "sum" } } },
-        { month: Array.from({ length: 204 }, () => "2026-12"), state: Array.from({ length: 204 }, (_, i) => states[i % states.length]!), team: Array.from({ length: 204 }, (_, i) => teams[i % teams.length]!), n: Array.from({ length: 204 }, (_, i) => i * 7 % 101 + 1) }) });
+        { month: Array.from({ length: rows }, () => "2026-12"), state: Array.from({ length: rows }, (_, i) => states[i % states.length]!), team: Array.from({ length: rows }, (_, i) => teams[i % teams.length]!), n: Array.from({ length: rows }, (_, i) => i * 7 % 101 + 1) }) });
     return "";
   } catch (error) { return (error as Error).message; }
 }, { views, states: STATES, teams });
@@ -147,11 +147,11 @@ test("tiles that can't be drawn are refused with a reason", async () => {
   assert.equal(await show(page, [{ ...HEX, regions: false }]), "", "a setting that's off does no harm");
   assert.match(await show(page, [{ ...HEX, by: "team" }]), /can't find any names from "team" on its map.*leave out places, and their tiles go in order by name\.$/);
   for (const [spec, why] of [[{ ...HEX, tiles: "stars" }, /Use hexagons, circles or squares/], [{ ...HEX, regions: true }, /Leave out regions, or leave out tiles/], [{ ...HEX, at: { latitude: "n", longitude: "n" } }, /Leave out tiles, or leave out at/], [{ ...NAMES, apart: ["Data"] }, /Leave out apart, or add places/], [{ ...HEX, tiles: undefined, places: undefined }, /needs places.*use tiles: "squares" and leave out places/], [{ ...BARS, tiles: "squares" }, /can't have tiles/]] as const) assert.match(await show(page, [spec]), why);
-  assert.match(await show(page, [NAMES], Array.from({ length: 201 }, (_, i) => `T${i}`)), /would have 201 tiles, and there's room for 200/);
+  assert.match(await show(page, [NAMES], Array.from({ length: 301 }, (_, i) => `T${i}`)), /would have 301 tiles, and there's room for 300/);
   // Empty tiles and the ones at the lower left count too.
-  const wards = Array.from({ length: 206 }, (_, i) => `W${i}`), square = (name: string, i: number) => { const x = i % 20, y = Math.floor(i / 20); return { properties: { name }, geometry: { type: "Polygon", coordinates: [[[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1], [x, y]]] } }; };
-  const places = placesFrom({ data: { features: wards.map(square) }, name: "name", source: "S", what: "ward", apart: wards.slice(200) });
-  assert.match(await show(page, [{ ...NAMES, places }], [...wards.slice(0, 189), ...wards.slice(200)]), /would have 206 tiles, and there's room for 200/);
+  const wards = Array.from({ length: 306 }, (_, i) => `W${i}`), square = (name: string, i: number) => { const x = i % 20, y = Math.floor(i / 20); return { properties: { name }, geometry: { type: "Polygon", coordinates: [[[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1], [x, y]]] } }; };
+  const places = placesFrom({ data: { features: wards.map(square) }, name: "name", source: "S", what: "ward", apart: wards.slice(300) });
+  assert.match(await show(page, [{ ...NAMES, places }], [...wards.slice(0, 289), ...wards.slice(300)]), /would have 306 tiles, and there's room for 300/);
   await page.close();
 });
 

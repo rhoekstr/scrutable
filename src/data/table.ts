@@ -68,6 +68,12 @@ export type Table = {
 export function codesFor(names: number, rows: number): Codes {
   return names <= 256 ? new Uint8Array(rows) : names <= 65536 ? new Uint16Array(rows) : new Uint32Array(rows);
 }
+/** Puts names in order, so a later date always has a higher code. Two that are the same become one. `move` is the new code for each old one. */
+export function inOrder(all: string[], old: Codes) {
+  const names = [...new Set(all)].sort(), place = new Map(names.map((n, i) => [n, i])), move = all.map(n => place.get(n)!), codes = codesFor(names.length, old.length);
+  for (let i = 0; i < codes.length; i++) codes[i] = move[old[i]!]!;
+  return { names, place, move, codes };
+}
 
 const DATE = /^\d{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?$/;
 /** February 31 looks right, but JavaScript reads it as March 3. */
@@ -203,16 +209,12 @@ function readNames(name: string, type: Kind, data: ArrayLike<unknown> | Coded<un
   const groups = new Set(members?.flat());
   for (const [label, set] of sets) if (groups.has(label)) fail(`In "${name}", the group "${label}" reads the same as ${set} would. Rename the group.`);
 
-  // Put names in order, so a later date always has a higher code.
-  const sorted = [...new Set(names)].sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
+  const { move, names: sorted, codes: final } = inOrder(names, codes);
   if (type === "date" && sorted.some(d => d.length !== sorted[0]!.length)) fail(`"${name}" mixes months and days. Use one of them throughout.`);
-  const place = new Map(sorted.map((n, i) => [n, i])), move = names.map(n => place.get(n)!);
-  const final = codesFor(sorted.length, codes.length);
-  for (let i = 0; i < final.length; i++) final[i] = move[codes[i]!]!;
   if (!members) return { codes: final, names: sorted };
-  const inOrder: string[][] = [];
-  members.forEach((set, i) => { inOrder[move[i]!] = set; });
-  return { codes: final, names: sorted, members: inOrder };
+  const ordered: string[][] = [];
+  members.forEach((set, i) => { ordered[move[i]!] = set; });
+  return { codes: final, names: sorted, members: ordered };
 }
 
 /** Gives every different value a number. */

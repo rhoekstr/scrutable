@@ -60,6 +60,8 @@ export class Tip {
     const point = (event: Event) => {
       const { clientX: x, clientY: y } = event as PointerEvent, target = event.target as Element, place = { x, y }, isPress = event.type === "pointerdown";
       this.pressed = isPress && !at.find(target, place, isAll) ? { target, place } : undefined;
+      // A finger has nothing to move away first, so a tap opens what Escape closed.
+      if (isPress && (event as PointerEvent).pointerType === "touch") this.closed = "";
       this.open(target, place);
     };
     chart.addEventListener("pointermove", point);

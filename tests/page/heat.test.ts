@@ -141,10 +141,10 @@ test("settings it can't use are refused", async () => {
   for (const [spec, why] of [
     [{ ...JOBS, by: undefined }, /needs by/], [{ ...JOBS, across: "area" }, /uses "area" both ways/], [{ ...JOBS, across: "month" }, /which is the dates\. Leave it out/], [{ ...JOBS, across: "nothing" }, /nothing/],
     [{ ...JOBS, each: "year" }, /That's for dates/], [{ ...DATES, each: "week" }, /Use date, month, quarter or year/], [{ ...DATES, order: ["Cook"] }, /which are always in order/],
-    [{ ...JOBS, order: [] }, /isn't a list of different names/], [{ ...JOBS, order: ["Cook", "Cook"] }, /isn't a list of different names/], [{ ...JOBS, order: ["Pilot"] }, /aren't in "job": Pilot/], [{ ...JOBS, target: { min: 1 } }, /is a heat table, which can't have a target/],
+    [{ ...JOBS, order: [] }, /isn't a list of different names/], [{ ...JOBS, order: ["Cook", "Cook"] }, /isn't a list of different names/], [{ ...JOBS, order: ["Pilot"] }, /aren't in "job": Pilot/], [{ ...JOBS, target: { min: 1 } }, /is a Heat Table, which can't have a target/],
   ] as const) assert.match(await show(page, [spec]), why);
   assert.match(await show(page, [JOBS], { cells: { North: Array.from({ length: 14 }, (_, i) => i) } }), /would have 14 columns, and there's room for 13\. Use order to say which ones/);
-  assert.match(await show(page, [{ kind: "table", title: "Small", by: "area", columns: [{ kind: "heat", value: "n" }] }]), /heat/);
+  assert.match(await show(page, [{ kind: "table", title: "Small", by: "area", columns: [{ kind: "heat", value: "n" }] }]), /can't use a Heat Table as a small chart/);
   await page.close();
 });
 

@@ -2,6 +2,30 @@
 
 A change that breaks code already using Scrutable raises the first number, something new raises the middle one, and a fix raises the last.
 
+## 2.4.0, December 31, 2026
+
+**Every map is made of layers.** A map is one layer: filled places, tiles or dots. A **map stack** is several, with the largest places first, and choosing a place goes in to the next layer:
+
+- **`layers` takes one to five maps,** such as `[{ places: usStates }, { places: usCounties, tiles: "hexagons" }, { dots: true }]`. Each layer has its own `tiles`, `across`, `shade` and `scale`. `levels: [usStates, usCounties]` still works, as a short way to write filled layers with dots after them.
+- **A stack doesn't need locations.** When the data has the names of counties, Scrutable works out which state each one is in.
+- **A column of states in your data and the states on the map are one filter,** when they say the same thing.
+- **A map can have 300 tiles,** up from 200, so every county in Texas fits.
+
+Also new:
+
+- **Every kind of chart has a name of one or two words,** in the guide, the playground and messages, such as Horizontal Bar, Dual Axis and Card. The words in code are the same.
+- **On a touch screen, the first tap on the funnel lists the filters,** and the second clears them. A click or a key still clears them at once.
+
+Fixed:
+
+- **A map of many tiles has no gaps inside it,** and stays in one piece more often.
+- **A trend with a target stays inside its card** when a filter leaves it nothing to show. Its band could cover the page.
+- **Taking away a county also takes away its state,** when nothing else there is chosen.
+- **Focus stays on the chart** when a color in a map's key, or the way back up beside its table, moves the map.
+- **A tooltip closed with Escape opens again with a tap.**
+- **A tile map no longer crashes the page** when one place has 18 or more others around it.
+- **A county on a border is always in its own state,** and so is an island that the shape of its state leaves out.
+
 ## 2.3.0, December 31, 2026
 
 The filters over the charts do more:

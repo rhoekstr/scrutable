@@ -397,10 +397,10 @@ function explain(answer: Answer, { min, max, compare, ranges }: Extras, format: 
   ];
 }
 
-/** Every number the chart has to have room for. */
+/** Every number the chart has to have room for. A target needs room even when a filter leaves nothing else. */
 function withExtras(values: Float64Array, { min, max, compare, ranges }: Extras) {
   const all = [min, max, compare?.at, ...ranges.flatMap(r => [r.low, r.high])].filter(e => e !== undefined);
-  return all.length ? Float64Array.from([...values, ...all.flatMap(e => Array.from(values, (_, at) => e(at)))]) : values;
+  return all.length ? Float64Array.from([...values, ...all.flatMap(e => Array.from(values.length ? values : [0], (_, at) => e(at)))]) : values;
 }
 
 /** Two scales with as many steps as each other, so they share the lines behind them. When both have zero, it's in the same place on both. */

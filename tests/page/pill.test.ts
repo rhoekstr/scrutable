@@ -91,10 +91,10 @@ test("what screen readers and Info say about it is plain, and never repeats itse
 
 test("what a pill can't do is refused with a reason", async () => {
   const { page } = await browser.open("/try");
-  assert.match(await show(page, [{ ...ALL, target: { min: 1 } }]), /is a pill, which can't have a target/);
-  assert.match(await show(page, [{ ...ALL, by: "rule" }]), /is a pill, so it can't be split/);
+  assert.match(await show(page, [{ ...ALL, target: { min: 1 } }]), /is a Pill, which can't have a target/);
+  assert.match(await show(page, [{ ...ALL, by: "rule" }]), /is a Pill, so it can't be split/);
   assert.match(await show(page, [{ kind: "bars", title: "B", value: "passed", by: "rule", description: "passed" }]), /"passed" can't be a description\. Use a text or category column/);
-  assert.match(await show(page, [{ kind: "multiples", title: "M", by: "rule", chart: { kind: "pill", value: "passed" } }]), /can't use a pill as a small chart/);
+  assert.match(await show(page, [{ kind: "multiples", title: "M", by: "rule", chart: { kind: "pill", value: "passed" } }]), /can't use a Pill as a small chart/);
   await page.close();
 });
 

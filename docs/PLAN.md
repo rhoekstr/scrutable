@@ -248,7 +248,7 @@ Robert asked for this on December 31, and it's in version 1.18.0:
 
 ### Built: a filter button on every chart
 Robert asked for this on December 31, and it's in version 2.2.0:
-- **A funnel shows at the upper right while a filter is on,** before the other buttons. It lists the filters when someone points at it, and clears them all when it's pressed. The chart itself doesn't list them.
+- **A funnel shows at the upper right while a filter is on,** before the other buttons. It lists the filters when someone points at it, and clears them all when it's pressed. On a touch screen, the first tap lists them and the second clears them, since version 2.4.0. The chart itself doesn't list them.
 - **The buttons sit closer together,** so a title has more room on a small card. Each is 28 pixels wide, over the 24 that WCAG 2.5.8 asks for.
 
 ### Built: more ways to filter
@@ -261,9 +261,17 @@ Robert asked for these on December 31, and they're in version 2.3.0:
 
 ### Built: load only the charts you need
 Robert asked for this on December 31, before the package goes on npm. It's version 2.0.0, because apps have to add a line for each chart they use:
-- **The main import has bars, line charts, single numbers and pills,** with filters, tables, exports and the 508 check. It's 95 KB zipped, and everything together is 228 KB.
+- **The main import has bars, line charts, single numbers and pills,** with filters, tables, exports and the 508 check. It's 95 KB zipped, and everything together is 229 KB.
 - **Every other chart is one line, named after its kind,** and so is the Inter font. A missing one stops with a message that has the line to add.
 - **One line can still bring in everything,** and one file has it all, for pages without a build step.
+
+### Built: map stacks, and short names
+Robert asked for these on December 31, and they're in version 2.4.0:
+- **Every map is made of layers.** A map is one layer, and a map stack is several. Filled places, tiles and dots are types of map, and a stack can mix them, such as filled states over counties as hexagons.
+- **Each layer has its own settings,** so nothing about a map changes when it goes in a stack.
+- **A stack works from names too.** With the names of counties, the states above them are worked out.
+- **The Geographies tab opens with a stack,** from states to counties.
+- **Every chart has a name of one or two words,** such as Card, Gauge, Level and Horizontal Bar. The words in code didn't change, so nothing breaks.
 
 ### Built: a playground with tabs
 Robert asked for this on December 31. It's version 2.1.0:
@@ -335,7 +343,7 @@ Version 1.11.0 left only the chosen name in every chart. On December 31, Robert 
 - **Maps zoom in** to the places chosen, with their neighbors around them. The card stays the same size. Maps of dots zoom to the places the dots are in.
 - **Bars don't.** One bar alone says nothing, so the others stay and fade. The phases of a process map do the same.
 - **Trends, distributions, density fields, before and after charts, heat tables, Sankey charts, donuts, surveys and tables** leave only the chosen names, and fit their scales to them.
-- **Maps made of tiles stay whole.** A larger tile has nothing more to show.
+- **A map of tiles on its own stays whole.** A larger tile has nothing more to show. In a map stack, choosing one goes in to the next layer.
 - **"Add another" brings in a second name,** for the charts that don't have the others any more. Since version 2.3.0, a column with a menu uses that instead.
 - **A click only filters, and pointing always opens the numbers.** On a density field, the outline and the line through the middle show once there's one name, so they don't depend on pointing. High contrast always shows the outline. This is Robert's rule from December 31, and it replaces a click for the numbers.
 - **Shares in a survey and in a categorical map are still of everything there.** Otherwise one answer alone would always be 100%.
@@ -370,7 +378,7 @@ In version 1.14.0:
 - **Tiles** in hexagons, circles or squares, all the same size. They start from where places are on the map, or go in order by name when the data isn't about places.
 
 In version 1.15.0:
-- **A map that goes in,** from states to counties to a dot for each location. Robert set the rule: the data only gives locations, and the areas come from the shapes. They're worked out when the data loads, for the levels the charts use, and kept.
+- **A map that goes in,** from states to counties to a dot for each location. Robert set the rule: the data only gives locations, and the areas come from the shapes. They're worked out when the data loads, for the layers the charts use, and kept.
 - **Boundaries in files of their own:** US states, counties, metro areas and congressional districts, all from the Census Bureau, plus a reader for an app's own shapefile.
 - **Every tile layout comes from a rule.** None are made by hand.
 

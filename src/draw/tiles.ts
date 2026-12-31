@@ -1,8 +1,10 @@
 // A map of tiles: every place is a hexagon, a circle or a square of the same size, about where the place is.
+import { fail } from "../data/error.ts";
 import { atlasOf, boxOf, middleOf, type Box, type Place, type Places } from "../data/places.ts";
 import { circleAt, px } from "./dial.ts";
 import { linesOf, shorten } from "./dom.ts";
-import { HEIGHT, type Drawn, type Split } from "./globe.ts";
+import { HEIGHT, splitApart, type Drawn, type Split } from "./globe.ts";
+import type { AnyView } from "./view.ts";
 
 export const TILES = ["hexagons", "circles", "squares"] as const;
 export type Tiles = typeof TILES[number];
@@ -16,7 +18,7 @@ const WAYS: Record<Tiles, Spot[]> = { hexagons: SIX, circles: SIX, squares: [[1,
 /** The most spots there can be for each place, and how many times longer than wide the picture can be, or wider than long. Without these, small islands far apart would need so many spots that the page runs out of memory. */
 const SPOTS = 8, LONGEST = 10;
 /** How many times it starts again, to keep the best. Many places take longer, so they get fewer. */
-const triesFor = (many: number) => Math.max(4, Math.min(16, Math.round(800 / many)));
+const triesFor = (many: number) => Math.max(3, Math.min(16, Math.round(800 / many)));
 
 /** Gives each place a spot of its own, so that all of them together move the least. There are at least as many spots as places. It's the Hungarian method, which always finds the best answer. */
 export function assign(places: Spot[], spots: Spot[]) {
@@ -61,8 +63,10 @@ function evenOut(at: Spot[], near: Pull[][]) {
   for (let step = 0; step < STEPS; step++) {
     const by = at.map((a, i): Spot => {
       let x = 0, y = 0;
-      for (const n of near[i]!) { x += (at[n.other]![0] - a[0] - n.x) * TOGETHER; y += (at[n.other]![1] - a[1] - n.y) * TOGETHER; }
-      for (const b of at) { const dx = b[0] - a[0], dy = b[1] - a[1], far = Math.hypot(dx, dy); if (far > 0 && far < 1) { x -= dx * (1 / far - 1) * AWAY; y -= dy * (1 / far - 1) * AWAY; } }
+      // A place with many neighbors would go past where they pull it, and farther each time.
+      const together = Math.min(TOGETHER, 0.96 / near[i]!.length);
+      for (const n of near[i]!) { x += (at[n.other]![0] - a[0] - n.x) * together; y += (at[n.other]![1] - a[1] - n.y) * together; }
+      for (const b of at) { const dx = b[0] - a[0], dy = b[1] - a[1], near = dx * dx + dy * dy; if (near > 0 && near < 1) { const far = Math.hypot(dx, dy); x -= dx * (1 / far - 1) * AWAY; y -= dy * (1 / far - 1) * AWAY; } }
       return [x, y];
     });
     at.forEach((a, i) => { a[0] += by[i]![0]; a[1] += by[i]![1]; });
@@ -71,8 +75,8 @@ function evenOut(at: Spot[], near: Pull[][]) {
 /** How many small steps that takes, and how much of the way places go in each one. */
 const STEPS = 60, TOGETHER = 0.12, AWAY = 0.4;
 
-/** What makes a layout worse: each tile between two neighbors, a neighbor in the wrong direction, being far from home, and an empty tile with others around it, for each one past half. */
-const WORSE = { between: 1.5, turned: 2, away: 0.4, gap: 1 };
+/** What makes a layout worse: each tile between two neighbors, a neighbor in the wrong direction, being far from home, and an empty tile with others around it, for each one past half. With many tiles, home can be a long way off, and a strong pull to it would tear them apart. */
+const WORSE = { between: 1.5, turned: 2, away: (many: number) => many > 100 ? 0.25 : 0.4, gap: 1 };
 /** An empty tile that's closed in looks like a missing place, so a layout without one wins over any with one. */
 const CLOSED = 1000;
 /** How often a move pushes a whole run of tiles along by one, how many moves there are for each place, and how much worse a move can be at first. */
@@ -87,13 +91,13 @@ function chance(seed: number) {
 /** Moves tiles around until the layout stops getting better. Worse moves are fine at first and rare at the end (simulated annealing), so it doesn't get stuck. */
 function settle(homes: Spot[], near: Pull[][], spots: Spot[], ways: Spot[], seed: number) {
   // This runs hundreds of thousands of times, so the numbers are in flat arrays, which are several times as fast. The last spot is off the edge, and nothing can go there.
-  const many = homes.length, sides = ways.length, edge = spots.length, keyOf = (x: number, y: number) => `${Math.round(x * 20)},${Math.round(y * 20)}`, find = new Map(spots.map(([x, y], s) => [keyOf(x, y), s]));
+  const many = homes.length, away = WORSE.away(many), sides = ways.length, edge = spots.length, keyOf = (x: number, y: number) => `${Math.round(x * 20)},${Math.round(y * 20)}`, find = new Map(spots.map(([x, y], s) => [keyOf(x, y), s]));
   const beside = Int32Array.from([...spots.flatMap(([x, y]) => ways.map(([u, v]) => find.get(keyOf(x + u, y + v)) ?? edge)), ...ways.map(() => edge)]), xs = Float64Array.from(spots, s => s[0]), ys = Float64Array.from(spots, s => s[1]);
   const place = Int32Array.from(assign(homes, spots)), holder = new Int32Array(edge + 1).fill(-1), seen = new Int32Array(edge + 1);
   place.forEach((s, i) => { holder[s] = i; });
   const pull = (i: number) => {
     const x = xs[place[i]!]!, y = ys[place[i]!]!, home = homes[i]!;
-    let sum = WORSE.away * ((x - home[0]) ** 2 + (y - home[1]) ** 2);
+    let sum = away * ((x - home[0]) ** 2 + (y - home[1]) ** 2);
     for (const n of near[i]!) { const s = place[n.other]!, u = xs[s]! - x, v = ys[s]! - y, far = Math.sqrt(u * u + v * v); sum += WORSE.between * (far - 1) + WORSE.turned * (1 - (u * n.x + v * n.y) / far); }
     return sum;
   };
@@ -119,13 +123,34 @@ function settle(homes: Spot[], near: Pull[][], spots: Spot[], ways: Spot[], seed
     const worse = wrong() - before;
     if (worse > 0 && random() >= Math.exp(-worse / (LOOSE * (1 - move / moves) ** 2))) for (let k = 0; k < run.length; k++) put(run[k]!, held[k]!);
   }
-  let sum = 0;
+  /** The empty tiles there's a way to from the edge, through other empty ones. */
+  const opened = () => {
+    const open = new Set(spots.flatMap((_, s) => holder[s]! < 0 && beside.subarray(s * sides, (s + 1) * sides).includes(edge) ? [s] : []));
+    for (const s of open) for (let k = s * sides; k < (s + 1) * sides; k++) { const to = beside[k]!; if (to !== edge && holder[to]! < 0) open.add(to); }
+    return open;
+  };
+  // Any that are still closed in get filled: the tiles on one side of it all move over by one, whichever way is the least wrong.
+  let open = opened();
+  for (let left = edge - many - open.size; left > 0; left--) {
+    const hole = spots.findIndex((_, s) => holder[s]! < 0 && !open.has(s));
+    if (hole < 0) break;
+    let best = Infinity, way = -1;
+    const pullIn = (way: number) => {
+      run.length = held.length = 0; run.push(hole);
+      let to = beside[hole * sides + way]!;
+      for (; holder[to]! >= 0; to = beside[to * sides + way]!) run.push(to);
+      for (const s of run) held.push(holder[s]!);
+      const before = wrong(), isOut = open.has(to);
+      for (let k = 0; k < run.length; k++) put(run[k]!, held[(k + 1) % run.length]!);
+      return isOut ? wrong() - before : Infinity;
+    };
+    for (let k = 0; k < sides; k++) { const by = pullIn(k); for (let i = 0; i < run.length; i++) put(run[i]!, held[i]!); if (by < best) { best = by; way = k; } }
+    if (way < 0) break;
+    pullIn(way); open = opened();
+  }
+  let sum = CLOSED * (edge - many - open.size);
   for (let i = 0; i < many; i++) sum += pull(i);
   for (let s = 0; s < edge; s++) sum += gap(s);
-  // From the edge, through every empty tile there's a way to.
-  const open = new Set(spots.flatMap((_, s) => holder[s]! < 0 && beside.subarray(s * sides, (s + 1) * sides).includes(edge) ? [s] : []));
-  for (const s of open) for (let k = s * sides; k < (s + 1) * sides; k++) { const to = beside[k]!; if (to !== edge && holder[to]! < 0) open.add(to); }
-  sum += CLOSED * (edge - many - open.size);
   return { wrong: sum, spots: Array.from(place, s => spots[s]!) };
 }
 
@@ -168,7 +193,13 @@ export function bordersOf(places: Place[]) {
 }
 
 /** The most tiles there can be. Each place is moved past every other, so many more would freeze a page, and nobody could read them. */
-export const MOST_TILES = 200;
+export const MOST_TILES = 300;
+/** The same as `splitApart`, and with `tiles`, it refuses more than there's room for. Empty ones count too. */
+export function splitFor(view: Pick<AnyView, "title" | "places" | "apart" | "regions" | "tiles">, all: Place[], isPart = false) {
+  const split = splitApart(view, all, isPart && !!view.tiles), many = !view.tiles ? 0 : split.shown.length + split.alone.flatMap(a => a.places).length;
+  if (many > MOST_TILES) fail(`"${view.title}" would have ${many} tiles, and there's room for ${MOST_TILES}. Use larger places, or fewer.`);
+  return split;
+}
 /** In rem: the most and the least a tile is across, on a map and in a list of names, and the room around a name. */
 const ACROSS = 4.5, NAMED = { least: 5, most: 9 }, AROUND = 0.75;
 /** How much of its place a tile fills, so there's a line of space between them. */
@@ -186,10 +217,10 @@ function outlineOf(tiles: Tiles, [x, y]: Spot, across: number): Drawn {
   return { path: tiles === "circles" ? circleAt(x, y, half) : `M${ring.map(([x, y]) => `${px(x)} ${px(y)}`).join("L")}Z`, ring, others: [], box: boxOf(ring) };
 }
 
-/** Draws tiles this large, with the first column this far from the left. */
-function drawAll(tiles: Tiles, spots: Map<Place, Spot>, size: number, from: number) {
+/** Draws tiles this large, with the first column this far from the left, and the first row this far down. */
+function drawAll(tiles: Tiles, spots: Map<Place, Spot>, size: number, from: number, under = 0) {
   const { left, top, bottom } = boxOf([...spots.values()]), tip = TIP[tiles];
-  return { drawn: new Map([...spots].map(([place, [x, y]]) => [place, outlineOf(tiles, [from + (x - left + 0.5) * size, (y - top + tip) * size], size)])), frames: [], high: (bottom - top + 2 * tip) * size };
+  return { drawn: new Map([...spots].map(([place, [x, y]]) => [place, outlineOf(tiles, [from + (x - left + 0.5) * size, under + (y - top + tip) * size], size)])), frames: [], high: (bottom - top + 2 * tip) * size };
 }
 
 /** Names that aren't places on a map, as places without shapes. Their tiles go in order by name. */
@@ -229,8 +260,8 @@ export function layoutNames(tiles: Tiles, all: Place[]): LayTiles {
 
 /** Where tiles go for these places, so that drawing the same map again doesn't work it out again. */
 const known = new WeakMap<Places, Map<string, Spot[]>>();
-/** Puts places about where they are on the map, with the far ones in a row at the lower left. */
-export function layoutTiles(tiles: Tiles, places: Places, split: Split): LayTiles {
+/** Puts places about where they are on the map, with the far ones in a row at the lower left. `high` is how tall the picture has to be, or it fits the tiles. */
+export function layoutTiles(tiles: Tiles, places: Places, split: Split, high?: number): LayTiles {
   // In the order the places came in. The data's order is another one when it has codes and not names, and tiles would go somewhere else.
   const inOrder = (some: Place[]) => { const all = new Set(some); return atlasOf(places).places.filter(p => all.has(p)); };
   const { camera: { at, box: around } } = split, shown = inOrder(split.shown), alone = inOrder(split.alone.flatMap(a => a.places));
@@ -248,8 +279,8 @@ export function layoutTiles(tiles: Tiles, places: Places, split: Split): LayTile
   const each = 2 * TIP[tiles], rows = Math.ceil(alone.length / inRow), over = Math.max(...spots.filter(([x]) => x < left + inRow + 0.5).map(([, y]) => y)), from = Math.max(over + APART, bottom - (rows - 1) * each);
   const all = new Map([...shown.map((place, i): [Place, Spot] => [place, spots[i]!]), ...alone.map((place, i): [Place, Spot] => [place, [left + i % inRow, from + Math.floor(i / inRow) * each]])]), down = boxOf([...all.values()]).bottom - top + each;
   return (wide, tall, rem, wideOf) => {
-    const size = Math.min(ACROSS * rem, wide / across, HEIGHT * tall * rem / down);
+    const size = Math.min(ACROSS * rem, wide / across, (high ?? HEIGHT * tall * rem) / down);
     // A code is a few letters, so it can go nearly to the edge on a small screen.
-    return { ...drawAll(tiles, all, size, (wide - across * size) / 2), linesFor: text => wrap(text, tiles, size, rem, wideOf) ?? [shorten(text, part => wideOf(part) <= size)] };
+    return { ...drawAll(tiles, all, size, (wide - across * size) / 2, high === undefined ? 0 : (high - down * size) / 2), ...(high !== undefined && { high }), linesFor: text => wrap(text, tiles, size, rem, wideOf) ?? [shorten(text, part => wideOf(part) <= size)] };
   };
 }

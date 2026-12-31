@@ -337,7 +337,7 @@ test("settings that wouldn't work are refused, with what to do instead", async (
     [{ ...EACH, sides: ["Same", "Same"] }, /two different names/],
     [{ ...EACH, questions: ["Pey"] }, /lists questions that aren't in "asked": Pey/],
     [{ ...EACH, value: "rate" }, /a rate can't be split into answers/],
-    [{ ...EACH, target: { min: 1 } }, /is a chart of survey answers, which can't have a target/],
+    [{ ...EACH, target: { min: 1 } }, /is a Survey, which can't have a target/],
     [{ kind: "bars", title: "Bars", value: "n", by: "asked", answers }, /which can't have answers\. Use survey/],
     [{ ...SMALL, columns: [{ kind: "survey", value: "n", answers, questions: ["Pay"] }] }, /Small charts can't have that/],
   ] as const) assert.match(await show(page, [spec]), why);

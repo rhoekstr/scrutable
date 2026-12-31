@@ -203,7 +203,7 @@ test("a picture has each number once, with nothing on top of it", async () => {
 test("settings it can't use are refused", async () => {
   const { page } = await browser.open("/try");
   for (const [spec, why] of [
-    [{ ...CHANGE, earlier: false }, /needs something to compare with/], [{ ...CHANGE, target: { min: 5 } }, /is a before and after chart, which can't have a target/], [{ ...PLAN, earlier: true }, /and not both/],
+    [{ ...CHANGE, earlier: false }, /needs something to compare with/], [{ ...CHANGE, target: { min: 5 } }, /is a Before\/After, which can't have a target/], [{ ...PLAN, earlier: true }, /and not both/],
     [{ ...CHANGE, by: undefined }, /needs by/], [{ ...CHANGE, sentence: "{name.jump}" }, /Use .*\{name\.rise\}/], [{ ...PLAN, value: "rate" }, /one is a rate/], [{ ...CHANGE, kind: ["change"] }, /isn't a kind of chart/],
   ] as const) assert.match(await show(page, [spec]), why);
   await page.close();

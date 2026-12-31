@@ -50,7 +50,7 @@ function wholeOf(places: Places, land: Place[]): Camera {
 }
 
 /** The places on the main map, the ones that get small maps, and the land around them. It's refused when one side of the globe can't show the main ones. */
-export function splitApart({ title, places: shapes, apart, regions }: Pick<AnyView, "title" | "places" | "apart" | "regions">, all: Place[]) {
+export function splitApart({ title, places: shapes, apart, regions }: Pick<AnyView, "title" | "places" | "apart" | "regions">, all: Place[], isPart = false) {
   const places = shapes!, own = apart ?? places.apart ?? [], atlas = atlasOf(places), given = new Set(all), insets = own.map((name): Inset => ({ name, places: insetFor(places, name) })).filter(inset => inset.places.some(p => given.has(p))), wanted = new Set(insets.flatMap(inset => inset.places));
   // Always in the same order, or adding up their points in another one could move a tile.
   all = atlas.places.filter(p => given.has(p));
@@ -59,9 +59,9 @@ export function splitApart({ title, places: shapes, apart, regions }: Pick<AnyVi
   const main = rest.length ? rest : all, alone = rest.length ? insets : [];
   const camera = cameraFor(main);
   if (isTooWide(main, camera)) fail(`"${title}" has places on more of the globe than one side can show. Keep places that are closer together, or name some to go in small maps of their own with apart: ["..."].`);
-  // Data for most of the land shows all of it, or the few places without any would be cut off at the edge.
+  // Data for most of the land shows all of it, or the few places without any would be cut off at the edge. With `isPart`, there's nothing to add, because `all` has the ones without any too.
   const usual = new Set([...main, ...[...alone, ...(places.apart ?? []).map(name => ({ places: insetFor(places, name) }))].flatMap(inset => inset.places)]), behind = atlas.places.filter(p => !usual.has(p)), land = [...main, ...behind], whole = wholeOf(places, land);
-  const isMost = wideOf(camera.box) > wideOf(whole.box) / 2 && highOf(camera.box) > highOf(whole.box) / 2 && !isTooWide(land, whole);
+  const isMost = !isPart && wideOf(camera.box) > wideOf(whole.box) / 2 && highOf(camera.box) > highOf(whole.box) / 2 && !isTooWide(land, whole);
   const shown = isMost ? land : main, seen = isMost ? whole : camera, { at, box } = seen, regionOf = new Map(Object.entries(regionsOf(places, regions)).flatMap(([region, names]) => names.map(name => [atlas.find(name), region]))), sides = new Map<string | undefined, Camera["at"]>();
   // Going through the places once for each region would freeze a page when a file has thousands of both.
   const parts = new Map<string | undefined, Place[]>();

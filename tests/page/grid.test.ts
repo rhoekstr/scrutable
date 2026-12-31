@@ -269,7 +269,7 @@ test("what can't be a small chart is refused, with what to use", async () => {
   const { page } = await browser.open("/try");
   for (const [spec, message] of [
     [{ ...ALL, columns: [] }, /"All" needs columns: .*one to 6/], [{ ...EACH, chart: undefined }, /"Each" needs chart: /], [{ ...ALL, by: undefined }, /"All" needs by/],
-    [{ ...ALL, columns: [{ kind: "sankey", value: "n" }] }, /"All" can't use a Sankey chart as a small chart, because it can't be read at that size\. Use trend, bars/],
+    [{ ...ALL, columns: [{ kind: "sankey", value: "n" }] }, /"All" can't use a Sankey as a small chart, because it can't be read at that size\. Use trend, bars/],
     [{ ...EACH, chart: { kind: "number", value: "n" } }, /has nothing to draw/], [{ ...ALL, columns: [{ kind: "pie", value: "n" }] }, /small chart of the kind "pie"/],
     [{ ...ALL, columns: [{ kind: "trend", value: "n" }, { kind: "bars", value: "n" }] }, /two columns called "People"/], [{ ...ALL, columns: [{ kind: "trend", value: "n", by: "team" }] }, /has by for "People"/],
     [{ ...ALL, scales: "same" }, /scales: "same"\. Use shared or separate/], [{ ...ALL, columns: [{ kind: "trend", value: "x" }] }, /"x"/], [{ ...EACH, columns: [] }, /can't have columns/], [{ ...ALL, target: { min: 1 } }, /can't have a target/],

@@ -85,7 +85,7 @@ test("a sentence that couldn't be filled in is refused, with what to use", async
     [{ ...TREND, sentence: "Up to {value.max}." }, /The sentence of "Trend" has \{value\.max\}, which this chart doesn't have\. Use \{value\.earliest\}, \{value\.latest\}, .* or \{dates\}\./],
     [{ ...TREND, sentence: "At {target.min}." }, /\{target\.min\}/], [{ ...TREND, sentence: "It went up." }, /has nothing in braces, so it would stay the same/], [{ ...TREND, sentence: "{value.latest} {" }, /brace without its pair/],
     [{ ...TREND, sentence: 5 }, /has the sentence "5"/], [{ kind: "distribution", title: "Spread", value: "n", sentence: "{value}" }, /can't have a sentence of its own\. Use trend/],
-    [{ kind: "table", title: "All", by: "area", columns: [{ kind: "bars", value: "n", sentence: "{value.highest}" }] }, /"All" has a sentence for "Riders", and a bar chart can't have one when it's small\. Leave it out, or use trend, gauge, level or number/],
+    [{ kind: "table", title: "All", by: "area", columns: [{ kind: "bars", value: "n", sentence: "{value.highest}" }] }, /"All" has a sentence for "Riders", and a Bar can't have one when it's small\. Leave it out, or use trend, gauge, level or number/],
     [{ kind: "multiples", title: "Each", by: "area", chart: { kind: "distribution", value: "n", sentence: "{value}" } }, /use trend, gauge or level\./],
   ] as const) assert.match(await show(page, [spec]), message, JSON.stringify(spec));
   await page.close();

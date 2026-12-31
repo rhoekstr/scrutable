@@ -107,6 +107,30 @@ test("while a filter is on, every chart has a button that lists the filters and 
   await page.close();
 });
 
+test("the first tap on the funnel lists the filters, and the second clears them", async () => {
+  const { page, complaints } = await browser.open("/", { hasTouch: true, viewport: { width: 390, height: 800 } }), marks = page.locator("#charts .filtered"), tip = page.locator("#charts .tools .tip:not([hidden])");
+  const said = () => page.locator("#charts [role=status]").textContent(), cleared = () => page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelector("[role=status]")!.textContent!.startsWith("Showing all."));
+  const filter = () => page.evaluate(() => window.board.filter("department", ["Parks"]));
+  await filter();
+  await marks.last().tap();
+  assert.match(await tip.innerText(), /Parks\s+Tap again to clear it\.$/); assert.match((await said())!, /: Filtered to .+: Parks\. Tap again to clear/);
+  await marks.last().tap(); await cleared(); assert.equal(await tip.count(), 0);
+  // A tap somewhere else puts the list away, so the next one is a first tap again.
+  await filter(); await marks.last().tap(); await page.locator("#charts h1, #charts h2").first().tap();
+  assert.equal(await tip.count(), 0); await marks.last().tap();
+  assert.equal(await tip.count(), 1); assert.match((await said())!, /: Filtered to .+Tap again/);
+  await marks.first().tap(); assert.match((await said())!, /: Filtered to .+Tap again/, "a first tap on another chart's funnel lists them too");
+  await marks.first().tap(); await cleared();
+  // Escape puts the list away, and the next two taps work as they did before.
+  await filter(); await marks.last().tap(); await page.keyboard.press("Escape"); assert.equal(await tip.count(), 0);
+  await marks.last().tap(); assert.equal(await tip.count(), 1); await marks.last().tap(); await cleared();
+  // On a device with both, a mouse and the keyboard still clear them at once.
+  await filter(); await marks.last().click(); await cleared();
+  await filter(); await marks.last().tap(); await marks.first().focus(); await page.keyboard.press("Enter"); await cleared();
+  assert.deepEqual(complaints, []);
+  await page.close();
+});
+
 test("focus never lands on the button that clears the filters by itself", async () => {
   const { page } = await browser.open("/try");
   await page.evaluate(async () => {

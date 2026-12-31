@@ -194,8 +194,8 @@ test("a distribution and a density field reach zero when they're asked to", asyn
 test("charts that people read by size keep zero, and every refusal says why", async () => {
   const { page } = await browser.open("/try"), bars = { kind: "bars", title: "B", value: "near", by: "town" }, ages = { kind: "distribution", title: "D", value: "age", zero: true };
   for (const [spec, why] of [
-    [{ ...bars, zero: false }, /"B" is a bar chart, which always starts at zero, because people read its size\. Leave out zero\./],
-    [{ kind: "gauge", title: "G", value: "near", zero: false }, /is a gauge, which can't have a choice about zero\. Use trend, lines, dual, change, distribution or density\./],
+    [{ ...bars, zero: false }, /"B" is a Bar, which always starts at zero, because people read its size\. Leave out zero\./],
+    [{ kind: "gauge", title: "G", value: "near", zero: false }, /is a Gauge, which can't have a choice about zero\. Use trend, lines, dual, change, distribution or density\./],
     [{ ...TREND, zero: "no" }, /has zero: "no"\. Use true or false\./],
     [{ ...ages, scale: { from: 10 } }, /has zero: true, and its scale leaves zero out\. Leave out one of them\./],
     [{ ...ages, scale: { log: true } }, /its scale is logarithmic, which can't show zero/],

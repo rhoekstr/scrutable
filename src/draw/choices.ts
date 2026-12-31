@@ -15,7 +15,7 @@ export type Names = {
   isChosen(found: Found): boolean;
   /** Chooses a name, or lets it go. */
   toggle(found: Found): void;
-  /** Lets every name in these lists go, and the levels of a map that are under them. */
+  /** Lets every name in these lists go, and the layers of a map that are under them. */
   clear(): void;
   say(text: string): void;
   /** After it closes. */

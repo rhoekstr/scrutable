@@ -14,14 +14,14 @@ import { button, html } from "./dom.ts";
 import type { Cell, Named } from "./export.ts";
 import { askFor, type Extras, type ExtraSpec } from "./extras.ts";
 import type { Ink } from "./inks.ts";
-import { KINDS, kindsThat, listOf, refuse, SETTINGS, type Kind } from "./kinds.ts";
-import type { Where, Zoom } from "./levels.ts";
+import { hasLeaders, KINDS, kindsThat, listOf, refuse, SETTINGS, type Kind } from "./kinds.ts";
 import type { Moves } from "./motion.ts";
 import { number } from "./number.ts";
 import { mapPart, partOf, sayMissing } from "./parts.ts";
 import { pill, type Names } from "./pill.ts";
 import { Reading, type Filtered } from "./reading.ts";
 import { checkSentence } from "./sentence.ts";
+import type { Where, Zoom } from "./stack.ts";
 import type { Tiles } from "./tiles.ts";
 import type { Pointed, Spot, Words } from "./tip.ts";
 import { trend } from "./trend.ts";
@@ -101,9 +101,9 @@ type HeatSpec = {
 type MapSpec = {
   /** The shapes to fill, or the ones behind the dots: ones that come with Scrutable, such as `usStates`, or your own from `placesFrom()`. Only `tiles` work without them. */
   places?: Places;
-  /** Draws every place as a tile of the same size, so a small one is as easy to see as a large one: `hexagons`, `circles` or `squares`. With `places`, each tile is about where its place is. Without them, the names in `by` go in order. There can be 200 at most, and they don't go with `at` or `regions`. */
+  /** Draws every place as a tile of the same size, so a small one is as easy to see as a large one: `hexagons`, `circles` or `squares`. With `places`, each tile is about where its place is. Without them, the names in `by` go in order. There can be 300 at most. They don't go with `regions`, or with dots in the same layer. */
   tiles?: Tiles;
-  /** Draws a dot for each name in `by`, in place of filling shapes. It names the two number columns with where each one is, in degrees. A number that adds up sets how large a dot is, and a rate sets its shade. */
+  /** Draws a dot for each name in `by`, in place of filling shapes. In a stack, it says where each one is, so they can be added up for larger places. It names the two number columns with where each one is, in degrees. A number that adds up sets how large a dot is, and a rate sets its shade. */
   at?: LocationColumns;
   /** A category column, with 13 names at most. Each place gets the color and pattern of the category with the largest number there. It's for filled places, and not for dots. */
   across?: string;
@@ -113,11 +113,19 @@ type MapSpec = {
   apart?: string[];
   /** Pulls the regions of a map a little apart, with a gap between them. `true` uses the ones that come with the places, such as the four Census regions of the US. Or name your own, with the places in each: `{ Pacific: ["CA", "OR", "WA"], "New England": ["CT", "ME", "MA", "NH", "RI", "VT"] }`. Places in none of them stay together, as a part of their own. Regions slide away from the middle of the map, so one with others all around it can cover part of a neighbor. It doesn't go with `tiles`. */
   regions?: boolean | Record<string, string[]>;
-  /** Shapes to zoom through, the largest first, such as `[usStates, usCounties]`. The map starts filled with the first ones. Choosing a place goes into it and shows the next ones, and after the last ones, there's a dot for each name in `by`. The data only needs `at`, because Scrutable works out which places each location is in. It takes the place of `places`. */
+  /** Maps on top of each other, the one with the largest places first, such as `[{ places: usStates }, { places: usCounties, tiles: "hexagons" }, { dots: true }]`. It starts with the first one, and choosing a place goes into it and shows the next. The data only needs `at`, or a last layer with the places in `by`, because Scrutable works out which larger places each one is in. The settings of each map go in its layer. */
+  layers?: MapLayer[];
+  /** A short way to write layers of filled places with dots after them: `[usStates, usCounties]`. */
   levels?: Places[];
 };
-/** What a map is made of: shapes, tiles about where places are, or tiles for names that aren't places. */
-type MapBase = { levels?: undefined } & ({ places: Places; tiles?: undefined } | { places: Places; tiles: Tiles; at?: undefined; regions?: false } | { places?: undefined; tiles: Tiles; at?: undefined; apart?: undefined; regions?: false }) | { levels: Places[]; at: LocationColumns; places?: undefined; tiles?: undefined; shade?: undefined; scale?: undefined };
+/** One map in a stack. `apart` and `regions` are for the first one, because the others only ever show a part. */
+export type MapLayer =
+  | { places: Places; dots?: undefined; shade?: undefined } & Pick<MapSpec, "apart"> & ({ tiles?: undefined; regions?: MapSpec["regions"] } | { tiles: Tiles; regions?: false }) & ({ across?: undefined; scale?: Scale } | { across: string; scale?: undefined })
+  /** A dot for each name in `by`, over the places of the layer before it. It goes last. Only a map with no other layers needs `places`. */
+  | { dots: true; places?: Places; tiles?: undefined; across?: undefined } & Pick<MapSpec, "shade" | "apart" | "regions"> & { scale?: Scale };
+type NoLayers = { layers?: undefined; levels?: undefined };
+/** What a map is made of: shapes, tiles about where places are, tiles for names that aren't places, or layers of those. */
+type MapBase = NoLayers & ({ places: Places; tiles?: undefined } | { places: Places; tiles: Tiles; at?: undefined; regions?: false } | { places?: undefined; tiles: Tiles; at?: undefined; apart?: undefined; regions?: false }) | { layers: MapLayer[]; levels?: undefined; places?: undefined; tiles?: undefined; apart?: undefined; regions?: undefined; shade?: undefined; across?: undefined; scale?: undefined } | { levels: Places[]; layers?: undefined; at: LocationColumns; places?: undefined; tiles?: undefined; shade?: undefined; scale?: undefined };
 /** What goes together on a map: dots, places with shades, or places with the colors of categories. */
 type MapLook = { at: LocationColumns; across?: undefined } | { at?: undefined; shade?: undefined; across?: undefined } | { at?: undefined; shade?: undefined; across: string; scale?: undefined };
 type ScalesSpec = {
@@ -146,7 +154,7 @@ type WordSpec = {
 };
 
 /** A view with every setting any kind can have, to check or read one without knowing its kind. */
-export type AnyView = SizeSpec & { kind: ViewSpec["kind"]; title: string; value: string; values?: string[]; by?: string; stages?: string[]; answers?: AnswerSpec; sides?: SurveySpec["sides"]; questions?: string[]; upright?: boolean; list?: boolean; boxplot?: boolean; per?: string; wide?: string; outline?: boolean; middle?: boolean; columns?: AnyView[]; chart?: AnyView; scales?: ScalesSpec["scales"]; /** Where the dots of a map are, once they have been found. */ spots?: Spots; /** A view for each level of a map that zooms, and what each one knows of the others. */ steps?: AnyView[]; zoom?: Zoom } & HeatSpec & Partial<MapSpec> & ExtraSpec & WordSpec & SaidSpec & ZeroSpec & Omit<OneSpec, "scale"> & { scale?: Scale; count?: string; along?: string; alongScale?: Scale };
+export type AnyView = SizeSpec & { kind: ViewSpec["kind"]; title: string; value: string; values?: string[]; by?: string; stages?: string[]; answers?: AnswerSpec; sides?: SurveySpec["sides"]; questions?: string[]; upright?: boolean; list?: boolean; boxplot?: boolean; per?: string; wide?: string; outline?: boolean; middle?: boolean; columns?: AnyView[]; chart?: AnyView; scales?: ScalesSpec["scales"]; /** Where the dots of a map are, once they have been found. */ spots?: Spots; /** A view for each layer of a map stack, and what each one knows of the others. */ steps?: AnyView[]; zoom?: Zoom } & HeatSpec & Partial<MapSpec> & ExtraSpec & WordSpec & SaidSpec & ZeroSpec & Omit<OneSpec, "scale"> & { scale?: Scale; count?: string; along?: string; alongScale?: Scale };
 
 /** A column a chart is split by: which of its names the filters keep, how each looks, and what choosing one does. `isColored` is only about Sankey charts, surveys, and before and after charts. */
 export type Split = { label: string; kept: ReadonlySet<string>; isColored(): boolean; ink(item: Item): Ink; pick?(name: string): void };
@@ -186,7 +194,7 @@ export type Shown = {
   along?: { label: string; format: Format };
   /** The number that shades a map's dots, when another one sets their size. */
   shade?: { label: string; format: Format };
-  /** The part of a map with levels that shows. */
+  /** The part of a map stack that shows. */
   where?: Where | undefined;
   /** Called when someone clicks a name. Missing when there's nothing to filter by. */
   pick?: (name: string) => void;
@@ -259,6 +267,7 @@ const fill = (view: AnyView): AnyView => partOf(view?.kind)?.fill?.(view) ?? vie
 /** A view as the rest of Scrutable reads it. With several numbers, the first is its value. */
 export function readView(view: ViewSpec, table: TableSpec): AnyView {
   const any = view as AnyView, small = any?.kind === "multiples" ? any.chart && [any.chart] : any?.kind === "table" ? any.columns : undefined;
+  if (any?.steps !== undefined) fail(`"${any.title}" has "steps", which isn't a setting.`); // A map stack gets its own later.
   if (small && any.zero !== undefined) fail(`"${any.title}" has zero: ${any.zero}. Put it in ${any.columns ? "the column" : "chart"} instead, because the small charts are what have scales.`);
   if (any?.kind === "multiples" && any.columns !== undefined) fail(`"${any.title}" ${refuse("multiples", "columns")}`);
   if (Array.isArray(small)) return { ...any, columns: small.map(column => ({ ...fill(column), title: column?.title ?? (partsOf(table, column?.value) ? specOf(table, column.value).label : column?.value) })), value: small[0]?.value ?? "" };
@@ -284,11 +293,13 @@ export const isList = (names: unknown, least = 1, most = Infinity) => Array.isAr
 /** @internal The names in a category column. Columns that aren't there are refused later, with the ones to choose from. */
 export const namesIn = ({ coded }: Table, column: string) => Object.hasOwn(coded, column) ? coded[column]!.names : undefined;
 
+/** What a map asks for besides the usual, when its places are colored by category. */
+export const askLeaders = (view: AnyView) => hasLeaders(view) ? { across: view.across, grid: { order: view.order, each: view.each, isWhole: true } } : undefined;
 /** Every question a view asks. Small charts ask one for each column. */
 export function questionsFor(view: AnyView, table: Table): Question[] {
   const { columns, title, kind, by } = view, { steps, ...asked } = view, question = questionFor(kind === "multiples" ? { ...view, columns: undefined } : asked, table);
-  // Every level asks the same thing, split by its own places.
-  if (steps) return steps.map(step => ({ ...question, by: step.by! }));
+  // Every layer asks the same thing, split by its own places.
+  if (steps) return steps.map(step => ({ ...question, by: step.by!, ...askLeaders(step), ...(step.shade !== undefined && { also: [{ value: step.shade }] }) }));
   if (!columns) return [question];
   return columns.map(column => {
     const name = column.title, small = { ...column, title: `${title}: ${name}`, by: KINDS[column.kind].by === "always" ? by : undefined };
@@ -341,7 +352,8 @@ export function questionFor(view: AnyView, table: Table): Question {
   return { value: view.value, by: view.by, isCompared: view.kind === "bars" || view.kind === "process", ...own, eachDate: hasDates(view), most: columnsOf(view).length ? most : undefined, ...askFor(view), ...(view.kind === "pill" && { also: [...rate!.divide, rate!.answer!.unknown].map(value => ({ value })) }), ...(view.values && { also: view.values.slice(1).map(value => ({ value, isDrawn: true })) }), ...((view.shade ?? view.wide) && { also: [{ value: (view.shade ?? view.wide)! }] }), ...(takes.includes("count") && { shape: { count: view.count, ...(view.per !== undefined && { per: view.per }), scale: asked(view.scale), ...(view.along !== undefined && { along: { value: view.along, scale: asked(view.alongScale) } }) } }) };
 }
 
-function checkSettings({ kind, title, upright, list, boxplot, outline, middle, tooltip, count, per, scale: anyScale, alongScale, zero }: AnyView) {
+/** Checks the settings that need nothing from the data. */
+export function checkSettings({ kind, title, upright, list, boxplot, outline, middle, tooltip, count, per, scale: anyScale, alongScale, zero }: AnyView) {
   for (const [name, setting] of Object.entries({ upright, list, boxplot, outline, middle, zero })) if (setting !== undefined && typeof setting !== "boolean") fail(`"${title}" has ${name}: "${setting}". Use true or false.`);
   if (tooltip !== undefined && !["one", "all", "none"].includes(tooltip)) fail(`"${title}" has the tooltip "${tooltip}". Use one, all or none.`);
   for (const [scale, what] of [[anyScale, "scale"], [alongScale, "alongScale"]] as const) if (scale !== undefined) {
@@ -368,7 +380,7 @@ export type Around = Shell & {
   about?: string | undefined;
   /** The columns it's split by, with every group in each. */
   splits: (Omit<Split, "kept" | "label"> & { groups: string[]; names: string[] })[];
-  /** For a map with levels: goes back up to one of them. */
+  /** For a map stack: goes back up to one of its layers. */
   goTo?(step: number): void;
   /** How anything that isn't a name looks, such as each of several numbers. */
   ink(item: Item): Ink;
@@ -377,7 +389,7 @@ export type Around = Shell & {
 /** Makes a chart, before it's drawn. `isEach` is for the words of small charts, with one for each name. */
 export const makeChart = (spec: AnyView, groups: string[], names: string[] = [], isEach = false) => (CORE[spec.kind] ?? partOf(spec.kind)!.make!)({ ...spec, groups, names, isEach });
 
-type Step = { spec: AnyView; chart: Chart; contents: Reading; drawn: Drawn };
+type Step = { spec: AnyView; splits: Around["splits"]; chart: Chart; contents: Reading; drawn: Drawn };
 /** A card with one chart. */
 export class View extends Card {
   protected contents: Reading;
@@ -386,7 +398,7 @@ export class View extends Card {
   /** The date that the other charts show, when there's only one. */
   private moment: string | undefined;
 
-  /** Its chart, or for a map with levels, one for each, and which one shows. */
+  /** Its chart, or for a map stack, one for each layer, and which one shows. */
   private steps: Step[];
   private where: Where | undefined;
   /** The way back up from a closer look. */
@@ -394,9 +406,10 @@ export class View extends Card {
   private trailed = "";
 
   constructor(spec: AnyView, table: TableSpec, around: Around) {
-    const steps = (spec.steps ?? [spec]).map((spec, i): Step => {
-      const split = around.splits[spec.zoom ? i : 0], chart = makeChart(spec, split?.groups ?? [], split?.names), contents = new Reading(spec, table, chart, around.notes, around.lastReal, around.about);
-      return { spec, chart, contents, drawn: { ...chart, read: spot => contents.describe(spot), hasFirst: !!chart.own?.first } };
+    let from = 0;
+    const steps = (spec.steps ?? [spec]).map((spec): Step => {
+      const splits = around.splits.slice(from, from += columnsOf(spec).length), [split] = splits, chart = makeChart(spec, split?.groups ?? [], split?.names), contents = new Reading(spec, table, chart, around.notes, around.lastReal, around.about);
+      return { spec, splits, chart, contents, drawn: { ...chart, read: spot => contents.describe(spot), hasFirst: !!chart.own?.first } };
     }), [{ chart, contents, drawn }] = steps as [Step];
     super(spec, table, around, drawn);
     this.chart = chart; this.contents = contents; this.around = around;
@@ -406,25 +419,25 @@ export class View extends Card {
     drawn.element.before(this.trail);
   }
 
-  /** Takes new numbers, and gives back how to draw them. `kept` is what each of its own columns' filters keep, or for a map with levels, what the one that shows has. */
+  /** Takes new numbers, and gives back how to draw them. `kept` is what each of its own columns' filters keep, or for a map stack, what the layer that shows has. */
   show([answer]: [Answer], kept: ReadonlySet<string>[], filtered: Filtered, moves?: Moves, where?: Where) {
-    const { splits, ink } = this.around, own = where ? [splits[where.step]!] : splits, { spec } = this.steps[where?.step ?? 0]!;
-    const all = own.map(({ isColored, ink, pick }, i): Split => ({ label: specOf(this.source, columnsOf(spec)[i]!).label, kept: kept[i]!, isColored, ink, pick }));
-    const after = where && this.goTo(where);
+    const { ink } = this.around, { spec, splits } = this.steps[where?.step ?? 0]!;
+    const all = splits.map(({ isColored, ink, pick }, i): Split => ({ label: specOf(this.source, columnsOf(spec)[i]!).label, kept: kept[i]!, isColored, ink, pick }));
+    const after = where && this.goTo(where, kept[0]!);
     this.contents.take(answer, filtered, { splits: all, ink: all[0]?.ink ?? ink, where });
     const sized = this.name();
     return { sized, draw: () => { this.isNamed = true; this.update(moves); after?.(this.showsTable ? undefined : moves); } };
   }
-  canShow(step: number, inside: ReadonlySet<string>) { return !!this.steps[step]?.chart.zoom?.canShow(inside); }
-  /** Puts the chart of another level in the card. What it gives back moves the new one from where the old one was, once it's drawn. */
-  private goTo(where: Where) {
-    const was = this.where, { step } = where, from = was?.step ?? 0, old = this.chart.zoom!, next = this.steps[step]!, names = mapPart().trailOf(this.steps.map(s => s.spec), where), { activeElement } = this.element.getRootNode() as ShadowRoot;
+  canShow(step: number, inside: ReadonlySet<string>) { const { spec, chart } = this.steps[step]!; return !spec.zoom!.isHidden && chart.zoom!.canShow(inside); }
+  /** Puts the chart of another layer in the card. What it gives back moves the new one from where the old one was, once it's drawn. */
+  private goTo(where: Where, kept: ReadonlySet<string>) {
+    const was = this.where, { step } = where, from = was?.step ?? 0, old = this.chart.zoom!, next = this.steps[step]!, names = mapPart().trailOf(this.steps.map(s => s.spec), where, kept), { activeElement } = this.element.getRootNode() as ShadowRoot;
     this.where = where;
-    const hadFocus = !!activeElement && this.trail.contains(activeElement), wasOnMap = this.drawn.contains(activeElement);
+    const hadFocus = !!activeElement && this.trail.contains(activeElement), wasOnMap = this.drawn.contains(activeElement) || !!this.chart.key?.contains(activeElement);
     const trailed = JSON.stringify([names, [...where.held]]);
     if (trailed !== this.trailed) {
       this.trailed = trailed;
-      this.trail.replaceChildren(html("ol", {}, ...names.map((name, i) => html("li", {}, i === step || where.held.has(i + 1) ? html("span", i === step ? { "aria-current": "true" } : {}, name) : button(() => this.around.goTo!(i), { class: "plain" }, name)))));
+      this.trail.replaceChildren(html("ol", {}, ...names.map((name, i) => html("li", {}, i === names.length - 1 || where.held.has(i + 1) ? html("span", i === names.length - 1 ? { "aria-current": "true" } : {}, name) : button(() => this.around.goTo!(i), { class: "plain" }, name)))));
     }
     if (from === step) return () => { if (hadFocus) this.chart.zoom!.focus(); };
     // The names in the way are the same place in both: a state that fills the picture, or its shape on the map of states.
@@ -434,7 +447,9 @@ export class View extends Card {
     return (moves?: Moves) => {
       const now = this.chart.zoom!, box = now.boxOf(isDeeper ? undefined : way);
       if (moves && before && box) now.move(moves, before, box);
-      if (hadFocus || wasOnMap) now.focus(isDeeper ? undefined : [...way!][0]);
+      // The table can be showing in place of the map.
+      if (hadFocus && this.showsTable) (this.trail.querySelector("button") ?? this.element.querySelector<HTMLElement>(".tools [aria-pressed]"))?.focus();
+      else if (hadFocus || wasOnMap) now.focus(isDeeper ? undefined : [...way!][0]);
     };
   }
 
