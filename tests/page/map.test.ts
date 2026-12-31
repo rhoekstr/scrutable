@@ -160,7 +160,7 @@ test("regions can be pulled apart, and each place says which one it's in", async
 test("the tooltip, the table and the file say each place's region too, on every kind of map", async () => {
   const { page } = await browser.open("/try"), rows = (title: string) => view(page, title).locator("table").last().locator("tr").evaluateAll(all => all.map(r => [...(r as HTMLTableRowElement).cells].slice(0, 3).map(c => c.textContent)));
   await show(page, [{ ...MAP, regions: { Bay: ["MD", "VA"] } }]);
-  await place(page, "Virginia").hover(); assert.match(await view(page, "Grants").locator(".tip").innerText(), /Virginia\s+Grants\s+30\s+Region\s+Bay/);
+  await place(page, "Virginia").hover(); assert.match(await view(page, "Grants").locator(":scope > .tip").innerText(), /Virginia\s+Grants\s+30\s+Region\s+Bay/);
   await view(page, "Grants").getByRole("button", { name: /^Table/ }).click();
   const all = await rows("Grants"); assert.deepEqual(all[0], ["State", "Region", "Grants"]);
   for (const row of [["Virginia", "Bay", "30"], ["Alaska", "", "50"]]) assert.ok(all.some(r => r.join() === row.join()), JSON.stringify(all));
@@ -168,7 +168,7 @@ test("the tooltip, the table and the file say each place's region too, on every 
   const [csv] = await Promise.all([page.waitForEvent("download"), view(page, "Grants").getByRole("button", { name: /Download.*CSV/ }).click()]);
   assert.match(await readFile((await csv.path())!, "utf8"), /State,Region,Grants[\s\S]*Virginia,Bay,30/);
   await byKind(page, [{ ...LED, regions: true }]);
-  await place(page, "Texas", "Most").hover(); assert.match(await view(page, "Most").locator(".tip").innerText(), /Region\s+South/);
+  await place(page, "Texas", "Most").hover(); assert.match(await view(page, "Most").locator(":scope > .tip").innerText(), /Region\s+South/);
   await view(page, "Most").getByRole("button", { name: /^Table/ }).click();
   const led = await rows("Most"); assert.deepEqual(led[0], ["State", "Region", "Largest"]); assert.ok(led.some(r => r.join() === "Texas,South,Oak"), JSON.stringify(led));
   await byKind(page); await view(page, "Most").getByRole("button", { name: /^Table/ }).click();
@@ -285,7 +285,7 @@ test("a place has the color and pattern of its largest category, and says which 
   const text = await view(page, "Most").innerText(); assert.match(text, /Elm\s+Oak\s+Pine\s+No data\s+Tied/);
   assert.equal(await view(page, "Most").locator("[data-summary]").textContent().then(s => s!.startsWith("Largest in the most places: Pine, in 2 of 6. Then Elm, in 1; Oak, in 1. Tied in 1.")), true);
   await place(page, "Texas", "Most").hover();
-  assert.match(await view(page, "Most").locator(".tip").innerText(), /Texas[\s\S]*Oak\s*9[\s\S]*Pine\s*5[\s\S]*Oak's share\s*64%/);
+  assert.match(await view(page, "Most").locator(":scope > .tip").innerText(), /Texas[\s\S]*Oak\s*9[\s\S]*Pine\s*5[\s\S]*Oak's share\s*64%/);
   await view(page, "Most").getByRole("button", { name: /^Table/ }).click();
   assert.deepEqual(await view(page, "Most").locator("tbody tr", { hasText: "Texas" }).locator("th, td").allInnerTexts(), ["Texas", "Oak", "64%", "No data", "9", "5"]);
   assert.deepEqual(complaints, []);
@@ -296,7 +296,7 @@ test("a number with some of it missing says so beside every category, as in a he
   const { page } = await browser.open("/try");
   await byKind(page, [LED], { rows: [...ROWS, ["Texas", "Oak", null]] });
   await place(page, "Texas", "Most").hover();
-  assert.match(await view(page, "Most").locator(".tip").innerText(), /Oak\s*9 \(some missing\)[\s\S]*Pine\s*5(?! \()/);
+  assert.match(await view(page, "Most").locator(":scope > .tip").innerText(), /Oak\s*9 \(some missing\)[\s\S]*Pine\s*5(?! \()/);
   await view(page, "Most").getByRole("button", { name: /^Table/ }).click();
   assert.deepEqual(await view(page, "Most").locator("tbody tr", { hasText: "Texas" }).locator("th, td").allInnerTexts(), ["Texas", "Oak", "64%", "No data", "9 (some missing)", "5"]);
   await page.close();
@@ -309,7 +309,7 @@ test("names that look like markup, CSS, addresses or formulas are only text", as
   const rows = states.flatMap((state, i) => names.map((name, j): Row => [state, name, i === j ? 9 : 1]));
   assert.equal(await byKind(page, [LED, { kind: "bars", title: "Kinds", value: "n", by: "kind" }], { rows, look: { colors: { kind: { [names[1]!]: "#1e6b52", constructor: "#7a3b9a" } } } }), "");
   for (const [i, state] of states.entries()) assert.ok((await place(page, state, "Most").getAttribute("aria-label"))!.endsWith(`: ${names[i]}, 9`), state);
-  await place(page, "Texas", "Most").hover(); assert.ok((await view(page, "Most").locator(".tip").innerText()).includes(names[0]!));
+  await place(page, "Texas", "Most").hover(); assert.ok((await view(page, "Most").locator(":scope > .tip").innerText()).includes(names[0]!));
   await page.mouse.move(0, 0);
   for (const name of names) { const button = view(page, "Most").locator(".marks").getByRole("button", { name, exact: true }); await button.press("Enter"); assert.equal(await button.getAttribute("aria-pressed"), "true", name); await button.press("Enter"); await page.waitForFunction(() => !document.querySelector("#charts")!.shadowRoot!.querySelector("[aria-pressed=true]")); }
   await view(page, "Most").getByRole("button", { name: /^Table/ }).click();

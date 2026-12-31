@@ -797,7 +797,7 @@ Any one of the three is enough, and none can turn off what another asked for. Th
 
 **Charts move when they load and when their numbers change.** At first, bars grow, the boxes of a process map get taller, before and after goes from the old number to the new one, distributions stand up from the floor, lines and density fields run across from left to right, a donut opens, a gauge fills, and a level's bubble slides into place. After that, each part shifts from where it was to where it's going. A density field fades to its new shape instead, heat tables and maps fade to their new shades (a categorical map changes at once), and dots on a map grow or shrink. A map also slides and grows to the place someone chooses, unless more than 300 places are in view. A trend with more than 5,000 points changes at once, because moving that many would stutter. So does a map with more than 120 places or dots. Nothing repeats, and it all stops in under a second. Only the play button goes on for longer, and people start and pause it themselves. With less movement, the finished chart is simply there, and pictures that move are left out of the Menu.
 
-The page has the finished numbers, words and table from the start, so motion never delays a screen reader, a copy or the 508 checker. Nothing moves in a `number` or `pill` view, and heat tables and maps don't move when they load. Safari can't change a shape this way, so there the lines, donuts and gauges should go straight to their new places.
+The page has the finished numbers, words and table from the start, so motion never delays a screen reader, a copy or the 508 checker. Nothing moves in a `number` or `pill` view, and heat tables and maps don't move when they load.
 
 Patterns are in downloaded pictures too. The middle of a donut stays solid, and so do the small donuts in the key or the list.
 
@@ -806,6 +806,8 @@ A device's forced colors, such as Windows contrast themes, replace all of these 
 ## Table, Info and Menu
 
 Every chart has four buttons at its upper right: a grid for the table, two arrows for full size, an i for Info, and three dots for Menu. They're ordinary buttons. Escape closes Info and Menu.
+
+**While a filter is on, every chart also has a funnel,** so it's clear that a chart far down the page is filtered. Pointing at it, or moving to it with the keyboard, lists the filters, and the date that Play is on. Pressing it clears them all, for every chart.
 
 An app can leave choices out of every chart's Menu:
 

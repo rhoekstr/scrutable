@@ -90,11 +90,15 @@ test("the bar is on the date, the numbers beside the lines are for it, and a fil
   await page.setViewportSize({ width: 700, height: 900 });
   await page.waitForTimeout(100);
   assert.equal(await barIn(page).count(), 1, "it's still there at another width");
+  // Every chart follows the date, so every chart's funnel says so.
+  const funnel = page.locator("#charts .filtered").first();
+  assert.match((await funnel.getAttribute("aria-label"))!, /; Date: Jun 2026$/);
   await page.evaluate(() => window.board.dates("2026-08", "2026-12"));
   await reaches(page, "");
   await page.locator("#charts .player button").last().click();
   await page.evaluate(() => window.board.clear());
   await reaches(page, "");
+  assert.equal(await funnel.isVisible(), false);
 });
 
 test("bars keep one scale from date to date", async () => {
@@ -150,7 +154,7 @@ test("a picture of a chart held on a date says which date", async () => {
 
 test("a name's tooltip is for the date that shows, and follows it", async () => {
   const { page } = await browser.open();
-  const step = page.locator("#charts .player button").last(), tip = view(page, TREND).locator(".tip");
+  const step = page.locator("#charts .player button").last(), tip = view(page, TREND).locator(":scope > .tip");
   await step.click();
   await reaches(page, "Jan 2022");
   const name = view(page, TREND).locator("button.line-name").first();

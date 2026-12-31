@@ -170,7 +170,7 @@ test("a tooltip can be turned off, and its mark is never in a picture", async ()
   await show(page, [{ ...TREND, tooltip: "none" }, { ...BARS, tooltip: "none" }]);
   assert.equal(await page.locator("#charts .slide").count(), 0);
   await page.locator("#charts .bar").first().hover();
-  assert.equal(await page.locator("#charts .tip").count(), 0);
+  assert.equal(await page.locator("#charts .view > .tip").count(), 0);
 
   const save = async () => {
     // A click by code leaves the tooltip open, unlike one by a person.
@@ -279,7 +279,7 @@ test("a tooltip is wide enough for its words, and only wraps them when the chart
     assert.match((await page.locator("#charts .tip:not([hidden])").textContent())!, new RegExp(words)); assert.deepEqual(await wrapped(), [], sample);
   }
   // In a narrow chart there isn't room, and nothing goes past its side.
-  await page.setViewportSize({ width: 320, height: 800 }); await pick(page, "Tree planting");
+  await page.setViewportSize({ width: 320, height: 800 }); await pick(page, "Tree planting"); await page.waitForTimeout(100); // The charts settle at the new width.
   const dot = page.locator('#charts .place[aria-label^="Phoenix"] circle'); await dot.hover();
   const [left, right] = await page.locator("#charts .tip:not([hidden])").evaluate(t => [t.getBoundingClientRect().left, t.getBoundingClientRect().right]) as [number, number];
   assert.ok(left >= 0 && right <= 320, `${left} to ${right}`);

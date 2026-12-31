@@ -7,7 +7,9 @@ import type { Dashboard } from "../../src/index.ts";
 declare global { interface Window { board: Dashboard } }
 
 /** `BROWSER=firefox` or `BROWSER=webkit` runs the same tests there. WebKit is the engine behind Safari. */
-export const BROWSER = (process.env.BROWSER ?? "chromium") as "chromium" | "firefox" | "webkit";
+const BROWSERS = ["chromium", "firefox", "webkit"] as const, asked = process.env.BROWSER ?? "chromium", known = BROWSERS.find(b => b === asked);
+if (!known) throw new Error(`BROWSER is "${asked}". Use ${BROWSERS.join(", ")}.`);
+export const BROWSER = known;
 
 /** Safari goes to buttons and links with Option and Tab, unless its settings say otherwise. */
 export const TAB = BROWSER === "webkit" ? "Alt+Tab" : "Tab";
@@ -25,10 +27,10 @@ export const letters = (texts: Locator) => texts.evaluateAll(all => (all as Elem
 /** The kinds of screen that both checkers have to pass on. */
 export const SCREENS = Object.entries({ light: {}, dark: { colorScheme: "dark" }, phone: { viewport: { width: 320, height: 700 } }, "forced colors": { forcedColors: "active" } } as const);
 
-/** Firefox asks every page for a tab icon, and the proof pages don't have one or allow one. */
-const isIcon = (text: string) => text.includes("/favicon.ico");
 export async function start(rules?: string) {
   const { server, address, reports } = await serve(0, rules), browser = await playwright[BROWSER].launch(BROWSER === "firefox" ? { firefoxUserPrefs: { "dom.events.testing.asyncClipboard": true } } : {});
+  /** Firefox asks every page for a tab icon, and the proof pages don't have one or allow one. */
+  const isIcon = (text: string) => BROWSER === "firefox" && text.includes(`${address}/favicon.ico`);
   return {
     reports,
     /** Charts hold still, unless a test asks to see them move. */
@@ -46,7 +48,7 @@ export async function start(rules?: string) {
     blank: () => browser.newPage(),
     async stop() {
       await browser.close(); server.close();
-      const [broken] = reports.filter(r => !isIcon(r));
+      const broken = reports.find(r => !isIcon(r));
       if (broken) throw new Error(`The security rules were broken: ${broken}`);
     },
   };

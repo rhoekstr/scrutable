@@ -123,7 +123,7 @@ export const GENERAL: Sample[] = [
       ] },
       { kind: "multiples", title: "Jobs filled, in each area", by: "area", width: "full", chart: { kind: "trend", value: "filled" } },
     ],
-    ideas: ["Choose a department in any chart that lists them. Every chart changes to match.", "Choose a state on the map to zoom in to it, and see only the people who grew up there.", "To see two departments together, choose one, then Add another beside the filters. Choose a name again to let it go.",
+    ideas: ["Choose a department in any chart that lists them. Every chart changes to match.", "Choose a state on the map to zoom in to it, and see only the people who grew up there.", "Scroll down after you filter. The funnel on each chart lists the filters, and pressing it clears them.", "To see two departments together, choose one, then Add another beside the filters. Choose a name again to let it go.",
       "Choose The military in Where people came from. The bands show only those people, through their departments to their hours.",
       "Click a dot in Pay and years worked to read its numbers. Each one is a team far from the rest. With the keyboard, Tab to the chart and hold the right arrow key.",
       "Press Play under a chart over time, and watch the other charts follow. Press it again to stop on a date.",

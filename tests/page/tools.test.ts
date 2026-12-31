@@ -3,7 +3,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
-import { axe, CLIPBOARD, said, start, TAB, view } from "./open.ts";
+import { axe, CLIPBOARD, failed, said, start, TAB, view } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
@@ -74,6 +74,51 @@ test("a button that's clicked has focus, without the outline that's for the keyb
   assert.equal(await info.evaluate(b => b.matches(":focus-visible")), false);
   await page.keyboard.press("Escape");
   assert.equal(await info.getAttribute("aria-expanded"), "false");
+  await page.close();
+});
+
+test("while a filter is on, every chart has a button that lists the filters and clears them", async () => {
+  const { page, complaints } = await browser.open(), marks = page.locator("#charts .filtered"), tip = page.locator("#charts .tools .tip:not([hidden])"), charts = await page.locator("#charts .view").count();
+  const shown = () => marks.evaluateAll(all => all.filter(b => b.checkVisibility()).length);
+  assert.equal(await shown(), 0);
+  await page.evaluate(() => window.board.filter("department", ["Libraries", "Parks"]));
+  assert.equal(await shown(), charts);
+  const last = marks.last();
+  assert.match((await last.getAttribute("aria-label"))!, /^Clear filters: .+\. Filtered to .+: Libraries, Parks$/);
+  await last.hover();
+  assert.match(await tip.innerText(), /^Filtered to\s+.+\s+Libraries, Parks\s+Click to clear it\.$/);
+  assert.equal(await tip.evaluate(t => { const a = t.getBoundingClientRect(), b = t.previousElementSibling!.getBoundingClientRect(); return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; }), false, "it doesn't cover the button");
+  await page.keyboard.press("Escape"); assert.equal(await tip.count(), 0);
+  await page.mouse.move(0, 0); await page.waitForTimeout(350); // Escape keeps it closed until the pointer has moved on.
+  await page.evaluate(() => window.board.dates("2024-01", "2024-12"));
+  await last.press("Shift"); await last.focus();
+  assert.match(await tip.innerText(), /Libraries, Parks\s+Dates\s+Jan 2024 .+ Dec 2024\s+Click to clear them all\.$/);
+  assert.deepEqual([await failed(page), await axe(page)], [[], []]);
+  // Someone can choose many names, and the filter's own name keeps its room beside them.
+  await page.evaluate(() => window.board.filter("department", ["Fire", "Health", "Housing", "Libraries", "Parks", "Police", "Schools", "Water"]));
+  assert.match(await tip.innerText(), /Fire, Health, Housing, Libraries, Parks and 3 more/);
+  assert.match((await last.getAttribute("aria-label"))!, /Parks and 3 more; Dates: /);
+  assert.ok(await tip.locator(".tip-name").first().evaluate(e => e.getBoundingClientRect().height < 30));
+  await last.focus(); await page.keyboard.press("Enter");
+  await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelector("[role=status]")!.textContent!.startsWith("Showing all."));
+  assert.deepEqual([await shown(), await tip.count()], [0, 0]);
+  assert.match((await focusName(page))!, /^Table: /, "focus goes to the button beside it");
+  assert.deepEqual(complaints, []);
+  await page.close();
+});
+
+test("focus never lands on the button that clears the filters by itself", async () => {
+  const { page } = await browser.open("/try");
+  await page.evaluate(async () => {
+    const { table, dashboard } = window.scrutable, category = (label: string) => ({ type: "category", label }) as const;
+    const made = table({ source: "Test", asOf: "2026-02", date: "m", columns: { m: { type: "date", label: "Month" }, a: category("Area"), b: category("Kind"), c: category("Size"), n: { type: "number", label: "Count", format: ",.0f", across: "sum", overTime: "sum" } } },
+      { m: ["2026-01", "2026-02", "2026-01", "2026-02"], a: ["X", "X", "Y", "Y"], b: ["P", "P", "Q", "Q"], c: ["S", "S", "L", "L"], n: [1, 2, 3, 4] });
+    window.board = await dashboard(document.getElementById("charts")!, { title: "Test", table: made, filters: ["b", "c"], views: [{ kind: "trend", title: "Over time", value: "n", by: "a" }] });
+  });
+  await page.locator("#charts .line-name").first().focus();
+  await page.evaluate(() => { void window.board.filter("b", ["P"]); return window.board.filter("c", ["L"]); });
+  assert.equal(await page.locator("#charts .line-name").count(), 0);
+  assert.equal(await focusName(page), "Table: Over time");
   await page.close();
 });
 

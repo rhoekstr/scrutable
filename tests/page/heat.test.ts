@@ -58,13 +58,13 @@ test("choosing names leaves only their row and column, and choosing them again b
   const { page } = await browser.open("/try");
   await show(page, [JOBS, { kind: "number", title: "All", value: "n" }]);
   const chart = view(page, "Jobs"), before = await grid(page);
-  await chart.getByRole("button", { name: "Driver" }).click();
+  await chart.getByRole("button", { name: "Driver", exact: true }).click();
   assert.match(await view(page, "All").innerText(), /\b70\b/);
-  assert.equal(await chart.getByRole("button", { name: "Driver" }).getAttribute("aria-pressed"), "true");
-  await chart.getByRole("button", { name: "North" }).click();
+  assert.equal(await chart.getByRole("button", { name: "Driver", exact: true }).getAttribute("aria-pressed"), "true");
+  await chart.getByRole("button", { name: "North", exact: true }).click();
   assert.match(await view(page, "All").innerText(), /\b20\b/);
   assert.deepEqual(await grid(page), [["Area", "Driver"], ["North", "20"]]);
-  for (const name of ["Driver", "North"]) await chart.getByRole("button", { name, pressed: true }).click();
+  for (const name of ["Driver", "North"]) await chart.getByRole("button", { name, exact: true, pressed: true }).click();
   await view(page, "All").getByText("210", { exact: true }).first().waitFor();
   assert.deepEqual(await grid(page), before);
   await page.close();
@@ -77,7 +77,7 @@ test("pointing at a cell says what it is, and a name says its whole row", async 
   assert.equal(await text(), "South Driver People 50");
   assert.equal(await view(page, "Jobs").locator(".pointed").count(), 1);
   await page.mouse.move(0, 0);
-  await view(page, "Jobs").getByRole("button", { name: "North" }).focus();
+  await view(page, "Jobs").getByRole("button", { name: "North", exact: true }).focus();
   assert.equal(await text(), "North People Cook 10 Driver 20 Nurse 30");
   await show(page, [{ ...JOBS, tooltip: "all" }]);
   await view(page, "Jobs").locator("td").nth(1).hover();
@@ -206,7 +206,7 @@ test("a later date with a shorter range keeps the shades, and Info agrees with t
 test("without any numbers, or with only one, it still draws and still updates", async () => {
   const { page } = await browser.open("/try"), cells = { North: [null, 20, 30], South: [null, 50, 60] };
   assert.equal(await show(page, [JOBS, { ...DATES, title: "Dates" }, { kind: "bars", title: "Bars", value: "n", by: "job" }], { cells }), "");
-  await view(page, "Jobs").getByRole("button", { name: "Cook" }).click();
+  await view(page, "Jobs").getByRole("button", { name: "Cook", exact: true }).click();
   assert.deepEqual((await grid(page, "Dates")).slice(1).flat().filter(t => t !== "No data").toSorted(), ["North", "South"]);
   assert.deepEqual((await shades(page, "Dates")).flat().filter(Boolean), []);
   assert.equal(await show(page, [JOBS], { hide: 5, cells: { North: [1, 2, 1] } }), "");
@@ -219,7 +219,7 @@ test("without any numbers, or with only one, it still draws and still updates", 
 test("focus stays on a name that moves between its column and the key", async () => {
   const { page } = await browser.open("/try"), now = () => page.evaluate(() => document.querySelector("#charts")!.shadowRoot!.activeElement?.textContent), stacked = (isOn: boolean) => page.waitForFunction(isOn => !!document.querySelector("#charts")!.shadowRoot!.querySelector(".heat.stacked") === isOn, isOn);
   await show(page, [JOBS]);
-  await view(page, "Jobs").getByRole("button", { name: "Driver" }).focus();
+  await view(page, "Jobs").getByRole("button", { name: "Driver", exact: true }).focus();
   for (const width of [320, 1200]) { await page.setViewportSize({ width, height: 800 }); await stacked(width === 320); assert.match((await now())!, /Driver/); }
   // Choosing it in the key draws the key again.
   await page.setViewportSize({ width: 320, height: 800 }); await stacked(true);
@@ -244,7 +244,7 @@ test("long names of columns never make the page scroll sideways, and short ones 
   for (const width of [560, 760, 1200]) {
     await page.setViewportSize({ width, height: 800 }); await page.waitForTimeout(150);
     assert.equal(await spill(), 0, String(width));
-    assert.equal(await view(page, "Jobs").getByRole("button", { name: "Administration" }).evaluate(b => Math.round(b.getBoundingClientRect().height / parseFloat(getComputedStyle(b).lineHeight)) < 3), true, String(width));
+    assert.equal(await view(page, "Jobs").getByRole("button", { name: "Administration", exact: true }).evaluate(b => Math.round(b.getBoundingClientRect().height / parseFloat(getComputedStyle(b).lineHeight)) < 3), true, String(width));
   }
   await page.close();
 });

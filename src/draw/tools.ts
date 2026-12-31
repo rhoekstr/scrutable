@@ -2,10 +2,13 @@
 import type { Result } from "../check/check508.ts";
 import { checkTable } from "./checked.ts";
 import { button, html, newId, svg } from "./dom.ts";
+import { cornersOf } from "./place.ts";
+import { Tip } from "./tip.ts";
 
 const line = (x1: number, y1: number, x2 = x1, y2 = y1) => svg("line", { x1, y1, x2, y2 });
 export const icon = (...parts: SVGElement[]) => svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, ...parts);
-/** A grid, an i in a circle, arrows to two corners, and three dots. */
+/** A funnel, a grid, arrows to two corners, an i in a circle, and three dots. */
+const FUNNEL = () => icon(svg("path", { d: "M4 5h16l-6 7.25V19l-4-2.25v-4.5z" }));
 const GRID = () => icon(svg("rect", { x: 3.5, y: 5, width: 17, height: 14, rx: 2 }), svg("path", { d: "M3.5 10h17M3.5 14.5h17M9.5 10v9" }));
 const FULL = () => icon(svg("path", { d: "M14 4.5h5.5V10M19.5 4.5L14 10M10 19.5H4.5V14M4.5 19.5L10 14" }));
 const INFO = () => icon(svg("circle", { cx: 12, cy: 12, r: 9 }), line(12, 11, 12, 16.5), line(12, 7.75)), DOTS = () => icon(line(5, 12), line(12, 12), line(19, 12));
@@ -18,6 +21,8 @@ export type Needs = {
   actions: [name: string, act: () => string | Promise<string>, kind?: "download" | "moving"][];
   /** Shows the table in place of the chart, or the chart again. */
   showTable(on: boolean): void;
+  /** Takes every filter off the dashboard. */
+  clearFilters(): void;
   /** Shows the chart as large as the window, or puts it back. */
   toggleFull(): void;
   check(): Result[];
@@ -26,6 +31,11 @@ export type Needs = {
   /** Says something in the dashboard's one status line. */
   say(text: string): void;
 };
+
+/** A filter that's on, such as "Department" and its names. */
+export type FilterWords = { name: string; values: string[] };
+/** The first few names, because someone can choose hundreds. The filters over the charts list them all. */
+const few = (values: string[], most = 5) => values.length > most + 1 ? `${values.slice(0, most).join(", ")} and ${values.length - most} more` : values.join(", ");
 
 /** What the Menu may offer. Copying is always there. */
 export type Offers = { downloads: boolean; /** Pictures that move, where there's a chart that does. */ moving: boolean; check: boolean };
@@ -42,6 +52,11 @@ export class Tools {
   private infoButton: HTMLButtonElement;
   private menuButton: HTMLButtonElement;
   private fullButton: HTMLButtonElement;
+  private tableButton: HTMLButtonElement;
+  /** Only there while a filter is on, so a chart far down the page still says so. */
+  private filterButton: HTMLButtonElement;
+  private filters: FilterWords[] = [];
+  private filterTip: Tip;
   private downloads: { item: HTMLElement; kind: "download" | "moving" }[] = [];
   private checkItem: HTMLElement;
   private done = html("span", { class: "soft", "aria-hidden": "true" });
@@ -62,14 +77,17 @@ export class Tools {
     const opens = (word: string, picture: Element, id: string, act: () => void) => button(act, { class: "icon", title: word, "aria-label": `${word}: ${title}`, "aria-expanded": "false", "aria-controls": id }, picture);
     this.infoButton = opens("Info", INFO(), ids[0], () => this.open(this.info.hidden ? this.info : undefined));
     this.menuButton = opens("Menu", DOTS(), ids[1], () => this.open(this.menu.hidden ? this.menu : undefined));
-    const table: HTMLButtonElement = button(() => {
-      const on = table.getAttribute("aria-pressed") !== "true";
+    this.tableButton = button(() => {
+      const { tableButton: table } = this, on = table.getAttribute("aria-pressed") !== "true";
       table.setAttribute("aria-pressed", String(on));
       table.title = on ? "Show as a chart" : "Show as a table";
       needs.showTable(on);
     }, { class: "icon", title: "Show as a table", "aria-label": `Table: ${title}`, "aria-pressed": "false" }, GRID());
     this.fullButton = button(() => needs.toggleFull(), { class: "icon", title: "Full size", "aria-label": `Full size: ${title}`, "aria-pressed": "false" }, FULL());
-    this.bar = html("div", { class: "tools" }, this.done, table, this.fullButton, this.infoButton, this.menuButton, this.menu);
+    this.filterButton = button(() => needs.clearFilters(), { class: "icon filtered", hidden: true }, FUNNEL());
+    this.filterTip = new Tip(this.filterButton, { find: (_, at) => ({ d: 0, shape: cornersOf(this.filterButton.getBoundingClientRect()), at, kind: "row" }) }, true,
+      () => ({ title: "Filtered to", lines: this.filters.map((f, k, all) => ({ name: f.name, value: few(f.values), k, ...(k === all.length - 1 && { note: all.length > 1 ? "Click to clear them all." : "Click to clear it." }) })), more: [] }));
+    this.bar = html("div", { class: "tools" }, this.done, this.filterButton, this.filterTip.element, this.tableButton, this.fullButton, this.infoButton, this.menuButton, this.menu);
     this.panels = html("div", { class: "panels" }, this.info, this.results);
 
     for (const part of [this.bar, this.panels]) part.addEventListener("keydown", event => {
@@ -89,6 +107,20 @@ export class Tools {
     if (items.every(({ item, on }) => item.hidden === !on)) return;
     this.open(); // Focus can't stay on a choice that's going away.
     for (const { item, on } of items) item.hidden = !on;
+  }
+
+  /** Its tooltip listens to the whole page while it's open. */
+  leave() { this.filterTip.close(); }
+  /** Shows what every chart is filtered to, or that nothing is. */
+  setFilters(filters: FilterWords[]) {
+    this.filters = filters;
+    if (!filters.length) {
+      this.filterTip.close();
+      if ((this.bar.getRootNode() as ShadowRoot).activeElement === this.filterButton) this.tableButton.focus({ preventScroll: true }); // It's about to go away.
+    }
+    this.filterButton.hidden = !filters.length;
+    this.filterButton.setAttribute("aria-label", `Clear filters: ${this.needs.title}. Filtered to ${filters.map(f => `${f.name}: ${few(f.values)}`).join("; ")}`);
+    this.filterTip.update();
   }
 
   /** The button moves with the chart, so focus follows it. */

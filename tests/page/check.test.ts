@@ -76,7 +76,7 @@ test("each kind of problem is caught by its own rule", async () => {
     "Keyboard reach ": `(() => { const b = document.createElement("button"), s = document.createElement("span"); b.id = "twin"; b.textContent = "Off"; b.disabled = true; s.textContent = "Click me"; s.style.cursor = "pointer"; s.dataset.twin = "twin"; chart.append(b, s); })()`, // A twin that's turned off is no help.
     "More than color ": `chart.querySelectorAll("path").forEach(p => { if (p.matches(".inlay")) p.remove(); else p.style.fill = "transparent"; })`,
     "Reading order": `chart.style.order = "1"`,
-    "Focus can be seen": `chart.querySelector("button").style.outline = "none"`,
+    "Focus can be seen": `chart.querySelector("button:not([hidden])").style.outline = "none"`,
     "Language": `root.querySelector(".board").removeAttribute("lang")`,
     "Nothing keeps moving": `chart.animate([{ opacity: 1 }, { opacity: 0.99 }], { duration: 1e6, iterations: Infinity })`,
     "Larger text": `(() => { const b = document.createElement("button"); b.textContent = "Fits at one size"; b.style.cssText = "white-space: nowrap; overflow: hidden; align-self: start; font-size: 1rem"; chart.append(b); b.style.width = b.offsetWidth * 1.4 + "px"; })()`,

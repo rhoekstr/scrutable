@@ -1,6 +1,7 @@
 // Reads colors as they really appear: after transparency, against whatever is behind them.
 import { contrast, type RGB } from "../look/color.ts";
 import { SHAPE, TEXT } from "../look/theme.ts";
+import { cornersOf } from "../draw/place.ts";
 
 export type Property = "color" | "fill" | "stroke" | "backgroundColor" | "borderTopColor";
 export type Paint = { item: Element; property: Property; least: number };
@@ -8,12 +9,18 @@ export type Paint = { item: Element; property: Property; least: number };
 export type Measured = Paint & { ratio?: number; seen: RGB; behind: RGB; solid: boolean };
 
 export const isShown = (e: Element) => e.checkVisibility() && e.getClientRects().length > 0;
-/** Where the letters of some SVG text are on the screen. Firefox's own box for text has a few pixels to spare on every side, so this adds up the space each letter takes. */
-export function lettersOf(text: SVGTextContentElement): { left: number; right: number; top: number; bottom: number; width: number; height: number } {
+/** Whether this browser's own box for SVG text has a few pixels to spare on every side, as Firefox's does. The first text says so for all. */
+let isLoose: boolean | undefined;
+/** Where the letters of some SVG text are on the screen. With a loose box, this adds up the space each letter takes, which is slower. */
+export function lettersOf(text: SVGTextContentElement): DOMRect {
+  const own = text.getBoundingClientRect();
+  if (isLoose === false) return own;
   const place = text.getScreenCTM(), spaces = place ? Array.from({ length: text.getNumberOfChars() }, (_, i) => text.getExtentOfChar(i)).filter(s => s.width > 0) : [];
-  if (!place || !spaces.length) return text.getBoundingClientRect();
+  if (!place || !spaces.length) return own;
   const left = Math.min(...spaces.map(s => s.x)), right = Math.max(...spaces.map(s => s.x + s.width)), top = Math.min(...spaces.map(s => s.y)), bottom = Math.max(...spaces.map(s => s.y + s.height));
-  return new DOMQuad(...[[left, top], [right, top], [right, bottom], [left, bottom]].map(([x, y]) => new DOMPoint(x, y).matrixTransform(place))).getBounds();
+  const exact = new DOMQuad(...cornersOf({ left, right, top, bottom }).map(p => DOMPoint.fromPoint(p).matrixTransform(place))).getBounds();
+  isLoose ??= own.width - exact.width > 1;
+  return exact;
 }
 export const parentOf = (e: Element): Element | null => e.parentElement ?? ((e.getRootNode() as ShadowRoot).host ?? null);
 

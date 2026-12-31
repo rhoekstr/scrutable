@@ -29,7 +29,7 @@ test("choosing a state shows its counties, and choosing a county shows its locat
   assert.equal(await show(page), "");
   assert.deepEqual(await trail(page), ["All states"]);
   assert.match((await place(page, "North Carolina").getAttribute("aria-label"))!, /: 100/, "the places are added up from their locations");
-  const tip = await map(page).locator(".tip").elementHandle();
+  const tip = await map(page).locator(":scope > .tip").elementHandle();
   await place(page, "North Carolina").click();
   assert.deepEqual(await trail(page), ["All states", "North Carolina"]);
   assert.match((await place(page, "Wake County").getAttribute("aria-label"))!, /: 70/);
@@ -81,7 +81,7 @@ test("another filter that leaves one area goes in to it, and clearing it comes b
   await page.evaluate(() => window.board.clear());
   // Letting go of the state lets go of the county too.
   await place(page, "Texas").click(); await place(page, "Dallas County").click();
-  await page.locator("#charts").getByRole("button", { name: /State: Texas/ }).click();
+  await page.locator("#charts").getByRole("button", { name: /^Remove filter: State: Texas/ }).click();
   assert.deepEqual(await trail(page), ["All states"]); assert.equal(await total(page), 162);
   await page.close();
 });
@@ -208,7 +208,7 @@ test("coming back to a level doesn't give it a second tooltip", async () => {
   await show(page);
   await place(page, "Texas").click(); await map(page).getByRole("button", { name: "All states" }).click();
   await place(page, "North Carolina").hover();
-  assert.match(await map(page).locator(".tip:visible").innerText(), /North Carolina/);
+  assert.match(await map(page).locator(":scope > .tip:visible").innerText(), /North Carolina/);
   assert.deepEqual(complaints, []);
   await page.close();
 });

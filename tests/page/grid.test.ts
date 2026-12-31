@@ -176,7 +176,7 @@ test("pointing at a trend reads the date there, and the pop-up never covers the 
   await show(page, [ALL]);
   const box = (await cell(page, "All", "East").locator("svg").boundingBox())!;
   await page.mouse.move(box.x + 6, box.y + box.height / 2);
-  const tip = view(page, "All").locator(".tip");
+  const tip = view(page, "All").locator(":scope > .tip");
   assert.match(await tip.innerText(), /East\s+Jan 2026\s+People\s*60/);
   await page.mouse.move(box.x + box.width - 6, box.y + box.height / 2);
   assert.match(await tip.innerText(), /East\s+Dec 2026\s+People\s*126/);

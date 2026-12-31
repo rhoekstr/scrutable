@@ -65,6 +65,9 @@ const ZOOM = 4, FARTHER = 5, BACK = [3, 2, 1.5];
 /** What to try: less room, larger text, or more space between letters. */
 type Squeeze = { width?: number; text?: number; isSpaced?: boolean };
 
+/** The smallest a control can be, in pixels. A page drawn at another size can round 24 down by a hair. */
+const LEAST = 23.99;
+
 export class Checker {
   private root: ShadowRoot;
   /** Everything Scrutable changed to meet the standard, for as long as the dashboard is on the page. */
@@ -101,8 +104,8 @@ export class Checker {
       const { width, height } = control.getBoundingClientRect(), detail = `${describe(control)} was ${Math.round(width)} by ${Math.round(height)} pixels, and is at least 24 by 24 now`;
       // A page can draw everything smaller. At half size, it takes 48 pixels here to be 24 on the screen.
       const enough = (size: number, before: number) => `${Math.ceil(24 * (size && before ? before / size : 1))}px`;
-      if (width < 24) fix("Target size", control, detail, "minWidth", enough(width, control.offsetWidth));
-      if (height < 24) fix("Target size", control, detail, "minHeight", enough(height, control.offsetHeight));
+      if (width < LEAST) fix("Target size", control, detail, "minWidth", enough(width, control.offsetWidth));
+      if (height < LEAST) fix("Target size", control, detail, "minHeight", enough(height, control.offsetHeight));
     }
   }
   /** Takes the fixes back, for when every color is about to change. The record stays. */
@@ -157,7 +160,7 @@ export class Checker {
     // A long name can be cut short with "…". What's left of it still counts.
     report("Names match the words shown", controls.filter(c => c.matches("button, a, summary, [role=button]") && !c.textContent!.split("…").every(part => plain(this.nameOf(c)).includes(plain(part)))).map(describe), "What's written on a control is also in its name.");
     const sized = controls.filter(c => !isPlace(c)).map(c => { const { width, height } = c.getBoundingClientRect(); return { c, size: Math.min(width, height) }; }), least = Math.min(...sized.map(s => s.size));
-    report("Target size", sized.filter(s => s.size < 24).map(s => describe(s.c)), `Every control is at least 24 by 24 pixels${walked.size ? ", apart from places on a map" : ""}.`, sized.length ? { value: least, target: 24, said: `${Math.floor(least)} pixels`, needs: "needs 24" } : undefined);
+    report("Target size", sized.filter(s => s.size < LEAST).map(s => describe(s.c)), `Every control is at least 24 by 24 pixels${walked.size ? ", apart from places on a map" : ""}.`, sized.length ? { value: least, target: 24, said: `${Math.floor(least + 24 - LEAST)} pixels`, needs: "needs 24" } : undefined);
     const looksClickable = all.filter(e => {
       if (isControl(e) || walked.has(e.closest("[role=button]")!) || e.closest("button, a, summary, label, select, [role=button][tabindex='0']")) return false;
       const twin = e.closest("[data-twin]")?.getAttribute("data-twin"); // The id of a button that does the same thing. It has to be showing, and turned on.

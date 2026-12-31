@@ -105,7 +105,7 @@ export function arrange(parent: Element, items: Element[]) {
   parent.replaceChildren(...items);
   if (!focused || place < 0) return;
   const nearest = () => [...items.slice(0, place + 1).reverse(), ...items.slice(place + 1)].map(item => item.matches("[tabindex], button") ? item as SVGElement : item.querySelector("button")).find(Boolean);
-  const next = parent.contains(focused) ? focused : nearest() ?? parent.closest(".view")?.querySelector<HTMLElement>(".tools button");
+  const next = parent.contains(focused) ? focused : nearest() ?? parent.closest(".view")?.querySelector<HTMLElement>(".tools button:not(.filtered)");
   next?.focus({ preventScroll: true });
 }
 

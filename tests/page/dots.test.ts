@@ -53,7 +53,7 @@ test("dots move with their region, and say which one it is", async () => {
   for (const words of ["New York, Northeast: 900", "Denver, West: 225", "Miami, South: 400", "Anchorage, West: 36"]) assert.ok(labels.includes(words), labels.join("; "));
   const [york, denver, miami] = await Promise.all(["New York, Northeast", "Denver, West", "Miami, South"].map(n => dot(page, n)));
   assert.ok(york!.cx - denver!.cx > together[0]!.cx - together[1]!.cx - 1 && miami!.cy > york!.cy);
-  await place(page, "Miami, South").focus(); assert.match(await view(page, "Visits").locator(".tip").innerText(), /Miami\s+Visits\s+400\s+Region\s+South/);
+  await place(page, "Miami, South").focus(); assert.match(await view(page, "Visits").locator(":scope > .tip").innerText(), /Miami\s+Visits\s+400\s+Region\s+South/);
   await view(page, "Visits").getByRole("button", { name: /^Table/ }).click();
   const rows = await view(page, "Visits").locator("table").last().locator("tr").evaluateAll(all => all.map(r => [...(r as HTMLTableRowElement).cells].map(c => c.textContent).join()));
   assert.equal(rows[0], "City,Region,Visits"); assert.ok(["Miami,South,400", "Toronto,,77"].every(row => rows.includes(row)), rows.join("; "));
@@ -133,14 +133,14 @@ test("choosing a dot's name works like choosing the dot", async () => {
   const box = (await place(page, "Denver").locator("text").boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await view(page, "Visits").locator('.place[aria-label^="Denver:"][aria-pressed=true]').waitFor();
-  assert.match(await view(page, "Visits").locator(".tip").innerText(), /Denver/);
+  assert.match(await view(page, "Visits").locator(":scope > .tip").innerText(), /Denver/);
   await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelectorAll(".place").length === 1); // Only the chosen one is left.
   assert.equal(await view(page, "Visits").locator(".frame").count(), 0, "it zooms in to Colorado, so the small maps are gone");
   await page.evaluate(() => window.board.clear()); await place(page, "Miami").waitFor();
   // A tooltip never covers the name of its dot.
   for (const name of ["Anchorage", "Miami", "Seattle"]) {
-    await place(page, name).locator("circle").hover(); await view(page, "Visits").locator(".tip", { hasText: name }).waitFor();
-    const [tip, text] = await Promise.all([view(page, "Visits").locator(".tip").boundingBox(), place(page, name).locator("text").boundingBox()]);
+    await place(page, name).locator("circle").hover(); await view(page, "Visits").locator(":scope > .tip", { hasText: name }).waitFor();
+    const [tip, text] = await Promise.all([view(page, "Visits").locator(":scope > .tip").boundingBox(), place(page, name).locator("text").boundingBox()]);
     assert.ok(tip!.x >= text!.x + text!.width || tip!.x + tip!.width <= text!.x || tip!.y >= text!.y + text!.height || tip!.y + tip!.height <= text!.y, name);
   }
   await page.close();
@@ -151,7 +151,7 @@ test("a dot's second number says why it isn't there, and Info says how it's made
   // Reno's visits are missing, and Miami's share would divide by zero.
   await show(page, [{ ...DOTS, value: "members", shade: "share" }], { cities: [["Denver", 39.74, -104.99, 200, 40], ["Miami", 25.76, -80.19, 0, 30], ["Reno", 39.53, -119.81, null, 30]] });
   assert.equal(await place(page, "Miami").getAttribute("aria-label"), "Miami: 30, Share: Can't divide by 0");
-  await place(page, "Miami").focus(); assert.match(await view(page, "Visits").locator(".tip").innerText(), /Share\s*Can't divide by 0/);
+  await place(page, "Miami").focus(); assert.match(await view(page, "Visits").locator(":scope > .tip").innerText(), /Share\s*Can't divide by 0/);
   assert.match(await view(page, "Visits").innerText(), /Some numbers are missing\./);
   await view(page, "Visits").getByRole("button", { name: /^Table/ }).click();
   assert.deepEqual(await cells("Miami"), ["Miami", "30", "Can't divide by 0"]); assert.deepEqual(await cells("Denver"), ["Denver", "40", "20%"]);
@@ -168,7 +168,7 @@ test("a second number shades the dots while the first sizes them", async () => {
   assert.equal(await place(page, "Newark").getAttribute("aria-label"), "Newark: 100, Share: 90%");
   const text = await view(page, "Visits").innerText(); assert.match(text, /Visits:\s*500\s+100\s+Share:\s*0%[\s\S]*90%/);
   assert.match((await view(page, "Visits").locator("[data-summary]").textContent())!, /^Highest: New York, at 900\. Lowest: Anchorage, at 36\. Share\. Highest: Newark, at 90%\./);
-  await place(page, "Newark").focus(); assert.match(await view(page, "Visits").locator(".tip").innerText(), /Newark[\s\S]*100[\s\S]*Share\s*90%/);
+  await place(page, "Newark").focus(); assert.match(await view(page, "Visits").locator(":scope > .tip").innerText(), /Newark[\s\S]*100[\s\S]*Share\s*90%/);
   await view(page, "Visits").getByRole("button", { name: /^Table/ }).click();
   assert.deepEqual(await view(page, "Visits").locator("tbody tr", { hasText: "Newark" }).locator("th, td").allInnerTexts(), ["Newark", "100", "90%"]);
   assert.deepEqual([await axe(page), await failed(page), complaints], [[], [], []]);

@@ -246,6 +246,11 @@ Robert asked for this on December 31, and it's in version 1.18.0:
 - **Arrows only go forward.** The map doesn't draw how often items go back to an earlier phase.
 - **The buttons on every card** go table, full size, Info, Menu.
 
+### Built: a filter button on every chart
+Robert asked for this on December 31, and it's in version 2.2.0:
+- **A funnel shows at the upper right while a filter is on,** before the other buttons. It lists the filters when someone points at it, and clears them all when it's pressed. The chart itself doesn't list them.
+- **The buttons sit closer together,** so a title has more room on a small card. Each is 28 pixels wide, over the 24 that WCAG 2.5.8 asks for.
+
 ### Built: load only the charts you need
 Robert asked for this on December 31, before the package goes on npm. It's version 2.0.0, because apps have to add a line for each chart they use:
 - **The main import has bars, line charts, single numbers and pills,** with filters, tables, exports and the 508 check. It's 90 KB zipped, and everything together is 222 KB.

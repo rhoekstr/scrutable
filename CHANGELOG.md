@@ -2,6 +2,11 @@
 
 A change that breaks code already using Scrutable raises the first number, something new raises the middle one, and a fix raises the last.
 
+## 2.2.0, December 31, 2026
+
+- **Every chart shows when it's filtered.** A funnel joins the buttons at its upper right. Point at it to see the filters, or press it to clear them all.
+- **The buttons on each chart are closer together,** so the title has more room.
+
 ## 2.1.2, December 31, 2026
 
 **The page tests now run in Firefox and in WebKit, the engine behind Safari.** They found these, and all are fixed:

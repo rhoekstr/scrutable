@@ -84,7 +84,7 @@ test("choosing a question or an answer leaves only those, and the shares stay of
 test("the tooltip and the keyboard reach every answer, with how many people gave it", async () => {
   const { page } = await browser.open("/try");
   await show(page, [SIDES]);
-  const chart = view(page, "Sides"), tip = chart.locator(".tip");
+  const chart = view(page, "Sides"), tip = chart.locator(":scope > .tip");
   await chart.locator(".fill:not([hidden])").first().hover();
   assert.equal((await tip.innerText()).replace(/\s+/g, " "), "Pay Strongly disagree Share of people 30% People 30");
   await page.keyboard.press("Escape");
@@ -200,7 +200,7 @@ test("a small survey's tooltip is about its own row", async () => {
   for (const [name, all] of [["Pay", /^Pay Strongly disagree 30%.* Agree in all 10% No response 50$/], ["Tools", /^Tools Strongly disagree 5%.* Agree in all 65% No response 7$/]] as const) {
     await view(page, "Small").locator(`button.cell[data-name="${name}"]`).first().hover();
     await page.waitForFunction(name => document.querySelector("#charts")!.shadowRoot!.querySelector(".tip:not([hidden]) .tip-title")?.textContent === name, name);
-    assert.match((await view(page, "Small").locator(".tip").innerText()).replace(/\s+/g, " "), all);
+    assert.match((await view(page, "Small").locator(":scope > .tip").innerText()).replace(/\s+/g, " "), all);
   }
   await page.close();
 });
@@ -315,7 +315,7 @@ test("small multiples can be surveys, and a tooltip can be about a whole questio
   assert.equal(await show(page, [{ kind: "multiples", title: "Many", by: "asked", chart: { kind: "survey", value: "n", answers, sides: true } }, { ...SIDES, tooltip: "all" }, { ...EACH, tooltip: "none" }]), "");
   assert.deepEqual(await view(page, "Many").locator(".amount").allInnerTexts(), ["10%", "65%"]);
   await view(page, "Sides").locator(".fill:not([hidden])").first().hover();
-  assert.match((await view(page, "Sides").locator(".tip").innerText()).replace(/\s+/g, " "), /^Pay Strongly disagree 30% .*No response 50$/);
+  assert.match((await view(page, "Sides").locator(":scope > .tip").innerText()).replace(/\s+/g, " "), /^Pay Strongly disagree 30% .*No response 50$/);
   assert.equal(await view(page, "Each").getByRole("slider").count(), 0);
   await page.close();
 });

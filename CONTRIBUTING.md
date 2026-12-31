@@ -50,6 +50,8 @@ npm test
 npm run test:page
 ```
 
+That uses Chromium. To test in Firefox and WebKit too, run `npx playwright install firefox webkit` once, then `BROWSER=firefox npm run test:page` and `BROWSER=webkit npm run test:page`.
+
 `npm run proof` serves the examples and the playground on your own computer. [How it works](docs/HOW_IT_WORKS.md) explains the code, and lists every command and setting.
 
 ## The accessibility checks

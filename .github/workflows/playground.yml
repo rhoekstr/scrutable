@@ -23,10 +23,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
       - run: npm run types
       - run: npm test
-      - run: npm run test:page
+      - run: npm run build
       # The npm package has to build. Nothing is published to npm from here.
       - run: npm run package
       # Everything in this folder becomes public, so anything unexpected stops here.
@@ -35,8 +34,27 @@ jobs:
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist/playground
+  # The page tests take the longest, so they run in three parts at once.
+  pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: node --test --test-shard=${{ matrix.part }}/3 tests/page/*.test.ts
   publish:
-    needs: build
+    needs: [build, pages]
     runs-on: ubuntu-latest
     permissions:
       pages: write

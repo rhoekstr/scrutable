@@ -7,7 +7,7 @@ import { KINDS } from "./kinds.ts";
 import { settle, type Moves } from "./motion.ts";
 import { copyPicture, toMovingGif, toPng, toSvg } from "./picture.ts";
 import { Tip, type Pointed, type Spot, type Words } from "./tip.ts";
-import { Tools, type Offers } from "./tools.ts";
+import { Tools, type FilterWords, type Offers } from "./tools.ts";
 import type { AnyView } from "./view.ts";
 import { readSource } from "./words.ts";
 /** How tall a chart is, next to its usual height. */
@@ -51,6 +51,7 @@ export type Shell = {
   say(text: string): void;
   /** Called when the chart and its table trade places, or the table gets longer or shorter. */
   changed(): void;
+  clearFilters(): void;
   /** Shows the card as large as the window, or puts it back. */
   toggleFull(card: Card): void;
 };
@@ -93,7 +94,7 @@ export abstract class Card {
   redraw() { this.contents.shorten(); this.draw(); this.write(); this.tip?.update(); }
   protected abstract draw(moves?: Moves): void;
 
-  constructor(spec: AnyView, source: TableSpec, { level, player, check, checkAll, say, changed, toggleFull }: Shell, now: Drawn) {
+  constructor(spec: AnyView, source: TableSpec, { level, player, check, checkAll, say, changed, clearFilters, toggleFull }: Shell, now: Drawn) {
     const { element: drawn, key, hasFirst } = now;
     this.spec = spec; this.source = source; this.drawn = drawn; this.key = key; this.tall = HEIGHTS[spec.height ?? "medium"];
     this.tip = this.tipFor(this.now = now); // The same one, or coming back to it would give it a second tooltip.
@@ -113,7 +114,7 @@ export abstract class Card {
     this.heading = html(`h${level}` as "h3", { class: "name", id }, spec.title);
     const save = (file: Blob, ending: string, extra = "") => { download(file, spec.title + extra, source.asOf, ending); return `The ${ending.toUpperCase()} file is ready`; };
     this.tools = new Tools({
-      title: spec.title, say, info: () => this.contents.info(), check: () => { this.fillTable(); return check(this); }, checkAll, showTable: on => { this.showTable(on); changed(); }, toggleFull: () => toggleFull(this),
+      title: spec.title, say, info: () => this.contents.info(), check: () => { this.fillTable(); return check(this); }, checkAll, showTable: on => { this.showTable(on); changed(); }, clearFilters, toggleFull: () => toggleFull(this),
       actions: [
         ["Copy picture", async () => { await copyPng(toPng(this.picture())); return "Picture copied"; }],
         ["Copy table", async () => { await copyTable(this.rows(), this.notes(), this.contents.first?.(false)); return "Table copied"; }],
@@ -236,10 +237,11 @@ export abstract class Card {
     old.forEach((row, i) => [...row.cells].forEach((cell, k) => { if (cell.textContent !== rows[i]![k]) cell.textContent = rows[i]![k]!; }));
   }
   /** An open tooltip listens to the whole page, so it closes before the chart goes away. */
-  leave() { this.tip?.close(); }
+  leave() { this.tip?.close(); this.tools.leave(); }
   resize() { this.redraw(); }
   get title() { return this.spec.title; }
   setFull(on: boolean) { this.tools.setFull(on); }
+  setFilters(filters: FilterWords[]) { this.tools.setFilters(filters); }
   private setTall(tall: number) { this.tall = tall; this.element.style.setProperty("--tall", String(tall)); }
   /** Draws it as tall as it can be while `hasRoom` says yes, or at its usual height without it. */
   fit(hasRoom?: () => boolean) {

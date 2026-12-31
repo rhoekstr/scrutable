@@ -10,6 +10,7 @@ import { Checker, type Result } from "../check/check508.ts";
 import { STYLE } from "../look/style.ts";
 import { makeTheme, type Look, type Mode } from "../look/theme.ts";
 import type { Card, Shell } from "./card.ts";
+import type { FilterWords } from "./tools.ts";
 import { checkTable, sayChecks } from "./checked.ts";
 import { button, drawAll, html, remOf } from "./dom.ts";
 import { Full } from "./full.ts";
@@ -217,16 +218,17 @@ class Board {
     asked.forEach(a => a.addEventListener("change", recolor));
     page.observe(document.documentElement, { attributeFilter: ["data-contrast", "data-motion", "data-textures", "data-downloads", "data-check"] });
     // The page's own font can arrive after the charts are drawn, and its letters aren't the same width.
-    const newFont = () => { if (this.spec.look?.font && !this.removed) { this.cards.forEach(v => v.redraw()); this.full.fit(); this.repairSoon(); } };
+    let fontSoon = 0;
+    const drawFont = () => { if (this.spec.look?.font && !this.removed) { this.cards.forEach(v => v.redraw()); this.full.fit(); this.repairSoon(); } }, newFont = () => { clearTimeout(fontSoon); fontSoon = window.setTimeout(drawFont); };
     document.fonts.addEventListener("loadingdone", newFont);
-    // Safari never says so, but it does keep this promise.
+    // Safari never says so, but it does keep this promise. The others do both, so the timer draws once for the two.
     const awaitFont = () => { if (document.fonts.status === "loading") void document.fonts.ready.then(newFont); };
     awaitFont();
     const wide = () => parseFloat(getComputedStyle(this.board).width);
     let width = wide(), rem = remOf();
     // The results stay, because showing them can bring in a scrollbar, and people zoom in to read them.
     const resize = new ResizeObserver(() => {
-      if (Math.abs(wide() - width) < 0.5 && remOf() === rem) return; // Opening a panel only changes the height.
+      if (Math.abs(wide() - width) < 0.5 && remOf() === rem) return; // The observer also calls once as it starts, when nothing has changed.
       width = wide(); rem = remOf(); // The report stays, because it can bring a scroll bar with it, and people zoom in to read it.
       this.views.forEach(v => v.resize());
       this.repairSoon();
@@ -273,7 +275,7 @@ class Board {
     return {
       level: (this.spec.level ?? 2) + 1, lastReal: this.counter.dates.at(-1)!, player: isOverTime ? words => this.player.buttonsFor(title, words) : undefined,
       check: card => { this.player.pause(); this.checker.repair(); const found = this.checker.inspect(card.element); this.tell(...sayChecks(found)); return found; }, checkAll: () => this.api.showCheck(), say: text => this.announce(`${title}: ${text}.`),
-      changed: () => { this.full.fit(); this.repairSoon(); }, toggleFull: card => { this.full.toggle(card); this.repairSoon(); },
+      changed: () => { this.full.fit(); this.repairSoon(); }, clearFilters: () => this.quietly(this.clear()), toggleFull: card => { this.full.toggle(card); this.repairSoon(); },
     };
   }
   /** How a chart's names look, and what choosing one does. */
@@ -301,6 +303,7 @@ class Board {
     this.views[i]!.leave();
     show();
     this.opened = { view, show };
+    view.setFilters(this.funnel);
     this.offer(); this.player.update();
     this.full.visit(view, () => { view.leave(); this.player.forget(view.element); this.opened = undefined; (this.views[i] as Grid).focus(c, name); this.repairSoon(); });
     this.repairSoon();
@@ -354,10 +357,12 @@ class Board {
   /** Every filter that's on, in words, with what turns it off. */
   private get filtersOn() {
     const { columns } = this.spec.table.spec, { rangeText } = this;
-    const on: { column?: string; words: string; off(): Promise<void> }[] = [...this.chosen].map(([column, names]) => ({ column, words: `${columns[column]!.label}: ${[...names].join(", ")}`, off: () => this.keep(column, []) }));
-    if (rangeText) on.push({ words: rangeText, off: () => this.change({ kind: "dates", ...this.allDates }) });
+    const on: { column?: string; name: string; values: string[]; words: string; off(): Promise<void> }[] = [...this.chosen].map(([column, names]) => { const name = columns[column]!.label, values = [...names]; return { column, name, values, words: `${name}: ${values.join(", ")}`, off: () => this.keep(column, []) }; });
+    if (rangeText) on.push({ name: "Dates", values: [rangeText], words: rangeText, off: () => this.change({ kind: "dates", ...this.allDates }) });
     return on;
   }
+  /** What every chart's funnel lists. Charts also follow the date that Play or Step stopped on. */
+  private get funnel(): FilterWords[] { return [...this.filtersOn, ...(this.moment ? [{ name: "Date", values: [readDate(this.moment)] }] : [])]; }
   private change(...filters: Filter[]) {
     if (this.removed) throw new Error("The dashboard was removed.");
     const checked = filters.map(f => checkFilter(f, { dates: this.counter.dates, coded: this.coded }));
@@ -497,7 +502,8 @@ class Board {
       select.append(extra);
       select.value = extra.value;
     }
-    const { filtersOn } = this;
+    const { filtersOn, funnel } = this;
+    this.cards.forEach(v => v.setFilters(funnel));
     if (!this.chosen.has(this.adding!)) this.adding = undefined;
     // Going from date to date doesn't change these, and someone may be choosing another name.
     const listed = JSON.stringify([this.adding, this.rangeText, [...this.chosen].map(([column, names]) => [column, ...names])]);

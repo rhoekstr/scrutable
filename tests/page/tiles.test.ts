@@ -194,7 +194,7 @@ test("a tile never gives away a count that's hidden", async () => {
   const look = async (view_: object, small: [number, number], shapes?: string[]) => {
     assert.equal(await from(page, view_, names.flatMap((name, i): [string, string, number][] => [[name, "x", [small[0], small[1], 40, 50, 60][i]!], [name, "y", 0]]), { hide: 5, ...(shapes && { shapes }) }), "");
     const tile = view(page, "Tiles").locator(".place").filter({ has: page.locator("path") }), tips: string[] = [];
-    for (let i = 0; i < 5; i++) { await tile.nth(i).hover(); tips.push(await view(page, "Tiles").locator(".tip").innerText()); }
+    for (let i = 0; i < 5; i++) { await tile.nth(i).hover(); tips.push(await view(page, "Tiles").locator(":scope > .tip").innerText()); }
     await page.mouse.move(0, 0);
     const said = await tile.evaluateAll(all => all.map(p => p.getAttribute("aria-label")!));
     assert.equal(said.filter(s => /hidden/i.test(s)).length >= 2, true, said.join("; ")); assert.deepEqual(said.filter(s => /^(Ash|Bay).*: [\d.]/.test(s)), []);

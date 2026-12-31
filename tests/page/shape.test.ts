@@ -142,7 +142,7 @@ test("an outline and a middle line show for one name, and an app can always or n
   for (const tooltip of ["one", "all"]) {
     await show(page, [{ ...many, tooltip }]); await page.evaluate(() => window.board.filter("branch", ["Hill"]));
     await card.locator(".slide").focus(); await page.keyboard.press("Home"); for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
-    const [tip, outline] = [(await card.locator(".tip").boundingBox())!, (await card.locator(".around > .outline").first().boundingBox())!];
+    const [tip, outline] = [(await card.locator(":scope > .tip").boundingBox())!, (await card.locator(".around > .outline").first().boundingBox())!];
     assert.ok(tip.x + tip.width <= outline.x + outline.width / 2, `${tooltip}: ${tip.x + tip.width} and ${outline.x}`);
   }
   assert.match(await show(page, [{ ...many, middle: "always" }]), /has middle: "always"\. Use true or false\./);
@@ -180,7 +180,7 @@ test("a distribution and a density field zoom in to what's left, and back out", 
     const picture = (await card.locator(".trend > svg").boundingBox())!, ring = (await card.locator(title === "Curve" ? ".slot" : ".ring").first().boundingBox())!;
     assert.ok(ring.x >= picture.x - 1 && ring.x + ring.width <= picture.x + picture.width + 1, title);
     await page.mouse.move(ring.x + ring.width / 2, ring.y + ring.height / 2);
-    assert.match(await card.locator(".tip").innerText(), new RegExp(`\\b${low} to`), title);
+    assert.match(await card.locator(":scope > .tip").innerText(), new RegExp(`\\b${low} to`), title);
     await page.mouse.move(1, 1);
   }
   assert.deepEqual(await failed(page), []);
@@ -210,7 +210,7 @@ test("a filter that leaves nothing keeps the whole scale, and pointing there doe
   for (const title of ["Curve", "Field"]) await view(page, title).locator(".trend > svg").hover();
   await page.evaluate(() => window.board.filter("team", ["Red"])); await page.evaluate(() => window.board.filter("side", ["Right"]));
   assert.deepEqual(await marks(), before);
-  for (const title of ["Curve", "Field"]) { await view(page, title).locator(".trend > svg").hover(); assert.equal(await view(page, title).locator(".tip:visible").count(), 0, title); }
+  for (const title of ["Curve", "Field"]) { await view(page, title).locator(".trend > svg").hover(); assert.equal(await view(page, title).locator(":scope > .tip:visible").count(), 0, title); }
   assert.deepEqual([await failed(page), complaints], [[], []]);
   await page.close();
 });

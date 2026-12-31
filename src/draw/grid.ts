@@ -91,7 +91,11 @@ export class Grid extends Card {
   /** The names on this page of them. */
   get shownNames() { return this.names.slice(0, this.showing); }
   /** Goes back to a small chart that was open, or to the nearest thing there is. */
-  focus(c: number, name: string) { (this.lines.get(name)?.cells[c]?.element ?? this.element.querySelector<HTMLElement>(".tools button"))?.focus({ preventScroll: true }); this.leave(); }
+  focus(c: number, name: string) {
+    const cell = this.lines.get(name)?.cells[c]?.element; // A filter can take its row off the page while it's open.
+    (cell?.isConnected ? cell : this.element.querySelector<HTMLElement>(".tools button:not(.filtered)"))?.focus({ preventScroll: true });
+    this.leave();
+  }
 
   protected draw(moves?: Moves) {
     const names = this.shownNames, rem = remOf(), pen = measure(this.drawn), high = Math.round(TALL[this.spec.kind as "table"] * this.tall * rem), wide = this.drawn.clientWidth, { columns } = this;

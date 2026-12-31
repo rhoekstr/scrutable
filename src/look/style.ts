@@ -41,9 +41,10 @@ button { cursor: pointer; text-align: start; } button:hover { background: var(--
 .player { min-width: min(14rem, 100%); align-self: end; } .now { stroke: var(--ink); stroke-width: 2; }
 .full { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: min(1rem, 4%); border: 0; color: inherit; background: var(--ground); overflow: auto; overscroll-behavior: contain; container-type: inline-size; } .full > [role=status] { min-height: 1.5em; } .full[open] { display: grid; grid-template: minmax(min-content, 1fr) auto / minmax(0, 1fr); gap: .5rem; }
 .head { display: flex; flex-wrap: wrap; gap: .25rem .75rem; align-items: center; } .head .name { flex: 1 1 8rem; }
-.tools { position: relative; } .tools, .player { display: flex; flex-wrap: wrap; justify-content: end; gap: .375rem; align-items: center; margin-inline-start: auto; }
+.tools, .player { display: flex; flex-wrap: wrap; justify-content: end; gap: .375rem; align-items: center; margin-inline-start: auto; } .tools { position: relative; gap: .125rem; }
 .icon { display: grid; place-items: center; width: 2.25rem; padding: 0; color: var(--soft); background: none; border-color: transparent; } .icon svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; }
-.icon line { stroke-width: 3; } .icon:is([aria-expanded=true], [aria-pressed=true]) { color: var(--accent); background: var(--wash); }
+.tools .icon { width: 1.75rem; min-height: max(24px, 1.75rem); } .filtered svg { fill: currentColor; } .tools .tip-name { flex: 1 0 auto; max-width: 50%; }
+.icon line { stroke-width: 3; } .icon:is([aria-expanded=true], [aria-pressed=true], .filtered) { color: var(--accent); background: var(--wash); }
 .small { font-size: .875rem; min-height: max(24px, 1.75rem); padding: .0625rem .5rem; }
 .menu, .tip { position: absolute; z-index: 1; width: max-content; background: var(--background); border: 1px solid var(--edge); border-radius: .5rem; box-shadow: 0 .25rem 1rem rgb(0 0 0 / .2); }
 .menu { inset: calc(100% + .25rem) 0 auto auto; max-width: min(16rem, 75cqi); padding: .25rem; }

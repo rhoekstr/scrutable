@@ -51,7 +51,7 @@ test("the keyboard hears every flow, in the order and words of the table", async
     assert.equal(await slider.inputValue(), "0", "it starts at the first flow");
     const last = Number(await slider.getAttribute("max"));
     for (let i = 0; i <= last; i++) { heard.push((await slider.getAttribute("aria-valuetext"))!); if (i < last) await page.keyboard.press("ArrowRight"); }
-    assert.equal(await one.locator(".tip").isVisible(), true);
+    assert.equal(await one.locator(":scope > .tip").isVisible(), true);
     await one.locator(".tools button[aria-label^=Table]").click();
     const more = one.locator(".more");
     while (await more.isVisible() && /more/.test((await more.textContent())!)) await more.click();
@@ -84,7 +84,7 @@ test("choosing a name keeps focus, and leaves only what goes to and from it", as
 test("pointing at a band or a name says what it holds, and Escape closes it", async () => {
   const { page } = await browser.open("/try");
   await show(page, [{ ...TWO, tooltip: "all" }]);
-  const chart = view(page, "First steps"), tip = chart.locator(".tip"), { x, y } = await chart.locator(".flow").first().evaluate(band => { const path = band as SVGPathElement, m = path.getScreenCTM()!, box = path.getBBox(); return { x: m.e + (box.x + 6) * m.a, y: m.f + (Number(path.getAttribute("d")!.match(/-?[\d.]+/g)![1]) + 6) * m.d }; });
+  const chart = view(page, "First steps"), tip = chart.locator(":scope > .tip"), { x, y } = await chart.locator(".flow").first().evaluate(band => { const path = band as SVGPathElement, m = path.getScreenCTM()!, box = path.getBBox(); return { x: m.e + (box.x + 6) * m.a, y: m.f + (Number(path.getAttribute("d")!.match(/-?[\d.]+/g)![1]) + 6) * m.d }; });
   await page.mouse.move(x, y);
   assert.match((await tip.textContent())!, /^Search to Asked a questionPeople\d+Share of Search[\d.]+%Share of Asked a question[\d.]+%$/);
   assert.equal(await chart.locator("svg .ring").count(), 1);
@@ -235,7 +235,7 @@ test("what can't be drawn is refused, or said in words", async () => {
   assert.equal(await page.locator("#charts .flow").count(), 0);
   assert.match((await page.locator("#charts [data-summary]").textContent())!, /below zero, so they can't be drawn/);
   await page.locator("#charts .sankey .slide").focus();
-  assert.ok(await page.locator("#charts .tip").isVisible(), "the slider still shows what it says");
+  assert.ok(await page.locator("#charts .view > .tip").isVisible(), "the slider still shows what it says");
   await page.evaluate(() => window.board.filter("source", []));
   assert.deepEqual(await failed(page), []);
   await page.close();

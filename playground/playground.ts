@@ -92,7 +92,7 @@ function showSample() {
   for (const option of kind.options) if (option.value === "map") option.hidden = option.disabled = !Object.hasOwn(columns, "state"); else if (option.value === "overlap") option.hidden = option.disabled = !all.some(([, c]) => c.type === "groups"); else if (option.value === "change") option.hidden = option.disabled = sample.hasPriorYear === false;
   if (kind.selectedOptions[0]!.disabled) kind.value = "bars";
   showFields();
-  get("ideas").replaceChildren(...[...sample.ideas, "Choose the grid at the top of a chart to see its table, then again for the chart.", "Put the mouse away. Tab moves, Space and Enter choose, and Escape closes a menu."].map(idea => make("li", {}, idea)));
+  get("ideas").replaceChildren(...[...sample.ideas, "Choose the grid at the top of a chart to see its table, then again for the chart.", "Put the mouse away. Tab moves (Option and Tab in Safari on a Mac), Space and Enter choose, and Escape closes a menu."].map(idea => make("li", {}, idea)));
 }
 
 /** What each tab was showing, so it's still there after a look at another one. */
