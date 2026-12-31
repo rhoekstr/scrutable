@@ -73,7 +73,11 @@ export class Tip {
     this.element.addEventListener("pointerenter", () => this.stay());
     chart.addEventListener("focusin", event => { if (!quiet.isOn && (event.target as Element).matches(":focus-visible")) this.open(event.target as Element); });
     // A press opens it before focus moves to the same thing.
-    chart.addEventListener("focusout", event => { if (!this.from?.place || !chart.contains((event as FocusEvent).relatedTarget as Node | null)) this.close(); });
+    // In Safari, focus also goes to what's around the chart for a moment, or to nothing.
+    chart.addEventListener("focusout", event => {
+      const to = (event as FocusEvent).relatedTarget as Node | null;
+      if (!this.from?.place || to && !chart.contains(to) && !to.contains(chart)) this.close();
+    });
     at.slider?.addEventListener("input", () => { this.tell(); this.open(at.slider!); });
   }
 

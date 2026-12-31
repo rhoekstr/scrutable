@@ -8,6 +8,13 @@ export type Paint = { item: Element; property: Property; least: number };
 export type Measured = Paint & { ratio?: number; seen: RGB; behind: RGB; solid: boolean };
 
 export const isShown = (e: Element) => e.checkVisibility() && e.getClientRects().length > 0;
+/** Where the letters of some SVG text are on the screen. Firefox's own box for text has a few pixels to spare on every side, so this adds up the space each letter takes. */
+export function lettersOf(text: SVGTextContentElement): { left: number; right: number; top: number; bottom: number; width: number; height: number } {
+  const place = text.getScreenCTM(), spaces = place ? Array.from({ length: text.getNumberOfChars() }, (_, i) => text.getExtentOfChar(i)).filter(s => s.width > 0) : [];
+  if (!place || !spaces.length) return text.getBoundingClientRect();
+  const left = Math.min(...spaces.map(s => s.x)), right = Math.max(...spaces.map(s => s.x + s.width)), top = Math.min(...spaces.map(s => s.y)), bottom = Math.max(...spaces.map(s => s.y + s.height));
+  return new DOMQuad(...[[left, top], [right, top], [right, bottom], [left, bottom]].map(([x, y]) => new DOMPoint(x, y).matrixTransform(place))).getBounds();
+}
 export const parentOf = (e: Element): Element | null => e.parentElement ?? ((e.getRootNode() as ShadowRoot).host ?? null);
 
 const hasWords = (e: Element) => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent!.trim());
@@ -58,7 +65,7 @@ export function measurer() {
   /** What's under a piece of SVG text, or one line of it, at three points along it, counting the filled shapes drawn before it. */
   const under = (text: SVGTextContentElement, page: RGB): (RGB | undefined)[] => {
     // Most shapes on a map are nowhere near, and their boxes say so quickly.
-    const box = text.getBoundingClientRect(), shapes = shapesIn(text.ownerSVGElement!).filter(({ shape: s, box: b }) => b.left <= box.right && b.right >= box.left && b.top <= box.bottom && b.bottom >= box.top && s.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING).map(({ shape }) => shape);
+    const box = lettersOf(text), shapes = shapesIn(text.ownerSVGElement!).filter(({ shape: s, box: b }) => b.left <= box.right && b.right >= box.left && b.top <= box.bottom && b.bottom >= box.top && s.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING).map(({ shape }) => shape);
     if (!shapes.length) return [page];
     return [0.1, 0.5, 0.9].map(part => shapes.reduce<RGB | undefined>((back, shape) => {
       const color = readColor(getComputedStyle(shape).fill), place = shape.getScreenCTM();

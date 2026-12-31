@@ -6,9 +6,23 @@ An app hands over one plain table. Scrutable draws the charts and links their fi
 
 Every chart can say where its numbers came from, and can be saved as a picture or a spreadsheet file.
 
-**Version 2.1.1.** [What changed in each version](CHANGELOG.md). The code is private for now, and the playground is public. The goal is a chart you can read in five seconds. The charts are tested in Chromium, the browser behind Chrome and Edge, and version 2.1.0 was checked in Safari on a simulated iPhone. Testing with people, including those who use a screen reader every day, is still to come. [The plan](docs/PLAN.md) says what comes next.
+**Version 2.1.2.** [What changed in each version](CHANGELOG.md). The code is private for now, and the playground is public. The goal is a chart you can read in five seconds. The charts are tested in Chromium (the browser behind Chrome and Edge), Firefox and WebKit (the engine behind Safari), and version 2.1.0 was checked in Safari on a simulated iPhone. Testing with people, including those who use a screen reader every day, is still to come. [The plan](docs/PLAN.md) says what comes next.
 
 ![Two linked charts about made-up city jobs: a gauge that shows 94.2% of jobs filled, past a target of 90%, and a line chart of employees over time by department.](playground/share.png)
+
+## Accessible charts by default
+
+Give Scrutable a table and say which charts you want. You don't have to decide any of this:
+
+- **Contrast.** Lines, bars and borders reach at least 3 to 1 against the background, and text 4.5 to 1. If you choose a color that's too pale, it's adjusted, and the console says what changed. Shades on maps and heat tables can be paler, so their numbers are written out too.
+- **More than color.** Lines have different marks inside as well as different colors, and every number is in words or a table.
+- **Keyboard.** Anything people can click also works from the keyboard, and so do the tooltips.
+- **A table and a summary.** Both are written from the data, and change with each filter.
+- **One way of working.** The same buttons are in the same place on every chart, and a category keeps its color in all of them.
+- **Labels that fit.** Long numbers get shorter, dates that don't fit are left out, and the smallest groups become "Others".
+- **Speed.** Based on testing on our own system, with 5 million rows and eight linked charts, 95 of 100 filter changes take about a tenth of a second or less.
+
+**Change one thing, and the rest follows.** Pick a palette, dark mode or your own font, and every chart, table and saved picture uses it, with the contrast worked out again. To change any of these, see [every setting](docs/HOW_IT_WORKS.md).
 
 ## What it does
 
@@ -40,7 +54,7 @@ Every chart can say where its numbers came from, and can be saved as a picture o
 - **Your own font,** or Inter, which comes with it, or the one the reader's device uses. Load yours on your page, and name it with `look: { font: "Your Font" }`.
 - **Hidden small counts,** when the data asks for it. This is for presentation, and it [doesn't protect the data](docs/HOW_IT_WORKS.md#hide-small-counts).
 
-**When to use it:** you have one table, and people need to explore it by keyboard, mouse or touch, with a table and a summary for screen readers. It's been timed with up to 5 million rows, on one fast Mac.
+**When to use it:** you have one table, and people need to explore it by keyboard, mouse or touch, with a table and a summary for screen readers.
 
 **When not to:** you need a map with streets, or a scatter plot with every dot.
 

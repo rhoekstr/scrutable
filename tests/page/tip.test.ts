@@ -3,7 +3,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
-import { axe, failed, pick, SCREENS, start } from "./open.ts";
+import { axe, failed, pick, SCREENS, start, TAB } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
@@ -130,13 +130,13 @@ test("the keyboard gets the same words, and a button points to what it doesn't s
   const { page } = await browser.open("/try");
   await show(page, [{ ...BARS, target: { min: 900 } }]);
   await page.locator("#charts select").last().focus();
-  for (let i = 0; i < 5; i++) await page.keyboard.press("Tab");
+  for (let i = 0; i < 5; i++) await page.keyboard.press(TAB);
   const focused = page.locator("#charts .bar:focus");
   assert.match((await focused.textContent())!, /North/);
   assert.equal((await words(page))[0], "North");
   const id = await focused.getAttribute("aria-describedby");
   assert.equal(await page.locator(`#charts #${id}`).textContent(), "Minimum900TargetMet");
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(TAB);
   assert.equal((await words(page))[0], "South");
   assert.equal(await page.locator("#charts [aria-describedby]").count(), 1);
   await page.keyboard.press("Escape");
@@ -145,7 +145,7 @@ test("the keyboard gets the same words, and a button points to what it doesn't s
   // A description isn't on the button either.
   await show(page, [{ ...BARS, target: { min: 900 }, description: "about" }]);
   await page.locator("#charts select").last().focus();
-  for (let i = 0; i < 5; i++) await page.keyboard.press("Tab");
+  for (let i = 0; i < 5; i++) await page.keyboard.press(TAB);
   const ids = (await page.locator("#charts .bar:focus").getAttribute("aria-describedby"))!.split(" ");
   assert.deepEqual(await Promise.all(ids.map(id => page.locator(`#charts #${id}`).textContent())), ["North is an area", "Minimum900TargetMet"]);
   await page.close();
@@ -307,7 +307,7 @@ test("focus on a line's name survives a new order and fewer dates", async () => 
     const { table, dashboard } = window.scrutable, rows = [1, 2, 3].flatMap(m => [["Up", m * 40], ["Flat", 60], ["Down", 100 - m * 20]].map(([area, n]) => [`2026-0${m}`, area, n] as const));
     window.board = await dashboard(document.getElementById("charts")!, { title: "Small", views: [trend] as never, table: table({ source: "Test", asOf: "2026-03-31", date: "day", columns: { day: { type: "date", label: "Month" }, area: { type: "category", label: "Area" }, n: { type: "number", label: "Visits", across: "sum", overTime: "sum", format: ",.0f" } } }, { day: rows.map(r => r[0]), area: rows.map(r => r[1]), n: rows.map(r => r[2]) }) });
   }, TREND);
-  await page.keyboard.press("Tab"); // Focus shows, so the tooltip opens.
+  await page.keyboard.press(TAB); // Focus shows, so the tooltip opens.
   await page.locator("#charts button.line-name", { hasText: "Up" }).focus();
   const name = (await words(page))[0];
   assert.equal(name, "Up");

@@ -3,7 +3,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
-import { axe, said, start, view } from "./open.ts";
+import { axe, CLIPBOARD, said, start, TAB, view } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
@@ -46,16 +46,16 @@ test("Info and Menu work by keyboard, and give focus back", async () => {
   assert.equal(await info.getAttribute("aria-expanded"), "false");
   assert.equal(await focusName(page), "Info: Employees now");
 
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(TAB);
   assert.equal(await focusName(page), "Menu: Employees now");
   await page.keyboard.press("Space");
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(TAB);
   assert.equal(await focusName(page), "Copy picture");
   await page.keyboard.press("Escape");
   assert.equal(await focusName(page), "Menu: Employees now");
 
   await page.keyboard.press("Enter");
-  for (let i = 0; i < 8; i++) await page.keyboard.press("Tab");
+  for (let i = 0; i < 8; i++) await page.keyboard.press(TAB);
   await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelector<HTMLElement>(".menu")!.hidden);
   assert.equal(await menu.getAttribute("aria-expanded"), "false", "moving on closes the menu, so it never covers what has focus");
   assert.equal(await focusName(page), "Table: Average pay now");
@@ -64,6 +64,16 @@ test("Info and Menu work by keyboard, and give focus back", async () => {
   await info.click();
   await view(page, "Employees now").getByRole("button", { name: "Close" }).click();
   assert.equal(await focusName(page), "Info: Employees now");
+  await page.close();
+});
+
+test("a button that's clicked has focus, without the outline that's for the keyboard", async () => {
+  const { page } = await browser.open(), info = page.getByRole("button", { name: "Info: Employees now", exact: true });
+  await info.click();
+  assert.equal(await focusName(page), "Info: Employees now");
+  assert.equal(await info.evaluate(b => b.matches(":focus-visible")), false);
+  await page.keyboard.press("Escape");
+  assert.equal(await info.getAttribute("aria-expanded"), "false");
   await page.close();
 });
 
@@ -105,7 +115,7 @@ test("pictures are made under strict rules, and carry the title, filters and sou
 });
 
 test("a copied table is a real table, with its notes", async () => {
-  const { page } = await browser.open("/", { permissions: ["clipboard-read", "clipboard-write"] });
+  const { page } = await browser.open("/", { permissions: CLIPBOARD });
   const chart = await open(page, "Hires by area", "Menu");
   await chart.getByRole("button", { name: "Copy table" }).click();
   await chart.locator(".tools .soft", { hasText: "Table copied" }).waitFor();
@@ -152,7 +162,7 @@ for (const width of [320, 1200]) for (const colorScheme of ["light", "dark"] as 
 });
 
 test("files and copies can't start a formula, even after a tab or a semicolon", async () => {
-  const { page } = await browser.open("/try", { permissions: ["clipboard-read", "clipboard-write"] });
+  const { page } = await browser.open("/try", { permissions: CLIPBOARD });
   await page.evaluate(async () => {
     const { table, dashboard } = window.scrutable, names = ["Parks\t=1+1", "Roads;=2+2", " =3+3", "＝4+4", "Water\u0001; plain"];
     const made = table({ source: "T\n=5+5", asOf: "2026-01", date: "m", columns: { m: { type: "date", label: "Month" }, c: { type: "category", label: "Kind" }, n: { type: "number", label: "N", format: ",.0f", across: "sum", overTime: "last" } } }, { m: names.map(() => "2026-01"), c: names, n: names.map((_, i) => 10 - i) });
@@ -273,7 +283,7 @@ test("a long table starts short, and a button shows more", async () => {
 
 test("a picture and Markdown can be copied, from a chart or its table", async () => {
   const { page, complaints } = await browser.open();
-  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.context().grantPermissions(CLIPBOARD);
   const chart = view(page, "Average pay by department");
   const size = () => page.evaluate(async () => { const [item] = await navigator.clipboard.read(); const { width, height } = await createImageBitmap(await item!.getType("image/png")); return [width, height]; });
   const copy = async (choice: string, done: string) => { await (await open(page, "Average pay by department", "Menu")).getByRole("button", { name: choice }).click(); await page.locator("#charts [role=status]", { hasText: done }).waitFor(); };

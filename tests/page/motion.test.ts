@@ -246,14 +246,14 @@ for (const [sample, view] of [["Library visits", "trend"], ["Library visits", "b
   assert.ok(seen.at(-1)! < 200, `the last frame is the finished chart, and ${seen.at(-1)} dots differ`);
 
   // The SVG grows by itself, except for someone who asked for less movement.
-  await other.goto("about:blank");
-  const running = async () => { await other.setContent(svg.data.toString()); return other.evaluate(() => document.getAnimations().map(a => a.effect!.getTiming().iterations)); };
+  const blank = await browser.blank();
+  const running = async () => { await blank.setContent(svg.data.toString()); return blank.evaluate(() => document.getAnimations().map(a => a.effect!.getTiming().iterations)); };
   const moving = await running();
   assert.ok(moving.length > 0 && moving.every(times => times === 1));
-  await other.emulateMedia({ reducedMotion: "reduce" });
+  await blank.emulateMedia({ reducedMotion: "reduce" });
   assert.deepEqual(await running(), []);
   assert.deepEqual(complaints, []);
-  await page.close(); await other.close();
+  await page.close(); await other.close(); await blank.close();
 });
 
 test("a line with thousands of points runs across at first, and then changes at once", async () => {

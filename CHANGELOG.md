@@ -2,6 +2,16 @@
 
 A change that breaks code already using Scrutable raises the first number, something new raises the middle one, and a fix raises the last.
 
+## 2.1.2, December 31, 2026
+
+**The page tests now run in Firefox and in WebKit, the engine behind Safari.** They found these, and all are fixed:
+
+- **In Safari on a Mac,** menus are as tall as the other controls. They were 22 pixels, under the 24 that WCAG 2.5.8 asks for.
+- **In Safari,** a button that's clicked has focus, so Escape closes Info without also closing a full-size chart, and closing Info keeps your place.
+- **In Safari,** charts are drawn again when the page's own font arrives late.
+- **In Firefox,** the 508 check no longer says that names on a map cover each other, or don't stand out, when they do neither.
+- **Pages that log errors** no longer get a "ResizeObserver loop" message when the text size or width changes.
+
 ## 2.1.1, December 31, 2026
 
 - **Pages with many charts are faster.** With 100 charts and a million rows, a filter takes about a third less time. The browser now lays the page out a few times for each filter, instead of once or more for each line chart.

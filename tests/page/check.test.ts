@@ -4,7 +4,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
 import type { Result } from "../../src/index.ts";
-import { axe, pick, SCREENS, start } from "./open.ts";
+import { axe, letters, pick, SCREENS, start } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
@@ -146,11 +146,18 @@ test("text at twice the size still fits", async () => {
 });
 
 /** Words in a chart's picture that run out of their card, or into each other. */
-const crowded = (page: Page) => page.locator("#charts [data-view]").evaluateAll(cards => cards.flatMap(card => {
-  const edge = card.getBoundingClientRect(), words = [...card.querySelectorAll("svg text")].map(e => ({ text: e.textContent, box: e.getBoundingClientRect() })).filter(w => w.box.width);
-  return words.flatMap(({ text, box }, i) => [...(box.left < edge.left || box.right > edge.right ? [`${text} leaves its card`] : []),
-    ...words.slice(i + 1).filter(({ box: b }) => box.left < b.right - 1 && b.left < box.right - 1 && box.top < b.bottom - box.height / 3 && b.top < box.bottom - box.height / 3).map(w => `${text} covers ${w.text}`)]);
-}));
+async function crowded(page: Page) {
+  const found: string[] = [];
+  for (const card of await page.locator("#charts [data-view]").all()) {
+    const [edge, all] = await Promise.all([card.evaluate(e => { const { left, right } = e.getBoundingClientRect(); return { left, right }; }), letters(card.locator("svg text"))]), words = all.filter(w => w.right > w.left);
+    words.forEach((a, i) => {
+      const space = (a.bottom - a.top) / 3;
+      if (a.left < edge.left || a.right > edge.right) found.push(`${a.text} leaves its card`);
+      for (const b of words.slice(i + 1)) if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - space && b.top < a.bottom - space) found.push(`${a.text} covers ${b.text}`);
+    });
+  }
+  return found;
+}
 const ZOOMS = { "zoomed to 200%": { width: 640, scale: 2 }, "zoomed to 400%": { width: 320, scale: 4 }, "text at 200%": { width: 1280, scale: 1, text: "200%" }, "text at 200% on a phone": { width: 390, scale: 1, text: "200%" } };
 for (const [name, { width, scale, ...more }] of Object.entries(ZOOMS)) test(`every sample works ${name}`, async () => {
   // What a 1,280-pixel window does when it's zoomed: fewer pixels for the page, and each one drawn larger.
@@ -364,7 +371,7 @@ test("the results stay when there's less room, and closing them puts focus back"
   await open();
   await report.getByRole("button", { name: "Close" }).click();
   assert.deepEqual([await report.isVisible(), await focused()], [false, "Menu"]);
-  await page.evaluate(() => { (document.activeElement as HTMLElement).blur(); window.board.showCheck(); });
+  await page.evaluate(() => { (document.querySelector("#charts")!.shadowRoot!.activeElement as HTMLElement).blur(); window.board.showCheck(); });
   await detail.focus();
   await page.evaluate(() => window.board.look({ mode: "dark" }));
   assert.deepEqual([await report.isVisible(), await focused(), complaints], [false, "board", []], "focus is never lost with them");

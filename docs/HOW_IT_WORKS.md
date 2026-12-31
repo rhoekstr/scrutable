@@ -280,7 +280,7 @@ import { usStates } from "./us-states.js";
 | `us-metro-areas.js` | `usMetroAreas`: 935 metro and micro areas | "Asheville, NC" or "11700" | 75 KB |
 | `us-congress.js` | `usCongress`: 441 districts of the 119th Congress | "North Carolina, district 11", "NC-11" or "3711" | 46 KB |
 
-All four are from the US Census Bureau, 2025, with simpler outlines. The numbers are the Census Bureau's own. All the counties at once load in under half a second on a fast Mac. Connecticut has its 9 planning regions, and not its 8 old counties. A district below 10 has two digits in its code, such as "NC-01", and a state with one district has "AK-AL".
+All four are from the US Census Bureau, 2025, with simpler outlines. The numbers are the Census Bureau's own. All the counties at once load in under half a second, based on testing on our own system. Connecticut has its 9 planning regions, and not its 8 old counties. A district below 10 has two digits in its code, such as "NC-01", and a state with one district has "AK-AL".
 
 - **Choose it** when where things are matters. To compare numbers, bars are easier to read, because a large place looks like more even when its number is small. A tile map gives every place the same size.
 - **`by` is a category column with places.** The table above has the ways to write one. Capitals don't matter, and a Census number needs all of its digits, such as "01" for Alabama. Two ways to write the same place in one column are refused, because one place can't have two numbers.
@@ -348,7 +348,7 @@ import { usStates } from "./us-states.js";
 - **The names over the map are the way back,** such as "All states › Texas › Travis County". Choose one before the last to go back to it. It's only text when another filter is what leads past it.
 - **Other filters move it too.** When one leaves locations in only one state, the map goes in to that state, and comes back out when the filter is gone. While the dates play, the map stays where it is.
 - **A location outside every shape is still counted,** and a line under the map lists it, such as "Not in any state: Paris".
-- **Areas are worked out once,** when the data loads. That takes less than a second for 20,000 locations on a fast Mac, and 20,000 is the most there can be. New data is worked out again, and another map with the same levels isn't.
+- **Areas are worked out once,** when the data loads. That takes less than a second for 20,000 locations, based on testing on our own system, and 20,000 is the most there can be. New data is worked out again, and another map with the same levels isn't.
 - Each level shades places as other filled maps do, and its dots work as they do in a bubble map. `apart` and `regions` are for the first level.
 - **An area with more than 1,000 locations doesn't open into dots.** Choosing it still filters every chart.
 - `by` and each level count toward the 8 columns that a dashboard can split and filter by.
@@ -908,7 +908,7 @@ The checker measures what the browser drew, and not a list of colors, so the two
 - The size of places and dots on a map, which can be smaller than 24 by 24 pixels.
 - Valid ARIA.
 
-The browser tests run in Chromium. They cover ARIA with axe, use the charts by keyboard, and open every playground sample at 200% and 400% zoom and with text at twice the size. Charts that are hidden get one entry, which says to show them and check again.
+The browser tests run in Chromium, Firefox and WebKit, the engine behind Safari. They cover ARIA with axe, use the charts by keyboard, and open every playground sample at 200% and 400% zoom and with text at twice the size. Charts that are hidden get one entry, which says to show them and check again.
 
 ## Security
 
@@ -939,7 +939,7 @@ To add a kind of chart:
 3. Add it in `src/parts/<kind>.ts` with `addPart()`, along with its styles, its checks and its small version. `Part` in `src/draw/parts.ts` says what each piece is for.
 4. List it in `src/parts/all.ts` and `npm/parts.ts`, in the table of imports here and in `npm/README.md`, and with an example in `tests/page/parts.test.ts`. The tests say if one is missing.
 
-The page, speed and notebook commands need a browser. Get it once with `npx playwright install chromium`.
+The page, speed and notebook commands need a browser. Get it once with `npx playwright install chromium`. To test in the others too, add `firefox webkit`.
 
 | Command | What it does |
 | --- | --- |
@@ -947,7 +947,7 @@ The page, speed and notebook commands need a browser. Get it once with `npx play
 | `npm run package` | Makes the npm package in `dist/npm`. `npm/package.mjs` says what goes in, and stops if there's anything else |
 | `npm run proof` | Builds, then serves the example at http://127.0.0.1:8010, the playground at `/playground/`, and the speed page at `/speed`. Open the address yourself |
 | `npm test` | Tests the data and colors, and compares 12 questions with DuckDB after each of 100 random filters |
-| `npm run test:page` | Tests real pages in Chromium, by keyboard and with axe |
+| `npm run test:page` | Tests real pages in Chromium, by keyboard and with axe. `BROWSER=firefox npm run test:page` or `BROWSER=webkit` runs them there. GitHub runs them in Chromium only |
 | `npm run share-picture` | Makes `playground/share.png` again, for links to the playground. Run it when the look changes |
 | `npm run speed` | Times filters on up to 5 million rows |
 | `npm run measure` | Measures the sizes, times and memory on the playground's Technical info tab, and puts them in `playground/measured.json`. The tests say when the sizes are out of date |

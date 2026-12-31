@@ -199,9 +199,14 @@ class Board {
     style.replaceSync([STYLE, ...partStyles()].join(""));
     this.root.adoptedStyleSheets = [style];
     this.root.replaceChildren(this.board);
+    // Safari takes focus away from a button that's pressed. Then Escape would miss what the button opened, and closing it would lose people's place.
+    this.board.addEventListener("mousedown", event => {
+      const pressed = (event.target as Element).closest("button");
+      if (pressed && !event.button) setTimeout(() => { if (pressed.isConnected && pressed !== this.root.activeElement) pressed.focus({ preventScroll: true, focusVisible: false } as FocusOptions); });
+    });
     this.checker = new Checker(this.root, () => this.cards.forEach(v => v.resize()));
 
-    const recolor = () => { this.closeReport(); this.color(); this.cards.forEach(v => v.redraw()); this.checker.repair(); };
+    const recolor = () => { this.closeReport(); this.color(); this.cards.forEach(v => v.redraw()); this.checker.repair(); awaitFont(); };
     this.report.addEventListener("keydown", event => { if (event.key === "Escape") { event.stopPropagation(); event.preventDefault(); this.closeReport(); } });
     this.color();
     this.show();
@@ -212,8 +217,11 @@ class Board {
     asked.forEach(a => a.addEventListener("change", recolor));
     page.observe(document.documentElement, { attributeFilter: ["data-contrast", "data-motion", "data-textures", "data-downloads", "data-check"] });
     // The page's own font can arrive after the charts are drawn, and its letters aren't the same width.
-    const newFont = () => { if (this.spec.look?.font) { this.cards.forEach(v => v.redraw()); this.full.fit(); this.repairSoon(); } };
+    const newFont = () => { if (this.spec.look?.font && !this.removed) { this.cards.forEach(v => v.redraw()); this.full.fit(); this.repairSoon(); } };
     document.fonts.addEventListener("loadingdone", newFont);
+    // Safari never says so, but it does keep this promise.
+    const awaitFont = () => { if (document.fonts.status === "loading") void document.fonts.ready.then(newFont); };
+    awaitFont();
     const wide = () => parseFloat(getComputedStyle(this.board).width);
     let width = wide(), rem = remOf();
     // The results stay, because showing them can bring in a scrollbar, and people zoom in to read them.
@@ -223,7 +231,8 @@ class Board {
       this.views.forEach(v => v.resize());
       this.repairSoon();
     });
-    resize.observe(this.board);
+    // The title is as wide as the board, and drawing never changes its height, so this isn't called again for its own work.
+    resize.observe(this.board.querySelector(".title")!);
 
     this.api = {
       filter: async (column, names) => this.keep(column, names),

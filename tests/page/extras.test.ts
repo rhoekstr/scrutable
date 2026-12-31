@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
 import type { DashboardSpec } from "../../src/index.ts";
-import { axe, SCREENS, start } from "./open.ts";
+import { axe, CLIPBOARD, SCREENS, start } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
@@ -232,7 +232,7 @@ test("the key matches the chart in high contrast, and focus stays put when a cha
 
 test("names from the data can't become markup or formulas in any copy or file", async () => {
   const { page } = await browser.open("/try");
-  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.context().grantPermissions(CLIPBOARD);
   const nasty = ["![x](https://example.invalid/p.png)", "</text><script>alert(1)</script>", "a;\"=1+1;b", "[click](https://example.invalid)\n=1+1"];
   await draw(page, nasty.map((name, i): Row => ["2026-03", name, 40 - i, 20]), [{ ...bars, value: "n", compare: "plan" }]);
   const choose = async (choice: string) => { await page.getByRole("button", { name: "Menu: Bars" }).click(); await page.getByRole("button", { name: choice }).click(); };

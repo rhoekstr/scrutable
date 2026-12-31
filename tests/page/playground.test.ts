@@ -3,7 +3,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { SAMPLES } from "../../playground/samples.ts";
-import { axe, failed, pick, said, start, view } from "./open.ts";
+import { axe, BROWSER, failed, pick, said, start, TAB, view } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
@@ -173,7 +173,7 @@ test("the live page protects itself, because its host sends no security rules", 
   assert.equal(await page.evaluate(() => fetch("https://example.invalid/").then(() => "sent", () => "blocked")), "blocked");
 });
 
-test("a worker that breaks the security rules is noticed", async t => {
+test("a worker that breaks the security rules is noticed", { skip: BROWSER === "webkit" && "WebKit doesn't report what a worker does" }, async t => {
   const strict = await start();
   t.after(() => strict.stop());
   const { page } = await strict.open("/playground/");
@@ -234,8 +234,8 @@ test("the header leads back to awrylabs.com", async () => {
     assert.equal(await home.getAttribute("href"), "https://awrylabs.com/");
     const box = (await home.boundingBox())!;
     assert.ok(box.height >= 24 && box.x >= 0 && box.x + box.width <= width);
-    await page.keyboard.press("Tab"); // The skip link comes first.
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(TAB); // The skip link comes first.
+    await page.keyboard.press(TAB);
     assert.ok(await home.evaluate(a => a === document.activeElement));
     await page.close();
   }

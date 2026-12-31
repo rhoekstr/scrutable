@@ -2,7 +2,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
-import { said, start } from "./open.ts";
+import { BROWSER, said, start, TAB } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
@@ -14,7 +14,7 @@ const focused = (page: Page) => page.evaluate(() => {
   return { name: (inner.getAttribute("aria-label") ?? inner.textContent ?? "").replace("✓", "").trim(), tag: inner.tagName, inCharts: inner !== outer, ring: style.outlineStyle === "solid" && parseFloat(style.outlineWidth) >= 2, onScreen: box.width > 0 && box.bottom > 0 && box.top < innerHeight };
 });
 async function tabTo(page: Page, wanted: RegExp) {
-  for (let i = 0; i < 80; i++) { await page.keyboard.press("Tab"); const f = await focused(page); if (wanted.test(f.name)) return f; }
+  for (let i = 0; i < 80; i++) { await page.keyboard.press(TAB); const f = await focused(page); if (wanted.test(f.name)) return f; }
   throw new Error(`Tab never reached ${wanted}`);
 }
 const settle = (page: Page, text: RegExp) => page.waitForFunction(source => new RegExp(source).test(document.querySelector("#charts")!.shadowRoot!.querySelector("[role=status]")!.textContent!), text.source);
@@ -60,7 +60,7 @@ test("focus is always visible, and never gets stuck", async () => {
   const { page } = await browser.open();
   const seen = new Set<string>();
   for (let i = 0; i < 90; i++) {
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(TAB);
     const f = await focused(page);
     if (!f.inCharts) { if (seen.size) break; continue; }
     assert.ok(f.ring && f.onScreen, `${f.tag} "${f.name}" shows its focus`);
@@ -113,7 +113,7 @@ test("no matches says so", async () => {
   await page.close();
 });
 
-test("a filter lays the page out a few times, however many charts there are", async () => {
+test("a filter lays the page out a few times, however many charts there are", { skip: BROWSER !== "chromium" && "only Chromium counts layouts" }, async () => {
   const { page } = await browser.open("/try"), session = await page.context().newCDPSession(page);
   await session.send("Performance.enable");
   const layouts = async () => (await session.send("Performance.getMetrics")).metrics.find(m => m.name === "LayoutCount")!.value;

@@ -128,6 +128,8 @@ test("at full size, a filter's words fit under the chart, and a page can move th
   await page.locator("#charts dialog [role=status]", { hasText: "West" }).waitFor();
   assert.ok(await page.locator("#charts dialog").evaluate(d => d.scrollHeight <= d.clientHeight));
   await page.evaluate(() => { const charts = document.getElementById("charts")!, parent = charts.parentElement!; charts.remove(); parent.append(charts); });
+  // The pointer is still on that name, and a tooltip there closes first.
+  if (await page.locator("#charts .tip:not([hidden])").count()) await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   assert.ok(await page.evaluate(() => !document.querySelector("#charts")!.shadowRoot!.querySelector("dialog")!.open));
   assert.equal(await page.locator("#charts .view").count(), 2);

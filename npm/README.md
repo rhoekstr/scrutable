@@ -55,7 +55,19 @@ board.showCheck(); // The same results, as a table on the page.
 
 **For large tables,** copy `node_modules/@awrylabs/scrutable/scrutable-worker.js` to your site, and add its address: `worker: "/scrutable-worker.js"`. Counting then runs in the background, so the page doesn't freeze. Copy it again with each new version.
 
-**Every setting** is in `GUIDE.md`, which comes with the package.
+## Accessible charts by default
+
+Give Scrutable a table and say which charts you want. You don't have to decide any of this:
+
+- **Contrast.** Lines, bars and borders reach at least 3 to 1 against the background, and text 4.5 to 1. If you choose a color that's too pale, it's adjusted, and the console says what changed. Shades on maps and heat tables can be paler, so their numbers are written out too.
+- **More than color.** Lines have different marks inside as well as different colors, and every number is in words or a table.
+- **Keyboard.** Anything people can click also works from the keyboard, and so do the tooltips.
+- **A table and a summary.** Both are written from the data, and change with each filter.
+- **One way of working.** The same buttons are in the same place on every chart, and a category keeps its color in all of them.
+- **Labels that fit.** Long numbers get shorter, dates that don't fit are left out, and the smallest groups become "Others".
+- **Speed.** Based on testing on our own system, with 5 million rows and eight linked charts, 95 of 100 filter changes take about a tenth of a second or less.
+
+**Change one thing, and the rest follows.** Pick a palette, dark mode or your own font, and every chart, table and saved picture uses it, with the contrast worked out again. To change any of these, see `GUIDE.md`, which comes with the package and has every setting.
 
 ## Add the charts you need
 
@@ -125,7 +137,7 @@ You need a map with streets, or a scatter plot with every dot.
 
 ## Testing
 
-The charts are tested in Chromium, the browser behind Chrome and Edge, and version 2.1.0 was checked in Safari on a simulated iPhone. Testing with people who use a screen reader every day is still to come.
+The charts are tested in Chromium (the browser behind Chrome and Edge), Firefox and WebKit (the engine behind Safari), and version 2.1.0 was checked in Safari on a simulated iPhone. Testing with people who use a screen reader every day is still to come.
 
 ## License
 

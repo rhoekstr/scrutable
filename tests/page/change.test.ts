@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
 import type { DashboardSpec } from "../../src/index.ts";
-import { axe, failed, SCREENS, start, view } from "./open.ts";
+import { axe, failed, SCREENS, start, TAB, view } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
@@ -97,7 +97,7 @@ test("pointing at a row says both numbers, and pointing at a hollow dot says wha
   assert.match((await tip.innerText()).replace(/\s+/g, " "), /North People 150 Prior Year 100 Difference \+50 Change \(%\) \+50\.0%/);
   await first.locator(".dot.was").hover();
   assert.match((await tip.innerText()).replace(/\s+/g, " "), /Prior Year \(as of Dec 2025\) 100/);
-  await page.mouse.move(0, 0); await page.keyboard.press("Tab");
+  await page.mouse.move(0, 0); await page.keyboard.press(TAB);
   await first.locator(".ask").focus();
   assert.match(await tip.innerText(), /North/);
   // A name filters the other charts, as it does everywhere.

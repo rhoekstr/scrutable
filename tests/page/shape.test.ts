@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
 import type { DashboardSpec } from "../../src/index.ts";
-import { axe, failed, SCREENS, start, view } from "./open.ts";
+import { axe, failed, letters, SCREENS, start, view } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
@@ -92,7 +92,7 @@ test("an outline says how many are really inside, how far it goes and its slope,
     for (const words of [share!, `$${steep.toLocaleString("en-US")}`.slice(1), low!.slice(1), high!.slice(1)]) assert.ok(said.split(`${name}: `)[1]!.includes(words), `${words} in ${said}`);
   }
   await one.locator(".tools button[aria-label^=Table]").press("Enter");
-  await one.locator(".line-name", { hasText: "Main" }).focus();
+  await one.locator(".line-name", { hasText: "Main" }).hover();
   assert.ok((await page.locator("#charts .tip:not([hidden])").textContent())!.includes(`In the outline${rows.find(r => r[0] === "Main")![2]}`));
   await page.getByRole("button", { name: "Menu: Pay by branch", exact: true }).click();
   const waiting = page.waitForEvent("download");
@@ -496,7 +496,7 @@ test("long names for the directions wrap, and stay inside the picture", async ()
     const { page } = await browser.open("/try", { viewport: { width, height: 900 } }), label = "Average total pay with overtime, bonuses and every other payment made in the year, before taxes and deductions";
     await draw(page, [crowd], { size: Array.from({ length: 200 }, (_, i) => 100 + i * 7 % 90) }, { label });
     const picture = (await view(page, "Crowd").locator(".trend > svg").boundingBox())!, words = view(page, "Crowd").locator(".trend > svg text.axis");
-    for (const one of await words.all()) { const b = (await one.boundingBox())!; assert.ok(b.x >= picture.x - 1 && b.x + b.width <= picture.x + picture.width + 1 && b.y + b.height <= picture.y + picture.height + 1); }
+    for (const b of await letters(words)) assert.ok(b.left >= picture.x - 1 && b.right <= picture.x + picture.width + 1 && b.bottom <= picture.y + picture.height + 1);
     assert.ok((await words.allTextContents()).join(" ").includes(label));
     assert.deepEqual([await failed(page), await axe(page)], [[], []]);
     await page.close();

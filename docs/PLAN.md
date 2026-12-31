@@ -54,7 +54,7 @@ Can it be fast enough on a slower computer, and can linked charts be clear and u
 
 | Test | Passes if |
 | --- | --- |
-| **Speed** | On Robert's Mac, 95 of 100 filter changes on 5 million rows and 8 views finish within 150 ms. The slowest is reported too |
+| **Speed** | On our own system, 95 of 100 filter changes on 5 million rows and 8 views finish within 150 ms. The slowest is reported too |
 | **Everyday speed** | The same with 100,000 rows, within 50 ms |
 | **Keyboard** | Every task works without a mouse, and focus is always visible |
 | **508 checker** | Bad colors are fixed, and planted problems are caught. An outside checker, axe, finds nothing either |
@@ -62,7 +62,7 @@ Can it be fast enough on a slower computer, and can linked charts be clear and u
 | **Jupyter** | It works in a notebook. Tested without the worker only |
 | **Numbers** | Every total matches DuckDB, including "Others" |
 
-**Speed on December 31, 2026,** on Robert's M4 Mac in Chromium. Times are from the choice to the new charts on screen.
+**Speed on December 31, 2026,** based on testing on our own system, an M4 Mac, in Chromium. Times are from the choice to the new charts on screen.
 
 | Rows | 95 of 100 within | Loads in |
 | --- | --- | --- |
@@ -97,7 +97,7 @@ Those 8 bar charts split by 5 columns, so some share their totals. With 8 differ
 
 **A heat table opened to 400 names is slower than its goal.** With 100,000 rows of data, a filter takes about 45 to 110 ms there, and the goal is 50. It's for someone who pressed "Show more" until the end, and it starts with 10. Skipping rows that aren't on screen (`content-visibility`) would fix the time, but Chromium then leaves most of them out of what screen readers get, so don't.
 
-Not measured: a real laptop, Safari or Firefox. Version 2.1.0 was checked in Safari on a simulated iPhone, where every playground sample drew, filtered and passed the 508 check, but its speed wasn't measured. If a real laptop misses 300 ms, splitting the dates across several workers cut the counting to about a quarter in a trial, but it adds a lot of code.
+Not measured: a real laptop, or speed in Safari or Firefox. The page tests run in Firefox and WebKit too, and version 2.1.0 was checked in Safari on a simulated iPhone, where every playground sample drew, filtered and passed the 508 check. If a real laptop misses 300 ms, splitting the dates across several workers cut the counting to about a quarter in a trial, but it adds a lot of code.
 
 ## Built: an info button and a menu on every chart
 
@@ -262,7 +262,7 @@ Robert asked for this on December 31. It's version 2.1.0:
 Robert asked for this, and it's in version 1.1.0:
 - **An icon at the lower right of charts over time.** A bar slides forward through the dates, and every other view changes to that date's numbers. All charts over time move together. Without one, there's no button.
 - **With reduced motion, nothing plays by itself.** Each press goes forward one date, so people can step through the same information.
-- **Only that date's rows are counted at each step.** With 5 million rows, a step took about 4 to 6 ms of counting on one fast Mac, and the first one took about 0.13 seconds, because it also finds the scale for every date. A filter while it's paused on a date took about 0.16 seconds, just over the target of 0.15. Without a date held, filters are as quick as before.
+- **Only that date's rows are counted at each step.** With 5 million rows, a step took about 4 to 6 ms of counting on our own system, and the first one took about 0.13 seconds, because it also finds the scale for every date. A filter while it's paused on a date took about 0.16 seconds, just over the target of 0.15. Without a date held, filters are as quick as before.
 - **Names keep their order while it plays.** Bars that trade places are harder to follow than bars that only grow and shrink.
 
 ### Built: small charts

@@ -2,7 +2,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
-import { axe, SCREENS, start } from "./open.ts";
+import { axe, SCREENS, start, TAB } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
@@ -68,7 +68,7 @@ test("the keyboard reaches every piece, and focus stays where it was", async () 
   const focused = () => page.evaluate(() => { const e = document.querySelector("#charts")!.shadowRoot!.activeElement; return [e?.getAttribute("role"), e?.getAttribute("aria-label"), e?.getAttribute("aria-pressed")]; });
   const total = page.locator("#charts .view").nth(1), names = [];
   await page.locator("#charts .slice").first().focus();
-  for (let i = 0; i < 7; i++) { names.push((await focused())[1]); await page.keyboard.press("Tab"); }
+  for (let i = 0; i < 7; i++) { names.push((await focused())[1]); await page.keyboard.press(TAB); }
   assert.deepEqual(names, ["Safety, 42 alone", "Training, 30 alone", "Safety + Training: 16", "Wages, 18 alone", "Safety + Wages: 12", "Training + Wages: 9", "Safety + Training + Wages: 7"]);
   await page.locator("#charts .slice").nth(4).focus();
   for (const [key, sum, pressed] of [["Enter", "12", "true"], ["Space", "134", "false"]] as const) {

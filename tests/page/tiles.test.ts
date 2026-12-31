@@ -169,8 +169,7 @@ const from = (page: Page, view: object, rows: [name: string, kind: string, n: nu
 
 test("names and places from a file are only words, in the tiles, the picture and the numbers", async () => {
   // The security rules stop the page from reading a picture as markup, so an empty page does that.
-  const { page, complaints } = await browser.open("/try"), asked: string[] = [], { page: reader } = await browser.open("/try");
-  await reader.goto("about:blank");
+  const { page, complaints } = await browser.open("/try"), asked: string[] = [], reader = await browser.blank();
   page.on("request", r => { if (!/^(blob|data):/.test(r.url())) asked.push(r.url()); });
   const names = [`"><img src=x onerror="window.hit=1">`, "</text><script>window.hit=1</script>", "red;background:url(//example.com/a)", `=HYPERLINK("https://example.com","b")`, "__proto__", "constructor", "two\nlines", "\u202Eback\u0001wards"];
   for (const shapes of [undefined, names]) {

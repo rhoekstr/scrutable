@@ -21,6 +21,8 @@ h1, h2, h3, h4, h5, h6, p, ul, ol { margin: 0; padding: 0; } ul, ol { list-style
 .filters label { display: grid; font-size: .875rem; color: var(--soft); }
 .active { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; min-height: 2.25rem; }
 button, select { font: inherit; color: var(--ink); background: var(--background); border: 1px solid var(--edge); border-radius: .5rem; min-height: max(24px, 2.25rem); min-width: 24px; padding: .25rem .625rem; }
+/* Safari on a Mac draws a menu about 22 pixels tall, whatever its styles say, unless its own look is off. Then it needs an arrow. */
+@supports (font: -apple-system-body) { select { appearance: none; padding-inline-end: 2rem; background-image: linear-gradient(45deg, transparent 50%, currentColor 0), linear-gradient(-45deg, transparent 50%, currentColor 0); background-size: .375rem .375rem; background-repeat: no-repeat; background-position: right 1rem center, right .625rem center; } }
 button { cursor: pointer; text-align: start; } button:hover { background: var(--wash); }
 .active button { font-size: .875rem; min-height: max(24px, 1.875rem); padding: .125rem .75rem; border-radius: 1rem; color: var(--accent); background: var(--wash); border-color: var(--accent); }
 .active .plain { color: var(--soft); background: none; border-color: transparent; }

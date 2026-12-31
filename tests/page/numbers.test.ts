@@ -4,7 +4,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
 import type { DashboardSpec } from "../../src/index.ts";
-import { axe, failed, SCREENS, start, view } from "./open.ts";
+import { axe, failed, letters, SCREENS, start, view } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
@@ -63,10 +63,11 @@ test("each of two scales is on its own side, under its own name, with zero at th
   for (const size of [100, 200]) {
     await page.evaluate(size => { document.documentElement.style.fontSize = `${size}%`; }, size);
     await page.waitForTimeout(100);
-    const room = await view(page, "People and money").locator(".trend > svg").evaluate(svg => {
-      const all = [...svg.querySelectorAll("text")].map(t => t.getBoundingClientRect()), [left, right] = [...svg.querySelectorAll(".edge")].map(e => e.getBoundingClientRect().x) as [number, number], box = svg.getBoundingClientRect();
+    const picture = view(page, "People and money").locator(".trend > svg"), all = await letters(picture.locator("text"));
+    const room = await picture.evaluate((svg, all) => {
+      const [left, right] = [...svg.querySelectorAll(".edge")].map(e => e.getBoundingClientRect().x) as [number, number], box = svg.getBoundingClientRect();
       return { plot: (right - left) / box.width, isIn: all.every(t => t.left >= box.left - 1 && t.right <= box.right + 1) };
-    });
+    }, all);
     assert.ok(room.plot > 0.2 && room.isIn, `${JSON.stringify(room)} at ${size}%`);
   }
   await page.evaluate(() => { document.documentElement.style.fontSize = ""; });

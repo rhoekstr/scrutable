@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
 import type { DashboardSpec } from "../../src/index.ts";
 import { usStates } from "../../src/places/us-states.ts";
-import { axe, failed, SCREENS, start, view } from "./open.ts";
+import { axe, failed, SCREENS, start, TAB, view } from "./open.ts";
 
 let browser: Awaited<ReturnType<typeof start>>;
 before(async () => { browser = await start(); });
@@ -77,7 +77,7 @@ test("one place is in the Tab order, and keys reach every other one", async () =
   await page.keyboard.type("dis"); assert.equal(await now(page), "District of Columbia");
   await page.waitForTimeout(850);
   await page.keyboard.press("d"); assert.equal(await now(page), "Delaware"); await page.keyboard.press("d"); assert.equal(await now(page), "District of Columbia");
-  await page.keyboard.press("Tab"); assert.notEqual(await now(page), "Hawaii");
+  await page.keyboard.press(TAB); assert.notEqual(await now(page), "Hawaii");
   // Its outline is over its neighbors.
   await page.keyboard.press("Shift+Tab"); assert.equal(await now(page), "District of Columbia");
   assert.equal(await view(page, "Grants").locator(".focus").getAttribute("d"), await place(page, "District of Columbia").locator("path").getAttribute("d"));

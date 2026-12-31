@@ -32,7 +32,8 @@ const ring = (page: Page) => page.locator("#charts .gauge > svg").evaluate(svg =
   return { from: share(n[0]!, n[1]!), to: share(n[19]!, n[20]!), ends: [...svg.querySelectorAll("text")].map(t => t.textContent) };
 });
 const bubble = (page: Page) => page.locator("#charts .level > svg").evaluate(svg => {
-  const box = (e: Element) => e.getBoundingClientRect(), { left, right } = box(svg.querySelector(".value")!), lines = [...svg.querySelectorAll(".limit")].map(l => box(l).left + box(l).width / 2), tube = box(svg.querySelector(".tube")!);
+  // Without the line around each shape, which Firefox counts in its other box.
+  const box = (e: Element) => { const { x, width } = (e as SVGGraphicsElement).getBBox(), place = (e as SVGGraphicsElement).getScreenCTM()!, [left, right] = [x, x + width].map(x => new DOMPoint(x, 0).matrixTransform(place).x) as [number, number]; return { left, right, width: right - left }; }, { left, right } = box(svg.querySelector(".value")!), lines = [...svg.querySelectorAll(".limit")].map(l => box(l).left + box(l).width / 2), tube = box(svg.querySelector(".tube")!);
   return { left, right, middle: (left + right) / 2, lines, tube: [tube.left, tube.right] as const, ends: [...svg.querySelectorAll("text")].map(t => t.textContent) };
 });
 const near = (a: number, b: number, by = 0.01) => assert.ok(Math.abs(a - b) < by, `${a} should be near ${b}`);
@@ -64,7 +65,7 @@ test("the bubble is between the lines exactly when the target is met", async () 
     assert.ok(left >= tube[0] && right <= tube[1], `${n} is inside the tube`);
     assert.match((await says(page))!, n >= min && n <= max ? /^(Meets|Within)/ : n < min ? /below the/ : /above the/);
     // What's shaded is what meets it, up to the lines or the round ends.
-    const good = await page.locator("#charts .level .good").evaluate(g => { const b = g.getBoundingClientRect(); return [b.left, b.right]; });
+    const good = await page.locator("#charts .level .good").evaluate(g => { const { x, width } = (g as SVGPathElement).getBBox(), place = (g as SVGPathElement).getScreenCTM()!; return [x, x + width].map(x => new DOMPoint(x, 0).matrixTransform(place).x); }); // Firefox counts the line around it in its other box.
     near(good[0]!, min === -Infinity ? tube[0] : lines[0]!, 1.5); near(good[1]!, max === Infinity ? tube[1] : lines.at(-1)!, 1.5);
   }
   await page.close();

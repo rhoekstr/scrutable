@@ -3,7 +3,7 @@ import { quiet, remOf } from "../draw/dom.ts";
 import { GROW, lasts, settle } from "../draw/motion.ts";
 import { contrast, nudge, writeHex } from "../look/color.ts";
 import { SHAPE, type Fix } from "../look/theme.ts";
-import { isShown, measurer, parentOf, readColor, shapePaints, textPaints, type Measured, type Paint, type Property } from "./measure.ts";
+import { isShown, lettersOf, measurer, parentOf, readColor, shapePaints, textPaints, type Measured, type Paint, type Property } from "./measure.ts";
 
 export type Result = {
   /** "fixed" means Scrutable changed something, and it passes now. "included" means the words are there, and not that they're good. "unknown" means it couldn't tell. */
@@ -271,7 +271,7 @@ export class Checker {
   /** Words in a picture that leave their chart, or cover each other. */
   private crowded(): string[] {
     return this.shown(this.root, "[data-view]").flatMap(chart => {
-      const card = chart.getBoundingClientRect(), words = this.shown(chart, "svg text:not(:empty)").map(e => ({ e, box: e.getBoundingClientRect() }));
+      const card = chart.getBoundingClientRect(), words = this.shown(chart, "svg text:not(:empty)").map(e => ({ e, box: lettersOf(e as Element as SVGTextElement) }));
       return words.flatMap(({ e, box }, i) => [
         ...(box.left < card.left - 1 || box.right > card.right + 1 ? [`${describe(e)} leaves its chart`] : []),
         // A line of text is taller than its letters, so a little overlap is only space.
