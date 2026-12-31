@@ -29,7 +29,7 @@ button { cursor: pointer; } select { max-width: 100%; } input[type=color] { widt
 /* The charts bring their own cards, on the same background as the page. */
 #charts { min-height: 40rem; margin-inline: -1rem; }
 #charts > p { padding: 1rem; margin: 0; }
-#results { margin-top: 1rem; } #results h3 { margin: 1rem 0 .25rem; font-size: 1rem; } .soft { color: var(--soft); font-size: .875rem; }
+.soft { color: var(--soft); font-size: .875rem; }
 pre { margin: 0; padding: 1rem; overflow: auto; background: var(--back); border-radius: .5rem; font: .875rem/1.5 ui-monospace, monospace; }
 /* The same way back to awrylabs.com that the other web apps have. */
 .brand { display: flex; flex-wrap: wrap; gap: .25rem 1rem; align-items: baseline; justify-content: space-between; }

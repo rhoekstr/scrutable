@@ -15,6 +15,7 @@ import { cornersOf } from "./place.ts";
 import { Reading, type Filtered } from "./reading.ts";
 import { canShare, SMALL, together, type Ends } from "./small.ts";
 import type { Pointed, Spot, Words } from "./tip.ts";
+import { pillOf, readPill } from "./pill.ts";
 import { headline, mainOf } from "./survey.ts";
 import { DOT, nearest } from "./trend.ts";
 import { makeChart, type AnyView, type Split } from "./view.ts";
@@ -37,6 +38,8 @@ type Row = { element: HTMLElement; name: HTMLElement; cells: { element: HTMLElem
 const TALL = { table: 2.75, multiples: 5 }, ROOM = 8;
 /** The least width of a small chart, in pixels. */
 const NARROW = 48;
+/** In rem: the space around a small chart and its number. */
+const EDGES = 1.625;
 
 export class Grid extends Card {
   protected contents: Contents;
@@ -49,6 +52,8 @@ export class Grid extends Card {
   private around: AroundGrid;
   private label: string;
   private startMoving = partsThatMove();
+  /** In rem: the longest number in each column. */
+  private longest: number[] = [];
   private kept!: ReadonlySet<string>;
 
   constructor(spec: AnyView, table: TableSpec, around: AroundGrid) {
@@ -93,17 +98,23 @@ export class Grid extends Card {
 
   protected draw(moves?: Moves) {
     const names = this.shownNames, rem = remOf(), pen = measure(this.drawn), high = Math.round(TALL[this.spec.kind as "table"] * this.tall * rem), wide = this.drawn.clientWidth, { columns } = this;
-    this.drawn.classList.toggle("stacked", wide > 0 && wide < (columns.length + 1) * ROOM * rem);
+    const words = columns.map(column => names.map(name => this.amountOf(column, column.places.get(name)))), rooms = words.map(all => Math.max(...all.map(word => pen(word.replace(/\d/g, "0"), rem, 500))) / rem);
+    // Going from date to date, the longest one so far counts, so the layout doesn't jump back and forth as the numbers change.
+    this.longest = rooms.map((room, c) => this.marked ? Math.max(room, this.longest[c] ?? 0) : room);
+    // A long number can leave its chart too little room, even in a wide enough column.
+    const isCrowded = columns.some(({ reading: { spec: { kind } } }, c) => SMALL[kind] && wide / (columns.length + 1) - (this.longest[c]! + EDGES) * rem < NARROW);
+    this.drawn.classList.toggle("stacked", wide > 0 && (isCrowded || wide < (columns.length + 1) * ROOM * rem));
     this.drawn.classList.toggle("tight", wide > 0 && wide < 2 * ROOM * rem);
     for (const name of this.lines.keys()) if (!this.names.includes(name)) this.lines.delete(name);
     const rows = names.map(name => { const row = this.lines.get(name) ?? this.build(name); this.lines.set(name, row); return row; });
     arrange(this.body, rows.map(r => r.element));
     rows.forEach((row, i) => row.name.setAttribute("aria-pressed", String(this.kept.has(names[i]!))));
     columns.forEach((column, c) => {
-      const { reading, places, title } = column, words = names.map(name => this.amountOf(column, places.get(name))), room = Math.max(...words.map(word => pen(word.replace(/\d/g, "0"), rem, 500))) / rem;
+      const { reading, places, title } = column;
       rows.forEach((row, i) => {
         const { amount, words: said, element, picture } = row.cells[c]!, k = places.get(names[i]!);
-        amount.textContent = words[i]!; element.style.setProperty("--room", `${room.toFixed(2)}rem`); picture.style.height = `${high}px`;
+        if (reading.spec.kind === "pill" && k !== undefined) amount.replaceChildren(pillOf(readPill(reading.shown, k))); else amount.textContent = words[c]![i]!;
+        element.style.setProperty("--room", `${rooms[c]!.toFixed(2)}rem`); picture.style.height = `${high}px`;
         said.textContent = `${names[i]}, ${lower(title)}: ${k === undefined ? "No data." : reading.say(k, column.at, this.spec.columns![c]!.sentence)}`;
       });
     });
@@ -161,6 +172,7 @@ export class Grid extends Card {
     if (k === undefined) return "No data";
     const { shown: { answer, extras }, short, spec } = reading, { status, values, items } = answer;
     if (answer.spread) return reading.describe({ d: WHOLE, k, shape: [] }).lines[0]!.value;
+    if (spec.kind === "pill") return readPill(reading.shown, k).words;
     if (answer.survey) return headline(reading.shown, k, spec);
     const place = KINDS[spec.kind].eachDate ? at * items.length + k : k, far = spec.kind === "level" && status[place] !== STATUS.hidden ? distance(values[place]!, extras, place) : undefined;
     return far === undefined ? readValue(answer, place, short) : far ? short.gap(far) : "Level";

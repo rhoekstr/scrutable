@@ -1,5 +1,6 @@
 // The table switch, the Info button and the Menu on every chart.
 import type { Result } from "../check/check508.ts";
+import { checkTable } from "./checked.ts";
 import { button, html, newId, svg } from "./dom.ts";
 
 const line = (x1: number, y1: number, x2 = x1, y2 = y1) => svg("line", { x1, y1, x2, y2 });
@@ -20,6 +21,8 @@ export type Needs = {
   /** Shows the chart as large as the window, or puts it back. */
   toggleFull(): void;
   check(): Result[];
+  /** Checks the whole dashboard, with what one chart can't: zoom, wider text and announcements. */
+  checkAll(): void;
   /** Says something in the dashboard's one status line. */
   say(text: string): void;
 };
@@ -129,14 +132,7 @@ export class Tools {
 
   private showCheck() {
     this.open();
-    const found = this.needs.check(), words = { failed: "Failed", person: "For a person to test", fixed: "Fixed", passed: "Passed" } as const;
-    const kinds = (Object.keys(words) as Result["result"][]).map(kind => ({ kind, all: found.filter(r => r.result === kind) })).filter(k => k.all.length);
-    const list = (all: Result[]) => html("ul", {}, ...all.map(r => html("li", {}, html("strong", {}, r.rule), `. ${r.detail} `, html("span", { class: "soft" }, `${r.standard}${r.in508 ? "" : ", beyond Section 508"}`))));
-    this.results.replaceChildren(
-      html("p", {}, html("strong", {}, "508 check: "), kinds.map(({ kind, all }) => `${all.length} ${words[kind].toLowerCase()}`).join(", "), "."),
-      html("p", { class: "soft" }, "This checks one chart. It leaves out zoom, narrow screens, wider text and announcements, which take the whole dashboard. Passing doesn't prove that a chart meets Section 508. People still have to test it."),
-      ...kinds.map(({ kind, all }) => html("details", { open: kind !== "passed" }, html("summary", {}, `${words[kind]} (${all.length})`), list(all))),
-      this.closeButton());
+    this.results.replaceChildren(...checkTable(this.needs.check(), `508 check of ${this.needs.title}`), button(() => { this.open(); this.needs.checkAll(); }, { class: "small" }, "Check every chart, and zoom"), this.closeButton());
     this.open(this.results);
     this.results.focus({ preventScroll: true });
     this.results.scrollIntoView({ block: "nearest", behavior: "instant" });

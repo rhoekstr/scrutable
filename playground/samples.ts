@@ -69,6 +69,8 @@ function buses(): Input {
   const spread = (d: number, route: number, times: number) => usual(d, route) * 0.025 * times * Math.sqrt(d - past.length + 1);
   return {
     month: rows.map(r => dates[r[0]]!), route: rows.map(r => ROUTES[r[1]!]!), trips,
+    // Harbor's last inspection isn't in yet, and Crosstown failed its last one.
+    inspected: rows.map(([d, route]) => d >= past.length || route === 2 && d === past.length - 1 ? null : !(route === 1 && d > past.length - 4)),
     onTime: real((d, route) => Math.round([1200, 2600, 900, 1700][route]! * (1 - late[route]! * (1.35 - d / 60) * (0.7 + next() * 0.6)))),
     riders: real((d, route) => Math.round(usual(d, route) * (0.94 + next() * 0.12))), plan: real((d, route) => Math.round([43, 90, 32, 62][route]! * 1000 * (1 + d * 0.0035))),
     expected: ahead(usual), low80: ahead((d, r) => usual(d, r) - spread(d, r, 1.28)), high80: ahead((d, r) => usual(d, r) + spread(d, r, 1.28)), low95: ahead((d, r) => usual(d, r) - spread(d, r, 1.96)), high95: ahead((d, r) => usual(d, r) + spread(d, r, 1.96)),
@@ -120,7 +122,7 @@ export const SAMPLES: Sample[] = [
       columns: { ...city.columns, before: { type: "category", label: "Came from" }, hours: { type: "category", label: "Hours" }, state: { type: "category", label: "Home state" }, city: { type: "category", label: "City nearest home" }, lat: { ...degrees, label: "Latitude" }, lon: { ...degrees, label: "Longitude" }, funded: { type: "number", across: "sum", overTime: "last", label: "Funded jobs", format: ",.0f" }, budget: { type: "number", across: "sum", overTime: "last", label: "Pay budget", format: "$,.1f millions" }, years: { type: "number", across: "none", overTime: "last", label: "Years worked", format: ",.1f" } },
       rates: { ...city.rates, filled: { label: "Jobs filled", format: ".1%", divide: ["employees", "funded"] } },
     },
-    // One of each kind except a survey, which has its own sample.
+    // One of each kind except a survey, which has its own sample, and a pill, which is in Bus service.
     views: [
       { kind: "number", title: "Average pay now", value: "averagePay", earlier: true },
       { kind: "level", title: "Pay, against the budget", value: "pay", compare: "budget", earlier: true },
@@ -224,7 +226,7 @@ export const SAMPLES: Sample[] = [
     spec: {
       source: "Made-up bus data", asOf: "2026-12-31", date: "month",
       columns: {
-        month, route: { type: "category", label: "Route" }, trips: { ...sums, overTime: "last", label: "Trips", format: ",.0f" }, onTime: { ...sums, overTime: "last", label: "Trips on time", format: ",.0f" }, riders: { ...sums, label: "Riders", format: ",.0f" }, plan: { ...sums, label: "Plan", format: ",.0f" },
+        month, route: { type: "category", label: "Route" }, inspected: { type: "yesno", label: "Inspection", yes: "Pass", no: "Fail" }, trips: { ...sums, overTime: "last", label: "Trips", format: ",.0f" }, onTime: { ...sums, overTime: "last", label: "Trips on time", format: ",.0f" }, riders: { ...sums, label: "Riders", format: ",.0f" }, plan: { ...sums, label: "Plan", format: ",.0f" },
         expected: { ...sums, label: "Riders expected", format: ",.0f" }, low80: { ...sums, label: "80% low", format: ",.0f" }, high80: { ...sums, label: "80% high", format: ",.0f" }, low95: { ...sums, label: "95% low", format: ",.0f" }, high95: { ...sums, label: "95% high", format: ",.0f" },
       },
       rates: { punctual: { label: "On time", format: ".1%", divide: ["onTime", "trips"] } },
@@ -236,8 +238,10 @@ export const SAMPLES: Sample[] = [
       { kind: "bars", title: "Buses on time by route", value: "punctual", by: "route", target: { min: 0.9 } },
       { kind: "trend", title: "Riders against the plan", value: "riders", compare: "plan" },
       { kind: "trend", title: "Riders expected next year", value: "riders", projection: { value: "expected", ranges: [{ level: 80, low: "low80", high: "high80" }, { level: 95, low: "low95", high: "high95" }] } },
+      { kind: "pill", title: "Routes that passed inspection", value: "inspected" },
+      { kind: "table", title: "Every route at a glance", by: "route", width: "full", columns: [{ kind: "pill", value: "inspected" }, { kind: "bars", title: "Riders and plan", value: "riders", compare: "plan" }, { kind: "gauge", value: "punctual", target: { min: 0.9 } }] },
     ],
     ideas: ["Choose Crosstown in Buses on time by route. The gauge drops below its target, and the bubble shows how far riders are from that route's own plan.", "Choose Harbor. The projection gets its 80% and 95% ranges, which can't be added up across routes.", "Look at Buses on time each month. The line should be in the shaded area, which is 90% or more.",
-      "Show Riders against the plan as a table to see the difference for each month."],
+      "See Every route at a glance for which route failed its inspection, and which result isn't known yet.", "Show Riders against the plan as a table to see the difference for each month."],
   },
 ];

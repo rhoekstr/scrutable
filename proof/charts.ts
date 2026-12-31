@@ -20,7 +20,7 @@ const board = await dashboard(document.getElementById("charts")!, {
 Object.assign(window, { board });
 
 document.getElementById("check")!.addEventListener("click", () => {
-  const words = { failed: "Failed", person: "Needs a person", fixed: "Fixed", passed: "Passed" }, order = Object.keys(words);
+  const words = { failed: "Failed", unknown: "Not known", fixed: "Fixed", included: "Included", passed: "Passed" }, order = Object.keys(words);
   const results = board.check().sort((a, b) => order.indexOf(a.result) - order.indexOf(b.result));
   const line = (tag: "td" | "th", cells: string[]) => { const row = document.createElement("tr"); row.append(...cells.map(c => { const cell = document.createElement(tag); cell.textContent = c; if (tag === "th") cell.scope = "col"; return cell; })); return row; };
   const list = document.createElement("table");

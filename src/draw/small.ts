@@ -51,7 +51,7 @@ const tickAt = (d: string) => ["gap", "limit"].map(name => svg("path", { class: 
 
 const placesIn = ({ answer: { dates } }: Settled, wide: number) => placesFor(dates, EDGE, wide - EDGE);
 
-const DRAWN: Record<Exclude<SmallSpec["kind"], "number">, Small> = {
+const DRAWN: Record<Exclude<SmallSpec["kind"], "number" | "pill">, Small> = {
   trend: {
     ends: (shown, k, { zero }) => { const known = Float64Array.from(numbersOf(shown, k)); if (!known.length) return [0, 0]; const all = scale(known, shown.format, zero); return [all[0]!, all.at(-1)!]; },
     places: placesIn, least: 1 / 3,

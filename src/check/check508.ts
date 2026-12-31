@@ -1,19 +1,29 @@
-// The 508 checker. It fixes what it can, measures what is really on the page, and says what a person still has to test.
+// The 508 checker. It fixes what it can, measures what is really on the page, and says how close it is to what is needed.
 import { quiet, remOf } from "../draw/dom.ts";
-import { lasts, settle } from "../draw/motion.ts";
+import { GROW, lasts, settle } from "../draw/motion.ts";
 import { contrast, nudge, writeHex } from "../look/color.ts";
 import { SHAPE, type Fix } from "../look/theme.ts";
 import { isShown, measurer, parentOf, readColor, shapePaints, textPaints, type Measured, type Paint, type Property } from "./measure.ts";
 
 export type Result = {
-  /** "fixed" means Scrutable changed something, and it passes now. "person" means no automatic check can tell. */
-  result: "passed" | "fixed" | "failed" | "person";
+  /** "fixed" means Scrutable changed something, and it passes now. "included" means the words are there, and not that they're good. "unknown" means it couldn't tell. */
+  result: "passed" | "fixed" | "failed" | "included" | "unknown";
   rule: string;
   /** The WCAG 2.2 success criterion, or the part of Section 508. */
   standard: string;
   /** True when Section 508 requires it. The others were added to WCAG later, and are good practice. */
   in508: boolean;
   detail: string;
+  /** For a rule with a number: how close it came. */
+  measure?: Measure;
+};
+export type Measure = {
+  value: number;
+  /** What it needs. The value has to be at least this much, or no more than this with `isMost`. */
+  target: number;
+  isMost?: boolean;
+  /** Both in words, such as "5.21 to 1" and "needs 4.5". */
+  said: string; needs: string;
 };
 
 const STANDARDS = {
@@ -38,12 +48,9 @@ const STANDARDS = {
   "Language": "3.1.2 Language of parts",
   "Announcements": "4.1.3 Status messages",
   "Nothing keeps moving": "2.2.2 Pause, stop, hide",
-  "Fits a narrow screen": "1.4.10 Reflow",
+  "Zoom": "1.4.10 Reflow",
   "Room for wider text": "1.4.12 Text spacing",
-  "Screen reader use": "Section 508, 302.1",
-  "Summaries make sense": "1.1.1 Non-text content",
   "Larger text": "1.4.4 Resize text",
-  "The rest of the page": "Section 508, E205",
   "Charts are showing": "Section 508, E205",
 } as const;
 export type Rule = keyof typeof STANDARDS;
@@ -51,13 +58,12 @@ export type Rule = keyof typeof STANDARDS;
 /** WCAG added these after 2.0, the version Section 508 uses. */
 const LATER = ["1.4.10", "1.4.11", "1.4.12", "2.5.3", "2.5.8", "4.1.3"];
 
-const PERSON: [Rule, string][] = [
-  ["Screen reader use", "Someone who uses a screen reader every day should try it."],
-  ["Summaries make sense", "Read each summary without looking at the chart."],
-  ["The rest of the page", "This covers only the charts, and not the page around them. Zoom the whole page to 200% and 400%, and check that nothing is cut off."],
-];
-
-type Squeeze = "zoomed" | "doubled" | "narrow" | "spaced";
+/** A window this wide is what zoom is measured against, in pixels. At 400%, it has 320 left. */
+const WINDOW = 1280;
+/** How far it tries to zoom, as a share of that window's width: the one that's needed first, one past it, and then back to where it fits. */
+const ZOOM = 4, FARTHER = 5, BACK = [3, 2, 1.5];
+/** What to try: less room, larger text, or more space between letters. */
+type Squeeze = { width?: number; text?: number; isSpaced?: boolean };
 
 export class Checker {
   private root: ShadowRoot;
@@ -104,44 +110,54 @@ export class Checker {
 
   /** Measures everything again, for one chart or the whole dashboard. */
   inspect(view?: Element): Result[] {
-    const slow = this.root.getAnimations().filter(a => lasts(a) > 1000).map(a => (a.effect as KeyframeEffect | null)?.target);
+    const moving = this.root.getAnimations().map(a => ({ time: lasts(a), item: (a.effect as KeyframeEffect | null)?.target }));
     settle(this.root); // What's still on its way is measured where it's going.
     // Focus opens tooltips, so it's tried before anything is measured.
     const { stuck, faded, tested, walked } = this.tryFocus(this.shown(view ?? this.root).filter(isControl));
     const { root } = this, scope = view ?? root, results: Result[] = [], measure = measurer();
     const all = this.shown(scope), controls = all.filter(isControl), charts = view ? [view] : all.filter(e => e.matches("[data-view]"));
-    const add = (result: Result["result"], rule: Rule, detail: string) => {
+    const add = (result: Result["result"], rule: Rule, detail: string, measure?: Measure) => {
       const standard = STANDARDS[rule];
-      results.push({ result, rule, standard, in508: !LATER.some(n => standard.startsWith(`${n} `)), detail });
+      results.push({ result, rule, standard, in508: !LATER.some(n => standard.startsWith(`${n} `)), detail, ...(measure && { measure }) });
     };
-    if (!isShown(view ?? root.host)) {
-      add("person", "Charts are showing", "The charts are hidden, so nothing could be checked. Show them, then check again.");
+    // A page can hide the charts and keep their room, and then nobody sees them either.
+    const seen = view ?? root.firstElementChild!;
+    if (!isShown(seen) || !seen.checkVisibility({ visibilityProperty: true })) {
+      add("unknown", "Charts are showing", "The charts are hidden, so nothing could be checked. Show them, then check again.");
       return results;
     }
-    const report = (rule: Rule, bad: string[], good: string) => {
+    const report = (rule: Rule, bad: string[], good: string, measure?: Measure, usual: "passed" | "included" = "passed") => {
       const fixed = this.record.filter(f => f.rule === rule && (!view || !f.view || f.view === view)).map(f => f.detail);
-      if (bad.length) add("failed", rule, some(bad)); else add(fixed.length ? "fixed" : "passed", rule, fixed.length ? some(fixed) : good);
+      if (bad.length) add("failed", rule, some(bad), measure); else add(fixed.length ? "fixed" : usual, rule, fixed.length ? some(fixed) : good, measure);
     };
-    const faint = (groups: Paint[][]) => groups.map(g => strongest(g.map(measure))).filter(m => !passes(m))
-      .map(m => m.ratio === undefined ? `The color of ${describe(m.item)} can't be read` : `${describe(m.item)} is ${ratio(m.ratio)}, and needs ${m.least}`);
+    const weigh = (groups: Paint[][]) => groups.map(g => strongest(g.map(measure))), faint = (all: Measured[]) => all.filter(m => !passes(m)).map(m => m.ratio === undefined ? `The color of ${describe(m.item)} can't be read` : `${describe(m.item)} is ${ratio(m.ratio)}, and needs ${m.least}`);
+    /** The one that comes closest to failing. One that can't be read has no number, and it's why the rule failed. */
+    const closest = (all: Measured[]): Measure | undefined => {
+      const worst = all.length && all.every(m => m.ratio !== undefined) ? all.reduce((a, b) => b.ratio! / b.least < a.ratio! / a.least ? b : a) : undefined;
+      return worst && { value: worst.ratio!, target: worst.least, said: ratio(worst.ratio!), needs: `needs ${worst.least}` };
+    };
+    const share = (value: number, target: number): Measure | undefined => target ? { value, target, said: `${value} of ${target}`, needs: "needs all" } : undefined;
 
     // What people see.
-    const words = textPaints(all), shapes = shapePaints(all);
+    const words = weigh(textPaints(all)), shapes = weigh(shapePaints(all));
     for (const rule of ["Accent color", "Palette colors", "Category colors"] as const) if (this.record.some(f => f.rule === rule)) report(rule, [], "");
-    report("Text contrast", faint(words), `${words.length} pieces of text pass.`);
-    report("Shape contrast", faint(shapes), `${shapes.length} shapes and borders pass.`);
+    report("Text contrast", faint(words), `${words.length} pieces of text pass.`, closest(words));
+    report("Shape contrast", faint(shapes), `${shapes.length} shapes and borders pass.`, closest(shapes));
     const alike = charts.flatMap(sameLines), colorful = charts.filter(manyFills);
-    if (!alike.length && colorful.length) add("person", "More than color", `${some(colorful.map(describe))} Shapes there have different colors. Check that each one also has a label or another difference.`);
-    else report("More than color", alike, "Lines in the same chart have their own patterns as well as their own colors.");
+    if (!alike.length && colorful.length) add("unknown", "More than color", `${some(colorful.map(describe))} Shapes there differ in color and not in pattern, and it can't tell whether labels set them apart.`);
+    else report("More than color", alike, "Lines and shapes with their own colors have their own patterns too.");
     report("Nothing unreadable", all.filter(e => e.matches("canvas, img, video, object, embed, iframe, foreignObject, image")).map(e => `${describe(e)} can't be checked`), "Everything is drawn with real text and shapes.");
-    report("In words and as a table", charts.length ? charts.flatMap(c => this.missingWords(c)) : ["There are no charts"], `${count(charts.length, "chart")} with a name, a summary and a table with headers.`);
+    const wordless = charts.flatMap(c => this.missingWords(c));
+    report("In words and as a table", charts.length ? wordless : ["There are no charts"], `${count(charts.length, "chart")} with a name, a summary and a table with headers.`, share(charts.length - wordless.length, charts.length), "included");
 
     // What people use.
     const plain = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-    report("Control names", controls.filter(c => !this.nameOf(c)).map(describe), `${count(controls.length, "control")} with a name.`);
+    const nameless = controls.filter(c => !this.nameOf(c)).map(describe);
+    report("Control names", nameless, `${count(controls.length, "control")} with a name.`, share(controls.length - nameless.length, controls.length), "included");
     // A long name can be cut short with "…". What's left of it still counts.
     report("Names match the words shown", controls.filter(c => c.matches("button, a, summary, [role=button]") && !c.textContent!.split("…").every(part => plain(this.nameOf(c)).includes(plain(part)))).map(describe), "What's written on a control is also in its name.");
-    report("Target size", controls.filter(c => { const { width, height } = c.getBoundingClientRect(); return !isPlace(c) && (width < 24 || height < 24); }).map(describe), `Every control is at least 24 by 24 pixels${walked.size ? ", apart from places on a map" : ""}.`);
+    const sized = controls.filter(c => !isPlace(c)).map(c => { const { width, height } = c.getBoundingClientRect(); return { c, size: Math.min(width, height) }; }), least = Math.min(...sized.map(s => s.size));
+    report("Target size", sized.filter(s => s.size < 24).map(s => describe(s.c)), `Every control is at least 24 by 24 pixels${walked.size ? ", apart from places on a map" : ""}.`, sized.length ? { value: least, target: 24, said: `${Math.floor(least)} pixels`, needs: "needs 24" } : undefined);
     const looksClickable = all.filter(e => {
       if (isControl(e) || walked.has(e.closest("[role=button]")!) || e.closest("button, a, summary, label, select, [role=button][tabindex='0']")) return false;
       const twin = e.closest("[data-twin]")?.getAttribute("data-twin"); // The id of a button that does the same thing. It has to be showing, and turned on.
@@ -149,11 +165,14 @@ export class Checker {
       const role = e.getAttribute("role") ?? "";
       return e.hasAttribute("onclick") || /^(button|link|menuitem|checkbox|tab|switch)$/.test(role) || getComputedStyle(e).cursor === "pointer";
     });
-    report("Keyboard reach", [...looksClickable.map(e => `${describe(e)} looks clickable, but the keyboard can't reach it`), ...stuck.map(e => `${describe(e)} can't take focus`)], `${count(new Set([...controls, ...walked]).size, "control")} took focus.`);
-    report("Keyboard order", controls.filter(c => c.tabIndex > 0).map(describe), "Focus follows the page's own order.");
-    report("Reading order", all.filter(e => { const { order, flexDirection } = getComputedStyle(e); return order !== "0" || flexDirection.endsWith("reverse"); }).map(describe), "Things are read in the order they're shown.");
+    const used = new Set([...controls, ...walked]).size;
+    report("Keyboard reach", [...looksClickable.map(e => `${describe(e)} looks clickable, but the keyboard can't reach it`), ...stuck.map(e => `${describe(e)} can't take focus`)], `${count(used, "control")} took focus.`, share(used - stuck.length, used + looksClickable.length));
+    const inRows = new Map<Element | null, Element[]>();
+    for (const c of controls) if (!c.closest("svg")) inRows.set(c.parentElement, [...inRows.get(c.parentElement) ?? [], c]);
+    report("Keyboard order", [...controls.filter(c => c.tabIndex > 0).map(describe), ...[...inRows.values()].flatMap(outOfOrder)], "Focus moves in the order that controls are shown.");
+    report("Reading order", all.filter(e => { const { order, flexDirection } = getComputedStyle(e); return order !== "0" || flexDirection.endsWith("reverse"); }).map(describe).concat(outOfOrder(charts), charts.flatMap(c => outOfOrder(all.filter(e => e.parentElement === c)))), "Charts, and the parts of each one, are read in the order they're shown.");
     if (tested) report("Focus can be seen", faded.map(describe), `${count(tested, "control")} showed a clear outline.`);
-    else add("person", "Focus can be seen", "This browser can't test it. Press Tab through the charts, and check that you can always see where you are.");
+    else add("unknown", "Focus can be seen", "This browser can't test it.");
     report("Focus isn't lost", [], "It hasn't been lost since the charts were loaded.");
 
     // How it's put together.
@@ -161,18 +180,27 @@ export class Checker {
     report("Heading order", headings.filter((_, i) => i && levels[i]! > levels[i - 1]! + 1).map(describe), `${count(headings.length, "heading")}, with no level skipped.`);
     report("Labels that point somewhere", this.brokenLabels(all), "Every label points to something real.");
     report("Language", (scope instanceof Element ? scope : root.firstElementChild!).closest("[lang]") ? [] : ["The language isn't set"], "The charts say what language they're in.");
-    report("Nothing keeps moving", slow.flatMap(t => t && all.includes(t as HTMLElement) ? [describe(t)] : []), root.querySelector("[data-still]") ? "Nothing moves." : "Charts move for less than a second when they load or change, and then stop.");
+    const isStill = !!root.querySelector("[data-still]"), here = moving.filter(m => all.includes(m.item as HTMLElement)), longest = Math.max(isStill ? 0 : GROW, ...here.map(m => m.time));
+    report("Nothing keeps moving", here.filter(m => m.time > 1000).map(m => describe(m.item!)), isStill ? "Nothing moves." : "Charts move for less than a second when they load or change, and then stop.", { value: longest, target: 1000, isMost: true, said: longest < Infinity ? `${longest / 1000} s` : "It never stops", needs: "1 s at most" });
     if (!view) {
       const places = root.querySelectorAll("[role=status], [aria-live]").length;
       report("Announcements", places === 1 ? [] : [`There are ${places} places for announcements, and there should be 1`], "Changes are announced from one place.");
       // Twice the text in less room than this is more than 400% zoom, which the next check covers.
       const hasRoom = (root.host as HTMLElement).clientWidth >= 40 * remOf();
-      const cut = this.squeeze(["zoomed", ...(hasRoom ? ["doubled" as const] : []), "narrow", "spaced"]);
-      report("Larger text", [...new Set([...cut.zoomed!, ...cut.doubled ?? []])], `Zoomed to 200%${hasRoom ? ", and with only the text at twice the size" : ""}, nothing is cut off.`);
-      report("Fits a narrow screen", cut.narrow!, "At 320 pixels wide, which is a 1,280-pixel window zoomed to 400%, nothing needs sideways scrolling.");
-      report("Room for wider text", cut.spaced!, "With wider spacing, no text is cut off.");
+      const least = WINDOW / ZOOM, half = Math.max(least, Math.floor((root.host as HTMLElement).clientWidth / 2));
+      const { zoomed, doubled, narrow, spaced, reach } = this.squeeze(attempt => {
+        const at = (zoom: number) => attempt({ width: WINDOW / zoom }), fits = (zoom: number) => !at(zoom).length, narrow = at(ZOOM);
+        return {
+          // In a small window, 200% is that same width.
+          narrow, zoomed: half > least ? attempt({ width: half }) : narrow, doubled: hasRoom ? attempt({ text: 2 }) : [], spaced: attempt({ isSpaced: true }),
+          // Each width takes a while to draw, so it stops at the first one that says how far the charts zoom.
+          reach: !narrow.length ? fits(FARTHER) ? FARTHER : ZOOM : BACK.find(fits) ?? 1,
+        };
+      });
+      report("Larger text", [...new Set([...zoomed, ...doubled])], `Zoomed to 200%${hasRoom ? ", and with only the text at twice the size" : ""}, nothing is cut off.`);
+      report("Zoom", narrow, `Zoomed to 400%, which leaves a ${WINDOW.toLocaleString("en-US")}-pixel window with 320, nothing needs sideways scrolling.`, { value: reach, target: ZOOM, said: `${reach * 100}%${reach === FARTHER ? " or more" : ""}`, needs: "needs 400%" });
+      report("Room for wider text", spaced, "With wider spacing, no text is cut off.");
     }
-    for (const [rule, detail] of PERSON) add("person", rule, detail);
     return results;
   }
 
@@ -209,9 +237,9 @@ export class Checker {
   }
 
   /** Tries less room or more text for an instant, looks for anything cut off, and puts it back once at the end. */
-  private squeeze(ways: Squeeze[]): Partial<Record<Squeeze, string[]>> {
+  private squeeze<T>(tryAll: (attempt: (how: Squeeze) => string[]) => T): T {
     const { root } = this, host = root.host as HTMLElement, sheets = [...root.adoptedStyleSheets], extra = new CSSStyleSheet(), larger = new CSSStyleSheet(), before = [...document.adoptedStyleSheets];
-    const half = Math.max(320, Math.floor(host.clientWidth / 2)), rem = remOf(), found: Partial<Record<Squeeze, string[]>> = {};
+    const rem = remOf();
     // A new size can move the page and anything else that scrolls.
     const scrolled = [...root.querySelectorAll("*:not(.scroll *, option)")];
     for (let e: Element | null = host; e; e = parentOf(e)) scrolled.push(e);
@@ -219,13 +247,11 @@ export class Checker {
     root.adoptedStyleSheets = [...sheets, extra];
     document.adoptedStyleSheets = [...before, larger];
     try {
-      for (const how of ways) {
-        // Zoom gives the page half the room, and never less than 320 pixels, which has its own check.
-        const width = how === "narrow" ? 320 : how === "zoomed" ? half : 0;
+      return tryAll(({ width, text, isSpaced }) => {
         // Tables are meant to scroll, so they don't count. Hiding them saves laying out every cell.
         extra.replaceSync(".scroll > * { display: none !important; }" + (width ? `:host { width: ${width}px !important; min-width: 0 !important; max-width: none !important; }`
-          : how === "spaced" ? "* { letter-spacing: .12em !important; word-spacing: .16em !important; line-height: 1.5 !important; }" : ""));
-        larger.replaceSync(how === "doubled" ? `html { font-size: ${2 * rem}px !important; }` : "");
+          : isSpaced ? "* { letter-spacing: .12em !important; word-spacing: .16em !important; line-height: 1.5 !important; }" : ""));
+        larger.replaceSync(text ? `html { font-size: ${text * rem}px !important; }` : "");
         this.redraw();
         const wide = host.scrollWidth - host.clientWidth, edge = host.getBoundingClientRect().right;
         const cut = this.shown(root).filter(e => {
@@ -233,14 +259,13 @@ export class Checker {
           const holdsText = e.matches("button, summary, p, h1, h2, h3, h4, h5, h6, .label, .amount") && getComputedStyle(e).display !== "inline";
           return holdsText && e.scrollWidth > e.clientWidth + 1;
         });
-        found[how] = [...(wide > 1 ? [`It's ${wide} pixels too wide`] : []), ...cut.map(e => `${describe(e)} doesn't fit`), ...this.crowded()];
-      }
+        return [...(wide > 1 ? [`It's ${wide} pixels too wide`] : []), ...cut.map(e => `${describe(e)} doesn't fit`), ...this.crowded()];
+      });
     } finally {
       root.adoptedStyleSheets = sheets; document.adoptedStyleSheets = before;
       this.redraw(); this.repair();
       for (const { e, left, top } of places) e.scrollTo({ left, top, behavior: "instant" });
     }
-    return found;
   }
 
   /** Words in a picture that leave their chart, or cover each other. */
@@ -313,5 +338,22 @@ function sameLines(chart: Element) {
   }
   return bad;
 }
-/** True when a chart has filled shapes in more than one color. It can't tell whether something else sets them apart. */
-const manyFills = (chart: Element) => new Set([...chart.querySelectorAll<SVGElement>(":is(path, rect, circle, ellipse, polygon):not([data-decoration])")].filter(isShown).map(e => getComputedStyle(e).fill).filter(fill => fill !== "none")).size > 1;
+/** What people see before the thing it comes after: higher up, or to the left in the same row. */
+function outOfOrder(all: Element[]) {
+  // A menu or a tooltip lies over the page, so it has no place in the order.
+  const boxes = all.filter(e => !["absolute", "fixed"].includes(getComputedStyle(e).position)).map(e => ({ e, box: e.getBoundingClientRect() }));
+  return boxes.slice(1).flatMap(({ e, box }, i) => {
+    const { box: before } = boxes[i]!, isLevel = box.top < before.bottom - 1 && before.top < box.bottom - 1;
+    return box.bottom <= before.top + 1 || isLevel && box.right <= before.left + 1 ? [`${describe(e)} is shown before ${describe(boxes[i]!.e)}, and read after it`] : [];
+  });
+}
+/** True when a chart has filled shapes in more than one color, and some of them share a pattern. It can't tell whether something else sets those apart. */
+const manyFills = (chart: Element) => {
+  const looks = new Map<string, string>();
+  for (const e of [...chart.querySelectorAll<SVGElement>(":is(path, rect, circle, ellipse, polygon):not([data-decoration], .texture)")].filter(isShown)) {
+    const { fill } = getComputedStyle(e), next = e.nextElementSibling;
+    // One shape with the pattern is enough to say which color it goes with, whatever is drawn before or after it.
+    if (fill !== "none" && !e.matches(".texture")) looks.set(fill, next?.matches(".texture") && isShown(next) && next.getAttribute("data-texture") || looks.get(fill) || "");
+  }
+  return new Set(looks.values()).size < looks.size;
+};

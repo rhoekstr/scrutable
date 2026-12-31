@@ -16,10 +16,20 @@ export type ColumnSpec =
   | { type: "text"; label: string }
   /** Overlapping categories. Each row is one intersection, such as ["Safety", "Training"]. */
   | { type: "groups"; label: string }
+  | YesNoSpec
   | NumberSpec;
 
+/** True or false, or null when nobody knows, such as whether something passed. Charts that take a rate show it as the share of the known ones that are true. */
+export type YesNoSpec = {
+  type: "yesno"; label: string;
+  /** What true and false are called, such as "Pass" and "Fail". Without these, they're "Yes" and "No". */
+  yes?: string; no?: string;
+  /** How dates combine. "last" uses only the latest date showing, as a check does, and "sum" counts every date. Without it, it's "last". */
+  overTime?: "sum" | "last";
+};
+
 /** A rate, always one total divided by another. */
-export type RateSpec = { label: string; format: string; divide: [string, string] };
+export type RateSpec = { label: string; format: string; divide: [string, string]; /** For a yes or no column: its words, and the column that counts the ones nobody knows. @internal */ answer?: { yes: string; no: string; unknown: string } };
 
 export type TableSpec = {
   source: string;
@@ -64,21 +74,42 @@ const DATE = /^\d{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?$/;
 export const isDate = (value: unknown): value is string => typeof value === "string" && DATE.test(value)
   && (value.length === 7 || new Date(value).toISOString().startsWith(value));
 
-export function table(spec: TableSpec, input: Input): Table {
-  checkSpec(spec);
-  const out: Table = { spec, rows: -1, coded: {}, numbers: {} };
+export function table(given: TableSpec, sent: Input): Table {
+  checkSpec(given);
+  const { spec, input } = countAnswers(given, sent), out: Table = { spec, rows: -1, coded: {}, numbers: {} };
   for (const [name, column] of Object.entries(spec.columns)) {
-    if (!Object.hasOwn(input, name)) fail(`Column "${name}" is described, but no data came with it. Data came for: ${list(Object.keys(input))}.`);
+    if (!Object.hasOwn(input, name)) fail(`Column "${name}" is described, but no data came with it. Data came for: ${list(Object.keys(sent))}.`);
     const data = input[name]!, coded = isCoded(data), values = coded ? data.codes : data;
     if (!isList(values) || coded && !Array.isArray(data.names)) fail(`Column "${name}" must be a list of values, or { codes, names }.`);
     if (out.rows === -1) out.rows = values.length;
-    if (values.length !== out.rows) fail(`Column "${name}" has ${values.length} rows, and the columns before it have ${out.rows}. They must match.`);
-    if (column.type !== "number") out.coded[name] = readNames(name, column.type, data);
+    if (values.length !== out.rows) fail(`Column "${name.replace(/^\0\w+ /, "")}" has ${values.length} rows, and the columns before it have ${out.rows}. They must match.`);
+    if (column.type !== "number") out.coded[name] = readNames(name, column.type as Kind, data);
     else if (coded) fail(`"${name}" is a number, so send plain numbers instead of codes.`);
     else out.numbers[name] = readNumbers(name, data);
   }
   if (out.rows < 1) fail("The table has no rows.");
   return out;
+}
+
+/** Turns each yes or no column into a rate, from counts of the true ones, the known ones and the others. So everything that adds up numbers works for these too. The names of the counts start with a null, which no column of an app's can. */
+function countAnswers(spec: TableSpec, input: Input) {
+  const columns = { ...spec.columns }, rates = { ...spec.rates }, more: Input = { ...input };
+  for (const [name, column] of Object.entries(spec.columns)) {
+    if (column.type !== "yesno") continue;
+    const { label, yes = "Yes", no = "No", overTime = "last" } = column, data: unknown = Object.hasOwn(input, name) ? input[name] : fail(`Column "${name}" is described, but no data came with it.`);
+    if (!isList(data)) return fail(`Column "${name}" must be a list of true, false or null.`);
+    const count = (what: string, words: string) => { const key = `\0${what} ${name}`, all = new Float32Array(data.length); columns[key] = { type: "number", label: `${label}: ${words}`, format: ",.0f", across: "sum", overTime }; more[key] = all; return [key, all] as const; };
+    const [top, isYes] = count("yes", yes), [bottom, isKnown] = count("known", "known"), [unknown, isUnknown] = count("unknown", "not known");
+    for (let row = 0; row < data.length; row++) {
+      const value = data[row];
+      if (value === null || value === undefined || Number.isNaN(value)) { isUnknown[row] = 1; isYes[row] = NaN; } // So a share of these says some are missing.
+      else if (typeof value !== "boolean") fail(`"${name}" has ${show(value)} in row ${row + 1}. Send true or false, or null when it isn't known.`);
+      else { isKnown[row] = 1; isYes[row] = Number(value); }
+    }
+    delete columns[name]; delete more[name];
+    rates[name] = { label, format: ".0%", divide: [top, bottom], answer: { yes, no, unknown } };
+  }
+  return { spec: { ...spec, columns, ...(Object.keys(rates).length > 0 && { rates }) }, input: more };
 }
 
 const isList = (data: unknown): data is ArrayLike<unknown> => Array.isArray(data) || ArrayBuffer.isView(data) && !(data instanceof DataView);
@@ -101,9 +132,14 @@ function checkSpec(spec: TableSpec) {
 
   for (const [name, c] of Object.entries(columns)) {
     const where = `Column "${name}"`;
-    if (!["date", "category", "groups", "text", "number"].includes(c?.type)) fail(`${where} has type "${c?.type}". Use date, category, groups, text or number.`);
-    onlyThese(c, c.type === "number" ? ["type", "label", "format", "across", "overTime"] : ["type", "label"], where);
+    if (!["date", "category", "groups", "text", "yesno", "number"].includes(c?.type)) fail(`${where} has type "${c?.type}". Use date, category, groups, text, yesno or number.`);
+    onlyThese(c, c.type === "number" ? ["type", "label", "format", "across", "overTime"] : c.type === "yesno" ? ["type", "label", "yes", "no", "overTime"] : ["type", "label"], where);
     label(where, c.label);
+    if (c.type === "yesno") {
+      const { yes = "Yes", no = "No", overTime = "last" } = c;
+      if ([yes, no].some(word => typeof word !== "string" || !word.trim()) || yes.trim() === no.trim()) fail(`${where} needs two different words, such as yes: "Pass" and no: "Fail".`);
+      if (!["sum", "last"].includes(overTime)) fail(`Say which dates count for "${name}": overTime: "last" for the latest one, or "sum" for all of them.`);
+    }
     if (c.type === "date" && name !== spec.date) fail(`Only one date column is supported, and "${name}" is a second one.`);
     if (c.type !== "number") continue;
     number(where, c.format);

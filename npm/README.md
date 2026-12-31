@@ -49,7 +49,8 @@ const board = await dashboard(document.getElementById("charts"), {
   ],
 });
 
-const results = board.check(); // What passed, what was fixed, what failed, and what still needs a person.
+const results = board.check(); // What passed, what was fixed, what failed, and how close each one came.
+board.showCheck(); // The same results, as a table on the page.
 ```
 
 **For large tables,** copy `node_modules/@awrylabs/scrutable/scrutable-worker.js` to your site, and add its address: `worker: "/scrutable-worker.js"`. Counting then runs in the background, so the page doesn't freeze. Copy it again with each new version.
@@ -69,6 +70,7 @@ const results = board.check(); // What passed, what was fixed, what failed, and 
 - **A choropleth map** shades each place by its number, or gives it the color of its largest category: a US state map, or your own shapes as GeoJSON. Each place has its name and number for a screen reader, and arrow keys go from one to the next.
 - **A bubble map** puts a dot at each latitude and longitude, sized by its number, or shaded when it's a rate, such as a percent. A second number can set the shade. Every number is in its table too.
 - **A table with sparklines** or other small charts, where every small chart also has its value as text. Clicking one opens all of it.
+- **Pass or fail pills** (status badges), on their own or in a table, for answers that are true, false or not known.
 - **Small multiples** (also called a trellis chart, or faceted or panel charts): the same small chart, once for each name.
 - **Linked filters:** choosing a name in one chart filters every chart to it.
 - **A play button** on charts over time (an animated line chart), which moves every chart through the dates.

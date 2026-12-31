@@ -44,6 +44,7 @@ export const KINDS: Kinds = {
   heat: { ...SPLIT, name: "a heat table", moves: false, most: undefined, takes: ["across", "order", "each", "scale", "tooltip"] },
   map: { ...SPLIT, name: "a map", moves: false, most: undefined, takes: ["places", "at", "apart", "regions", "across", "shade", "scale", "tooltip"] },
   number: { ...ONE, name: "one number", moves: false, takes: ["target", "compare", "earlier", "sentence"] },
+  pill: { ...ONE, name: "a pill", moves: false, takes: [] },
   gauge: { ...ONE, name: "a gauge", moves: true, takes: ["target", "compare", "earlier", "scale", "sentence"] },
   level: { ...ONE, name: "a level", moves: true, saysDistance: true, takes: ["target", "compare", "earlier", "reach", "sentence"] },
   table: { ...SPLIT, name: "a table of charts", most: undefined, takes: ["columns", "scales"] },

@@ -2,6 +2,17 @@
 
 Something new raises the middle number, and a fix raises the last one.
 
+## 1.13.0, December 30, 2026
+
+- **The 508 check is a table that shows how close each number is.** Zoom, contrast, control size, keyboard reach and movement each have a bar, with a line at what's needed. Every rule has a pill, such as "Pass" or "Fail". It used to be a list.
+- **It says how far the charts zoom,** and not only whether 400% works.
+- **A chart's Menu can check every chart,** with zoom. An app can show the same table with `board.showCheck()`.
+- **It checks more of the order.** Charts, their parts and their controls have to be read in the order they're shown.
+- **No more "For a person to test".** Words such as summaries say "Included", which means they're there, and not that they're good. For an app that reads `board.check()`, `"person"` is gone, and `"included"` and `"unknown"` are new. "Fits a narrow screen" is now "Zoom".
+- **Pills for pass or fail, or yes or no** (`pill`), on their own or in a table. They take true, false or not known, and "Not known" never counts as a pass.
+- **A new column type for them** (`yesno`). Other charts can show the share that are yes.
+- **A table of small charts leaves more room for them.** When a long number would squeeze its chart, each row becomes a short list, as it does on a phone.
+
 ## 1.12.0, December 30, 2026
 
 - **Maps can pull their regions apart,** with a small gap between them: `regions: true`. The US comes with the four Census regions, and every region keeps its shape, at one scale. An app can name its own. It works for shaded places, places colored by category, and dots.

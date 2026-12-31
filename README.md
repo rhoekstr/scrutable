@@ -6,7 +6,7 @@ An app hands over one plain table. Scrutable draws the charts and links their fi
 
 Every chart can say where its numbers came from, and can be saved as a picture or a spreadsheet file.
 
-**Version 1.12.0.** [What changed in each version](CHANGELOG.md). The code is private for now, and the playground is public. The goal is a chart you can read in five seconds, and that hasn't been tested with people. Nobody who uses a screen reader every day has tested it either. [The plan](docs/PLAN.md) says what comes next.
+**Version 1.13.0.** [What changed in each version](CHANGELOG.md). The code is private for now, and the playground is public. The goal is a chart you can read in five seconds, and that hasn't been tested with people. Nobody who uses a screen reader every day has tested it either. [The plan](docs/PLAN.md) says what comes next.
 
 ![Two linked charts about made-up city jobs: a gauge that shows 94.2% of jobs filled, past a target of 90%, and a line chart of employees over time by department.](playground/share.png)
 
@@ -29,7 +29,8 @@ Every chart can say where its numbers came from, and can be saved as a picture o
 - **A zero baseline when it helps:** a line chart's scale starts at zero unless that would flatten the changes. The chart says when zero is left out (a truncated y-axis), and you can choose.
 - **Tooltips** that work with a mouse, touch or the keyboard.
 - **A table for every chart,** and a summary in words, in Info and for screen readers.
-- **A 508 checker** for each chart, and for the whole dashboard, where it also checks zoom.
+- **Pass or fail pills** (status badges), on their own or in a table, for answers that are true, false or not known.
+- **A 508 checker** for each chart, and for the whole dashboard, where it also checks zoom. Its table shows how close each number is to what's needed, such as contrast and control size.
 - **Exports** as PNG, SVG, animated GIF or CSV, with the filters and source in the file.
 - **The reader's own settings:** light and dark, high contrast, patterns on colors, forced colors, and less movement (`prefers-reduced-motion`).
 - **Seven color palettes,** or your own colors, adjusted to a contrast of at least 3 to 1. A category has the same color in every chart, and you can choose it.
@@ -86,17 +87,20 @@ const board = await dashboard(document.getElementById("charts"), {
   ],
 });
 
-const results = board.check(); // What passed, what was fixed, what failed, and what still needs a person.
+const results = board.check(); // What passed, what was fixed, what failed, and how close each one came.
+board.showCheck(); // The same results, as a table on the page.
 ```
 
 `check()` gives back a list with one entry for each rule, such as:
 
 ```js
 [
-  { result: "passed", rule: "Text contrast", standard: "1.4.3 Contrast (minimum)", in508: true, detail: "29 pieces of text pass." },
-  { result: "passed", rule: "Keyboard reach", standard: "2.1.1 Keyboard", in508: true, detail: "16 controls took focus." },
-  { result: "person", rule: "Screen reader use", standard: "Section 508, 302.1", in508: true, detail: "Someone who uses a screen reader every day should try it." },
-  // and 21 more
+  { result: "passed", rule: "Text contrast", standard: "1.4.3 Contrast (minimum)", in508: true, detail: "29 pieces of text pass.",
+    measure: { value: 5.39, target: 4.5, said: "5.38 to 1", needs: "needs 4.5" } }, // Its value has more decimals than this.
+  { result: "passed", rule: "Keyboard reach", standard: "2.1.1 Keyboard", in508: true, detail: "16 controls took focus.",
+    measure: { value: 16, target: 16, said: "16 of 16", needs: "needs all" } },
+  { result: "passed", rule: "Heading order", standard: "1.3.1 Info and relationships", in508: true, detail: "3 headings, with no level skipped." },
+  // and 18 more
 ]
 ```
 

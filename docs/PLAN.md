@@ -44,7 +44,7 @@ Can it be fast enough on a slower computer, and can linked charts be clear and u
 - **One list of colors** feeds both the drawing and the checking, so they can't drift apart.
 - **Fix before drawing.** A color that misses its contrast keeps its hue and gets darker or lighter until it passes.
 - **Then check the real page:** names, contrast, tables, headings, keyboard reach, focus and target size.
-- **Report four results:** passed, fixed, failed, or needs a person. It never says a page is "508 compliant", because no automatic check can know that.
+- **Report what it found:** passed, fixed, failed, included, or not known. Where a rule has a number, say how close it came. It never says a page is "508 compliant", because no automatic check can know that.
 
 ### Linked charts
 - A trend, bars, a number and a date filter, with a real table for each chart.
@@ -109,7 +109,7 @@ Both are ordinary buttons, reached and closed by keyboard. Focus returns to the 
 
 **The menu offers:**
 - Copy the picture, the table or Markdown, and download a PNG, SVG or CSV. Each one carries the title, dates, source and active filters.
-- Check 508. It runs the checker on that chart and shows what passed, what was fixed, and what needs a person.
+- Check 508. It runs the checker on that chart and shows a table of what passed, what was fixed and what failed, with how close each number came.
 
 **An app or its page can leave out the downloads, the 508 check, or both,** for every chart at once. Robert asked for this on December 30. Copying and the table stay.
 
@@ -302,10 +302,11 @@ In version 1.11.0. Until then, a chart kept every name it's split by, so people 
 - **Shares in a survey and in a categorical map are still of everything there.** Otherwise one answer alone would always be 100%.
 - **The cost:** nothing on screen shows how the chosen name compares with the rest until people let it go.
 
-### Next: a pass or fail pill, and a 508 check that shows how close it is
-Robert asked for both on December 30, after 1.10.0:
+### Built: a pass or fail pill, and a 508 check that shows how close it is
+In version 1.13.0. Robert asked for both on December 30:
 - **A pill for a yes or no answer,** such as pass or fail. It takes true, false or nothing, and a label. It has an icon and a word, so nothing depends on color. "Not known" never counts as a yes.
-- **The 508 check as a table of bars with targets,** such as how far it zooms, the lowest contrast and the smallest control. Rules without a number get a pill. Nothing says "For a person". The order of things gets a real check that passes or fails. Text such as a chart's summary says "Included", which means it's there and not that it's good.
+- **The 508 check as a table of bars with targets,** such as how far it zooms, the lowest contrast and the smallest control. What's needed is in the same place on every bar. Rules without a number get only a pill.
+- **No rows for a person to test.** Robert decided this. Reading order is checked. Words such as summaries say "Included", which means they're there, and not that they're good. A note under the table says that passing doesn't prove a page meets Section 508.
 
 ### Then: more ways to compare
 - **On hold: a waterfall.** Robert finds the usual drawing hard to read, and wants to think about it more.

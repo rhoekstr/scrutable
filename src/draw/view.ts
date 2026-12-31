@@ -27,6 +27,7 @@ import { dots, settle } from "./dots.ts";
 import { level } from "./level.ts";
 import type { Moves } from "./motion.ts";
 import { number } from "./number.ts";
+import { pill, type Names } from "./pill.ts";
 import { overlap } from "./overlap.ts";
 import { Reading, type Filtered } from "./reading.ts";
 import { sankey } from "./sankey.ts";
@@ -75,16 +76,19 @@ export type ViewSpec = { title: string } & SizeSpec & (
     | { kind: "gauge" } & Pick<OneSpec, "scale">
     /** A builder's level. Its bubble shows how far the number is from its target, or from what it's compared with. */
     | { kind: "level" } & Pick<OneSpec, "reach">)))
-  /** A table with a row for each name, and a small chart or a number in every column. */
+  /** A yes or no answer, such as pass or fail, in a pill with an icon and a word. `value` is a yesno column. Over several rows, it says how many are yes. */
+  | { kind: "pill"; value: string; by?: undefined }
+  /** A table with a row for each name, and a small chart, a number or a pill in every column. */
   | { kind: "table"; by: string; columns: SmallSpec[] } & ScalesSpec
   /** The same small chart, once for each name. */
-  | { kind: "multiples"; by: string; chart: Exclude<SmallSpec, { kind: "number" }> } & ScalesSpec);
-/** A chart that's small enough for a cell. Clicking it opens the whole chart, apart from a `number`, which is only words and works only in a table. Without a title, it has its number's label. */
+  | { kind: "multiples"; by: string; chart: Exclude<SmallSpec, { kind: "number" | "pill" }> } & ScalesSpec);
+/** A chart that's small enough for a cell. Clicking it opens the whole chart, apart from a `number` or a `pill`, which are only words and work only in a table. Without a title, it has its number's label. */
 export type SmallSpec = { title?: string; value: string } & (
   | { kind: "trend" } & ExtraSpec & SaidSpec & ZeroSpec
   | { kind: "bars" } & Omit<ExtraSpec, "projection">
   | { kind: "change" } & Pick<ExtraSpec, "compare" | "earlier"> & ZeroSpec
   | { kind: "number" } & Omit<ExtraSpec, "projection"> & SaidSpec
+  | { kind: "pill" }
   | { kind: "gauge" } & Omit<ExtraSpec, "projection"> & SaidSpec & Pick<OneSpec, "scale">
   | { kind: "level" } & Omit<ExtraSpec, "projection"> & SaidSpec & Pick<OneSpec, "reach">
   | { kind: "distribution"; count?: string; scale?: Scale; boxplot?: boolean } & ZeroSpec
@@ -164,6 +168,8 @@ export type Shown = {
   step: number;
   /** A rate's change is a difference, and not a percent. */
   isRate: boolean;
+  /** What true and false are called, for a yes or no column. */
+  yesNo?: Names;
   /** The names in this chart that its own filter keeps. Empty when that filter is off. */
   kept: ReadonlySet<string>;
   /** Targets and the like. */
@@ -229,7 +235,7 @@ export type Chart = {
   };
 };
 
-const MAKE: Record<Exclude<ViewSpec["kind"], "table" | "multiples">, (spec: AnyView & { groups: string[]; names: string[]; isEach: boolean }) => Chart> = { trend, bars, change, overlap, number, gauge, level, distribution, density, sankey, survey, heat, map: spec => spec.spots ? dots(spec, spec.spots) : map(spec), lines: trend, dual: trend };
+const MAKE: Record<Exclude<ViewSpec["kind"], "table" | "multiples">, (spec: AnyView & { groups: string[]; names: string[]; isEach: boolean }) => Chart> = { trend, bars, change, overlap, number, pill, gauge, level, distribution, density, sankey, survey, heat, map: spec => spec.spots ? dots(spec, spec.spots) : map(spec), lines: trend, dual: trend };
 
 /** A view as the rest of Scrutable reads it. With several numbers, the first is its value. */
 export function readView(view: ViewSpec, table: TableSpec): AnyView {
@@ -242,6 +248,8 @@ export function readView(view: ViewSpec, table: TableSpec): AnyView {
 /** A before and after chart always has something to compare with. */
 const withEarlier = (view: AnyView): AnyView => view?.kind === "change" && view.compare === undefined && view.earlier === undefined ? { ...view, earlier: true } : view;
 
+/** These are only words, so they go in a table and not beside others like them. */
+const isWords = (kind: string) => kind === "number" || kind === "pill";
 /** The most small charts across a table. */
 const MOST_COLUMNS = 6;
 function checkSmall({ kind, title, columns, chart, scales }: AnyView) {
@@ -251,7 +259,7 @@ function checkSmall({ kind, title, columns, chart, scales }: AnyView) {
   const one: AnyView[] = isTable ? columns! : [chart!];
   for (const column of one) {
     if (typeof column !== "object" || !column || typeof column.kind !== "string" || !Object.hasOwn(KINDS, column.kind)) fail(`"${title}" has a small chart of the kind "${column?.kind}". Use ${kindsThat(k => k.isSmall)}.`);
-    if (!KINDS[column.kind].isSmall || !isTable && column.kind === "number") fail(`"${title}" can't use ${KINDS[column.kind].name} as a small chart, because it ${column.kind === "number" ? "has nothing to draw" : "can't be read at that size"}. Use ${listOf(Object.entries(KINDS).filter(([name, k]) => k.isSmall && (isTable || name !== "number")).map(([name]) => name))}.`);
+    if (!KINDS[column.kind].isSmall || !isTable && isWords(column.kind)) fail(`"${title}" can't use ${KINDS[column.kind].name} as a small chart, because it ${isWords(column.kind) ? "has nothing to draw" : "can't be read at that size"}. Use ${listOf(Object.entries(KINDS).filter(([name, k]) => k.isSmall && (isTable || !isWords(name))).map(([name]) => name))}.`);
     if (column.title !== undefined && (typeof column.title !== "string" || !column.title.trim())) fail(`A small chart in "${title}" has the title "${column.title}". Use words, or leave it out.`);
   }
   const titles = one.map(c => c.title), twice = titles.find((t, i) => titles.indexOf(t) < i);
@@ -403,6 +411,8 @@ export function questionFor(view: AnyView, table: Table): Question {
     if (new Set(stages as string[]).size < (stages as string[]).length) fail(`"${view.title}" has the same column twice in its stages. Use each one once.`);
   }
   if (view.kind === "survey") checkAnswers(view, table);
+  const rate = Object.hasOwn(spec.rates ?? {}, view.value) ? spec.rates![view.value] : undefined;
+  if (view.kind === "pill" && !rate?.answer) fail(`"${view.title}" is a pill, which needs a yesno column, and "${view.value}" isn't one.`);
   if (view.kind === "heat") checkHeat(view, table);
   if (view.kind === "map") checkMap(view, table);
   const pieces = { overlap: "pieces", sankey: "flows", survey: "answers" }[view.kind as string];
@@ -416,7 +426,7 @@ export function questionFor(view: AnyView, table: Table): Question {
     if (!eachDate && main.some((part, i) => part.overTime !== other[i]!.overTime)) fail(`"${view.title}" can't use "${name}" with "${view.value}", because one uses only the latest date and the other adds up every date. Give them the same overTime, or use a trend.`);
   }
   const asked = (scale?: Scale): AskedScale | undefined => view.zero ? { ...scale, zero: true } : scale;
-  return { value: view.value, by: view.by, ...(view.stages && { stages: view.stages }), ...(view.answers && { answers: { ...view.answers, rows: view.questions } }), ...((view.kind === "heat" || hasLeaders(view)) && { across: view.across, grid: { order: view.order, each: view.each, ...(hasLeaders(view) && { isWhole: true }) } }), eachDate: hasDates(view), most: columnsOf(view).length ? most : undefined, ...askFor(view), ...(view.values && { also: view.values.slice(1).map(value => ({ value, isDrawn: true })) }), ...(view.shade && { also: [{ value: view.shade }] }), ...(takes.includes("count") && { shape: { count: view.count, scale: asked(view.scale), ...(view.along !== undefined && { along: { value: view.along, scale: asked(view.alongScale) } }) } }) };
+  return { value: view.value, by: view.by, ...(view.stages && { stages: view.stages }), ...(view.answers && { answers: { ...view.answers, rows: view.questions } }), ...((view.kind === "heat" || hasLeaders(view)) && { across: view.across, grid: { order: view.order, each: view.each, ...(hasLeaders(view) && { isWhole: true }) } }), eachDate: hasDates(view), most: columnsOf(view).length ? most : undefined, ...askFor(view), ...(view.kind === "pill" && { also: [...rate!.divide, rate!.answer!.unknown].map(value => ({ value })) }), ...(view.values && { also: view.values.slice(1).map(value => ({ value, isDrawn: true })) }), ...(view.shade && { also: [{ value: view.shade }] }), ...(takes.includes("count") && { shape: { count: view.count, scale: asked(view.scale), ...(view.along !== undefined && { along: { value: view.along, scale: asked(view.alongScale) } }) } }) };
 }
 
 function checkSettings({ kind, title, value, along, upright, list, boxplot, tooltip, count, scale: anyScale, alongScale, reach, target, compare, earlier, zero }: AnyView) {

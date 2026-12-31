@@ -2,7 +2,7 @@ import { keyList, marksOf, sayMark } from "./dial.ts";
 import { showChange } from "./extras.ts";
 import { html, measure, remOf } from "./dom.ts";
 import type { Chart, Shown } from "./view.ts";
-import { readValue } from "./words.ts";
+import { nameItem, readValue, sayEnds } from "./words.ts";
 
 /** The number itself, with how it changed or how far it is from its target. */
 export function figure(note: (shown: Shown) => string = ({ answer, extras, format, isRate }) => showChange(answer.values[0]!, extras, format, isRate)) {
@@ -25,6 +25,8 @@ export function number(): Chart {
   return {
     element, key: key.list,
     fitsWidth: true,
+    // In a table there's one for each name. A number on its own already says everything.
+    summary: ({ answer, splits, format }) => splits.length ? sayEnds(answer, format, k => nameItem(answer.items[k]!)) : "",
     draw(shown) {
       draw(shown);
       // It grows as far as it fits on one line.

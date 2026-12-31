@@ -47,6 +47,7 @@ export type Shell = {
   /** The play button, when there's a chart over time. `words` goes beside it. */
   player?: ((words: HTMLElement) => HTMLElement) | undefined;
   check(card: Card): Result[];
+  checkAll(): void;
   say(text: string): void;
   /** Called when the chart and its table trade places, or the table gets longer or shorter. */
   changed(): void;
@@ -92,7 +93,7 @@ export abstract class Card {
   redraw() { this.contents.shorten(); this.draw(); this.write(); this.tip?.update(); }
   protected abstract draw(moves?: Moves): void;
 
-  constructor(spec: AnyView, source: TableSpec, { level, player, check, say, changed, toggleFull }: Shell, { element: drawn, key, pointed, read, hasFirst }: Drawn) {
+  constructor(spec: AnyView, source: TableSpec, { level, player, check, checkAll, say, changed, toggleFull }: Shell, { element: drawn, key, pointed, read, hasFirst }: Drawn) {
     this.spec = spec; this.source = source; this.drawn = drawn; this.key = key; this.tall = HEIGHTS[spec.height ?? "medium"];
     if (pointed && spec.tooltip !== "none") this.tip = new Tip(drawn, pointed, spec.tooltip === "all", read);
     else pointed?.slider?.remove();
@@ -114,7 +115,7 @@ export abstract class Card {
     this.heading = html(`h${level}` as "h3", { class: "name", id }, spec.title);
     const save = (file: Blob, ending: string, extra = "") => { download(file, spec.title + extra, source.asOf, ending); return `The ${ending.toUpperCase()} file is ready`; };
     this.tools = new Tools({
-      title: spec.title, say, info: () => this.contents.info(), check: () => { this.fillTable(); return check(this); }, showTable: on => { this.showTable(on); changed(); }, toggleFull: () => toggleFull(this),
+      title: spec.title, say, info: () => this.contents.info(), check: () => { this.fillTable(); return check(this); }, checkAll, showTable: on => { this.showTable(on); changed(); }, toggleFull: () => toggleFull(this),
       actions: [
         ["Copy picture", async () => { await copyPng(toPng(this.picture())); return "Picture copied"; }],
         ["Copy table", async () => { await copyTable(this.rows(), this.notes(), this.contents.first?.(false)); return "Table copied"; }],

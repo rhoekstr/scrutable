@@ -51,7 +51,8 @@ function copy(element: Element, x: number, y: number, scale: number): Mark[] {
     return path ? [{ matrix, path, ...(texture ? { fill: "none", texture } : { fill: style.fill }), solid: parseFloat(style.fillOpacity), stroke: style.stroke, width: parseFloat(style.strokeWidth), dash: style.strokeDasharray.replaceAll("px", "") }] : [];
   }
   const marks: Mark[] = [], box = element.getBoundingClientRect(), at = (left: number, top: number): Matrix => [1, 0, 0, 1, (left - x) / scale, (top - y) / scale];
-  if ((!element.childNodes.length || element.matches("[data-decoration]")) && readColor(style.backgroundColor)?.alpha !== 0) {
+  const isPill = element.matches(".pill"); // Its box holds its words, and a clear one still has an outline.
+  if (isPill || (!element.childNodes.length || element.matches("[data-decoration]")) && readColor(style.backgroundColor)?.alpha !== 0) {
     // The middle of its border is half a border in from its edge, and so is everything under it.
     const edge = style.borderTopStyle === "none" ? 0 : parseFloat(style.borderTopWidth), half = edge / 2, wide = box.width / scale - edge, high = box.height / scale - edge, round = style.borderTopLeftRadius;
     const r = Math.max(0, Math.min(round.endsWith("%") ? Infinity : parseFloat(round) - half, wide / 2, high / 2));
@@ -59,7 +60,7 @@ function copy(element: Element, x: number, y: number, scale: number): Mark[] {
     marks.push(fill);
     // Without the setting, the pattern is there and doesn't show.
     if (texture && !["none", "normal"].includes(getComputedStyle(element, "::after").content)) marks.push({ ...fill, fill: "none", texture });
-    if (edge) marks.push({ ...fill, fill: "none", stroke: style.borderTopColor, width: edge });
+    if (edge) marks.push({ ...fill, fill: "none", stroke: style.borderTopColor, width: edge, dash: style.borderTopStyle === "dashed" ? `${2 * edge} ${2 * edge}` : "none" });
   }
   if (element.matches("th, td") && parseFloat(style.borderBottomWidth))
     marks.push({ matrix: at(box.left, box.bottom), path: `M0 0H${box.width / scale}`, fill: "none", solid: 1, stroke: style.borderBottomColor, width: parseFloat(style.borderBottomWidth), dash: "none" });

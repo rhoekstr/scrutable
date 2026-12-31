@@ -12,6 +12,7 @@ import { makeTheme, type Look, type Mode } from "../look/theme.ts";
 import { loadFont } from "../look/font.ts";
 import { patterns } from "./texture.ts";
 import { STYLE } from "../look/style.ts";
+import { checkTable } from "./checked.ts";
 import { button, html, remOf } from "./dom.ts";
 import type { Card, Shell } from "./card.ts";
 import { Full } from "./full.ts";
@@ -50,6 +51,8 @@ export type Dashboard = {
   look(look: Look): void;
   /** Runs the 508 checker on what's showing now. Playing pauses, and a chart at full size goes back to its place first. */
   check(): Result[];
+  /** Runs it, and shows the results as a table above the charts. */
+  showCheck(): void;
   /** Rows sent, and rows left after adding up the ones that match. */
   rows: { sent: number; kept: number };
   /** False when the counting runs in the page, because no worker was given or it couldn't run. */
@@ -133,12 +136,16 @@ class Board {
   private player = new Player({
     dates: () => this.counter.dates.filter(d => d >= this.range.from && d <= this.range.to), now: () => this.moment, isStill: () => this.board.hasAttribute("data-still"),
     go: date => this.change({ kind: "moment", at: date }),
-    changed: isPlaying => { if (isPlaying) this.announce("Playing. Press Pause to stop on a date."); else if (!this.removed) { this.say(); this.repairSoon(); } },
+    changed: isPlaying => { if (isPlaying) { this.closeReport(); this.announce("Playing. Press Pause to stop on a date."); } else if (!this.removed) { this.say(); this.repairSoon(); } },
   });
   private waiting = new Map<string, Filter>();
   private working: Promise<void> | undefined;
   private checker: Checker;
   private full = new Full(this.status);
+  /** The results of checking every chart, until the filters, dates or look change. */
+  private report = html("div", { class: "panel", role: "region", tabindex: -1, "aria-label": "508 check of every chart", hidden: true });
+  /** What had focus before the results showed, so it can go back there. */
+  private cameFrom: HTMLElement | null = null;
   private repairing = 0;
   private removed = false;
   /** The newest answers for each view. Small charts have one for each column. */
@@ -182,7 +189,7 @@ class Board {
     this.board = html("div", { class: "board", lang: "en", dir: "ltr", tabindex: -1 },
       html(`h${level}` as "h2", { class: "title" }, spec.title),
       html("div", { class: "filters", role: "group", "aria-label": "Filters" }, from.label, to.label, ...others, this.active),
-      html("div", { class: "views" }, ...this.views.map(v => v.element)),
+      this.report, html("div", { class: "views" }, ...this.views.map(v => v.element)),
       html("p", { class: "soft foot" }, `Source: ${readSource(spec.table.spec)}`), this.status, this.full.dialog, patterns());
 
     this.root = element.shadowRoot ?? element.attachShadow({ mode: "open" });
@@ -192,7 +199,8 @@ class Board {
     this.root.replaceChildren(this.board);
     this.checker = new Checker(this.root, () => this.cards.forEach(v => v.resize()));
 
-    const recolor = () => { this.color(); this.cards.forEach(v => v.redraw()); this.checker.repair(); };
+    const recolor = () => { this.closeReport(); this.color(); this.cards.forEach(v => v.redraw()); this.checker.repair(); };
+    this.report.addEventListener("keydown", event => { if (event.key === "Escape") { event.stopPropagation(); event.preventDefault(); this.closeReport(); } });
     this.color();
     this.show();
     this.showFilters();
@@ -206,9 +214,10 @@ class Board {
     document.fonts.addEventListener("loadingdone", newFont);
     const wide = () => parseFloat(getComputedStyle(this.board).width);
     let width = wide(), rem = remOf();
+    // The results stay, because showing them can bring in a scrollbar, and people zoom in to read them.
     const resize = new ResizeObserver(() => {
       if (Math.abs(wide() - width) < 0.5 && remOf() === rem) return; // Opening a panel only changes the height.
-      width = wide(); rem = remOf();
+      width = wide(); rem = remOf(); // The report stays, because it can bring a scroll bar with it, and people zoom in to read it.
       this.views.forEach(v => v.resize());
       this.repairSoon();
     });
@@ -220,6 +229,13 @@ class Board {
       clear: async () => this.clear(),
       look: look => { const all = { ...this.spec.look, ...look }; checkLook(all, this.spec.table); this.spec = { ...this.spec, look: all }; recolor(); },
       check: () => { this.player.pause(); this.full.closeAll(); this.views.forEach(v => v.fillTable()); this.checker.repair(); return this.checker.inspect(); },
+      showCheck: () => {
+        const { activeElement } = this.root, from = activeElement ?? (element.getRootNode() as Document | ShadowRoot).activeElement;
+        if (!this.report.contains(from)) this.cameFrom = from as HTMLElement | null;
+        this.report.hidden = true;
+        this.report.replaceChildren(...checkTable(this.api.check(), "508 check of every chart"), button(() => this.closeReport(), { class: "small" }, "Close"));
+        this.report.hidden = false; this.report.focus({ preventScroll: true }); this.report.scrollIntoView({ block: "start", behavior: "instant" }); // It can be taller than the window, and its first words are the ones to start with.
+      },
       rows: { sent: spec.table.rows, kept: counter.rows },
       get background() { return counter.background; },
       remove: () => {
@@ -230,11 +246,20 @@ class Board {
     };
   }
 
+  /** Focus that was in the results goes back to where it came from, or to the dashboard when that's gone. */
+  private closeReport() {
+    const { report, cameFrom, board } = this, hadFocus = report.contains(this.root.activeElement);
+    report.hidden = true;
+    if (!hadFocus) return;
+    cameFrom?.focus();
+    if (!cameFrom?.matches(":focus")) board.focus({ preventScroll: true });
+  }
+
   /** What every card gets, whatever is in it. */
   private shellFor(title: string, isOverTime: boolean): Shell {
     return {
       level: (this.spec.level ?? 2) + 1, lastReal: this.counter.dates.at(-1)!, player: isOverTime ? words => this.player.buttonsFor(title, words) : undefined,
-      check: card => { this.player.pause(); this.checker.repair(); return this.checker.inspect(card.element); }, say: text => this.announce(`${title}: ${text}.`),
+      check: card => { this.player.pause(); this.checker.repair(); return this.checker.inspect(card.element); }, checkAll: () => this.api.showCheck(), say: text => this.announce(`${title}: ${text}.`),
       changed: () => { this.full.fit(); this.repairSoon(); }, toggleFull: card => { this.full.toggle(card); this.repairSoon(); },
     };
   }
@@ -451,7 +476,7 @@ class Board {
     // Going from date to date doesn't change these, and someone may be choosing another name.
     const listed = JSON.stringify([this.adding, this.rangeText, [...this.chosen].map(([column, names]) => [column, ...names])]);
     if (this.listed === listed) return;
-    this.listed = listed;
+    this.listed = listed; this.closeReport(); // It was about what was showing.
     const old = this.root.activeElement, hadFocus = this.active.contains(old), picked = this.active.querySelector("select")?.value;
     const buttons = filtersOn.map(({ words, off }) => button(() => this.quietly(off()), { "aria-label": `Remove filter: ${words}` }, `${words} ✕`));
     const parts = filtersOn.flatMap(({ column }, i) => [buttons[i]!, ...(column === undefined ? [] : this.adderFor(column))]);

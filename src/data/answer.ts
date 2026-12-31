@@ -1137,7 +1137,7 @@ function columnsFor({ spec, coded }: Table, questions: Question[], filters: stri
     const { value, also = [], ahead, shape } = q;
     for (const column of columnsOf(q)) categories.add(column);
     for (const name of [value, ...also.map(a => a.value), ...(ahead === undefined ? [] : [ahead]), ...(shape?.along ? [shape.along.value] : [])]) {
-      const parts = partsOf(spec, name) ?? fail(`"${name}" isn't a number column or a rate. Choose one of: ${list([...Object.keys(columns).filter(c => columns[c]!.type === "number"), ...Object.keys(rates)])}.`);
+      const parts = partsOf(spec, name) ?? fail(`"${name}" isn't a number column or a rate. Choose one of: ${list([...Object.keys(columns).filter(c => columns[c]!.type === "number" && !c.startsWith("\0")), ...Object.keys(rates)])}.`);
       for (const part of parts) {
         numbers.add(part);
         if (shape) continue;

@@ -47,9 +47,9 @@ export function askFor({ kind, title, by, target, compare, projection, earlier }
   const also: { value: string; alone?: boolean }[] = [], where = `"${title}"`, { isOne, eachDate }: Kind = KINDS[kind], isSplit = eachDate && by;
   if (earlier !== undefined && typeof earlier !== "boolean") fail(`${where} has earlier: "${earlier}". Use true or false.`);
   if (earlier) {
-    if (compare !== undefined && !isOne) fail(`${where} can be compared with "${compare}" or an earlier period, and not both. Use ${kindsThat(k => k.isOne)} for that.`);
+    if (compare !== undefined && !isOne) fail(`${where} can be compared with "${compare}" or an earlier period, and not both. Use ${kindsThat(k => k.isOne && k.takes.includes("earlier"))} for that.`);
     if (projection) fail(`${where} can show projections or an earlier period, and not both.`);
-    if (target && !isOne) fail(`${where} can show a target or an earlier period, and not both. Use ${kindsThat(k => k.isOne)} for that.`);
+    if (target && !isOne) fail(`${where} can show a target or an earlier period, and not both. Use ${kindsThat(k => k.isOne && k.takes.includes("earlier"))} for that.`);
     if (isSplit) fail(`${where} has a line for each name, so there's no room for an earlier period. Leave out by, or use bars.`);
   }
   if (target && compare !== undefined) fail(`${where} can show a target or a comparison, and not both.`);

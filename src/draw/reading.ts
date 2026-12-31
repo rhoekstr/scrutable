@@ -9,6 +9,7 @@ import { extraColumns, othersIn, readExtras, sayAhead, sayChange, sayCount, sayD
 import { KINDS, type Kind } from "./kinds.ts";
 import { hasLeaders } from "./leaders.ts";
 import { WHOLE } from "./distribution.ts";
+import { readPill } from "./pill.ts";
 import type { MarkName, Spot, Words } from "./tip.ts";
 import { sayLine } from "./trend.ts";
 import type { AnyView, Chart, Settled, Shown } from "./view.ts";
@@ -44,13 +45,14 @@ export class Reading {
   private labels?: string[];
   /** With several numbers, the format each one has on the chart. */
   shorts?: Format[];
-  private meaning: Pick<Shown, "label" | "format" | "formats" | "step" | "isRate" | "counted" | "along" | "shade">;
+  private meaning: Pick<Shown, "label" | "format" | "formats" | "step" | "isRate" | "counted" | "along" | "shade" | "yesNo">;
   filters: string[] = [];
 
   constructor(spec: AnyView, table: TableSpec, chart: Told, notes: Notes | undefined, lastReal: string, about?: string) {
     this.spec = spec; this.source = table; this.chart = chart; this.noted = notes; this.lastReal = lastReal; this.about = about;
     const read = (name: string) => { const { label, format: code } = specOf(table, name); return { label, format: format(code) }; }, { label, format: usual } = read(spec.value);
-    this.meaning = { label, format: usual, step: usual.step, isRate: Object.hasOwn(table.rates ?? {}, spec.value) };
+    const { answer: yesNo } = table.rates?.[spec.value] ?? {};
+    this.meaning = { label, format: usual, step: usual.step, isRate: Object.hasOwn(table.rates ?? {}, spec.value), ...(yesNo && { yesNo }) };
     if (spec.values) {
       const all = spec.values.map(read);
       this.labels = all.map(a => a.label);
@@ -71,7 +73,8 @@ export class Reading {
     this.filters = words;
     this.shorten();
     const join = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(" ");
-    this.empty = whyEmpty(answer, words.length > 0);
+    // Not known is an answer too.
+    this.empty = spec.kind === "pill" && answer.also.some(a => a.values.some(n => n > 0)) ? "" : whyEmpty(answer, words.length > 0);
     const { sentence } = spec, own = sentence && !this.empty ? fillAll(sentence, eachDate, { shown: this.shown, labelOf: this.labelOf, about: this.about }) : "";
     this.points = this.empty ? "" : own || join(this.chart.summary?.(this.shown), ...this.sayExtras());
     this.notes = (this.empty ? [this.empty, someHidden(answer) && sayHidden(source)] : [this.chart.caveat?.(this.shown, this.drawn), ...this.sayCaveats(), this.hasMissing && "Some numbers are missing.", this.hasBreaks && "Some dates have no data.", someHidden(answer) && sayHidden(source)]).filter(note => !!note) as string[];
@@ -185,7 +188,7 @@ export class Reading {
 
   get kind(): Kind { return KINDS[this.spec.kind]; }
   /** The one number this view shows, in words. Empty when it shows more. */
-  get spoken() { return this.kind.isOne ? `${this.meaning.label}: ${readValue(this.shown.answer, 0, this.meaning.format, true)}` : ""; }
+  get spoken() { return this.kind.isOne ? `${this.meaning.label}: ${this.spec.kind === "pill" ? readPill(this.shown, 0).words : readValue(this.shown.answer, 0, this.meaning.format, true)}` : ""; }
 
   private labelOf = (name: string) => specOf(this.source, name).label;
   private get period() { const said = readPeriod(this.shown.answer, this.labelOf); return this.isMoment(this.shown.answer) ? `As of ${said}` : said; }
@@ -199,12 +202,13 @@ export class Reading {
   }
 
   /** Whether any number is missing, or part of one. A dot's shade counts too. */
-  private get hasMissing() { const { answer, shade } = this.shown; return someMissing(answer) || !!shade && someMissing(answer.also[0]!); }
+  private get hasMissing() { const { answer, shade } = this.shown; return this.spec.kind !== "pill" && someMissing(answer) || !!shade && someMissing(answer.also[0]!); }
   private get hasBreaks() { return this.kind.eachDate && someEmpty(this.shown.answer); }
 
   /** One name's numbers in a sentence, for a small chart. `d` is the place of the date it's on. An app can have its own sentence, which is about the latest date. */
   say(k: number, d: number, sentence?: string): string {
     const { answer, extras, format, isRate } = this.shown, { values, projected, items } = answer, isLatest = !this.kind.eachDate || d === projected - 1, at = this.kind.eachDate ? d * items.length + k : k;
+    if (this.spec.kind === "pill") return `${readPill(this.shown, k).words}.`; // It has the counts already.
     if (this.chart.own) { const { lines, more } = this.describe({ d: WHOLE, k, shape: [] }); return [...lines.map(l => [l.name, l.value]), ...more].map(([name, value]) => `${name}: ${value}.`).join(" "); }
     const own = sentence && isLatest ? fill(sentence, k, this.kind.eachDate, { shown: this.shown, labelOf: this.labelOf }) : "";
     if (own) return own + (!this.kind.eachDate && answer.status[at] === STATUS.partial ? " Some numbers are missing." : "");
@@ -213,11 +217,11 @@ export class Reading {
 
   /** Where the number comes from, for the Info panel. */
   info(): [string, string][] {
-    const { answer, label, splits } = this.shown, { spec, source } = this;
+    const { answer, splits } = this.shown, { spec, source } = this;
     const all = spec.values ?? [spec.value, ...(spec.shade ? [spec.shade] : [])], counted = [...all.flatMap(name => partsOf(source, name)!), ...(spec.along ? partsOf(source, spec.along)! : []), ...(spec.count ? [spec.count] : [])], isLast = counted.some(p => (source.columns[p] as NumberSpec).overTime === "last");
     const others = answer.items.find(isOthers), shown = answer.items.length - (others ? 1 : 0), isShare = (!!answer.survey || hasLeaders(spec)) && splits.at(-1)!.kept.size > 0;
-    const making = (parts: string[], label: string) => parts.length > 1 ? `${this.labelOf(parts[0]!)} divided by ${this.labelOf(parts[1]!)}. Each is added up first.` : `${label}, added up from the rows that match.`;
-    const made = all.length > 1 ? all.map(v => { const parts = partsOf(source, v)!; return parts.length > 1 ? `${this.labelOf(v)} is ${lower(making(parts, ""))}` : making(parts, this.labelOf(v)); }).join(" ") : making(partsOf(source, spec.value)!, label);
+    const making = (name: string) => { const parts = partsOf(source, name)!, answer = source.rates?.[name]?.answer; return answer ? `The share of known answers that are "${answer.yes}".` : parts.length > 1 ? `${this.labelOf(parts[0]!)} divided by ${this.labelOf(parts[1]!)}. Each is added up first.` : `${this.labelOf(name)}, added up from the rows that match.`; };
+    const made = all.length > 1 ? all.map(v => partsOf(source, v)!.length > 1 ? `${this.labelOf(v)} is ${lower(making(v))}` : making(v)).join(" ") : making(spec.value);
     const each = answer.grid?.each, when = each ? ` There's one for each ${each}.${isLast && each !== "date" ? " Things counted at a moment use only the last date in it." : ""}` : KINDS[spec.kind].eachDate ? " There's one for each date." : isLast ? " Things counted at a moment use only the latest date." : " Every date showing is included.";
     const { regions = [] } = this.chart, { points } = this, about = this.chart.own ? this.chart.own.about(this.shown) : this.chart.about?.();
     return [
@@ -248,9 +252,10 @@ export class Reading {
     return rows.map(([name, ...rest], i) => [name!, i ? this.chart.regionOf!(String(name)) ?? "" : "Region", ...rest]);
   }
   private rowsOf(isFile: boolean, most?: number): Cell[][] {
-    if (this.chart.own) return this.chart.own.rows(this.shown, isFile, most);
     const { answer, label } = this.shown, { dates, items, projected } = answer, { by } = this.spec, width = items.length, { eachDate } = this.kind;
-    const day = isFile ? (date: string) => date : readDate;
+    const day = isFile ? (date: string) => date : readDate, own = this.chart.own?.rows(this.shown, isFile, most);
+    // Without a name, the one row says its dates.
+    if (own) return by || !this.kind.isOne ? own : own.map(([, ...rest], i) => [i ? readPeriod(answer, this.labelOf, day) : "Dates", ...rest]);
     const cell = (at: number) => this.cell(at, isFile), extra = (c: Column, at: number) => this.readColumn(c, at, isFile);
     const more = this.columns(eachDate && width > 1);
     if (isFile && projected < dates.length) more.push({ label: "Projected", cell: at => at >= projected * width ? "Yes" : "No" });

@@ -30,6 +30,7 @@ Every column needs the same number of rows.
 | `date` | `2026-10` or `2026-10-31`, the same kind throughout |
 | `category` | Text, one for each row. It can't be empty, so send something like "Not stated" |
 | `groups` | A list of names for each row, such as `["Safety", "Training"]`. This is how overlapping categories work: each row is one intersection |
+| `yesno` | `true`, `false`, or `null` for not known, such as whether an inspection passed. `yes` and `no` are the words for them, such as "Pass" and "Fail". `overTime` is `"last"` unless you say `"sum"`. See "Pills: pass or fail, yes or no" |
 | `text` | Words to show with a number, such as why a month looks odd. `null` or empty text means there are none. Nothing can be split or filtered by it. See "Add tooltips and descriptions" |
 | `number` | Numbers, with `null` for missing. Needs `format`, `across` and `overTime` |
 
@@ -50,7 +51,7 @@ This is often called small-number suppression, and it has limits, which are belo
 - `hide: { below: 5, count: "employees" }` hides every number that comes from fewer than 5 employees, including 0. That covers averages, targets and plans too, and it follows the filters. `below` is 2 or more. `count` is a number column. Without it, each row you send counts as one, so set it if your rows are already totals.
 - **Counts add up over dates too.** On a number that adds up every date, one person with a row for each month counts as 12 in a year. To count people, use a column with `overTime: "last"`.
 - **The hidden numbers on a date have to reach the floor together.** If they don't, the next smallest is hidden too, and so on. Otherwise, anyone could subtract the others from the total and see them at a glance. The names someone has chosen are treated the same way, because the charts add up only those. A survey, a Sankey chart, a heat table with `across` and a categorical map don't do that for every pair of names.
-- Charts split by the same column hide the same names on the same date, except while the play button shows one date. A heat table or a categorical map can hide more than the others do. When another view adds up the dates a trend shows, even as a target or a comparison, a name with a hidden date usually has a second one hidden. "Others" is hidden when it would give away the names in it.
+- Charts split by the same column hide the same names on the same date, except while the play button shows one date. A heat table, a categorical map or a pill can hide more than the others do. When another view adds up the dates a trend shows, even as a target or a comparison, a name with a hidden date usually has a second one hidden. "Others" is hidden when it would give away the names in it.
 - A projection is hidden when the latest real number is.
 - Hidden names come after the rest, in alphabetical order, so their order doesn't say which is larger. "Others" is still last. While the play button shows one date, names keep the order they had for all of the dates.
 - A name with no rows says "No data", because nothing was counted.
@@ -115,6 +116,7 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 | `number` | `title`, `value` | One number |
 | `gauge` | `title`, `value`. `scale: { from, to }` sets its ends | One number, as half a ring that fills up to it |
 | `level` | `title`, `value`, and `target`, `compare` or `earlier`. `reach` sets how far past the target its ends are | A builder's level. Its bubble shows how far one number is from where it should be |
+| `pill` | `title`, and `value`, a yesno column. See "Pills: pass or fail, yes or no" | An icon and a word, such as "Pass", and how many when there are several answers |
 | `table` | `title`, `by`, and `columns`, one to six small charts. See "Put small charts side by side" | A row for each name, with a small chart in each column |
 | `multiples` | `title`, `by`, and `chart`, the small chart to repeat | The same small chart once for each name |
 
@@ -150,6 +152,24 @@ A `trend` splits one number by a category. To see different numbers over the sam
 - **Where the lines of a `dual` chart cross means nothing.** It depends only on the two scales, so compare how each line moves. When both scales have zero, it's at the same height, so neither line looks steeper because its scale starts higher. When zero would flatten either line, neither scale has to have it. See "Zero baseline: choose whether a scale starts at zero".
 - Each number has the same color in every `lines` and `dual` chart on the dashboard, unless that would make two lines in one chart look alike. Two numbers with the same label get the same color. Filters change these charts like any other, but there are no names in them to choose, so they can't filter the rest. They don't take targets, comparisons or projections.
 
+### Pills: pass or fail, yes or no
+
+A pill shows an answer that's true or false, such as whether something passed, is open or was approved. It has an icon and a word, so nothing depends on color. Other tools call it a status badge or a status indicator.
+
+```js
+columns: { inspected: { type: "yesno", label: "Yearly inspection", yes: "Pass", no: "Fail" } }
+
+{ kind: "pill", title: "Buses that passed", value: "inspected" }
+{ kind: "table", title: "Every route", by: "route", columns: [{ kind: "pill", value: "inspected" }, { kind: "trend", value: "riders" }] }
+```
+
+- **Send `true`, `false`, or `null` for not known.** Each row you send is one answer. Only the latest date counts, unless `overTime` is `"sum"`. Without `yes` and `no`, the words are "Yes" and "No".
+- **"Pass" on its own means that every answer is a pass.** With several answers, it counts them, such as "Pass: 4 of 6".
+- **"Not known" never counts as a pass or a fail.** It has a dashed edge, and the pill says how many there are, such as "Pass: 4 of 6, 2 not known".
+- **When there are several answers, its table and CSV have all three counts.** Filters change them like any other number.
+- **A yesno column is also a rate,** the share that are yes. So it works as the `value` of any chart that takes a rate, such as bars or a trend. Answers that aren't known are left out of the share, and the chart says that some are missing. Nothing can be split or filtered by a yesno column.
+- With `hide`, a pill that comes from too few says "Hidden". That goes by how many answers there are, known or not, so it can still show that only 1 failed.
+
 ### Put small charts side by side
 
 **Table with sparklines.** A table with sparklines has a row for each name and a small chart in each column, with its value beside it as text.
@@ -158,7 +178,7 @@ A `trend` splits one number by a category. To see different numbers over the sam
 
 **In both, a small chart opens at full size** with a click or Enter.
 
-A small chart has only its marks and one number: the latest for a trend, the middle for a distribution, the number now for `change`, the distance to the target for a level, and one share for a survey. Clicking it, or pressing Enter on it, opens the whole chart as large as the window, with its scale, key, tooltip, table, Info, Menu and 508 check. Closing that goes back to the small chart. A `number` column is only words, so it doesn't open.
+A small chart has only its marks and one number: the latest for a trend, the middle for a distribution, the number now for `change`, the distance to the target for a level, and one share for a survey. Clicking it, or pressing Enter on it, opens the whole chart as large as the window, with its scale, key, tooltip, table, Info, Menu and 508 check. Closing that goes back to the small chart. A `number` or `pill` column is only words, so it doesn't open.
 
 ```js
 { kind: "table", title: "Every department at a glance", by: "department", columns: [
@@ -170,12 +190,12 @@ A small chart has only its marks and one number: the latest for a trend, the mid
 ```
 
 - **Choose `table`** to see several things about each name. **Choose `multiples`** to compare the shape of one chart across names. In both, every small chart also has its value as text.
-- **Kinds that work small:** `trend`, `bars`, `change`, `gauge`, `level`, `distribution` and `survey`, and `number` in a table. Each one takes its usual settings, such as `target`, `compare`, `zero` or `answers`, but not `by`, a size, `upright`, `questions`, a tooltip or a description. A `sentence` works on all but bars, `change`, distributions and surveys. The others can't be read at that size, so they're refused.
+- **Kinds that work small:** `trend`, `bars`, `change`, `gauge`, `level`, `distribution` and `survey`, and `number` and `pill` in a table. Each one takes its usual settings, such as `target`, `compare`, `zero` or `answers`, but not `by`, a size, `upright`, `questions`, a tooltip or a description. A `sentence` works on all but bars, `change`, distributions, surveys and pills. The others can't be read at that size, so they're refused.
 - **A column's `title`** is its number's label unless you give it another. Two columns can't have the same title.
 - **The charts in a column share a scale when all of them can be read on it.** Otherwise each has its own, and the column's heading says so. Without headings, such as on a phone, a note at the lower left does. Names that aren't showing yet count too. Bars with no target or comparison always share, because a bar alone on its own scale is always full. Surveys share too, unless you ask for separate scales. `scales: "shared"` or `scales: "separate"` on the view decides for every column, apart from distributions, which always share.
 - **Every name gets a row,** and none are added up as "Others". The first 10 show, and a button shows 50 more at a time. The first column puts them in order.
-- **A name is a button that filters every chart,** and this one too. A small chart is a button that opens it, apart from a plain `number`. Bars, `change` and surveys open with all of the names on this page of the table, so they can be compared. Every other kind opens with the one name.
-- **On a phone,** or in a narrow card, each row becomes a short list with the name of each column beside its chart.
+- **A name is a button that filters every chart,** and this one too. A small chart is a button that opens it, apart from a `number` or a `pill`. Bars, `change` and surveys open with all of the names on this page of the table, so they can be compared. Every other kind opens with the one name.
+- **On a phone,** in a narrow card, or when a long number would leave its chart too little room, each row becomes a short list with the name of each column beside its chart.
 - **The table view and the CSV** have every column's numbers. A trend has its first and last. The whole chart's own table has all of its dates.
 
 ### Dumbbell charts: show before and after
@@ -446,7 +466,7 @@ table({
 
 ### Add tooltips and descriptions
 
-`tooltip` goes on every kind except `number`, `gauge`, `level`, `table` and `multiples`, and says what opens when someone points at it. Small charts always have the `"one"` kind:
+`tooltip` goes on every kind except `number`, `pill`, `gauge`, `level`, `table` and `multiples`, and says what opens when someone points at it. Small charts always have the `"one"` kind:
 
 | `tooltip` | What it shows |
 | --- | --- |
@@ -505,7 +525,7 @@ Charts over time (`trend`, `lines` and `dual`, a `heat` table of dates, and smal
 - **An earlier period is that one date a year before.** Dates in the first year of the data have nothing to compare with, and the charts say so.
 - **A target for the whole range is hidden** while one date shows, just as it is with a filter on dates.
 - **The pace** depends on how many dates there are, from a third of a second to almost a second for each.
-- **With less movement,** nothing plays by itself. Each press goes forward one date, and after the last one, the next press shows all of the dates again. The status line says the date, and up to two numbers from any `number`, `gauge` or `level` charts.
+- **With less movement,** nothing plays by itself. Each press goes forward one date, and after the last one, the next press shows all of the dates again. The status line says the date, and up to two numbers from any `number`, `pill`, `gauge` or `level` charts.
 - **By keyboard,** Tab to the button, then Space or Enter. While it plays, the status line says only that it started, so screen readers shouldn't be interrupted at every date. It says the date when it's paused. That hasn't been tested with a screen reader.
 
 ### Zero baseline: choose whether a scale starts at zero
@@ -577,7 +597,8 @@ The table and the CSV have all the numbers, and the summary has the main ones in
 | `dates(from, to)` | Moves each end to the nearest date inside the range you ask for. It refuses a range with no data |
 | `clear()` | Turns every filter off, and shows all of the dates again if the play button was showing one |
 | `look(look)` | Changes only the settings you send, and keeps the filters. Send `accent: undefined` or `palette: undefined` to go back to Scrutable's own colors |
-| `check()` | Runs the 508 checker. Playing pauses, and a chart at full size goes back to its place first |
+| `check()` | Runs the 508 checker, and returns a list of results. Playing pauses, and a chart at full size goes back to its place first |
+| `showCheck()` | Runs it, and shows the results in a table above the charts, until someone closes it, the dates start playing, or the filters, dates or look change |
 | `remove()` | Takes the dashboard away. **Call it before taking the element off the page,** or its worker keeps running |
 | `rows` | How many rows were sent, and how many were left after adding up |
 | `background` | Whether a worker is counting |
@@ -640,7 +661,7 @@ Any one of the three is enough, and none can turn off what another asked for. Th
 
 **Charts move when they load and when their numbers change.** At first, bars grow, before and after goes from the old number to the new one, distributions stand up from the floor, lines and density fields run across from left to right, a donut opens, a gauge fills, and a level's bubble slides into place. After that, each part shifts from where it was to where it's going. A density field fades to its new shape instead, heat tables and maps fade to their new shades (a categorical map changes at once), and dots on a map grow or shrink. A trend with more than 5,000 points changes at once, because moving that many would stutter. So does a map with more than 120 places or dots. Nothing repeats, and it all stops in under a second. Only the play button goes on for longer, and people start and pause it themselves. With less movement, the finished chart is simply there, and pictures that move are left out of the Menu.
 
-The page has the finished numbers, words and table from the start, so motion never delays a screen reader, a copy or the 508 checker. Nothing moves in a `number` view, and heat tables and maps don't move when they load. Safari can't change a shape this way, so there the lines, donuts and gauges should go straight to their new places. That hasn't been tested.
+The page has the finished numbers, words and table from the start, so motion never delays a screen reader, a copy or the 508 checker. Nothing moves in a `number` or `pill` view, and heat tables and maps don't move when they load. Safari can't change a shape this way, so there the lines, donuts and gauges should go straight to their new places. That hasn't been tested.
 
 Patterns are in downloaded pictures too. The middle of a donut stays solid, and so do the small donuts in the key or the list.
 
@@ -671,9 +692,9 @@ Either one is enough, and the Menus change as soon as an attribute does. Copying
 | Copy table | A real table for documents and email |
 | Copy as Markdown | The same table as text |
 | Download picture (PNG or SVG) | The chart or table as it looks now, light or dark. A long table has only the rows that are showing, and says so |
-| Download moving picture (GIF or SVG) | The chart as it grows, once, then the finished chart. Not for a `number` view, a heat table or a map, while the table is showing, or with less movement |
+| Download moving picture (GIF or SVG) | The chart as it grows, once, then the finished chart. Not for a `number` or `pill` view, a heat table or a map, while the table is showing, or with less movement |
 | Download numbers (CSV) | Full numbers, not shortened ones, and every row. A missing number is empty. A density field's short table comes after its long one, the other way around from the page |
-| Check 508 | The checker's results for that chart |
+| Check 508 | The checker's results for that chart, in a table. A button there checks every chart, with zoom |
 
 Each file and copy carries the title, dates, filters and source, and the date the play button is holding. The tables and the CSV have the summary too, and an SVG has it in its description. A PNG or a GIF has only the warnings, such as hidden numbers. In a CSV, all of these come after the table, so the first row is always the column names. Text that a spreadsheet would run as a formula gets a quote mark in front. In Markdown, names can't turn into links or pictures.
 
@@ -692,14 +713,34 @@ Each file and copy carries the title, dates, filters and source, and the date th
 
 ## The 508 checker
 
-`board.check()` returns a list for the whole dashboard. The menu's "Check 508" checks one chart. It leaves out zoom, narrow screens, wider text and announcements, which only make sense for the whole dashboard. Each entry has a `result`:
+**To see the results,** choose "Check 508" in a chart's Menu. It shows a table with a row for each rule. A rule with a number has a bar, and a line halfway along it marks what's needed, in the same place in every row. For movement, less is better, so a bar that stops before the line passes. Every rule has a pill, such as "Pass". What failed comes first. "Show every detail" adds what each check found, and the rule it comes from.
+
+The Menu checks one chart. That leaves out zoom, wider text and announcements, which only make sense for the whole dashboard. "Check every chart, and zoom" does all of it. An app can show that table with `board.showCheck()`, or get the results as a list with `board.check()`.
+
+Each entry in the list has a `result`:
 
 | Result | Means |
 | --- | --- |
 | `passed` | An automatic check found no problem |
 | `fixed` | It would have failed. Scrutable changed something, and it passes now. The entry says what changed |
 | `failed` | It fails. Scrutable couldn't fix it, or doesn't fix that kind of problem |
-| `person` | No automatic check can tell. Someone has to try it |
+| `included` | The words are there, such as a summary and a table for every chart. It doesn't say that they're good |
+| `unknown` | It couldn't tell, and `detail` says why |
+
+A rule with a number also has a `measure`:
+
+| Rule | What's measured | What it needs |
+| --- | --- | --- |
+| Zoom | How far a 1,280-pixel window can zoom before something is cut off. It tries 400%. If that fits, it tries 500%, and if not, 300%, 200% and 150%, until one fits | 400% |
+| Text contrast | The text that comes closest to failing | 4.5 to 1, or 3 to 1 for large text |
+| Shape contrast | The shape or border that comes closest to failing | 3 to 1 |
+| Target size | The shorter side of the smallest control | 24 pixels |
+| In words and as a table | Charts with a name, a summary and a table | All of them |
+| Control names | Controls with a name | All of them |
+| Keyboard reach | Controls that took focus | All of them |
+| Nothing keeps moving | The longest movement | 1 second at most |
+
+`measure` has the `value` and the `target` as numbers, and both in words, as `said` and `needs`. `isMost` is true when less is better.
 
 `in508` is true when Section 508 itself requires the rule. The others come from newer versions of WCAG, and are good practice.
 
@@ -709,21 +750,22 @@ Each file and copy carries the title, dates, filters and source, and the date th
 
 | Area | Checks |
 | --- | --- |
-| **Seeing** | Contrast of text, shapes, and the borders of buttons and menus. Lines that differ by more than color. Nothing it can't measure, such as an image |
+| **Seeing** | Contrast of text, shapes, and the borders of buttons and menus. Lines and shapes that differ by more than color. Nothing it can't measure, such as an image |
 | **Words** | Every chart has a name, a summary, and a table with a caption and headers. It doesn't compare the table with the chart. The language is set |
-| **Keyboard** | It moves focus to every control that's showing, and presses Page Down to go through the places on a map. Each one must take it, and show it clearly. On a map, it looks at the outline of only one place. The order must follow the page |
+| **Keyboard** | It moves focus to every control that's showing, and presses Page Down to go through the places on a map. Each one must take it, and show it clearly. On a map, it looks at the outline of only one place. Focus must move in the order that controls are shown |
 | **Controls** | Names, names that match the words shown, and size |
-| **Structure** | Heading order, labels, reading order, and one place for announcements |
+| **Structure** | Heading order, labels, and one place for announcements |
+| **Reading order** | Charts, and the parts of each one, are read in the order they're shown: top to bottom, and left to right in a row |
 | **Zoom and small screens** | For an instant it draws the dashboard as it would be at 200% zoom, with only the text at twice the size, at 320 pixels wide (400% zoom in a 1,280-pixel window), and with wider letter spacing. Each time, it looks for anything cut off, and for words in a picture that leave their chart or cover each other. It skips the doubled text when the dashboard is narrower than 640 pixels at the usual text size, because the 320-pixel check is already harder |
 | **Motion** | Nothing runs for longer than a second. Charts stop within that after they load or change. Playing through the dates can go on for longer, so the check pauses it first |
 
 The checker measures what the browser drew, and not a list of colors, so the two can't drift apart.
 
-**What it doesn't check:** real use with a screen reader, whether a summary makes sense, and the page around the charts, including how that page zooms. It lists these for a person to test. It also doesn't check:
+**What it doesn't check:** real use with a screen reader, whether a summary makes sense, and the page around the charts, including how that page zooms. People still have to test those. It also doesn't check:
 
 - Anything that's hidden, such as a closed menu, Info panel or tooltip, or a chart while its table is showing. For a closed table, it checks only the caption and headers. Show it, then run `board.check()`. "Check 508" closes the menu and Info first.
 - Whether a control works when you press a key. It only checks that the control can take focus.
-- Whether filled shapes in different colors also have labels. It asks a person to look.
+- Whether filled shapes in different colors have labels to tell them apart. When some of them have no pattern of their own either, the result is `unknown`. `textures: true` gives most charts patterns. Some stay `unknown`, such as donuts, before and after charts, and maps of dots or shades.
 - The shades of a heat table or a map against the page. They can't all reach 3 to 1. It does check the number in each cell, and the names or letters on a map.
 - The size of places and dots on a map, which can be smaller than 24 by 24 pixels.
 - Valid ARIA.

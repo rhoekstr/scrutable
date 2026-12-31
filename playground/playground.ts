@@ -1,12 +1,12 @@
 // The playground page. It uses the same built file that an app would, and nothing from inside Scrutable but the shapes of the states.
-import { dashboard, PALETTES, SpecError, table, type Dashboard, type DashboardSpec, type Look, type Result, type Table } from "scrutable";
+import { dashboard, PALETTES, SpecError, table, type Dashboard, type DashboardSpec, type Look, type Table } from "scrutable";
 import { usStates } from "scrutable/us-states";
 import { SAMPLES, type Sample } from "./samples.ts";
 
 const MOST_CHARTS = 24, PALE = "#ffe680";
 const get = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
 const make = <T extends keyof HTMLElementTagNameMap>(tag: T, props: { className?: string; value?: string; type?: string; name?: string } = {}, ...children: (Node | string)[]) => { const e = document.createElement(tag); Object.assign(e, props); e.append(...children); return e; };
-const form = get<HTMLFormElement>("setup"), adding = get<HTMLFormElement>("add"), accent = get<HTMLInputElement>("accent"), said = get("said"), results = get("results");
+const form = get<HTMLFormElement>("setup"), adding = get<HTMLFormElement>("add"), accent = get<HTMLInputElement>("accent"), said = get("said");
 /** A size that isn't the usual one, so the code people see stays short. */
 const size = (name: string, usual: string) => { const { value } = get<HTMLSelectElement>(name); return value === usual ? {} : { [name]: value }; };
 const kind = get<HTMLSelectElement>("kind"), value = get<HTMLSelectElement>("value"), by = get<HTMLSelectElement>("by"), along = get<HTMLSelectElement>("along"), then = get<HTMLSelectElement>("then"), palette = get<HTMLSelectElement>("palette");
@@ -46,7 +46,6 @@ let wanted = views, turn = 0;
 async function draw(next: typeof views, message: string | (() => string)) {
   const mine = ++turn, before = wanted;
   wanted = next;
-  results.hidden = true; // They were about the old charts.
   try { board = await dashboard(get("charts"), settings(next)); } catch (error) {
     if ((error as Error).name === "AbortError") return; // Something newer is on its way.
     if (wanted === next) wanted = before;
@@ -90,7 +89,6 @@ function changeLook(message = "") {
   if (asked === "high" || contrast.matches) document.documentElement.dataset.contrast = "high"; else delete document.documentElement.dataset.contrast;
   if (!ownAccent) accent.value = PALETTES[palette.value as keyof typeof PALETTES][mode === "dark" || mode === "auto" && dark.matches ? "dark" : "light"][0];
   board?.look({ accent: undefined, palette: undefined, contrast: "auto", textures: false, motion: "auto", ...look() });
-  results.hidden = true;
   showCode();
   said.textContent = message;
 }
@@ -130,16 +128,7 @@ adding.addEventListener("submit", event => {
 });
 get("reset").addEventListener("click", () => { void draw([...sample.views], "The sample is back to how it started."); });
 
-get("check").addEventListener("click", () => {
-  if (!board) return;
-  const found = board.check(), words: Record<Result["result"], string> = { failed: "Failed", person: "For a person to test", fixed: "Fixed", passed: "Passed" };
-  results.replaceChildren(...(Object.keys(words) as Result["result"][]).flatMap(kind => {
-    const some = found.filter(r => r.result === kind);
-    return some.length ? [make("h3", {}, `${words[kind]} (${some.length})`), make("ul", {}, ...some.map(r => make("li", {}, make("strong", {}, r.rule), `. ${r.detail} `, make("span", { className: "soft" }, r.standard + (r.in508 ? "" : ", beyond Section 508")))))] : [];
-  }));
-  results.hidden = false;
-  results.focus();
-});
+get("check").addEventListener("click", () => { board?.showCheck(); });
 
 showSample();
 changeLook(); // A browser can bring back old choices after a reload.
