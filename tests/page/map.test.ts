@@ -254,6 +254,14 @@ test("choosing a category in the key filters the other charts, and keeps focus",
   await page.close();
 });
 
+test("a tied place's label has enough contrast without the checker's help", async () => {
+  const { page } = await browser.open("/try");
+  await byKind(page, [LED], { rows: [["Texas", "Oak", 5], ["Texas", "Pine", 5]] });
+  const label = view(page, "Most").locator(".place:has(.tied) text"); await label.waitFor();
+  assert.equal(await label.evaluate(t => getComputedStyle(t).fill), "rgb(255, 255, 255)");
+  await page.close();
+});
+
 test("a chosen category stays in the key when it no longer leads anywhere", async () => {
   const { page } = await browser.open("/try");
   await byKind(page, [LED], { rows: [["Alaska", "Elm", 9, "2026-11"], ["Alaska", "Oak", 2, "2026-12"], ["Texas", "Oak", 5, "2026-12"]] });
