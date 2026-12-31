@@ -2,6 +2,12 @@
 
 Something new raises the middle number, and a fix raises the last one.
 
+## 1.10.0, December 30, 2026
+
+- **A scale leaves zero out when it would flatten the changes,** and the chart says so. Before, a line from 85% to 93% looked almost flat. This is new for trends, charts of several numbers and small trends. Zero stays when the changes are easy to see with it.
+- **You can choose** (`zero`): `true` always has zero on the scale, and `false` goes without it. It works on trends, charts of several numbers, before and after charts, distributions, density fields, and the small ones. Bars and other charts that people read by size always start at zero.
+- **Before and after charts keep zero when the changes are easy to see with it.** They never added it before.
+
 ## 1.9.0, December 30, 2026
 
 - **Categorical maps** (`across`): each place has the color and pattern of its largest category, such as the tree planted most there. The tooltip and the table say its share. The colors are the same as in the other charts. Choosing a category in the key filters those charts.

@@ -47,20 +47,20 @@ const WIDTHS = ["third", "half", "full"] as const;
 /** `value` is a number column or a rate, and `by` is the category or groups column to split it by. */
 export type ViewSpec = { title: string } & SizeSpec & (
   /** Two to five numbers over time, on one scale. They're all in the same unit, such as dollars. */
-  | { kind: "lines"; values: string[] } & Pick<WordSpec, "tooltip"> & SaidSpec
+  | { kind: "lines"; values: string[] } & Pick<WordSpec, "tooltip"> & SaidSpec & ZeroSpec
   /** Two numbers over time that need different scales. The first has the scale on the left, and the second has the one on the right. */
-  | { kind: "dual"; values: [left: string, right: string] } & Pick<WordSpec, "tooltip"> & SaidSpec
+  | { kind: "dual"; values: [left: string, right: string] } & Pick<WordSpec, "tooltip"> & SaidSpec & ZeroSpec
   | { value: string } & (
-  | { kind: "trend"; by?: string } & ExtraSpec & WordSpec & SaidSpec
+  | { kind: "trend"; by?: string } & ExtraSpec & WordSpec & SaidSpec & ZeroSpec
   | { kind: "bars"; by: string; /** Bars that stand up. They lie down when there isn't room for their names. */ upright?: boolean } & Omit<ExtraSpec, "projection"> & WordSpec & SaidSpec
   /** Before and after: a dot for each name's number, a hollow one for where it was, and a line between them. It compares with the same dates a year earlier, unless `compare` names another column or rate. */
-  | { kind: "change"; by: string } & Pick<ExtraSpec, "compare" | "earlier"> & WordSpec & SaidSpec
+  | { kind: "change"; by: string } & Pick<ExtraSpec, "compare" | "earlier"> & WordSpec & SaidSpec & ZeroSpec
   /** `by` is a groups column with two or three groups. */
   | { kind: "overlap"; by: string; /** A list of every piece beside the donut, with those in none of the groups. */ list?: boolean } & WordSpec
   /** A curve that shows how a number is spread out, a row at a time. */
-  | { kind: "distribution"; by?: string; /** The column that says how many each row stands for, such as employees. Without it, each row is one. */ count?: string; /** Where the scale starts and ends, and whether each step multiplies. Without it, all of the data decides. */ scale?: Scale; /** A box plot over the curve, for each name. */ boxplot?: boolean } & Pick<WordSpec, "tooltip">
+  | { kind: "distribution"; by?: string; /** The column that says how many each row stands for, such as employees. Without it, each row is one. */ count?: string; /** Where the scale starts and ends, and whether each step multiplies. Without it, all of the data decides. */ scale?: Scale; /** A box plot over the curve, for each name. */ boxplot?: boolean } & Pick<WordSpec, "tooltip"> & ZeroSpec
   /** How two numbers go together, a row at a time. `value` goes up, and `along` goes across. It's shaded where the crowd is, with dots for the ones farthest from it. */
-  | { kind: "density"; along: string; by?: string; count?: string; scale?: Scale; /** The same as `scale`, for `along`. */ alongScale?: Scale } & Pick<WordSpec, "tooltip">
+  | { kind: "density"; along: string; by?: string; count?: string; scale?: Scale; /** The same as `scale`, for `along`. */ alongScale?: Scale } & Pick<WordSpec, "tooltip"> & ZeroSpec
   /** How a total goes from the names in one column to the names in the next. `stages` is two to four category or groups columns, in order. */
   | { kind: "sankey"; by?: undefined; stages: string[] } & Pick<WordSpec, "tooltip">
   /** What people answered, with a row for each name in `by`, such as each question. `value` is how many people each row of the table stands for. */
@@ -81,13 +81,13 @@ export type ViewSpec = { title: string } & SizeSpec & (
   | { kind: "multiples"; by: string; chart: Exclude<SmallSpec, { kind: "number" }> } & ScalesSpec);
 /** A chart that's small enough for a cell. Clicking it opens the whole chart, apart from a `number`, which is only words and works only in a table. Without a title, it has its number's label. */
 export type SmallSpec = { title?: string; value: string } & (
-  | { kind: "trend" } & ExtraSpec & SaidSpec
+  | { kind: "trend" } & ExtraSpec & SaidSpec & ZeroSpec
   | { kind: "bars" } & Omit<ExtraSpec, "projection">
-  | { kind: "change" } & Pick<ExtraSpec, "compare" | "earlier">
+  | { kind: "change" } & Pick<ExtraSpec, "compare" | "earlier"> & ZeroSpec
   | { kind: "number" } & Omit<ExtraSpec, "projection"> & SaidSpec
   | { kind: "gauge" } & Omit<ExtraSpec, "projection"> & SaidSpec & Pick<OneSpec, "scale">
   | { kind: "level" } & Omit<ExtraSpec, "projection"> & SaidSpec & Pick<OneSpec, "reach">
-  | { kind: "distribution"; count?: string; scale?: Scale; boxplot?: boolean }
+  | { kind: "distribution"; count?: string; scale?: Scale; boxplot?: boolean } & ZeroSpec
   | { kind: "survey" } & SurveySpec);
 type SurveySpec = {
   answers: AnswerSpec;
@@ -126,6 +126,10 @@ type OneSpec = {
   /** How far each end of a level is from its target. A tenth of the target without this, or a quarter of a target range if that's more. It gets longer when a number wouldn't fit. */
   reach?: number;
 };
+type ZeroSpec = {
+  /** `true` always has zero on the scale, and `false` lets the scale go without it when the numbers are far from it. Without this, lines and before and after charts keep zero while people can still see the changes, and distributions and density fields follow their data. */
+  zero?: boolean;
+};
 type SaidSpec = {
   /** Your own words for the main points, such as "Riders go from {value.earliest} to {value.latest}." What's in braces is filled in from what's showing. Each kind has its own names to use, and a wrong one is refused with the list. It replaces everything Scrutable would say there, including targets, changes and projections. Without this, or when a number can't be said, Scrutable writes its own. */
   sentence?: string;
@@ -138,7 +142,7 @@ type WordSpec = {
 };
 
 /** A view with every setting any kind can have, to check or read one without knowing its kind. */
-export type AnyView = SizeSpec & { kind: ViewSpec["kind"]; title: string; value: string; values?: string[]; by?: string; stages?: string[]; answers?: AnswerSpec; sides?: SurveySpec["sides"]; questions?: string[]; upright?: boolean; list?: boolean; boxplot?: boolean; columns?: AnyView[]; chart?: AnyView; scales?: ScalesSpec["scales"]; /** Where the dots of a map are, once they have been found. */ spots?: Spots } & HeatSpec & Partial<MapSpec> & ExtraSpec & WordSpec & SaidSpec & Omit<OneSpec, "scale"> & { scale?: Scale; count?: string; along?: string; alongScale?: Scale };
+export type AnyView = SizeSpec & { kind: ViewSpec["kind"]; title: string; value: string; values?: string[]; by?: string; stages?: string[]; answers?: AnswerSpec; sides?: SurveySpec["sides"]; questions?: string[]; upright?: boolean; list?: boolean; boxplot?: boolean; columns?: AnyView[]; chart?: AnyView; scales?: ScalesSpec["scales"]; /** Where the dots of a map are, once they have been found. */ spots?: Spots } & HeatSpec & Partial<MapSpec> & ExtraSpec & WordSpec & SaidSpec & ZeroSpec & Omit<OneSpec, "scale"> & { scale?: Scale; count?: string; along?: string; alongScale?: Scale };
 
 /** A column a chart is split by: which of its names the filters keep, how each looks, and what choosing one does. `isColored` is only about Sankey charts, surveys, and before and after charts. */
 export type Split = { label: string; kept: ReadonlySet<string>; isColored(): boolean; ink(item: Item): Ink; pick?(name: string): void };
@@ -192,6 +196,8 @@ export type Chart = {
   follow?(at: number | undefined, moves?: Moves): void;
   /** Missing when the chart speaks for itself, as a single number does. */
   summary?(shown: Settled): string;
+  /** Whether its scale can go without zero. It decides once. */
+  floats?(shown: Settled): boolean;
   /** What would mislead people if the chart didn't say it, such as numbers it can't draw. */
   caveat?(shown: Settled): string;
   /** How to read it, for the Info panel, when it has no words and tables of its own. */
@@ -217,7 +223,7 @@ export type Chart = {
   };
 };
 
-const MAKE: Record<Exclude<ViewSpec["kind"], "table" | "multiples">, (spec: AnyView & { groups: string[]; names: string[] }) => Chart> = { trend, bars, change, overlap, number, gauge, level, distribution, density, sankey, survey, heat, map: spec => spec.spots ? dots(spec, spec.spots) : map(spec), lines: trend, dual: trend };
+const MAKE: Record<Exclude<ViewSpec["kind"], "table" | "multiples">, (spec: AnyView & { groups: string[]; names: string[]; isEach: boolean }) => Chart> = { trend, bars, change, overlap, number, gauge, level, distribution, density, sankey, survey, heat, map: spec => spec.spots ? dots(spec, spec.spots) : map(spec), lines: trend, dual: trend };
 
 /** A view as the rest of Scrutable reads it. With several numbers, the first is its value. */
 export function readView(view: ViewSpec, table: TableSpec): AnyView {
@@ -360,7 +366,10 @@ export function questionFor(view: AnyView, table: Table): Question {
   const { eachDate, most, by, takes }: Kind = KINDS[view.kind];
   if (typeof view.title !== "string" || !view.title.trim()) fail(`Every chart needs a title. Add one to the ${view.kind} of "${view.value}".`);
   if (by === "never" && view.by) fail(`"${view.title}" is ${KINDS[view.kind].name}, so it can't be split by "${view.by}". Use bars instead.`);
-  for (const setting of SETTINGS) if ((view[setting] ?? false) !== false && !takes.includes(setting)) fail(`"${view.title}" ${refuse(view.kind, setting)}`);
+  // People read these by their size, so without zero, a small difference would look like a large one.
+  if (view.zero !== undefined && !takes.includes("zero") && ["bars", "overlap", "sankey", "survey"].includes(view.kind)) fail(`"${view.title}" is ${KINDS[view.kind].name}, which always starts at zero, because people read its size. Leave out zero.`);
+  const isSet = (setting: typeof SETTINGS[number]) => setting === "zero" ? view.zero !== undefined : (view[setting] ?? false) !== false;
+  for (const setting of SETTINGS) if (isSet(setting) && !takes.includes(setting)) fail(`"${view.title}" ${refuse(view.kind, setting)}`);
   // One that's there but off, such as upright: false, does no harm on any kind.
   onlyThese(view, ["kind", "title", "value", "by", "width", "height", ...SETTINGS.filter(setting => takes.includes(setting) || setting in view)], `"${view.title}"`);
   for (const [name, sizes] of [["width", WIDTHS], ["height", Object.keys(HEIGHTS)]] as const) if (view[name] !== undefined && !sizes.includes(view[name] as never)) fail(`"${view.title}" has the ${name} "${view[name]}". Use ${listOf([...sizes])}.`);
@@ -385,6 +394,7 @@ export function questionFor(view: AnyView, table: Table): Question {
   const pieces = { overlap: "pieces", sankey: "flows", survey: "answers" }[view.kind as string];
   if (pieces && partsOf(spec, view.value)?.length === 2) fail(`"${view.title}" can't show "${view.value}", because a rate can't be split into ${pieces} that add up. Use bars instead.`);
   // Names that aren't there are refused later, with the ones to choose from.
+  const withZero = (scale?: Scale) => view.zero ? { ...scale, zero: true } : scale;
   const inUse = (name: string) => partsOf(spec, name)?.map(part => spec.columns[part] as NumberSpec), main = inUse(view.value);
   for (const name of [view.target?.min, view.target?.max, view.compare, view.projection?.value]) {
     const other = typeof name === "string" && inUse(name);
@@ -392,11 +402,11 @@ export function questionFor(view: AnyView, table: Table): Question {
     if (main.length !== other.length) fail(`"${view.title}" can't use "${name}" with "${view.value}", because one is a rate and the other is an amount.`);
     if (!eachDate && main.some((part, i) => part.overTime !== other[i]!.overTime)) fail(`"${view.title}" can't use "${name}" with "${view.value}", because one uses only the latest date and the other adds up every date. Give them the same overTime, or use a trend.`);
   }
-  return { value: view.value, by: view.by, ...(view.stages && { stages: view.stages }), ...(view.answers && { answers: { ...view.answers, rows: view.questions } }), ...((view.kind === "heat" || hasLeaders(view)) && { across: view.across, grid: { order: view.order, each: view.each } }), eachDate: hasDates(view), most: columnsOf(view).length ? most : undefined, ...askFor(view), ...(view.values && { also: view.values.slice(1).map(value => ({ value, isDrawn: true })) }), ...(view.shade && { also: [{ value: view.shade }] }), ...(takes.includes("count") && { shape: { count: view.count, scale: view.scale, ...(view.along !== undefined && { along: { value: view.along, scale: view.alongScale } }) } }) };
+  return { value: view.value, by: view.by, ...(view.stages && { stages: view.stages }), ...(view.answers && { answers: { ...view.answers, rows: view.questions } }), ...((view.kind === "heat" || hasLeaders(view)) && { across: view.across, grid: { order: view.order, each: view.each } }), eachDate: hasDates(view), most: columnsOf(view).length ? most : undefined, ...askFor(view), ...(view.values && { also: view.values.slice(1).map(value => ({ value, isDrawn: true })) }), ...(view.shade && { also: [{ value: view.shade }] }), ...(takes.includes("count") && { shape: { count: view.count, scale: withZero(view.scale), ...(view.along !== undefined && { along: { value: view.along, scale: withZero(view.alongScale) } }) } }) };
 }
 
-function checkSettings({ kind, title, value, along, upright, list, boxplot, tooltip, count, scale: anyScale, alongScale, reach, target, compare, earlier }: AnyView) {
-  for (const [name, setting] of Object.entries({ upright, list, boxplot })) if (setting !== undefined && typeof setting !== "boolean") fail(`"${title}" has ${name}: "${setting}". Use true or false.`);
+function checkSettings({ kind, title, value, along, upright, list, boxplot, tooltip, count, scale: anyScale, alongScale, reach, target, compare, earlier, zero }: AnyView) {
+  for (const [name, setting] of Object.entries({ upright, list, boxplot, zero })) if (setting !== undefined && typeof setting !== "boolean") fail(`"${title}" has ${name}: "${setting}". Use true or false.`);
   if (tooltip !== undefined && !["one", "all", "none"].includes(tooltip)) fail(`"${title}" has the tooltip "${tooltip}". Use one, all or none.`);
   for (const [scale, what] of [[anyScale, "scale"], [alongScale, "alongScale"]] as const) if (scale !== undefined) {
     onlyThese(scale, ["from", "to", ...(kind === "gauge" ? [] : ["log"])], `The ${what} of "${title}"`);
@@ -406,6 +416,7 @@ function checkSettings({ kind, title, value, along, upright, list, boxplot, tool
     if (from >= (scale.to ?? Infinity)) fail(`The ${what} of "${title}" has to end above where it starts, which is ${from}.`);
     if (scale.log !== undefined && typeof scale.log !== "boolean") fail(`The ${what} of "${title}" has log: "${scale.log}". Use true or false.`);
     if (scale.log && from !== -Infinity && from <= 0) fail(`The ${what} of "${title}" can't be logarithmic and start at ${from}. Start above zero.`);
+    if (zero && (scale.log || scale.from! > 0 || scale.to! < 0)) fail(`"${title}" has zero: true, and its ${what} ${scale.log ? "is logarithmic, which can't show zero" : "leaves zero out"}. Leave out one of them.`);
     if (scale.log && scale.to! <= 0) fail(`The ${what} of "${title}" can't be logarithmic and end at ${scale.to}. End above zero.`);
   }
   if (kind === "density" && (typeof along !== "string" || !along)) fail(`"${title}" needs along: "...", the number to go across.`);
@@ -428,8 +439,8 @@ export type Around = Shell & {
   ink(item: Item): Ink;
 };
 
-/** Makes a chart, before it's drawn. */
-export const makeChart = (spec: AnyView, groups: string[], names: string[] = []) => MAKE[spec.kind as keyof typeof MAKE]({ ...spec, groups, names });
+/** Makes a chart, before it's drawn. `isEach` is for the words of small charts, with one for each name. */
+export const makeChart = (spec: AnyView, groups: string[], names: string[] = [], isEach = false) => MAKE[spec.kind as keyof typeof MAKE]({ ...spec, groups, names, isEach });
 
 /** A card with one chart. */
 export class View extends Card {

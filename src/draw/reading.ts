@@ -16,6 +16,9 @@ import { full, isHidden, keyOf, listAll, lower, nameBefore, nameItem, readPeriod
 /** The filters that are on, in words. `names` and `dates` say whether other columns or the dates are filtered. */
 export type Filtered = { words: string[]; names: boolean; dates: boolean; /** The one date that's showing. */ moment?: string | undefined };
 
+/** What a chart says about itself. */
+type Told = Pick<Chart, "own" | "summary" | "caveat" | "about" | "floats">;
+
 export class Reading {
   readonly spec: AnyView;
   /** What the sentences and tables are about. */
@@ -29,7 +32,7 @@ export class Reading {
   /** Why there's nothing to show. */
   empty = "";
   private source: TableSpec;
-  private chart: Pick<Chart, "own" | "summary" | "caveat" | "about">;
+  private chart: Told;
   private noted: Notes | undefined;
   /** The name a chart opened from a small one is about. Its answer doesn't have it. */
   private about: string | undefined;
@@ -42,7 +45,7 @@ export class Reading {
   private meaning: Pick<Shown, "label" | "format" | "formats" | "step" | "isRate" | "counted" | "along" | "shade">;
   filters: string[] = [];
 
-  constructor(spec: AnyView, table: TableSpec, chart: Pick<Chart, "own" | "summary" | "caveat" | "about">, notes: Notes | undefined, lastReal: string, about?: string) {
+  constructor(spec: AnyView, table: TableSpec, chart: Told, notes: Notes | undefined, lastReal: string, about?: string) {
     this.spec = spec; this.source = table; this.chart = chart; this.noted = notes; this.lastReal = lastReal; this.about = about;
     const read = (name: string) => { const { label, format: code } = specOf(table, name); return { label, format: format(code) }; }, { label, format: usual } = read(spec.value);
     this.meaning = { label, format: usual, step: usual.step, isRate: Object.hasOwn(table.rates ?? {}, spec.value) };
@@ -155,6 +158,8 @@ export class Reading {
   }
   /** What a trend's latest number is compared with is one date, and not the whole range. */
   private get oneDate() { const { extras } = this.shown; return this.kind.eachDate && extras.before ? { ...extras, before: { ...extras.before, from: extras.before.to } } : extras; }
+  /** Whether the scale has zero. Undefined for a chart that doesn't choose. */
+  get hasZero() { const isOff = this.chart.floats?.(this.shown); return isOff === undefined ? undefined : !isOff; }
   private sayCaveats() {
     const { answer: { dates, items, also, leftOut }, extras } = this.shown;
     return [

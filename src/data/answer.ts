@@ -5,7 +5,7 @@ import { checkFilter, keeps, type Filter } from "./filter.ts";
 import { HAS_GAP, HAS_NUMBER, shrink, type SmallTable } from "./shrink.ts";
 import { format } from "./format.ts";
 import { smoothField } from "./field.ts";
-import { ABOVE, axisFor, BELOW, endsIn, EXTRA, joinSmall, MISSING, placesOn, stepOf, stepsIn, type Axis, type Scale } from "./shape.ts";
+import { ABOVE, axisFor, BELOW, endsIn, EXTRA, joinSmall, MISSING, placesOn, stepOf, stepsIn, type AskedScale, type Axis } from "./shape.ts";
 import { type CodedColumn, codesFor, type Codes, type NumberSpec, type RateSpec, type Table, type TableSpec } from "./table.ts";
 
 /** What a view needs to know. */
@@ -33,7 +33,7 @@ export type Question = {
   /** Also answer for the same dates a year earlier, or as many years as it takes not to overlap. */
   earlier?: boolean;
   /** Ask how the value is spread out, a row at a time, instead of what it adds up to. Then each name's number is how many there are. `count` is the column that says how many each row stands for, and without it, that's one. */
-  shape?: { count?: string; scale?: Scale; /** Ask how the value goes together with this one, too. */ along?: { value: string; scale?: Scale } };
+  shape?: { count?: string; scale?: AskedScale; /** Ask how the value goes together with this one, too. */ along?: { value: string; scale?: AskedScale } };
 };
 
 /** The column with people's answers, and what they are. */
@@ -234,7 +234,7 @@ export class Answers {
     // Rows merge only when they're in the same place on every scale, so a place is one more thing they have to share.
     const made = new Map<string, Omit<Placed, "codes" | "width">>(), coded = { ...table.coded }, exact: Record<string, ArrayLike<number>> = {}, off: Record<string, Uint32Array> = {};
     for (const q of questions) if (q.shape && !made.has(scaleKey(q))) {
-      const { along } = q.shape, key = scaleKey(q), read = (value: string, scale?: Scale, fine?: number) => {
+      const { along } = q.shape, key = scaleKey(q), read = (value: string, scale?: AskedScale, fine?: number) => {
         const values = eachRow(table, value), axis = axisFor(values, format(specOf(this.spec, value).format), scale, fine, along && !this.floor ? 1 : undefined);
         return { values, axis };
       };
@@ -1050,7 +1050,7 @@ const aloneIn = (spec: TableSpec, { also = [], ahead }: Question) => {
 const keyOf = (columns: string[]) => `\0${columns.join("\0")}`;
 
 /** The name of a scale. Like the ones above, no real column has it. */
-const scaleOf = (value: string, scale: Scale = {}) => `\0${JSON.stringify([value, scale.from, scale.to, scale.log])}`;
+const scaleOf = (value: string, scale: AskedScale = {}) => `\0${JSON.stringify([value, scale.from, scale.to, scale.log, scale.zero])}`;
 const scaleKey = ({ value, shape }: Question) => scaleOf(value, shape!.scale) + (shape!.along ? scaleOf(shape!.along.value, shape!.along.scale) : "");
 /** The column that says how many each row stands for. */
 const weightOf = ({ shape }: Question) => shape!.count ?? ROWS;
@@ -1129,7 +1129,7 @@ function columnsFor({ spec, coded }: Table, questions: Question[], filters: stri
   }
   // Two scales for one number have different ranges, and comparing them would show how many are in between.
   const scales = new Map<string, string>();
-  if (spec.hide) for (const { value, shape } of questions) if (shape) for (const [name, scale] of [[value, shape.scale], ...(shape.along ? [[shape.along.value, shape.along.scale]] : [])] as [string, Scale?][]) {
+  if (spec.hide) for (const { value, shape } of questions) if (shape) for (const [name, scale] of [[value, shape.scale], ...(shape.along ? [[shape.along.value, shape.along.scale]] : [])] as [string, AskedScale?][]) {
     if ((scales.get(name) ?? scaleOf(name, scale)) !== scaleOf(name, scale)) fail(`"${name}" has two different scales. With hide on, comparing them could give small counts away, so use the same scale in every chart.`);
     scales.set(name, scaleOf(name, scale));
   }

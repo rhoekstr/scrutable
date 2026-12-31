@@ -42,7 +42,7 @@ for (const [name, options] of SCREENS) test(`trends of different numbers pass bo
 test("each of two scales is on its own side, under its own name, with zero at the same height", async () => {
   const { page } = await browser.open("/try");
   for (const loss of [false, true]) {
-    await show(page, [DUAL], { loss });
+    await show(page, [{ ...DUAL, zero: true }], { loss });
     const seen = await view(page, "People and money").evaluate(chart => {
       const box = (e: Element) => e.getBoundingClientRect(), svg = chart.querySelector(".trend > svg")!, all = [...svg.querySelectorAll("text")].map(t => ({ text: t.textContent!, x: box(t).x, y: box(t).y })), middle = box(svg).x + box(svg).width / 2;
       const names = [...chart.querySelectorAll(".line-name")].map(n => ({ text: n.textContent!, x: box(n).x + box(n).width / 2 < middle, isOver: box(n).bottom <= box(svg).top + 1 }));

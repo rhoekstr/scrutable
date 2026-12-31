@@ -146,7 +146,7 @@ A `trend` splits one number by a category. To see different numbers over the sam
 - **Choose `lines`** when the numbers are in the same unit, such as all dollars, and about the same size. Scrutable refuses to mix dollars, percents and plain numbers on one scale, but it can't tell people from hours, so check that yourself. A small number beside a very large one looks flat, so give it its own chart.
 - **Choose `dual`** for two numbers that need different scales. It's also called a dual-axis chart, or a line chart with two y-axes. The first number's name is at the left and the second's is at the right, on the side its scale is on. A long name gets a line of its own. Each scale has an edge drawn like its line.
 - **More than five numbers are refused.** The smallest names in a `trend` can be added up as "Others", because they're parts of one number. People and money can't be.
-- **Where the lines of a `dual` chart cross means nothing.** It depends only on the two scales, so compare how each line moves. Zero is at the same height on both, so neither line looks steeper because its scale starts higher.
+- **Where the lines of a `dual` chart cross means nothing.** It depends only on the two scales, so compare how each line moves. When the scales have zero, it's at the same height on both. When they go without it, both do. See "Zero baseline: choose whether a scale starts at zero".
 - Each number has the same color in every `lines` and `dual` chart on the dashboard, unless that would make two lines in one chart look alike. Two numbers with the same label get the same color. Filters change these charts like any other, but there are no names in them to choose, so they can't filter the rest. They don't take targets, comparisons or projections.
 
 ### Put small charts side by side
@@ -189,7 +189,7 @@ A dumbbell chart shows two values for each name as dots, with a line between the
 - **The hollow dot is before, and the solid one is now.** It compares with the same dates a year earlier. `compare` uses another column or rate instead, such as `value: "pay", compare: "budget"`. Then the chart says "Difference", "Above" and "Below", and nothing calls it a change. An amount needs another amount, and a rate needs another rate.
 - **For a total that adds up every date, choose dates first.** Every date is showing when a dashboard loads, so there's nothing earlier, and the chart says so. See "Compare with a target, a plan or last year".
 - **Both numbers always show,** beside the dots, or under them on a phone. The difference comes after them. For an amount over time, it's a percent, or the plain amount when there's no percent to give. For a rate, it's points for a percentage, and the plain amount for anything else, such as $518. For a plan, it's how far off the number is.
-- **The scale is written under the dots, and it doesn't have to start at zero.** A bar has to start at zero, because people read its length. A dot is read by its place.
+- **The scale is written under the dots, and it doesn't have to start at zero.** A bar has to start at zero, because people read its length. A dot is read by its place. So zero stays only while the changes are easy to see with it.
 - **Without colors of their own in another chart,** names that went up have one color, names that went down have another, and the rest are gray. The key says which. The dots and the arrows say it too.
 - **Its summary names the largest rise and the largest fall,** by amount, with every name that ties for one. "Shown" is added when one that's hidden, missing or in "Others" could be larger. With `compare`, it names the ones farthest above and below.
 - **Names are in order of their numbers now,** largest first, and not by how much they changed. With more than 12 names, one that changed a lot can be in "Others".
@@ -500,6 +500,30 @@ Charts over time (`trend`, `lines` and `dual`, a `heat` table of dates, and smal
 - **With less movement,** nothing plays by itself. Each press goes forward one date, and after the last one, the next press shows all of the dates again. The status line says the date, and up to two numbers from any `number`, `gauge` or `level` charts.
 - **By keyboard,** Tab to the button, then Space or Enter. While it plays, the status line says only that it started, so screen readers shouldn't be interrupted at every date. It says the date when it's paused. That hasn't been tested with a screen reader.
 
+### Zero baseline: choose whether a scale starts at zero
+
+A scale that starts at zero shows how large a change is next to the whole number. But when every number is far from zero, such as 85% to 93%, it also flattens the line until nobody can see the change. So Scrutable keeps zero while people can still see the changes, and leaves it out when they can't.
+
+```js
+{ kind: "trend", title: "Buses on time", value: "punctual" }              // The data decides.
+{ kind: "trend", title: "Buses on time", value: "punctual", zero: true }  // Zero is always there.
+{ kind: "trend", title: "Buses on time", value: "punctual", zero: false } // The scale goes without it.
+```
+
+| Kind | Without `zero`, the scale has zero when |
+| --- | --- |
+| `trend`, `lines` | The numbers use at least a fifth of the height with it. Targets, comparisons and projections count too |
+| `dual` | Both numbers do. If either would be flat, both go without zero, unless one of them reaches zero |
+| `change` | The usual change is at least a twentieth of the width with it, or the numbers use at least three quarters of the width |
+| `distribution`, `density` | The data reaches it, or nearly does. `zero: true` always adds it, both ways in a density field |
+
+- **It decides once,** from the data that's showing when the dashboard loads. Zero doesn't come and go as people filter.
+- **The chart says so when zero is left out:** "The scale doesn't start at zero." Info adds that changes look larger than they would with it. A line has no shading under it then, because people read shading as an amount.
+- **`zero: false` doesn't cut anything off.** When the numbers are near zero, the scale can still land on it.
+- **Small charts decide together.** They leave zero out when more than half of them would be flat, so that they can be compared. The whole chart that opens from one does the same as the small one. Put `zero` in the column, or in the `chart` of small multiples.
+- **Bars, donuts, Sankey charts and surveys always start at zero,** because people read them by size. On a scale from 50 to 52, the bar for 52 would be twice as long as the one for 51. They refuse `zero`, and the message says why. A gauge has `scale: { from, to }` instead.
+- **Heat tables and maps have no line for zero,** only shades. `scale: { from: 0 }` starts those at zero.
+
 ### Compare with a target, a plan or last year
 
 These go on a view. A view can have one of `target`, `compare` or `earlier`. The exceptions show one number: `number`, `gauge` and `level` can have `earlier` along with either of the others. `earlier` can't go with a `projection`. None of these go on a donut.
@@ -555,7 +579,7 @@ One dashboard can split and filter by up to 8 columns. Making a second dashboard
 
 **To use your own font,** load it on the page, such as with `@font-face`, and name it: `look: { font: "Your Font" }`. Scrutable never fetches it. Letters it doesn't have come from the reader's own font.
 
-Each chart is a rounded card on a tinted background, two across where there's room. The dashboard paints that background itself, so it looks the same on any page. A line on its own is shaded down to zero, unless it has a target, a comparison or a projection. It has a dot at each date when there are 12 or fewer, and otherwise only at the latest. Every color has to have enough contrast with everything it can appear on: the background, a card, the track behind a bar, and the tint behind anything chosen. The shades of a heat table and a map are the exception. A heat table has the number in every cell. On a map, every place has an outline, and its number is in its tooltip and the table.
+Each chart is a rounded card on a tinted background, two across where there's room. The dashboard paints that background itself, so it looks the same on any page. A line on its own is shaded down to zero, unless it has a target, a comparison or a projection, or its scale leaves zero out. It has a dot at each date when there are 12 or fewer, and otherwise only at the latest. Every color has to have enough contrast with everything it can appear on: the background, a card, the track behind a bar, and the tint behind anything chosen. The shades of a heat table and a map are the exception. A heat table has the number in every cell. On a map, every place has an outline, and its number is in its tooltip and the table.
 
 **A chart with lines always has its last date under it, and the first unless the screen is very narrow or the text is very large.** Dates between them, such as every year, appear only when all of them fit with space around each, so a small chart may have none. One too close to the last date is left out.
 

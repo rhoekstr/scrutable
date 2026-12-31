@@ -27,18 +27,18 @@ export type Kind = {
 type Kinds = { [K in ViewSpec["kind"]]: Kind & { takes: (Setting & keyof Extract<ViewSpec, { kind: K }>)[]; isSmall: K extends SmallSpec["kind"] ? true : false } };
 
 const ONE = { isSmall: true, isOne: true, eachDate: false, most: undefined, by: "never", tellsApart: false, saysDistance: false } as const, SPLIT = { isSmall: false, isOne: false, eachDate: false, by: "always", tellsApart: false, moves: true, saysDistance: false } as const, POINTED = ["tooltip", "description"] as const;
-const MANY_NUMBERS = { isSmall: false, isOne: false, eachDate: true, most: undefined, by: "never", tellsApart: true, moves: true, saysDistance: false, takes: ["values", "tooltip", "sentence"] } satisfies Omit<Kind, "name">;
+const MANY_NUMBERS = { isSmall: false, isOne: false, eachDate: true, most: undefined, by: "never", tellsApart: true, moves: true, saysDistance: false, takes: ["values", "tooltip", "sentence", "zero"] } satisfies Omit<Kind, "name">;
 export const KINDS: Kinds = {
   // Past this many lines there are no more marks to tell them apart.
-  trend: { name: "a trend", isSmall: true, isOne: false, eachDate: true, most: INSIDES.length, by: "maybe", tellsApart: true, moves: true, saysDistance: false, takes: ["target", "compare", "earlier", "projection", "sentence", ...POINTED] },
+  trend: { name: "a trend", isSmall: true, isOne: false, eachDate: true, most: INSIDES.length, by: "maybe", tellsApart: true, moves: true, saysDistance: false, takes: ["target", "compare", "earlier", "projection", "sentence", "zero", ...POINTED] },
   // The lines are different things, so there's no "Others" to add the rest up in. Too many are refused.
   lines: { ...MANY_NUMBERS, name: "a chart of several numbers" },
   dual: { ...MANY_NUMBERS, name: "a chart with two scales" },
   bars: { ...SPLIT, name: "a bar chart", isSmall: true, most: 12, takes: ["target", "compare", "earlier", "upright", "sentence", ...POINTED] },
-  change: { ...SPLIT, name: "a before and after chart", isSmall: true, most: 12, takes: ["compare", "earlier", "sentence", ...POINTED] },
+  change: { ...SPLIT, name: "a before and after chart", isSmall: true, most: 12, takes: ["compare", "earlier", "sentence", "zero", ...POINTED] },
   overlap: { ...SPLIT, name: "a donut", most: undefined, tellsApart: true, takes: ["list", ...POINTED] },
-  distribution: { ...SPLIT, name: "a distribution", isSmall: true, most: INSIDES.length, by: "maybe", tellsApart: true, takes: ["count", "scale", "boxplot", "tooltip"] },
-  density: { ...SPLIT, name: "a density field", most: 3, by: "maybe", tellsApart: true, takes: ["along", "count", "scale", "alongScale", "tooltip"] },
+  distribution: { ...SPLIT, name: "a distribution", isSmall: true, most: INSIDES.length, by: "maybe", tellsApart: true, takes: ["count", "scale", "boxplot", "tooltip", "zero"] },
+  density: { ...SPLIT, name: "a density field", most: 3, by: "maybe", tellsApart: true, takes: ["along", "count", "scale", "alongScale", "tooltip", "zero"] },
   sankey: { ...SPLIT, name: "a Sankey chart", most: INSIDES.length + 1, by: "never", tellsApart: true, takes: ["stages", "tooltip"] },
   survey: { ...SPLIT, name: "a chart of survey answers", isSmall: true, most: undefined, takes: ["answers", "sides", "questions", "tooltip"] },
   heat: { ...SPLIT, name: "a heat table", moves: false, most: undefined, takes: ["across", "order", "each", "scale", "tooltip"] },
@@ -53,7 +53,7 @@ export const KINDS: Kinds = {
 export const kindsThat = (can: (kind: Kind) => boolean) => listOf(Object.entries(KINDS).filter(([, kind]) => can(kind)).map(([name]) => name));
 
 const WORDS: Record<Setting, string> = {
-  values: "several numbers", stages: "stages", answers: "answers", sides: "two sides", questions: "a list of questions", across: "a second category", order: "an order for its columns", each: "dates joined together", places: "places", at: "a latitude and longitude", apart: "small maps for some places", shade: "a number for its shade", target: "a target", compare: "a comparison", earlier: "an earlier period", projection: "projections", upright: "upright bars", tooltip: "a tooltip", description: "a description", sentence: "a sentence of its own", scale: "a scale", reach: "a reach", count: "a count", boxplot: "a box plot", along: "a number to go along", alongScale: "a second scale", list: "a list", columns: "columns", chart: "a chart for each name", scales: "a choice of scales",
+  values: "several numbers", stages: "stages", answers: "answers", sides: "two sides", questions: "a list of questions", across: "a second category", order: "an order for its columns", each: "dates joined together", places: "places", at: "a latitude and longitude", apart: "small maps for some places", shade: "a number for its shade", target: "a target", compare: "a comparison", earlier: "an earlier period", projection: "projections", upright: "upright bars", tooltip: "a tooltip", description: "a description", sentence: "a sentence of its own", scale: "a scale", reach: "a reach", count: "a count", boxplot: "a box plot", along: "a number to go along", alongScale: "a second scale", list: "a list", columns: "columns", chart: "a chart for each name", scales: "a choice of scales", zero: "a choice about zero",
 };
 export const SETTINGS = Object.keys(WORDS) as Setting[];
 export const listOf = (names: string[]) => names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`;

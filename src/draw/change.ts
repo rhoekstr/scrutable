@@ -10,11 +10,14 @@ import { spotFor } from "./tip.ts";
 import { scale } from "./trend.ts";
 import type { Chart, Settled } from "./view.ts";
 import { isHidden, keyOf, listAll, nameBefore, nameItem, readValue } from "./words.ts";
+import { decider, isOff, middleOf, sayOff, usedOf, WHY_OFF } from "./zero.ts";
 
 /** When names don't have colors of their own, up and down each have one. Anything else is gray. */
 const UP = MAIN, DOWN: Ink = { ...MAIN, color: "series-2" };
 /** The least room for a name, in rem. */
 const LEAST = 5;
+/** With zero, the usual change has to be at least this much of the scale. Otherwise zero stays only when leaving it out would hardly help, because the numbers use most of the scale already. */
+const SEEN = 1 / 20, MOST = 3 / 4;
 
 /** The numbers of one name. Without both, there's no difference. */
 export function pairOf({ answer: { values }, extras: { compare } }: Settled, k: number) {
@@ -41,7 +44,17 @@ type Row = { item: HTMLElement; name: HTMLElement; text: HTMLElement; track: HTM
 /** What stands for each dot in a key. */
 export const dotIcon = (isOld: boolean) => svg("svg", { "aria-hidden": "true", viewBox: "0 0 14 14" }, svg("circle", { class: isOld ? "dot-was" : "dot-now", cx: 7, cy: 7, r: 5 }));
 
-export function change(): Chart {
+/** `isEach` is for small charts, with one for each name. */
+export function change({ zero, isEach }: { zero?: boolean; isEach?: boolean }): Chart {
+  const floats = decider(zero, now => {
+    const pairs = placesIn(now).map(k => pairOf(now, k)).filter(p => Math.abs(p.difference) > 1e-9 * Math.abs(p.now)), all = pairs.flatMap(p => [p.now, p.was]), far = Math.max(...all.map(Math.abs));
+    if (!pairs.length) return;
+    return (isEach || usedOf(all) < MOST) && middleOf(pairs.map(p => isEach ? usedOf([p.now, p.was]) : Math.abs(p.difference) / far))! < SEEN;
+  });
+  const numbersIn = (now: Settled) => { const { extent, items } = now.answer; return [...placesIn(now).flatMap(k => { const p = pairOf(now, k); return [p.now, p.was]; }), ...(extent && !items.some(isOthers) ? [extent.low, extent.high] : [])].filter(Number.isFinite); };
+  const scaleFor = (now: Settled, known: number[]) => scale(Float64Array.from(known), now.format, !floats(now));
+  /** Whether it says that zero isn't on the scale. */
+  let saysOff = false;
   const heads = html("div", { class: "heads" }), list = html("ul", { class: "asked" }), axis = html("div", { class: "axis", "aria-hidden": "true" }, html("div", { class: "track" }));
   const element = html("div", { class: "rowed pairs two" }, heads, list, axis), key = keyList(), rows = new Map<string, Row>(), { move, forget } = mover(), { trade } = trader(list), isSteady = steadier();
   let ends: [number, number] | undefined;
@@ -60,7 +73,7 @@ export function change(): Chart {
       },
     },
     draw(shown, moves) {
-      const { answer, extras: { compare, before }, format, kept, pick, ink, label, isRate } = shown, { items, extent, covers } = answer, places = placesIn(shown), pairs = places.map(k => pairOf(shown, k)), isEarlier = compare === before, isAmount = isRate || !isEarlier;
+      const { answer, extras: { compare, before }, format, kept, pick, ink, label, isRate } = shown, { items, covers } = answer, places = placesIn(shown), pairs = places.map(k => pairOf(shown, k)), isEarlier = compare === before, isAmount = isRate || !isEarlier;
       const titles = [compare?.label ?? PRIOR, label, isAmount ? "Difference" : "Change"], isGone = places.map(k => isHidden(answer, k)), say = (n: number, i: number) => Number.isNaN(n) && isGone[i] ? "Hidden" : format.short(n);
       const amounts = pairs.map(({ now, was, difference }, i) => [say(was, i), readValue(answer, places[i]!, format), Number.isNaN(difference) ? say(NaN, i) : showGap(now, was, format, isAmount)]);
       // All the asking comes before any change, or the browser would lay out the page twice for each chart.
@@ -69,7 +82,7 @@ export function change(): Chart {
       headBeside(heads, titles);
 
       // From date to date, the scale only gets longer, so the dots can be followed.
-      const known = [...pairs.flatMap(p => [p.now, p.was]), ...(extent && !items.some(isOthers) ? [extent.low, extent.high] : []), ...(isSteady(shown) && ends || [])].filter(Number.isFinite), ticks = scale(Float64Array.from(known), format, false), first = ticks[0]!, last = ticks.at(-1)!;
+      const known = [...numbersIn(shown), ...(isSteady(shown) && ends || [])], ticks = scaleFor(shown, known), first = ticks[0]!, last = ticks.at(-1)!;
       ends = known.length ? [Math.min(...known), Math.max(...known)] : undefined;
       const part = (v: number) => `${((v - first) / (last - first) * 100).toFixed(2)}%`;
       const lines = ticks.map(part).join();
@@ -123,9 +136,12 @@ export function change(): Chart {
       };
       return [say(rises, "rise", "above", "up"), say(falls, "fall", "below", "down")].filter(Boolean).join(" ");
     },
-    caveat({ answer, format }) {
-      const at = answer.items.findIndex(isOthers);
-      return at < 0 || answer.status[at] === STATUS.noRows ? "" : `${nameItem(answer.items[at]!)}, not drawn: ${readValue(answer, at, format)}.`;
+    floats,
+    caveat(now) {
+      const { answer, format } = now, at = answer.items.findIndex(isOthers), known = numbersIn(now);
+      saysOff = floats(now) && known.length > 0 && (!!isEach || isOff(scaleFor(now, known)));
+      return [at < 0 || answer.status[at] === STATUS.noRows ? "" : `${nameItem(answer.items[at]!)}, not drawn: ${readValue(answer, at, format)}.`, saysOff ? sayOff(isEach) : ""].filter(Boolean).join(" ");
     },
+    about: () => saysOff ? WHY_OFF : "",
   };
 }

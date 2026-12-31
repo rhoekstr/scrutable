@@ -250,7 +250,7 @@ class Board {
   /** Opens one of the small charts as a whole one. A bar opens with the bars it's beside, because on its own there'd be nothing to see. */
   private open(i: number, c: number, name: string) {
     const { spec: { table: { spec: table }, views } } = this, { by, columns } = views[i]!, column = columns![c]!, isWhole = KINDS[column.kind].by === "always", { label } = table.columns[by!]!, split = this.splitFor(by!, i);
-    const spec: AnyView = { ...column, by: isWhole ? by : undefined, title: isWhole ? `${column.title} by ${lower(label)}` : `${name}: ${column.title}` };
+    const spec = (this.views[i] as Grid).withZero(c, { ...column, by: isWhole ? by : undefined, title: isWhole ? `${column.title} by ${lower(label)}` : `${name}: ${column.title}` });
     const own = columnsOf(spec), view = new View(spec, table, { ...this.shellFor(spec.title, isOverTime(spec)), about: isWhole ? undefined : name, splits: own.map(column => this.splitFor(column, i)), ink: () => split.ink({ name }) });
     const show = (moves?: Moves) => {
       const answer = this.answers[i]![c]!, grid = this.views[i] as Grid, others = this.filtersOn.filter(f => f.column !== by).map(f => f.words);

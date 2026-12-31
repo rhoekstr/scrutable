@@ -175,7 +175,7 @@ test("numbers that only differ by a rounding error share a place, and long words
       { month: ["2025-12", "2026-12", "2026-12"], area: ["Transportation", "Transportation", "Transportation"], n: [6.06, 3.34, 2.72] }) });
   });
   const place = await view(page, "Changes").locator(".pairs .dot").evaluateAll(all => all.map(e => (e as HTMLElement).style.insetInlineStart));
-  assert.deepEqual(place, ["50%", "50%"]);
+  assert.deepEqual(place, ["75.75%", "75.75%"], "nothing changed, so zero stays on the scale");
   const name = view(page, "Changes").locator(".ask");
   assert.ok((await name.boundingBox())!.height < 40, "it's on one line");
   await page.close();

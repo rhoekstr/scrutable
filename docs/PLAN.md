@@ -269,7 +269,7 @@ In version 1.4.0, two ways, as Robert picked on December 30:
 In version 1.5.0. Robert picked it from a drawing on December 30:
 - **Two dots for each name, with a line between them.** Hollow is before, and solid is now.
 - **Both numbers and the change are always in the same columns.** The arrows and the hollow dots say which way it went, so it never depends on color.
-- **Its scale doesn't have to start at zero,** because people read where a dot is, and not how long a bar is. The scale is written under it.
+- **Its scale doesn't have to start at zero,** because people read where a dot is, and not how long a bar is. The scale is written under it. Since version 1.10.0, zero stays when the changes are easy to see with it.
 - **"Others" isn't drawn.** It adds up many names, so it would stretch the scale for the rest. A note has its number.
 - **It has a small size,** for tables and small multiples.
 
@@ -280,21 +280,19 @@ In version 1.6.0. Robert picked it on December 30:
 - **7 shades, and at most 13 columns,** or 26 when an app says how to join the dates. Years are never joined, so there can be more of those. The strongest shade stops where its number would get hard to read.
 - **It has no small size.** A table of shades without numbers would depend on color alone.
 
-### Next, after 1.9.0: whether a scale includes zero
-Robert asked for this on December 30:
-- **An app can choose,** on every chart that can do without zero: always include it, or let the scale float.
+### Built: whether a scale includes zero
+Robert asked for this on December 30, for every chart that can do without zero:
+- **An app can choose:** `zero: true` always includes it, and `zero: false` lets the scale float.
 - **Without a choice, the data decides.** Zero stays while people can still plainly see the changes. If it would flatten them, the scale floats.
 
-How it works today: `trend`, `lines`, `dual` and the small trends always include zero. `change` never adds it. A gauge starts at 0 unless `scale` says otherwise. Distributions and density fields follow their data.
-
-Details to settle while building it, suggested and not yet Robert's decisions:
-- **The setting is `zero: true` or `zero: false`.** Leaving it out means the data decides.
-- **The threshold is how much of the height the numbers would use** on a scale with zero. Start near a quarter, then try it on real shapes of data and adjust. Targets, comparisons and projections count too.
-- **Decide once, from all the data,** so zero doesn't come and go as people filter.
-- **Bars always start at zero,** because people read their length. The same goes for anything else read by its size, such as donuts, Sankey bands and dots on a map. `zero: false` is refused there, and the message says why.
-- **A line on a floating scale isn't shaded underneath,** because that shading is read as an amount.
-- **The chart says so when zero is left out,** in a short footnote and in Info, so nobody mistakes a small change for a large one.
-- **The two scales of a `dual` chart decide together.** Zero is at the same height on both today. If only one floated, one line would look steeper for no reason.
+Details chosen while building it:
+- **Lines float when they'd use less than a fifth of the height.** The plan was a quarter. Drawn at six sizes, the changes were still easy to see at a fifth, and hard to see at 15%.
+- **Before and after charts look at the changes, and not at the spread.** Names can be far apart while each one hardly moves.
+- **It decides once, when the dashboard loads,** so zero doesn't come and go as people filter. The cost: a filter can still leave a flat line.
+- **Distributions and density fields follow their data unless an app says otherwise.** People read their shape, and zero would often add only empty space.
+- **Bars, donuts, Sankey bands and surveys always start at zero,** because people read their size.
+- **The chart says when zero is left out,** and a line isn't shaded underneath then.
+- **Two scales, and small charts side by side, decide together.**
 
 ### Then: more ways to compare
 - **On hold: a waterfall.** Robert finds the usual drawing hard to read, and wants to think about it more.

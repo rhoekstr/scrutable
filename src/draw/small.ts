@@ -24,6 +24,7 @@ export type Ends = [low: number, high: number];
 type Spot = { shown: Settled; k: number; wide: number; high: number; /** The page's text size. Asking for it again for every chart is slow. */ rem: number; ends: Ends; ink: Ink; /** The place of the date it shows. */ at: number; sides?: AnyView["sides"]; named<E extends SVGElement>(name: string, part: E): E };
 type Small = {
   /** The scale that suits one name, or these numbers. Without this, every name is on the same one already. */
+  /** `spec.zero` says whether it has zero, which all of them decide together. */
   ends?(shown: Settled, k: number, spec: AnyView): Ends;
   draw(spot: Spot): SVGElement[];
   /** On one scale, every chart still has to use at least this much of it. Bars only have to be seen, and a line needs room for its shape. */
@@ -53,7 +54,7 @@ const placesIn = ({ answer: { dates } }: Settled, wide: number) => placesFor(dat
 
 const DRAWN: Record<Exclude<SmallSpec["kind"], "number">, Small> = {
   trend: {
-    ends: (shown, k) => { if ([...numbersOf(shown, k)].length === 0) return [0, 0]; const all = scale(Float64Array.from(numbersOf(shown, k)), shown.format); return [all[0]!, all.at(-1)!]; },
+    ends: (shown, k, { zero }) => { const known = Float64Array.from(numbersOf(shown, k)); if (!known.length) return [0, 0]; const all = scale(known, shown.format, zero); return [all[0]!, all.at(-1)!]; },
     places: placesIn, least: 1 / 3,
     draw({ shown, k, wide, high, ends: [low, top], ink, at, named }) {
       const { answer, extras: { min, max, compare } } = shown, { dates, items, values, projected } = answer, last = projected - 1, places = placesIn(shown, wide), x = (d: number) => places[d]!;
@@ -61,7 +62,7 @@ const DRAWN: Record<Exclude<SmallSpec["kind"], "number">, Small> = {
       const points = (from: (at: number) => number, to: (at: number) => number) => dates.map((_, d): [number, number, number] => [x(d), from(place(d)), to(place(d))]);
       const line = trace(answer, k, x, y, 0, projected), later = projected < dates.length ? trace(answer, k, x, y, last, dates.length) : undefined, now = values[place(at)]!;
       return [
-        ...(min || max ? [shade("good", band(points(at => min?.(at) ?? low, at => max?.(at) ?? top), y))] : line.area ? [named("area", shade("area", line.area))] : []),
+        ...(min || max ? [shade("good", band(points(at => min?.(at) ?? low, at => max?.(at) ?? top), y))] : line.area && low <= 0 && top >= 0 ? [named("area", shade("area", line.area))] : []),
         ...[min, max, compare?.at].flatMap(limit => limit ? lineOf(GOAL, across(points(() => 0, limit), y), "goal thin") : []),
         ...(line.path ? lineOf(look, line.path, "path only").map((part, i) => named(`line ${i}`, part)) : []),
         ...(later?.path ? lineOf({ ...look, inside: AHEAD }, later.path, "path only").map((part, i) => named(`ahead ${i}`, part)) : []),
@@ -80,7 +81,7 @@ const DRAWN: Record<Exclude<SmallSpec["kind"], "number">, Small> = {
     },
   },
   change: {
-    ends: (shown, k) => { const all = [...numbersOf(shown, k)]; return all.length ? [Math.min(...all), Math.max(...all)] : [0, 0]; },
+    ends: (shown, k, { zero }) => { const all = [...numbersOf(shown, k)], ends = zero ? [0, ...all] : all; return all.length ? [Math.min(...ends), Math.max(...ends)] : [0, 0]; },
     draw({ shown, k, wide, high, ends: [low, top], ink, named }) {
       const look = lookOf(shown, k, ink), { now, was } = pairOf(shown, k), y = px(high / 2), x = (v: number) => px(top > low ? EDGE + (v - low) / (top - low) * (wide - 2 * EDGE) : wide / 2);
       const dot = (name: string, at: number) => Number.isNaN(at) ? [] : [named(name, svg("circle", { class: name, cx: x(at), cy: y, r: DOT }))], parts = [...Number.isNaN(now + was) ? [] : [named("way", svg("path", { class: "dot-way", d: `M${x(was)} ${y}H${x(now)}` }))], ...dot("dot-was", was), ...dot("dot-now", now)];

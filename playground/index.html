@@ -94,6 +94,7 @@
         <label class="field" id="across" hidden><span id="joined">Against</span> <select id="along"></select></label>
         <label class="field" id="split">Split by <select id="by"></select></label>
         <label class="field" id="next" hidden><span id="beside">Then by</span> <select id="then"></select></label>
+        <label class="field" id="ground" hidden>Zero on the scale <select id="zero"><option value="">When it helps</option><option value="true">Always</option><option value="false">Leave it out</option></select></label>
         <label class="field">Width <select id="width"><option value="third">A third</option><option value="half" selected>Half</option><option value="full">Full</option></select></label>
         <label class="field">Height <select id="height"><option value="short">Short</option><option value="medium" selected>Medium</option><option value="tall">Tall</option></select></label>
         <button type="submit">Add it</button>
@@ -117,10 +118,11 @@
 
   <section aria-labelledby="new">
     <h2 id="new">What's new</h2>
-    <p>This is version 1.9.0. More is on the way.</p>
+    <p>This is version 1.10.0. More is on the way.</p>
     <ul>
       <li><time datetime="2026-12-30">December 30, 2026</time>:
         <ul>
+          <li>Scales that leave zero out when it would flatten the changes, and say so. Pick Bus service above and look at "Buses on time each month". When you add a trend, you can choose.</li>
           <li>Maps, as they look from above a globe: places with a stronger shade for more, places in the color of their largest category, or a dot at each latitude and longitude. They come with the US states, and an app can bring shapes of its own. Pick Tree planting above to try all three.</li>
           <li>Heat tables: a real table with a stronger shade for a larger number. The columns are dates, or the names of a second category. City jobs has "Employees in each department" and "Average pay, by department and area", and you can add your own.</li>
           <li>Before and after: two dots for each name, with a line from where it was to where it is now. City jobs has one, called "Jobs filled, before and after", and you can add your own.</li>

@@ -3,6 +3,8 @@ import type { Format } from "./format.ts";
 
 /** Where a chart starts and ends, and whether it's logarithmic. */
 export type Scale = { from?: number; to?: number; log?: boolean };
+/** The same, and whether it always reaches zero. */
+export type AskedScale = Scale & { zero?: boolean };
 /** A scale made of ranges with round ends. Each range is cut into small steps, for the curve. */
 export type Axis = { /** The ends of the ranges, one more than there are ranges. */ edges: number[]; /** How many steps are in each range. */ parts: number[]; isLog: boolean; /** Whether any numbers are below or above it. */ isCut: [below: boolean, above: boolean] };
 /** After the steps come three more places: below the scale, above it, and missing. */
@@ -17,9 +19,9 @@ const SAMPLE = 20_000;
 /**
  * Chooses a scale from all of a column's numbers, so it stays the same whatever the filters are. `fine` is about how many steps it has.
  * A few numbers far from the rest would squeeze everything else into a corner, so it stops before them, about 3 standard deviations from the average. With `spare`, it reaches farther, for charts that show each of those on its own. It says how far past nearly all of them it goes, as a share of their spread.
- * With `log`, it has room only for numbers above zero. Without any, it isn't logarithmic after all.
+ * With `zero`, it always reaches zero. With `log`, it has room only for numbers above zero. Without any, it isn't logarithmic after all.
  */
-export function axisFor(values: ArrayLike<number>, { step }: Pick<Format, "step">, { from, to, log }: Scale = {}, fine = 480, spare?: number): Axis {
+export function axisFor(values: ArrayLike<number>, { step }: Pick<Format, "step">, { from, to, log, zero }: AskedScale = {}, fine = 480, spare?: number): Axis {
   // Only the numbers the scale can hold say how long it should be.
   const bottom = Math.max(from ?? -Infinity, log ? Number.MIN_VALUE : -Infinity), top = to ?? Infinity;
   let lowest = Infinity, highest = -Infinity, least = Infinity, most = -Infinity;
@@ -36,11 +38,11 @@ export function axisFor(values: ArrayLike<number>, { step }: Pick<Format, "step"
   sample.sort((a, b) => a - b);
   const at = (share: number) => sample[Math.round(share * (sample.length - 1))]!;
   // A few numbers far from the rest don't make a scale logarithmic. They're cut off instead.
-  const usual = trimmed(sample), isLog = (from ?? least) > 0 && (log ?? (usual.at(-1)! > 20 * usual[0]! && Math.abs(lean(usual.map(Math.log))) < Math.abs(lean(usual)) / 2));
+  const usual = trimmed(sample), isLog = !zero && (from ?? least) > 0 && (log ?? (usual.at(-1)! > 20 * usual[0]! && Math.abs(lean(usual.map(Math.log))) < Math.abs(lean(usual)) / 2));
   const read = isLog ? Math.log : Number, write = isLog ? Math.exp : Number;
   const more = (read(at(0.998)) - read(at(0.002))) * (spare ?? 0);
   const [start, stop] = spare === undefined ? fence(sample.map(read), read(least), read(most)) : [read(at(0.002)) - more, read(at(0.998)) + more];
-  const low = from ?? Math.max(least, write(start)), high = to ?? Math.max(low, Math.min(most, write(stop)));
+  const low = from ?? Math.min(Math.max(least, write(start)), zero ? 0 : Infinity), high = to ?? Math.max(low, Math.min(most, write(stop)), zero ? 0 : -Infinity);
   const round = isLog ? roundLog(Math.max(low, step), Math.max(high, step)) : roundLinear(low, high, step);
   // Its own ends stay as they are, and the round numbers go between them.
   const apart = (at: number) => Math.max(step, Math.abs(at) * 1e-12), first = from ?? (to !== undefined && round[0]! >= to ? isLog ? to / 10 : tidy(to - apart(to)) : round[0]!), end = to ?? (round.at(-1)! > first ? round.at(-1)! : first + apart(first)), edges = [first, ...round.slice(1, -1).filter(e => e > first && e < end), end];

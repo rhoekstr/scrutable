@@ -88,8 +88,11 @@ test("anyone can add a chart, check it all and start over, by keyboard", async (
   await page.locator("#charts h3", { hasText: "Total pay and pay budget on one scale" }).waitFor();
   await page.locator("#kind").selectOption("dual");
   await page.locator("#along").selectOption({ label: "Employees" });
+  await page.locator("#zero").selectOption({ label: "Leave it out" });
   await page.getByRole("button", { name: "Add it" }).click();
   await page.locator("#charts h3", { hasText: "Total pay and employees" }).waitFor();
+  assert.match((await page.locator("#code").textContent())!, /title: "Total pay and employees", values: \["pay","employees"\], zero: false/);
+  await page.locator("#kind").selectOption("gauge"); assert.equal(await page.locator("#zero").isVisible(), false); await page.locator("#kind").selectOption("dual");
   for (let i = 0; i < 10; i++) { await page.getByRole("button", { name: "Add it" }).click(); await page.waitForTimeout(100); }
   assert.match((await page.locator("#said").textContent())!, /20 charts, which is plenty/);
   assert.deepEqual(complaints, []);

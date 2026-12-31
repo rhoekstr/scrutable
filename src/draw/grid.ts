@@ -55,7 +55,7 @@ export class Grid extends Card {
     const columns = spec.columns!.map((column): Column => {
       // The table's own summary is about every column, so it's always the built-in one.
       const whole = { ...column, by: spec.by, sentence: undefined } as AnyView;
-      return { title: column.title!, reading: new Reading(whole, table, makeChart(whole, []), undefined, around.lastReal), places: new Map(), at: 0, wide: NARROW };
+      return { title: column.title!, reading: new Reading(whole, table, makeChart(whole, [], [], true), undefined, around.lastReal), places: new Map(), at: 0, wide: NARROW };
     });
     const heads = columns.map(({ title }) => html("th", { scope: "col", role: "columnheader" }, html("span", {}, title), html("span", { class: "soft" })));
     const body = isTable ? html("tbody", { role: "rowgroup" }) : html("ul", { class: "tiles" });
@@ -110,7 +110,7 @@ export class Grid extends Card {
     columns.forEach((column, c) => { column.wide = Math.max(NARROW, rows[0]?.cells[c]!.picture.clientWidth ?? 0); });
     const isMany = rows.length * columns.length > MOST_MOVING, { named, go } = this.startMoving(isMany ? undefined : moves), groups: SVGElement[] = [];
     columns.forEach((column, c) => {
-      const { reading, places, wide } = column, { shown, spec } = reading, small = SMALL[spec.kind];
+      const { reading, places, wide } = column, { shown } = reading, spec = this.withZero(c, reading.spec), small = SMALL[spec.kind];
       if (!small) return;
       const own = this.names.map(name => { const k = places.get(name); return k !== undefined && small.ends ? small.ends(shown, k, spec) : [0, 0] as Ends; });
       column.shared = small.ends && this.share(column, own);
@@ -132,6 +132,8 @@ export class Grid extends Card {
     // Every mark on a small chart is a target or something it's compared with.
     this.marks.draw([...columns.flatMap(({ title, reading: { shown, short, spec } }) => SMALL[spec.kind] ? wordsOf({ ...shown, format: short }).map(words => ({ words: columns.length > 1 ? `${title}: ${lower(words)}` : words, icon: spec.kind === "change" ? dotIcon(true) : markIcon(false, spec.kind === "trend") })) : []), ...(scales ? [{ words: scales }] : [])]);
   }
+  /** A small chart's settings, with whether its scale has zero. The whole chart that it opens gets the same. */
+  withZero(c: number, spec: AnyView): AnyView { const { hasZero } = this.columns[c]!.reading; return hasZero === undefined ? spec : { ...spec, zero: hasZero }; }
   /** One scale for every name, when the app asks for it or all of them can be read on it. Names that aren't showing yet count too, so showing more never changes it. */
   private share({ reading: { spec, shown: { format } }, shared }: Column, own: Ends[]): Ends | undefined {
     if (this.spec.scales) return this.spec.scales === "shared" ? together(own, format) : undefined;

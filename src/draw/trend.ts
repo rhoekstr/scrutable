@@ -6,8 +6,9 @@ import { moveFrom, partsThatMove, SHIFT, type Moves } from "./motion.ts";
 import { textured } from "./texture.ts";
 import { cornersOf, type Kind, type Point as Place } from "./place.ts";
 import { spotFor, type Spot } from "./tip.ts";
-import type { Chart, Shown } from "./view.ts";
+import type { Chart, Settled, Shown } from "./view.ts";
 import { isHidden, keyOf, lower, nameItem, readValue } from "./words.ts";
+import { decider, FLAT, isOff, sayOff, usedOf, WHY_OFF } from "./zero.ts";
 
 /** Sizes in rem, so the picture follows the reader's own text size. `LETTER` is about as wide as one gets in a label, for a reader who spaces letters out. */
 const SPACE = { top: 0.75, bottom: 1.625, height: 15 }, LETTER = 0.56;
@@ -30,9 +31,18 @@ export const inColor = <E extends SVGElement>(part: E, color: string) => { part.
 /** A line that hasn't happened yet is hollow. */
 export const AHEAD = "none", GOAL: LineLook = { color: "var(--ink)", inside: "10 4" };
 
-/** One line, a line for each name, or a line for each of several numbers. With `dual`, two numbers each have a scale of their own. */
-export function trend({ title, kind }: { title: string; kind: string }): Chart {
+/** One line, a line for each name, or a line for each of several numbers. With `dual`, two numbers each have a scale of their own. `isEach` is for small charts, with one for each name. */
+export function trend({ title, kind, zero, isEach }: { title: string; kind: string; zero?: boolean; isEach?: boolean }): Chart {
   const isDual = kind === "dual";
+  const listsIn = ({ answer: { values, items: { length: width } }, extras }: Settled) => { const all = withExtras(values, extras); return isDual || isEach ? Array.from({ length: width }, (_, k) => all.filter((_, at) => at % width === k)) : [all]; };
+  const floats = decider(zero, now => {
+    const used = listsIn(now).map(usedOf).filter(u => !Number.isNaN(u)), flat = used.filter(u => u < FLAT).length;
+    // Small charts decide together, so they can be compared, and most of them have to need it. Two scales do too, and one that reaches zero keeps it for both.
+    return !used.length ? undefined : isEach ? flat > used.length / 2 : flat > 0 && !(isDual && used.includes(1));
+  });
+  const scalesOf = (now: Settled) => { const all = listsIn(now).map((list, k) => scale(list, now.formats?.[k] ?? now.format, !floats(now))); return isDual ? inStep(all) : all; };
+  /** Whether it says that zero isn't on the scale. */
+  let saysOff = false;
   // The picture is hidden from screen readers. The summary, the line names and the table say the same thing better.
   const { element, picture, lines, slider, cover, beside } = plotFor(`Dates: ${title}`);
   // Each name goes over its own scale.
@@ -89,7 +99,7 @@ export function trend({ title, kind }: { title: string; kind: string }): Chart {
       };
       readAt(shown.at ?? last);
 
-      const rem = remOf(), TOP = SPACE.top * rem, BOTTOM = SPACE.bottom * rem, HEIGHT = SPACE.height * shown.tall * rem, given = Math.max(picture.clientWidth, 160), scales = isDual ? inStep(formats!.map((f, k) => scale(values.filter((_, at) => at % width === k), f))) : [scale(withExtras(values, extras), format)], ticks = scales[0]!, high = ticks.at(-1)!, low = ticks[0]!;
+      const rem = remOf(), TOP = SPACE.top * rem, BOTTOM = SPACE.bottom * rem, HEIGHT = SPACE.height * shown.tall * rem, given = Math.max(picture.clientWidth, 160), scales = scalesOf(shown), ticks = scales[0]!, high = ticks.at(-1)!, low = ticks[0]!;
       const room = (text: string) => text.length * LETTER * rem, write = (longest?: number) => scales.map((all, i) => { const usual = formats?.[i] ?? format; return all.map((longest ? exactly(usual, all, longest) : usual).short); });
       const sides = (names: string[][]) => { const [left, end = 6] = names.map(all => Math.max(...all.map(room)) + 8) as [number, number?]; return { left, end }; };
       // Two scales can take most of a narrow screen, so their numbers get shorter there. If that isn't enough, the picture shrinks to fit.
@@ -113,8 +123,8 @@ export function trend({ title, kind }: { title: string; kind: string }): Chart {
       const marked = width === 1 && dates.length > 1 ? dates.map((_, d) => d).filter(d => !Number.isNaN(values[d]!) && (dates.length <= FEW || d === last)) : [];
       const at = (d: number) => d * width, points = (from: number, low: (d: number) => number, high: (d: number) => number) => dates.slice(from).map((_, i): Point => [x(from + i), low(from + i), high(from + i)]);
       const behind = [
-        // A line on its own is shaded down to zero. More than one would hide each other.
-        ...(width === 1 && isPlain ? [shade("area", trace(answer, 0, x, y).area)] : []),
+        // A line on its own is shaded down to zero, when that's on the scale. More than one would hide each other.
+        ...(width === 1 && isPlain && !isOff(ticks) ? [shade("area", trace(answer, 0, x, y).area)] : []),
         // Where the target says the line should be.
         ...(min || max ? [shade("good", band(points(0, d => min ? min(at(d)) : low, d => max ? max(at(d)) : high), y))] : []),
         ...(projected < dates.length ? [shade("future", `M${x(last).toFixed(1)} ${TOP}H${right}V${HEIGHT - BOTTOM}H${x(last).toFixed(1)}Z`)] : []),
@@ -158,6 +168,9 @@ export function trend({ title, kind }: { title: string; kind: string }): Chart {
       show(shown.at);
       follow = (at, moves) => { readAt(at ?? last); show(at, moves); };
     },
+    floats,
+    caveat(now) { saysOff = floats(now) && (isEach || scalesOf(now).some(isOff)); return saysOff ? sayOff(isDual || isEach) : ""; },
+    about: () => saysOff ? WHY_OFF : "",
     summary({ answer, format, formats, label }) {
       // Of several names, the largest comes first. Several numbers each have their own sentence.
       return formats ? formats.map((f, k) => `${nameItem(answer.items[k]!)}: ${sayLine(answer, k, f)}`).join(" ") : sayLine(answer, 0, format, nameItem(answer.items[0]!) || label);
@@ -388,16 +401,22 @@ function withExtras(values: Float64Array, { min, max, compare, ranges }: Extras)
   return all.length ? Float64Array.from([...values, ...all.flatMap(e => Array.from(values, (_, at) => e(at)))]) : values;
 }
 
-/** Two scales with as many steps under zero and over it as each other, so they share the lines behind them, and zero is in the same place on both. */
+/** Two scales with as many steps as each other, so they share the lines behind them. When both have zero, it's in the same place on both. */
 function inStep(scales: number[][]) {
+  if (!scales.every(s => s.includes(0))) {
+    const most = Math.max(...scales.map(s => s.length));
+    // The shorter one gets longer toward zero first, and never past it.
+    return scales.map(s => { const step = s[1]! - s[0]!, more = most - s.length, start = Math.round(s[0]! / step), under = start < 0 ? 0 : Math.min(more, start); return Array.from({ length: most }, (_, i) => (start - under + i) * step); });
+  }
   const under = Math.max(...scales.map(s => s.indexOf(0))), over = Math.max(...scales.map(s => s.length - 1 - s.indexOf(0)));
   return scales.map(s => { const step = s[1]! - s[0]!; return Array.from({ length: under + over + 1 }, (_, i) => (i - under) * step); });
 }
 
 /** Round numbers that every value fits between, never closer together than the format can show. They include zero, unless `hasZero` says not to. */
 export function scale(values: Float64Array, { step: finest }: Format, hasZero = true): number[] {
-  let [low, high] = hasZero || !values.length ? [0, 0] : [Infinity, -Infinity];
+  let low = Infinity, high = -Infinity;
   for (const v of values) { if (v < low) low = v; if (v > high) high = v; }
+  if (hasZero || low > high) { low = Math.min(low, 0); high = Math.max(high, 0); }
   // Adding up decimals can leave two equal numbers a hair apart.
   if (high - low < finest * 1e-6) return Math.abs(low) > finest * 1e-6 ? [low - finest, low, low + finest] : [0, finest];
   const rough = Math.max((high - low) / 4, finest), power = 10 ** Math.floor(Math.log10(rough) + 1e-9);
