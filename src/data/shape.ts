@@ -71,6 +71,12 @@ function lean(values: number[]) {
 }
 /** Without the noise from multiplying decimals. */
 const tidy = (n: number) => Number(n.toPrecision(15));
+/** The same for many sums at once, in place and faster. With the noise, 0.1 + 0.2 would be past the end of a scale that stops at 0.3. The largest sum decides how many decimals there can be. */
+export function tidySums(sums: Float64Array) {
+  const most = sums.reduce((most, n) => Math.max(most, Math.abs(n) || 0), 0), decimals = Math.min(22, 12 - Math.ceil(Math.log10(most || 1))), by = 10 ** Math.abs(decimals);
+  for (let i = 0; i < sums.length; i++) sums[i] = decimals < 0 ? Math.round(sums[i]! / by) * by : Math.round(sums[i]! * by) / by;
+  return sums;
+}
 /** From 8 to 20 ranges, all the same size, and never finer than the format can show. */
 function roundLinear(low: number, high: number, finest: number) {
   // Past 15 digits, a computer can't tell two numbers apart.

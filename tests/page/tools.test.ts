@@ -46,7 +46,8 @@ test("Info and Menu work by keyboard, and give focus back", async () => {
   assert.equal(await info.getAttribute("aria-expanded"), "false");
   assert.equal(await focusName(page), "Info: Employees now");
 
-  for (const name of ["Full size: Employees now", "Menu: Employees now"]) { await page.keyboard.press("Tab"); assert.equal(await focusName(page), name); }
+  await page.keyboard.press("Tab");
+  assert.equal(await focusName(page), "Menu: Employees now");
   await page.keyboard.press("Space");
   await page.keyboard.press("Tab");
   assert.equal(await focusName(page), "Copy picture");

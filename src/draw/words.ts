@@ -1,5 +1,5 @@
 // How answers read in words, the same in every chart, table and export.
-import { isOthers, STATUS, type Answer, type Item, type Numbers } from "../data/answer.ts";
+import { isOthers, STATUS, type Answer, type Extent, type Item, type Numbers } from "../data/answer.ts";
 import { readDate, type Format } from "../data/format.ts";
 import type { TableSpec } from "../data/table.ts";
 
@@ -10,6 +10,9 @@ export const nameItem = (item: Item) => isOthers(item) ? `Others (${item.others}
 export function readValue({ values, status }: Numbers, at: number, format: Format, isSpoken = false) {
   return status[at] === STATUS.dividedByZero ? "Can't divide by 0" : status[at] === STATUS.hidden ? "Hidden" : format[isSpoken ? "spoken" : "short"](values[at]!);
 }
+
+/** What a chart says on the dates that have no number, so it can leave room for those words. */
+export const sayGaps = ({ gaps }: Extent, format: Format) => Array.from(gaps, status => readValue({ values: Float64Array.of(NaN), status: Uint8Array.of(status) }, 0, format));
 
 /** A number for a tooltip or a table, which also say when some of what's behind it is missing. */
 export const readWhole = (numbers: Numbers, at: number, format: Format) => readValue(numbers, at, format) + (numbers.status[at] === STATUS.partial ? " (some missing)" : "");
@@ -56,8 +59,8 @@ const statuses = ({ status, also, earlier, flow, survey, grid }: Answer) => [sta
 export const someHidden = (answer: Answer) => statuses(answer).some(s => s.includes(STATUS.hidden));
 /** True when this number, or one it's shown beside, is hidden. */
 export const isHidden = (answer: Answer, at: number) => statuses(answer).some(s => s[at] === STATUS.hidden);
-/** Such as "Hidden: any number from fewer than 5 employees, and any that would give one away." */
-export const sayHidden = ({ hide, columns }: TableSpec) => hide ? `Hidden: any number from fewer than ${hide.below} ${hide.count ? lower(columns[hide.count]!.label) : "rows"}, and any that would give one away.` : "";
+/** Such as "Hidden: any number from fewer than 5 employees, and any that would give one away." With `per`, each item counts once, however many rows it has. */
+export const sayHidden = ({ hide, columns }: TableSpec, per?: string) => hide ? `Hidden: any number from fewer than ${hide.below} ${hide.count ? lower(columns[hide.count]!.label) : per ? "items" : "rows"}, and any that would give one away.` : "";
 export const readSource = ({ source, asOf }: TableSpec) => `${source.replace(/\.$/, "")}. As of ${readDate(asOf)}.`;
 
 export const readRange = (from: string, to: string, day = readDate) => from === to ? day(from) : `${day(from)} to ${day(to)}`;

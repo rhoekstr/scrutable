@@ -5,7 +5,7 @@ import { checkFilter, keeps, type Filter } from "./filter.ts";
 import { HAS_GAP, HAS_NUMBER, shrink, type SmallTable } from "./shrink.ts";
 import { format } from "./format.ts";
 import { smoothField } from "./field.ts";
-import { ABOVE, axisFor, BELOW, endsIn, EXTRA, joinSmall, MISSING, placesOn, stepOf, stepsIn, type AskedScale, type Axis } from "./shape.ts";
+import { ABOVE, axisFor, BELOW, endsIn, EXTRA, joinSmall, MISSING, placesOn, stepOf, stepsIn, tidySums, type AskedScale, type Axis } from "./shape.ts";
 import { type CodedColumn, codesFor, type Codes, type NumberSpec, type RateSpec, type Table, type TableSpec } from "./table.ts";
 
 /** What a view needs to know. */
@@ -24,6 +24,8 @@ export type Question = {
   grid?: { order?: string[] | undefined; each?: Each | undefined; /** Whether each number is shown as a share of all the names in `across`. */ isWhole?: boolean };
   /** Keep showing every name in `by` when some are chosen, so they can be compared with the rest. */
   isCompared?: boolean | undefined;
+  /** Every name in `by`, in the order they show, such as the phases of a process. Without it, the largest is first, and names without rows are left out. */
+  order?: string[] | undefined;
   /** One result for each date, instead of one for the whole range. */
   eachDate?: boolean;
   /** Keep this many of the largest, and add the rest up as "Others". */
@@ -35,7 +37,7 @@ export type Question = {
   /** Also answer for the same dates a year earlier, or as many years as it takes not to overlap. */
   earlier?: boolean;
   /** Ask how the value is spread out, a row at a time, instead of what it adds up to. Then each name's number is how many there are. `count` is the column that says how many each row stands for, and without it, that's one. */
-  shape?: { count?: string; scale?: AskedScale; /** Ask how the value goes together with this one, too. */ along?: { value: string; scale?: AskedScale } };
+  shape?: { count?: string; scale?: AskedScale; /** Add the value up for each name in this column first, among the rows the filters keep. Then each name is one, instead of each row. */ per?: string; /** Ask how the value goes together with this one, too. */ along?: { value: string; scale?: AskedScale } };
 };
 
 /** The column with people's answers, and what they are. */
@@ -109,8 +111,8 @@ export type Answer = {
   leftOut?: number;
 };
 /** The lowest and highest that a number, or anything it's compared with, gets on any one date. `apart` is the most there is between them on the same date. */
-export type Extent = { low: number; high: number; apart: number; /** Every status that a date without a number has. A chart says those in words, and they need room too. */ gaps: Set<number>; /** The same for each name, when a chart shows all of them. */ each?: Map<string, Extent> };
-const noExtent = (): Extent => ({ low: Infinity, high: -Infinity, apart: 0, gaps: new Set() });
+export type Extent = { low: number; high: number; /** The highest of the number itself, and then of each one in `also`. */ highs: number[]; apart: number; /** Every status that a date without a number has. A chart says those in words, and they need room too. */ gaps: Set<number>; /** The same for each name, when a chart shows all of them. */ each?: Map<string, Extent> };
+const noExtent = (): Extent => ({ low: Infinity, high: -Infinity, highs: [], apart: 0, gaps: new Set() });
 /** Numbers for each answer, a name at a time. The first `many` answers are on the scale, and the rest are apart from it. `answered` adds up the ones on it, for percents. */
 export type Survey = Numbers & { names: string[]; many: number; answered: Float64Array; /** When a filter leaves some answers out: where each one that's left is on the whole scale, and how long that is. */ among?: { places: number[]; many: number } };
 /** Numbers for each column, a name at a time. */
@@ -138,6 +140,8 @@ export type Spread = {
   isEven: boolean;
   /** Whether some have no number. */
   hasMissing: boolean;
+  /** How many units have no total, when each one is added up first. */
+  missing?: number;
 };
 export type Field = {
   x: Axis; y: Axis;
@@ -171,7 +175,9 @@ type Kept = { now: Map<string, Totals>; span?: Span | null; before: Map<string, 
 /** The name of a count of the rows sent. */
 const ROWS = "\0";
 /** Every row's place on a question's scale. The codes put the name and the place in one number, and each name has `many` places. The last one is for what has no number. With two scales, `across` is the second one. */
-type Placed = { axis: Axis; across?: Axis; codes: Codes; many: number; width: number };
+type Placed = { axis: Axis; across?: Axis; codes: Codes; many: number; width: number; /** For a question that adds up each unit first, which one every row is part of, and for each name, the ends of what's off its scale. */ units?: Units; lowest?: Float64Array; highest?: Float64Array; /** Whether its scale is logarithmic, once there have been numbers to decide it. */ isLog?: boolean };
+/** What each row is part of, such as an application, or an application in one team. `to` has the code of the name each one is split by. */
+type Units = { codes: Codes; width: number; to?: Codes };
 /** What's behind an answer about shape, before small ranges are joined. */
 type Sorted = Pick<Answer, "items" | "values" | "status" | "largerInOthers"> & { codes: number[][]; /** Names that aren't shown, with the chosen ones apart. */ rest: number[][] };
 
@@ -223,7 +229,7 @@ export class Answers {
   constructor(table: Table, questions: Question[], filters: string[] = []) {
     this.spec = table.spec;
     this.questions = questions;
-    const { categories, added } = columnsFor(table, questions, filters);
+    const { categories, added, apart } = columnsFor(table, questions, filters);
     categories.forEach((name, i) => this.bits.set(name, 1 << i));
     // Counts the rows behind numbers that can't be added up. A row with a projection and no range counts too, or one row's range would pass for the total's.
     const counts: Record<string, Float32Array> = {};
@@ -235,7 +241,7 @@ export class Answers {
     for (const { shape } of questions) if (shape?.count) for (const n of table.numbers[shape.count]!) if (n < 0) fail(`"${shape.count}" says how many each row stands for, and one is below zero.`);
     // Rows merge only when they're in the same place on every scale, so a place is one more thing they have to share.
     const made = new Map<string, Omit<Placed, "codes" | "width">>(), coded = { ...table.coded }, exact: Record<string, ArrayLike<number>> = {}, off: Record<string, Uint32Array> = {};
-    for (const q of questions) if (q.shape && !made.has(scaleKey(q))) {
+    for (const q of questions) if (q.shape && !q.shape.per && !made.has(scaleKey(q))) {
       const { along } = q.shape, key = scaleKey(q), read = (value: string, scale?: AskedScale, fine?: number) => {
         const values = eachRow(table, value), axis = axisFor(values, format(specOf(this.spec, value).format), scale, fine, along && !this.floor ? 1 : undefined);
         return { values, axis };
@@ -254,17 +260,23 @@ export class Answers {
       made.set(key, { axis: y.axis, across: x?.axis, many }); coded[key] = { codes: places, names: Array.from({ length: many }, () => "") };
     }
     // With small counts hidden, nothing says what's off a scale. The rest needs each row on its own, before any merge, because one that counts for nobody can't be the farthest.
-    if (!this.floor) for (const q of questions) if (q.shape && !q.shape.along && !off[offKey(q)] && made.get(scaleKey(q))!.axis.isCut.some(Boolean)) {
+    if (!this.floor) for (const q of questions) if (q.shape && !q.shape.per && !q.shape.along && !off[offKey(q)] && made.get(scaleKey(q))!.axis.isCut.some(Boolean)) {
       const { codes } = coded[scaleKey(q)]!, steps = stepsIn(made.get(scaleKey(q))!.axis), weights = counts[weightOf(q)] ?? table.numbers[weightOf(q)]!, isOff = (r: number) => codes[r]! >= steps && codes[r] !== steps + MISSING && weights[r]! > 0;
       let n = 0;
       for (let r = 0; r < codes.length; r++) if (isOff(r)) n++;
       const rows = off[offKey(q)] = new Uint32Array(n);
       for (let r = 0, i = 0; r < codes.length; r++) if (isOff(r)) rows[i++] = r;
     }
-    this.small = shrink({ ...table, coded, numbers: { ...table.numbers, ...counts } }, [...categories, ...made.keys()], [...added, ...Object.keys(counts)], exact, off);
+    this.small = shrink({ ...table, coded, numbers: { ...table.numbers, ...counts } }, [...categories, ...apart, ...made.keys()], [...added, ...Object.keys(counts)], exact, off);
     for (const q of questions) if (q.shape && off[offKey(q)]) { const values = eachRow(table, q.value); this.off.set(offKey(q), { rows: this.small.watched[offKey(q)]!, values: Float64Array.from(off[offKey(q)]!, r => values[r]!) }); }
+    const units = new Map<string, Units>();
     this.placed = questions.map(q => {
       if (!q.shape) return;
+      if (q.shape.per) {
+        const { per } = q.shape, key = keyOf([per, q.by ?? ""]), { coded, rows } = this.small, own = coded[per]!;
+        if (!units.has(key)) units.set(key, q.by ? pairsOf([own, coded[q.by]!], [per, q.by], rows) : { codes: own.codes, width: own.names.length });
+        return { units: units.get(key)!, many: 0, width: 0, codes: own.codes, axis: axisFor([], format(specOf(this.spec, q.value).format)) }; // Its scale is made when it's counted.
+      }
       const own = made.get(scaleKey(q))!, { many } = own, places = this.small.coded[scaleKey(q)]!.codes, split = q.by ? this.small.coded[q.by] : undefined, width = many * (split?.names.length ?? 1);
       const codes = split ? codesFor(width, places.length) : places;
       if (split) for (let r = 0; r < codes.length; r++) codes[r] = split.codes[r]! * many + places[r]!;
@@ -279,7 +291,7 @@ export class Answers {
       const pair = pairsOf([this.small.coded[stages[i]!]!, this.small.coded[to]!], [stages[i]!, to], this.small.rows); same.set(key, pair);
       return pair;
     }));
-    for (const key of made.keys()) delete this.small.coded[key]; // The questions have these places now, and nobody can filter by them.
+    for (const key of [...made.keys(), ...apart]) delete this.small.coded[key]; // The questions have these places now, and nobody can filter by them.
     const { dates } = this.small, isPast = (date: string) => date.slice(0, table.spec.asOf.length) <= table.spec.asOf;
     // A later date counts when it has a real number. With projections, only their own views can say so, because a plan often runs past the data.
     const ahead = questions.filter(q => q.ahead), last = dates.findLastIndex((date, d) => isPast(date) || questions.some((q, i) => (!ahead.length || q.ahead) && this.hasNumber(q, i, d)));
@@ -618,6 +630,8 @@ export class Answers {
     const ranges = axis.parts.flatMap((size, i) => Array.from({ length: size }, () => i));
     return place => ranges[place] ?? (place === ranges.length + BELOW ? 0 : up - 1);
   }
+  /** The name of the ranges a question joins. Charts with one scale share them. One that adds each unit up has a scale of its own, so its ranges are its own too. */
+  private rangesOf({ value, shape }: Question, index: number) { return shape!.per ? `${index}` : scaleOf(value, shape!.scale); }
   /** Picks the names for each question about shape. With small counts hidden, it also joins ranges until each has enough of every name, and of the names left out, or taking the others from a total would give them away. */
   private joinRanges() {
     const { floor } = this, lists = new Map<string, { all: number[][]; ranges: number }>();
@@ -644,7 +658,7 @@ export class Answers {
       };
       // The names someone left out keep their part in where the ranges are, or choosing one would move them. What shows comes last, because it's what's kept.
       const all = floors && this.isIn(q.by ?? "") ? [sort(true)] : [], made = sort();
-      if (floors) for (const [name, scale] of [[scaleOf(q.value, q.shape!.scale), axis], ...(across ? [[scaleOf(q.shape!.along!.value, q.shape!.along!.scale), across]] : [])] as [string, Axis][]) {
+      if (floors) for (const [name, scale] of [[this.rangesOf(q, index), axis], ...(across ? [[scaleOf(q.shape!.along!.value, q.shape!.along!.scale), across]] : [])] as [string, Axis][]) {
         const ranges = scale.parts.length, list = lists.get(name) ?? { all: [], ranges }, place = this.rangeOf(q, placed, name);
         lists.set(name, list); for (const sorted of [...all, made]) list.all.push(...this.enough(sorted, counts, floors, many, place, ranges));
       }
@@ -670,15 +684,16 @@ export class Answers {
     const steps = stepsIn(axis), all = new Float64Array(items.length * steps), ends = endsIn(axis);
     codes.forEach((group, k) => { if (isShown(k)) this.placesIn(counts, group, many, at => at < steps ? at : -1, all.subarray(k * steps, (k + 1) * steps)); });
     const off = (place: number) => codes.map((group, k) => isShown(k) ? sumAt(counts, group, many, steps + place) : 0);
-    const spread: Spread = { axis, steps: all, below: off(BELOW), above: off(ABOVE), starts: ends, isOpen: [false, false], isEven: !!this.floor, hasMissing, ...this.farthest(q, index) };
+    const spread: Spread = { axis, steps: all, below: off(BELOW), above: off(ABOVE), starts: ends, isOpen: [false, false], isEven: !!this.floor, hasMissing, ...(q.shape!.per && !this.floor && { missing: Array.from({ length: names }, (_, code) => !isIn || isIn(code) ? counts.sum[(code + 1) * many - 1]! : 0).reduce((a, b) => a + b, 0) }), ...this.farthest(q, index) };
     if (this.floor) {
-      const { below, above } = spread, starts = spread.starts = this.joined.get(scaleOf(q.value, q.shape!.scale))!.map(i => ends[i]!), last = starts.length - 2;
+      const { below, above } = spread, starts = spread.starts = this.joined.get(this.rangesOf(q, index))!.map(i => ends[i]!), last = starts.length - 2;
       // The page gets each range spread out evenly, and never where in it they really are.
       codes.forEach((_, k) => starts.slice(0, -1).forEach((start, i) => {
         const list = all.subarray(k * steps + start, k * steps + starts[i + 1]!);
         list.fill((list.reduce((a, b) => a + b, 0) + (i ? 0 : below[k]!) + (i < last ? 0 : above[k]!)) / list.length);
       }));
-      spread.isOpen = axis.isCut; below.fill(0); above.fill(0);
+      // Names in "Others" can be past the ends of a scale that they had no part in.
+      spread.isOpen = [below, above].map((counts, i) => axis.isCut[i]! || counts.some(n => n > 0)) as [boolean, boolean]; below.fill(0); above.fill(0);
     }
     return { ...answer, spread };
   }
@@ -687,9 +702,10 @@ export class Answers {
   private off = new Map<string, { rows: Uint32Array; values: Float64Array }>();
   /** The ends of what's off a scale, for each name, among the rows the filters keep. */
   private farthest(q: Question, index: number): Pick<Spread, "lowest" | "highest"> {
-    const { codes: groups } = this.sorted[index]!, lowest = groups.map(() => Infinity), highest = groups.map(() => -Infinity), off = this.off.get(offKey(q));
-    if (!off) return { lowest, highest };
-    const { codes, many, axis } = this.placed[index]!, { rows, values } = off, { fails, small: { starts } } = this, heeds = this.heeds(q), from = starts[this.firstOf(q)]!, end = starts[this.to + 1]!, first = axis.edges[0]!;
+    const { codes: groups } = this.sorted[index]!, lowest = groups.map(() => Infinity), highest = groups.map(() => -Infinity), placed = this.placed[index]!, off = this.off.get(offKey(q));
+    if (placed.units) groups.forEach((group, k) => { for (const code of group) { lowest[k] = Math.min(lowest[k]!, placed.lowest![code]!); highest[k] = Math.max(highest[k]!, placed.highest![code]!); } });
+    if (placed.units || !off) return { lowest, highest };
+    const { codes, many, axis } = placed, { rows, values } = off, { fails, small: { starts } } = this, heeds = this.heeds(q), from = starts[this.firstOf(q)]!, end = starts[this.to + 1]!, first = axis.edges[0]!;
     const itemOf = new Map(groups.flatMap((group, k) => group.map(code => [code, k] as const)));
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i]!, v = values[i]!;
@@ -891,7 +907,7 @@ export class Answers {
 
   /** Whether this view has a number of its own on this date. One about shape has it when any row has a place on its scale. */
   private hasNumber(q: Question, index: number, d: number) {
-    const { starts, numbers } = this.small, placed = this.placed[index];
+    const { starts, numbers } = this.small, placed = q.shape?.per ? undefined : this.placed[index];
     return (placed ? [weightOf(q)] : [q.value, ...(q.also ?? []).filter(a => a.isDrawn).map(a => a.value)].flatMap(name => partsOf(this.spec, name)!)).some(name => {
       const { marks } = numbers[name]!;
       for (let r = starts[d]!; r < starts[d + 1]!; r++) if ((!marks || marks[r]! & HAS_NUMBER) && !(placed && placed.codes[r]! % placed.many === placed.many - 1)) return true;
@@ -908,6 +924,7 @@ export class Answers {
     let cells = 0;
     const jobs = this.questions.flatMap((q, index) => {
       if (!needed[index]) return [];
+      if (q.shape?.per) { this.countEach(q, index); return []; }
       if (stagesOf(q)) return this.countFlow(q, index, lists, made, size => { if ((cells += size) > MOST_CELLS) fail(`"${columnsOf(q).join('", "')}" have too many names to follow from one to the next. Group some of them first.`); });
       const placed = this.placed[index], split = placed ?? (q.by ? coded[q.by] : undefined), width = placed?.width ?? (q.by ? coded[q.by]!.names.length : 1), last = this.end(q), height = q.eachDate ? last - this.from + 1 : 1, size = height * width;
       const span = q.earlier ? this.spanFor(q) : undefined, tall = span ? q.eachDate ? span.last - span.start + 1 : 1 : 0;
@@ -940,6 +957,36 @@ export class Answers {
     for (const { sum } of plain) sum.fill(-0);
     addUp(starts, this.fails, lists, together(jobs));
     for (const { sum, marks } of plain) for (let at = 0; at < sum.length; at++) if (Object.is(sum[at], -0)) sum[at] = 0; else marks[at] = HAS_NUMBER;
+  }
+
+  /** Adds up the value for each unit, such as each application, and counts how many are at each place on a scale made for those totals. One with a missing number has no total. */
+  private countEach(q: Question, index: number) {
+    const placed = this.placed[index]!, { codes, width, to } = placed.units!, { fails, small: { starts, numbers, coded } } = this, { values, marks } = numbers[q.value]!, heeds = this.heeds(q), end = starts[this.to + 1]!;
+    const sums = new Float64Array(width), seen = new Uint8Array(width), there = new Uint32Array(width), names = q.by ? coded[q.by]!.names.length : 1;
+    for (let r = starts[this.firstOf(q)]!; r < end; r++) if (!(fails[r]! & heeds)) { const at = codes[r]!; sums[at]! += values[r]!; seen[at]! |= marks ? marks[r]! : HAS_NUMBER; }
+    // The ones with rows move to the front, in place, because there can be millions of them.
+    let found = 0;
+    for (let at = 0; at < width; at++) if (seen[at]) { sums[found] = seen[at]! & HAS_GAP ? NaN : sums[at]!; there[found++] = at; }
+    const totals = tidySums(sums.subarray(0, found));
+    // With small counts hidden, a name with too few has no part in the scale, or its ends would say about where those are.
+    const few = new Float64Array(names);
+    if (this.floor) for (let i = 0; i < found; i++) if (!Number.isNaN(totals[i]!)) few[to ? to[there[i]!]! : 0]!++;
+    const seenBy = this.floor ? totals.filter((_, i) => few[to ? to[there[i]!]! : 0]! >= this.spec.hide!.below) : totals;
+    // From date to date, the scale stays the one for all of them. A filter that leaves nothing keeps the last one. Whether it's logarithmic is decided once, like any other column's.
+    const isKnown = seenBy.some(n => !Number.isNaN(n));
+    if (!this.isStepping && isKnown || !placed.many) {
+      placed.axis = axisFor(seenBy, format(specOf(this.spec, q.value).format), { log: placed.isLog, ...q.shape!.scale } as AskedScale);
+      if (isKnown) placed.isLog ??= placed.axis.isLog;
+      placed.many = stepsIn(placed.axis) + EXTRA; placed.width = placed.many * names;
+    }
+    const { axis, many } = placed, steps = stepsIn(axis), places = placesOn(axis, totals), counts: Totals = { sum: new Float64Array(placed.width), marks: new Uint8Array(placed.width) };
+    const { sum, marks: has } = counts, lowest = placed.lowest = new Float64Array(names).fill(Infinity), highest = placed.highest = new Float64Array(names).fill(-Infinity), below = this.floor ? -1 : steps + BELOW, above = this.floor ? -1 : steps + ABOVE;
+    for (let i = 0; i < found; i++) {
+      const code = to ? to[there[i]!]! : 0, place = places[i]!, cell = code * many + place;
+      sum[cell]!++; has[cell] = HAS_NUMBER;
+      if (place === below) lowest[code] = Math.min(lowest[code]!, totals[i]!); else if (place === above) highest[code] = Math.max(highest[code]!, totals[i]!);
+    }
+    this.totals[index] = { now: new Map([[ROWS, counts]]), before: new Map() };
   }
 
   /** What there is to add up for a question with stages. */
@@ -979,6 +1026,7 @@ export class Answers {
       return false;
     };
 
+    if (q.order) { const picked = this.named(q.by, q.order.map(name => names.indexOf(name)), []); this.picked.set(key, picked); return { ...picked, largerInOthers: false }; }
     const isIn = isAll ? undefined : this.isIn(q.by), present = all.filter(code => (!isIn || q.isCompared || isIn(code)) && hasRows(code)).sort((a, b) => (isIn ? Number(isIn(b)) - Number(isIn(a)) : 0) || bySize(a, b));
     // "Others" takes one of the places, so it never stands for a single name.
     const places = q.most && present.length > q.most ? q.most - 1 : present.length, shown = present.slice(0, places).sort(bySize), rest = present.slice(places);
@@ -999,6 +1047,7 @@ function widen(extent: Extent, { items, values, status, also, earlier }: Answer)
     for (const list of lists) { const n = list[k]!; if (n < low) low = n; if (n > high) high = n; }
     for (const e of each ? [extent, each.get(name)!] : [extent]) {
       if (Number.isNaN(v)) e.gaps.add(status[k]!);
+      for (let i = 0; i <= also.length; i++) { const n = lists[i]![k]!; if (!(n <= e.highs[i]!)) e.highs[i] = Number.isNaN(n) ? e.highs[i] ?? -Infinity : n; }
       if (low <= high) { e.low = Math.min(e.low, low); e.high = Math.max(e.high, high); e.apart = Math.max(e.apart, high - low); }
     }
   });
@@ -1026,7 +1075,7 @@ function regroup({ sum, marks }: Totals, size: number, to: (at: number) => numbe
 }
 
 /** Puts names in order, with "Q2" before "Q10". */
-const inOrder = new Intl.Collator("en", { numeric: true }).compare;
+export const inOrder = new Intl.Collator("en", { numeric: true }).compare;
 /** How many of some names are in one place. */
 const sumAt = ({ sum }: Totals, codes: number[], many: number, place: number) => codes.reduce((total, code) => total + sum[code * many + place]!, 0);
 /** Adds up some names on one date, and says what's behind the result. */
@@ -1127,14 +1176,14 @@ export function partsOf({ columns, rates = {} }: TableSpec, value: string): stri
 
 /** The same table with only the columns these questions use, so the page doesn't hold on to the rest. */
 export function slim(table: Table, questions: Question[], filters: string[]): Table {
-  const { categories, numbers } = columnsFor(table, questions, filters);
+  const { categories, numbers, apart } = columnsFor(table, questions, filters);
   const only = <T>(all: Record<string, T>, names: string[]) => Object.fromEntries(names.map(n => [n, all[n]!]));
-  return { ...table, coded: only(table.coded, [table.spec.date, ...categories]), numbers: only(table.numbers, numbers) };
+  return { ...table, coded: only(table.coded, [table.spec.date, ...categories, ...apart]), numbers: only(table.numbers, numbers) };
 }
 
-/** Checks what the views ask for, and lists the columns that takes. `added` leaves out numbers that are never added up. */
+/** Checks what the views ask for, and lists the columns that takes. `added` leaves out numbers that are never added up, and `apart` has the ones that only say which rows go together. */
 function columnsFor({ spec, coded }: Table, questions: Question[], filters: string[]) {
-  const { columns, rates = {} } = spec, categories = new Set(filters), numbers = new Set<string>(), added = new Set<string>();
+  const { columns, rates = {} } = spec, categories = new Set(filters), numbers = new Set<string>(), added = new Set<string>(), apart = new Set<string>();
   for (const q of questions) {
     const { value, also = [], ahead, shape } = q;
     for (const column of columnsOf(q)) categories.add(column);
@@ -1142,6 +1191,7 @@ function columnsFor({ spec, coded }: Table, questions: Question[], filters: stri
       const parts = partsOf(spec, name) ?? fail(`"${name}" isn't a number column or a rate. Choose one of: ${list([...Object.keys(columns).filter(c => columns[c]!.type === "number" && isGiven(c)), ...Object.keys(rates)])}.`);
       for (const part of parts) {
         numbers.add(part);
+        if (shape?.per) added.add(part);
         if (shape) continue;
         if ((columns[part] as NumberSpec).across === "none") fail(`"${part}" can't be added up, so only a distribution or a density field can show it.`);
         added.add(part);
@@ -1153,9 +1203,18 @@ function columnsFor({ spec, coded }: Table, questions: Question[], filters: stri
     }
     for (const { value, alone } of also) if (alone && Object.hasOwn(rates, value)) fail(`"${value}" is a rate, and a range needs number columns.`);
   }
+  for (const { value, by, shape } of questions) if (shape?.per !== undefined) {
+    const { per } = shape;
+    if (!Object.hasOwn(columns, per) || columns[per]!.type !== "category") fail(`"${per}" can't say which rows go together, because it isn't a category column.`);
+    if (per === by) fail(`"${per}" is used for the names and for what's added up in each. Use two different columns.`);
+    if (partsOf(spec, value)!.length > 1) fail(`"${value}" is a rate, which can't be added up for each name in "${per}". Use a number column.`);
+    if ((columns[value] as NumberSpec).across === "none") fail(`"${value}" can't be added up, so it has no total for each name in "${per}". Leave out per.`);
+    if (spec.hide?.count) fail(`With per, each name in "${per}" counts as one, so hide can't have a count. Leave out count.`);
+    apart.add(per);
+  }
   // Two scales for one number have different ranges, and comparing them would show how many are in between.
   const scales = new Map<string, string>();
-  if (spec.hide) for (const { value, shape } of questions) if (shape) for (const [name, scale] of [[value, shape.scale], ...(shape.along ? [[shape.along.value, shape.along.scale]] : [])] as [string, AskedScale?][]) {
+  if (spec.hide) for (const { value, shape } of questions) if (shape) for (const [name, scale] of [...(shape.per ? [] : [[value, shape.scale]]), ...(shape.along ? [[shape.along.value, shape.along.scale]] : [])] as [string, AskedScale?][]) {
     if ((scales.get(name) ?? scaleOf(name, scale)) !== scaleOf(name, scale)) fail(`"${name}" has two different scales. With hide on, comparing them could give small counts away, so use the same scale and the same zero in every chart.`);
     scales.set(name, scaleOf(name, scale));
   }
@@ -1163,7 +1222,7 @@ function columnsFor({ spec, coded }: Table, questions: Question[], filters: stri
   const usable = Object.keys(coded).filter(c => ["category", "groups"].includes(columns[c]!.type));
   for (const name of categories) if (!usable.includes(name)) fail(`"${name}" isn't a category or groups column, so views can't split or filter by it. These are: ${list(usable.filter(isGiven))}.`);
   if (categories.size > 8) throw new SpecError("One dashboard can split and filter by up to 8 columns.");
-  return { categories: [...categories], numbers: [...numbers], added: [...added] };
+  return { categories: [...categories], numbers: [...numbers], added: [...added], apart: [...apart].filter(name => !categories.has(name)) };
 }
 
 /** The next row that passes and is where its crowd is thin. It's a function of its own because the same loop beside the sorting ran at a fifth of the speed. */

@@ -2,6 +2,14 @@
 
 Something new raises the middle number, and a fix raises the last one.
 
+## 1.18.0, December 31, 2026
+
+- **A process map** (`process`) has a box for each phase, in order. By default, its height is how many are there now, and its width is the average time. `value` and `wide` choose other numbers.
+- **`phasesFrom()`** turns a list of actions, with an item, a phase and a time, into how long each item was in each phase. When an item goes back to a phase, those times are added up.
+- **A distribution can count each item once** (`per`). It adds up an item's rows first, so it shows the time for the whole process, or for one phase after a filter.
+- **The buttons on a chart** now go table, full size, Info, Menu.
+- **In the playground,** Permits is a new sample, made from a list of actions.
+
 ## 1.17.0, December 31, 2026
 
 - **Distributions and density fields zoom in to what's left after a filter,** and back out when it's gone. The scale still ends on round numbers, and holds still while dates play. A scale that an app sets with `scale` stays as it is, and `zero: true` keeps zero.

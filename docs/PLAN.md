@@ -174,7 +174,7 @@ When only some of the numbers behind a point are missing, the line is drawn thro
 
 ## Online: a playground at scrutable.awrylabs.com
 
-Robert asked for it on December 29, and had it put online the same day. It has seven made-up samples that anyone can filter, add charts to, recolor and check. It uses the real build, not pictures of it, and follows light and dark mode.
+Robert asked for it on December 29, and had it put online the same day. It has eight made-up samples that anyone can filter, add charts to, recolor and check. It uses the real build, not pictures of it, and follows light and dark mode.
 
 - `.github/workflows/playground.yml` runs every test on each push to `main`, then publishes `dist/playground` to GitHub Pages. If a test fails, the old page stays up.
 - Only those built files are public, and the workflow stops if there's any other file. The repository is private.
@@ -236,6 +236,15 @@ Robert's list from December 30, in the order to build it. Each stage ends with s
 - **Choosing a name follows it across.** Only that name is left in its column, with what goes to and from it.
 - **Names and numbers are always in the same place,** beside their bars. On a phone, each pair of columns gets its own picture.
 - **Not built:** a list of links with a "from" and a "to", which could go in circles or skip a column. The table is one row for each thing, and this chart reads it across.
+
+### Built: a process map
+Robert asked for this on December 31, and it's in version 1.18.0:
+- **A box for each phase, in order, with arrows between them.** By default, its height is how many are there now, and its width is the average time. An app can choose other numbers.
+- **It can start from a list of actions:** an item, a phase and when it arrived. Each phase ends when the next one starts, and the times an item was in the same phase are added up.
+- **A distribution beside it counts each item once.** It shows the whole process, or one phase when that's chosen.
+- **A filter reaches every chart,** even one that doesn't show that category.
+- **Arrows only go forward.** The map doesn't draw how often items go back to an earlier phase.
+- **The buttons on every card** go table, full size, Info, Menu.
 
 ### Built: a play button
 Robert asked for this, and it's in version 1.1.0:
@@ -299,7 +308,7 @@ Details chosen while building it:
 ### Built: a filter narrows a chart when that helps
 Version 1.11.0 left only the chosen name in every chart. On December 31, Robert set a rule for each kind: if a filter takes away distractions and adds context, the chart filters and zooms in.
 - **Maps zoom in** to the places chosen, with their neighbors around them. The card stays the same size. Maps of dots zoom to the places the dots are in.
-- **Bars don't.** One bar alone says nothing, so the others stay and fade.
+- **Bars don't.** One bar alone says nothing, so the others stay and fade. The phases of a process map do the same.
 - **Trends, distributions, density fields, before and after charts, heat tables, Sankey charts, donuts, surveys and tables** leave only the chosen names, and fit their scales to them.
 - **Maps made of tiles stay whole.** A larger tile has nothing more to show.
 - **"Add another" brings in a second name,** for the charts that don't have the others any more.

@@ -1,5 +1,6 @@
 // The playground's sample dashboards. All of the data is made up, and the same every time.
 import type { DashboardSpec, Input, TableSpec } from "scrutable";
+import { phasesFrom } from "../src/data/phases.ts";
 import { usStates } from "../src/places/us-states.ts";
 import { madeUp, months, random, spec as city } from "../tests/made-up.ts";
 
@@ -126,6 +127,25 @@ function staff(): Input {
     agreed: people.map((n, i) => rows[i]![3]! > 2 && rows[i]![3]! < 5 ? n : 0), answered: people.map((n, i) => rows[i]![3] === 5 ? 0 : n) };
 }
 
+/** Permit applications in 2026, as a list of when each one arrived in each phase. About a quarter go back for revisions, and some do more than once. */
+const STEPS = ["Intake", "Completeness check", "Plan review", "Revisions", "Inspection", "Final sign-off"], PERMITS = ["Home addition", "New building", "Business sign", "Electrical"];
+function permits() {
+  const next = random(41), item: string[] = [], phase: string[] = [], time: string[] = [], permit: string[] = [], first = Date.UTC(2026, 0, 5), end = Date.UTC(2027, 0, 1), day = 864e5;
+  /** Days in each phase, in the order of the steps, and how much longer each kind of permit takes to review. */
+  const days = [1.5, 4, 16, 11, 7, 2.5], slow = [1, 2.1, 0.5, 0.7];
+  for (let i = 0; i < 900; i++) {
+    const kind = [0, 0, 0, 1, 2, 2, 3, 3][Math.floor(next() * 8)]!, name = `P-${1001 + i}`, again = [0.35, 0.6, 0.12, 0.2][kind]!;
+    let at = first + (end - first) * (i + next()) / 900;
+    const go = (to: string, long = 0) => { if (at >= end) return; item.push(name); phase.push(to); time.push(new Date(at).toISOString().slice(0, 16)); permit.push(PERMITS[kind]!); at += long * day; };
+    const stay = (step: number) => go(STEPS[step]!, Math.max(0.1, days[step]! * (step === 2 ? slow[kind]! : 1) * (0.35 + next() + next() ** 6 * 4)));
+    stay(0); stay(1); stay(2);
+    for (let n = 0; n < 3 && next() < again; n++) { stay(3); stay(2); }
+    stay(4); stay(5); go("Issued");
+  }
+  return phasesFrom({ item, phase, time }, { asOf: "2026-12-31", done: ["Issued"], labels: { item: "Application" }, also: { permit: { label: "Permit", names: permit } } });
+}
+const { data: permitData, ...permitSpec } = permits();
+
 const answers = { column: "answer", order: ANSWERS, none: [NONE] };
 const month = { type: "date", label: "Month" } as const, sums = { type: "number", across: "sum", overTime: "sum" } as const, degrees = { type: "number", format: ".2f", across: "none", overTime: "all" } as const;
 export const SAMPLES: Sample[] = [
@@ -184,6 +204,17 @@ export const SAMPLES: Sample[] = [
     ],
     ideas: ["Point at part of a bar to see how many people gave that answer. With the keyboard, Tab to the chart and use the arrow keys.", "Choose a question, and see which office agrees with it most.", "Pick one office from the Office menu. Both survey charts change to what people said there.",
       "Press Play under Who agrees, and watch the answers move from one survey to the next.", "Click a small chart in Each office to open all of it."],
+  },
+  {
+    name: "Permits", title: "How permits move through the office", data: () => permitData, filters: ["phase", "permit"],
+    spec: { source: "Made-up permit data", asOf: "2026-12-31", ...permitSpec },
+    views: [
+      { kind: "process", title: "Where applications are, and how long each phase takes", by: "phase", order: STEPS, width: "full" },
+      { kind: "distribution", title: "Days for each application, from start to finish", value: "time", per: "item" },
+      { kind: "bars", title: "Applications waiting, by permit", value: "here", by: "permit" },
+    ],
+    ideas: ["Choose a phase. The curve then shows how long applications spent in that phase, and the bars show the ones waiting there.", "Choose New building under Applications waiting, and see which phase takes longer.",
+      "This starts from a list of when each application arrived in each phase. Scrutable works out when it left, and adds up the times it came back."],
   },
   {
     name: "Library visits", title: "How the libraries are used", data: libraries, filters: ["time"],

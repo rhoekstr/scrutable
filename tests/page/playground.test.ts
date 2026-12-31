@@ -11,7 +11,7 @@ after(() => browser.stop());
 
 for (const colorScheme of ["light", "dark"] as const) test(`every sample passes both checkers, on a phone and a computer, ${colorScheme}`, async () => {
   const { page, complaints } = await browser.open("/playground/", { colorScheme });
-  for (const width of [1200, 320]) for (const name of ["City jobs", "Staff survey", "Library visits", "Trail repairs", "Tree planting", "Community gardens", "Bus service"]) {
+  for (const width of [1200, 320]) for (const name of ["City jobs", "Staff survey", "Permits", "Library visits", "Trail repairs", "Tree planting", "Community gardens", "Bus service"]) {
     await page.setViewportSize({ width, height: 900 });
     await page.getByRole("radio", { name }).check();
     await page.getByRole("radio", { name }).evaluate(async () => { await new Promise(done => setTimeout(done, 300)); });

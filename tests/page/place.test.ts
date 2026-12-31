@@ -10,7 +10,7 @@ before(async () => { browser = await start(); });
 after(() => browser.stop());
 
 /** Everything that can be pointed at, apart from places along a chart's dates or ranges. */
-const PARTS = ".bar, .goal, .line-name, .piece, [data-link], [data-name], [data-mark]";
+const PARTS = ".bar, .phase .box, .goal, .line-name, .piece, [data-link], [data-name], [data-mark]";
 /** Points at each part in turn, near its middle and near its edges, and says what's wrong with where the pop-up went. */
 async function sweep(page: Page, scope: string, blocks: ScrollLogicalPosition[]) {
   const parts = page.locator(`${scope} :is(${PARTS})`), wrong: string[] = [];

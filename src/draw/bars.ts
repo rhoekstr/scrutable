@@ -2,11 +2,11 @@ import { isOthers, STATUS } from "../data/answer.ts";
 import { fitted, type Format } from "../data/format.ts";
 import { keyList, markIcon } from "./dial.ts";
 import { arrange, choice, html, measure, remOf, tick } from "./dom.ts";
-import { mover, trader } from "./rows.ts";
+import { mover, paint, trader } from "./rows.ts";
 import { RIM } from "./texture.ts";
 import { spotFor, type MarkName } from "./tip.ts";
 import type { Chart, Settled } from "./view.ts";
-import { keyOf, nameBefore, nameItem, readValue } from "./words.ts";
+import { keyOf, nameBefore, nameItem, readValue, sayGaps } from "./words.ts";
 
 type Row = { item: HTMLElement; body: HTMLElement; name: HTMLElement; amount: HTMLElement; bar: HTMLElement; goals: HTMLElement[] };
 
@@ -62,7 +62,7 @@ export function bars({ upright: wantsUpright, width }: { upright?: boolean; widt
       const low = Math.min(0, ...known), size = Math.max(0, ...known) - low || 1;
       let amounts = items.map((_, k) => readValue(answer, k, format));
       // Room for the longest number on any date, so nothing shifts from one to the next.
-      const longest = (format: Format) => extent ? [...[extent.low, extent.high].map(format.short), ...[...extent.gaps].map(status => readValue({ values: Float64Array.of(NaN), status: Uint8Array.of(status) }, 0, format))] : [];
+      const longest = (format: Format) => extent ? [...[extent.low, extent.high].map(format.short), ...sayGaps(extent, format)] : [];
       // Every amount gets the same room, so the bars line up. Digits are all as wide as a zero here, and a chosen row is bold.
       const width = measure(element), part = (share: number) => `${(share * 100).toFixed(2)}%`, rem = remOf();
       let upright = !!wantsUpright && hasRoom(items.map(nameItem), [...amounts, ...longest(format)], width, rem);
@@ -83,8 +83,7 @@ export function bars({ upright: wantsUpright, width }: { upright?: boolean; widt
         const others = isOthers(item), key = keyOf(item), value = values[k]! || 0; // A missing number has no bar, like zero.
         const row = rows.get(key) ?? build(others || !pick ? undefined : () => pick(key)), { bar } = row;
         rows.set(key, row);
-        const { color, texture, isReused } = ink(item);
-        bar.style.backgroundColor = `var(--${color})`; bar.style.borderColor = `var(--rim-${color})`; bar.dataset.texture = texture; bar.classList.toggle("reused", !!isReused);
+        paint(bar, ink(item));
         row.name.textContent = nameItem(item);
         row.amount.textContent = amounts[k]!;
         // Bars start at zero, so ones below zero run the other way.

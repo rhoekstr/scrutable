@@ -69,7 +69,7 @@ export class Tools {
       needs.showTable(on);
     }, { class: "icon", title: "Show as a table", "aria-label": `Table: ${title}`, "aria-pressed": "false" }, GRID());
     this.fullButton = button(() => needs.toggleFull(), { class: "icon", title: "Full size", "aria-label": `Full size: ${title}`, "aria-pressed": "false" }, FULL());
-    this.bar = html("div", { class: "tools" }, this.done, table, this.infoButton, this.fullButton, this.menuButton, this.menu);
+    this.bar = html("div", { class: "tools" }, this.done, table, this.fullButton, this.infoButton, this.menuButton, this.menu);
     this.panels = html("div", { class: "panels" }, this.info, this.results);
 
     for (const part of [this.bar, this.panels]) part.addEventListener("keydown", event => {

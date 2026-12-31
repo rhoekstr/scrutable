@@ -198,12 +198,12 @@ export function distribution({ title, boxplot, scale: asked, zero }: { title: st
       const main = top === last ? `The middle for ${nameItem(items[top]!)} is ${read[top]!.middle.text}.` : `Highest middle${some}: ${nameItem(items[top]!)}, at ${read[top]!.middle.text}. Lowest${some}: ${nameItem(items[last]!)}, at ${read[last]!.middle.text}.`;
       return boxplot ? [main, ...items.flatMap((item, k) => { const { first, low, middle, high, last } = read[k]!; return middle.step >= 0 ? [`${nameItem(item)}: the middle half run from ${low.text} to ${high.text}, and the middle 90% from ${first.text} to ${last.text}.`] : []; })].join(" ") : main;
     },
-    caveat({ answer: { spread, status } }) {
-      return [status.includes(STATUS.hidden) && "Some names are hidden.", spread!.hasMissing && "Some have no number, so they're left out."].filter(Boolean).join(" ");
+    caveat({ answer: { spread, status }, counted }) {
+      return [status.includes(STATUS.hidden) && "Some names are hidden.", spread!.missing ? `No total yet: ${counted!.format.spoken(spread!.missing)}.` : spread!.hasMissing && "Some have no number, so they're left out."].filter(Boolean).join(" ");
     },
     own: {
       about: ({ counted, answer: { items, spread } }) => `The curve is higher where there are more${counted!.isNamed ? ` ${lower(counted!.label)}` : ""}.${items.length > 1 ? " Every name's curve takes up the same space, however many it has." : ""}${!spread!.isEven && [...spread!.below, ...spread!.above].some(n => n > 0) ? " A bar past an end of the scale stands for everything beyond it. One with a gap near its top is cut short, and would be higher." : ""}${spread!.axis.isLog ? " Each mark on the scale is several times the one before." : ""}${boxplot && !spread!.isEven ? " In the box plot, the box is the middle half, the line in it is the middle, and the lines on each side reach to the ends of the middle 90%." : ""}`,
-      made: ({ counted, label }) => `Each row's ${lower(label)} is put in its place on the scale${counted!.isNamed ? `, and counts once for each of its ${lower(counted!.label)}` : ""}. The curve is smoothed. The table has the counts.`,
+      made: ({ counted, label }) => counted!.per ? `${label} is added up for each ${lower(counted!.per)}, over the rows that match, and each total is put in its place on the scale. One with a missing number has no total. The curve is smoothed. The table has the counts.` : `Each row's ${lower(label)} is put in its place on the scale${counted!.isNamed ? `, and counts once for each of its ${lower(counted!.label)}` : ""}. The curve is smoothed. The table has the counts.`,
       many: ({ answer, format }) => rangesOf(answer, format).length,
       rows(shown, isFile, most) {
         const { answer, label, counted, format } = shown, { items, status } = answer, isAlone = items.length === 1 && !nameItem(items[0]!), cell = (n: number, k: number): Cell => status[k] === STATUS.hidden ? "Hidden" : isFile ? Number(n.toPrecision(15)) : counted!.format.short(n);

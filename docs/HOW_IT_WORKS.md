@@ -89,6 +89,7 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 | `change` | `title`, `value`, `by`, and `compare` to use another column or rate instead of the prior year. See "Dumbbell charts: show before and after" | Two dots for each name, with a line between them. Up to 12 names. With more than that, the 11 largest, and a note with the number for all of the others together |
 | `overlap` | `title`, `value`, and `by`, a groups column with 2 or 3 groups. `value` can't be a rate, because the pieces of a rate don't add up. `list: true` adds a list beside it, with every combination in words | A donut with a piece for each group alone and each overlap. Every number is just outside its piece, apart from the middle's. The pieces are buttons. Rows in no group aren't drawn, and a line under the donut says how many there are. If any number is below zero, there's no donut, only a line that says so, the table, and the list if you asked for one |
 | `distribution` | `title`, `value`, and `by` for a curve for each name. See "Show how numbers are spread out" | A smooth curve, highest where most of the numbers are, with a line at the middle. Up to 5 curves. With more names than that, the 4 largest and "Others" |
+| `process` | `title` and `by`, the phases. `value` sets the height of each box, and `wide` the width. Without them, it uses the columns from `phasesFrom()`. `order` lists the phases. See "Process maps: how many are in each phase, and how long it takes" | A box for each phase, in order, with arrows between them. Up to 12 phases |
 | `density` | `title`, `value`, `along`, a number to go across, and `by` for a color for each name | Shading that gets stronger where there are more rows, and dots for the ones farthest away. Up to 3 colors. With more names than that, the 2 largest and "Others" |
 | `sankey` | `title`, `value`, and `stages`, two to four category or groups columns in order. `value` can't be a rate. See "Follow a total from one column to the next" | A column of names for each stage, with bands between them. Up to 6 names in each. With more names than that, the 5 largest and "Others" |
 | `survey` | `title`, `value`, `by`, the column with the questions, and `answers`. `sides` puts the bars on both sides of a line, and `questions` says which come first. `value` can't be a rate. See "Likert charts for survey answers" | A row for each question, with the share of people who gave each answer. The first 10 questions, and a button for more |
@@ -426,6 +427,7 @@ A total or an average can hide a lot. These two charts look at each row's own nu
 | Setting | What it does |
 | --- | --- |
 | `count: "employees"` | How many each row stands for. Without it, each row is one |
+| `per: "item"` | On a distribution, adds up the rows for each name in a category column first, so each name counts once. It can't go with `count`, and `value` can't be a rate. See "Process maps: how many are in each phase, and how long it takes" |
 | `scale: { from, to, log }` | Where the scale starts and ends, and `log: true` for a logarithmic one, where each step multiplies. That one can't show zero or below, so those numbers are off the scale |
 | `alongScale` | The same, for `along` in a density field |
 | `zero: true` | Always has zero on the scale, or on both scales of a density field. They're never logarithmic then |
@@ -437,9 +439,9 @@ A total or an average can hide a lot. These two charts look at each row's own nu
 - **A density field in words:** the first of its two tables has a row for each name, with the share of its rows that are inside the outline, how far the outline goes each way, a slope, and its outliers. The slope is such as "About +$530, fairly closely", and the heading says what it's for, such as each 1 or each 10 more in years worked. It's the middle one of the slopes between many pairs of points (the Theil-Sen estimator), so a few far ones don't pull it. The words after it come from Kendall's tau, which runs from 0, for no pattern, to 1, when the two numbers always go up together, or one always goes down as the other goes up. It's "closely" from 0.5, "fairly closely" from 0.3, and "loosely" from 0.1.
 - **Outliers in words:** how many dots each name has, and where most of them are, such as "10, most with higher years worked". It names a side when more than two thirds are past the outline's end there. When a name has 40, there may be more, so it says "the 40 farthest".
 - **There's no slope** when the left and right halves clearly go different ways, when the pattern is weaker than that, when the rows are in fewer than 10 spots on the chart, or for "Others", which mixes names that may each go their own way. On a logarithmic scale, it only says up or down. With small counts hidden, there are no slopes and no counts, the share is rounded to the nearest 10%, and the outline's ends are rounded out to the ends of the ranges.
-- **Each row you send is one number,** so send people if you want to see people. A row for each team shows teams.
+- **Each row you send is one number,** unless you use `count` or `per`, so send people if you want to see people. A row for each team shows teams.
 - **Rows that are averages** can use a rate, such as pay divided by employees. The curve is then of the rows' averages, and not of each person's pay.
-- **The scale is picked once,** from all the data. When a fifth of it or more is unused, such as after a filter, the chart zooms in to the part in use, and its ends are still round numbers. It holds still while dates play. `scale` turns zooming off when it says where to start or end, and `zero: true` keeps zero. It's logarithmic when the numbers are all above zero and spread out by multiplying, and Info says so. `log: false` or `zero: true` turns that off. A logarithmic scale starts at the smallest number the format can show or higher, so give small numbers enough decimals.
+- **The scale is picked once,** from all the data. When a fifth of it or more is unused, such as after a filter, the chart zooms in to the part in use, and its ends are still round numbers. It holds still while dates play. `scale` turns zooming off when it says where to start or end, and `zero: true` keeps zero. With `per`, the scale is made again from the new totals after each filter. It's logarithmic when the numbers are all above zero and spread out by multiplying, and Info says so. `log: false` or `zero: true` turns that off. A logarithmic scale starts at the smallest number the format can show or higher, so give small numbers enough decimals.
 - **A distribution's scale stops before numbers that are far from the rest.** It ends about 3 standard deviations from the average, plus a little room. A standard deviation is a usual distance from the average, and nearly all numbers are within 3 of them. An end is cut only when that saves at least a sixth of the scale. The farthest 1% at each end are set aside while working that out, because a few huge numbers would stretch it. Each row counts once here, whatever `count` says. On a logarithmic scale, the distances are in how many times larger or smaller a number is.
 - **What's past an end is one bar there,** with how many there are over it and the farthest one under it, such as "12" and "to 510". With more than one name, each has its own bar, and the number over them is for all of them. A bar is drawn to the same scale as the curve, so 5% of a name's numbers fill the same space in either one. A bar that would be taller than the curves is cut short, with a gap near its top, so the curves keep their height. When there isn't room, the words under a bar are left out, and the table still has them. An end with nothing past it has no bar, so the bars come and go as people filter. `scale` sets the ends instead.
 - **A box plot** marks percentiles. The box is the middle half (the 25th to the 75th percentile), the line in it is the middle one, and the whiskers run from the 5th to the 95th, so they hold the middle 90%. Many box plots end their whiskers somewhere else, so the key says what these mean. A whisker without a cap goes past the end of the scale.
@@ -449,6 +451,45 @@ A total or an average can hide a lot. These two charts look at each row's own nu
 - **By keyboard,** Tab to the chart. The arrow keys move from range to range, bars past the ends included, and then from dot to dot in a density field. With a box plot, Home reads its numbers. The table lists the same ranges and dots. With more than one name, Tab to a name to hear its middle 90%.
 - **A dot can be one person,** and so can the number under a bar past an end, which is the farthest one, rounded away from the scale. When the table hides small counts, no dots or bars past the ends are drawn, small ranges are joined to the ones beside them, there's no box plot, and nothing says how many are past the end of the scale. The middle is given only as the range it's in. Charts of the same number then need the same `scale`, and `zero: true` in all of them or none, or they're refused.
 - They can't have a target, a comparison or a description.
+
+### Process maps: how many are in each phase, and how long it takes
+
+A process map has a box for each phase, in order, with an arrow from each one to the next. By default, a box is as tall as the number of items there now, and as wide as the average time it takes.
+
+It can start from a plain list of actions, one for each time an item arrived in a phase:
+
+```js
+import { dashboard, phasesFrom, table } from "./scrutable.js";
+
+const actions = {
+  item: ["P-1001", "P-1001", "P-1001", "P-1002"],
+  phase: ["Intake", "Review", "Issued", "Intake"],
+  time: ["2026-03-02", "2026-03-04", "2026-03-20", "2026-03-18T09:30"],
+};
+const { data, ...spec } = phasesFrom(actions, { asOf: "2026-03-31", done: ["Issued"], labels: { item: "Application" } });
+
+await dashboard(document.querySelector("#charts"), {
+  title: "Permits", filters: ["phase"],
+  table: table({ source: "Permit office", asOf: "2026-03-31", ...spec }, data),
+  views: [
+    { kind: "process", title: "Where applications are", by: "phase", order: ["Intake", "Review"], width: "full" },
+    { kind: "distribution", title: "Days for each application", value: "time", per: "item" },
+  ],
+});
+```
+
+- **An item leaves a phase when it arrives in the next one.** When it goes back to a phase, those times are added up. While it's still in a phase, its time there isn't known, so the averages leave it out.
+- **`done` lists the phases that end the process,** such as "Issued". They have no box, because nothing waits in them.
+- **`asOf`** is the last day the actions cover. **`unit`** is `"days"`, or `"hours"`. A time without a zone is read as UTC.
+- **`also`** adds more to filter by, such as `{ office: { label: "Office", names: [...] } }`, with one name for each action. An item's first action decides.
+- **What comes back** has a row for each item and phase. Its columns are `started`, `item`, `phase`, `time`, `here`, `finished` and `left`, and its rate is `average`. `started` is the item's first day, so date filters choose items by when they started.
+- **Other numbers can set the size.** `value` is the height, and `wide` is the width. Each is a number column that adds up, or a rate. With both, any table works, and not only one from `phasesFrom()`. A very small number still gets a thin box, and a missing or hidden one gets a dashed outline.
+- **`order`** lists the phases from first to last. Any that it leaves out come after those, in order by name. A map has 12 phases at most.
+- **Choosing a phase** filters the other charts, and every box stays here. Boxes go in one column when there isn't room side by side.
+- **With `hide: { below: 5 }`,** a box's numbers are hidden when fewer than 5 items have been in the phase, however many are there now or have left it. With `count: "here"`, that's fewer than 5 there now, but then no chart can use `per`.
+- It can't have a target, a comparison or a sentence of its own, and it can't be a small chart.
+
+**Count each item once with `per`.** On a distribution, `per: "item"` adds up each item's rows first. The curve then shows the time for the whole process, and choosing a phase shows the time for that phase. An item with a missing number has no total yet, and a line under the chart says how many there are.
 
 ### Follow a total from one column to the next
 
@@ -527,12 +568,12 @@ table({
 | `tooltip` | What it shows |
 | --- | --- |
 | `"one"` | One thing: its name, date and number, with its target or difference. On a trend, it's the nearest line. This is what you get without the setting |
-| `"all"` | Every line's number on that date, changing together as people slide along. On a distribution or a density field, it's every name's number for that range. On a Sankey chart, a name lists every band that touches it. On a survey, it's every answer to that question. On a heat table, it's the whole row. Bars, `change`, donuts and maps have nothing more to list at each point, so there it's the same as `"one"`. On a categorical map, both list the 6 largest categories in that place |
+| `"all"` | Every line's number on that date, changing together as people slide along. On a distribution or a density field, it's every name's number for that range. On a Sankey chart, a name lists every band that touches it. On a survey, it's every answer to that question. On a heat table, it's the whole row. Bars, `change`, donuts, maps and process maps have nothing more to list at each point, so there it's the same as `"one"`. On a categorical map, both list the 6 largest categories in that place |
 | `"none"` | Nothing. A chart with a keyboard slider, such as a trend or a survey, loses that too, so people read its numbers in the table |
 
 What it says about a trend is true of `lines` and `dual` too, but they can't have a `description`.
 
-`description: "note"` adds words from a `text` or `category` column. **They show only when every row behind a mark has the same ones,** because there's no honest way to pick. For bars, `change` and donuts, that means every row with that name. For a trend, it's every row with that name on that date. Filters don't change it. A hidden number has no description. The table and the CSV have the words too.
+`description: "note"` adds words from a `text` or `category` column. **They show only when every row behind a mark has the same ones,** because there's no honest way to pick. For bars, `change`, donuts and process maps, that means every row with that name. For a trend, it's every row with that name on that date. Filters don't change it. A hidden number has no description. The table and the CSV have the words too.
 
 - **By keyboard,** Tab to a bar or a name and its tooltip opens. Unless the tooltip is `"none"`, a trend with more than one date also has a slider over its lines, which is invisible until it has focus. The arrow keys move it a date at a time, Home and End go to the first and last, and it says every line's number.
 - **By touch,** tap or slide sideways. Tapping somewhere else closes it. A tap on a bar or a name filters by it too.
@@ -575,7 +616,7 @@ Charts over time (`trend`, `lines` and `dual`, a `heat` table of dates, and smal
 
 - **A bar goes through the dates** on every chart over time together, with a dot on each line. In a heat table of dates, the column with that date is marked instead. If its dates are joined, it still has the numbers for all of them. The numbers beside the lines are for that date.
 - **Every other chart shows that date alone,** and says so under its title. Something counted at a moment, such as employees, is as of that date. Something added up over time, such as hires, is for that date only, and not a running total.
-- **Names, their order, and the scales of bars, `change`, gauges and levels stay the same** from date to date, so a longer bar always means a larger number. With more than 12 names, the scale of a `change` chart can get longer as it plays, but never shorter. In a heat table with `across`, the scale of the shades works the same way with any number of names, so a number can get paler as it plays, but never stronger. A map's shades do the same, and so do the sizes of its dots, which can get smaller for the same number but never larger. A distribution, a density field, a donut and a Sankey chart always fill their space, so read the numbers to compare their totals. With more than 2 million dates times names, such as 3,650 days of 600 names, finding one scale would take too long, so each date gets its own.
+- **Names, their order, and the scales of bars, `change`, gauges, levels and process maps stay the same** from date to date, so a longer bar always means a larger number. With more than 12 names, the scale of a `change` chart can get longer as it plays, but never shorter. In a heat table with `across`, the scale of the shades works the same way with any number of names, so a number can get paler as it plays, but never stronger. A map's shades do the same, and so do the sizes of its dots, which can get smaller for the same number but never larger. A distribution, a density field, a donut and a Sankey chart always fill their space, so read the numbers to compare their totals. With more than 2 million dates times names, such as 3,650 days of 600 names, finding one scale would take too long, so each date gets its own.
 - **Pause holds a date,** and filters still work there. The date is beside the play button, and not in the list of filters. The ✕ shows all of the dates again, and so does reaching the end or choosing dates that leave that one out.
 - **An earlier period is that one date a year before.** Dates in the first year of the data have nothing to compare with, and the charts say so.
 - **A target for the whole range is hidden** while one date shows, just as it is with a filter on dates.
@@ -585,7 +626,7 @@ Charts over time (`trend`, `lines` and `dual`, a `heat` table of dates, and smal
 
 ### Zero baseline: choose whether a scale starts at zero
 
-**When the scale of a line chart or a before and after chart leaves zero out, the chart says so:** "The scale doesn't start at zero." Bars, donuts, Sankey charts and surveys always start at zero. Only charts that people read by position can leave it out: lines, before and after charts, distributions and density fields.
+**When the scale of a line chart or a before and after chart leaves zero out, the chart says so:** "The scale doesn't start at zero." Bars, donuts, Sankey charts, surveys and the boxes of a process map always start at zero. Only charts that people read by position can leave it out: lines, before and after charts, distributions and density fields.
 
 A scale that starts at zero shows how large a change is next to the whole number. But when every number is far from zero, such as 85% to 93%, it also flattens the line until nobody can see the change. So Scrutable keeps zero while people can still see the changes, and leaves it out when they can't. Leaving it out is often called a truncated y-axis.
 
@@ -644,7 +685,7 @@ The table and the CSV have all the numbers, and the summary has the main ones in
 
 **Marks say what they are.** What a chart's marks mean is always in the same place, at the bottom left of its card. A target, a plan or an earlier period is named there, or beside a trend. So is how many are in none of a donut's groups, as "None: 12,538". They have no piece, so choosing those words filters to them. On bars, `change`, a gauge or a level, pointing at a mark gives its name and number, and the dates of an earlier period. On `change`, the mark is the hollow dot.
 
-**Order:** largest first, by the latest number. The names across a heat table are in order by name, unless you list them. While the play button shows one date, names keep the order they had for all of the dates. The numbers in `lines` and `dual` stay in the order you list them. Rates are ordered by the rate itself, so a very small group can come first.
+**Order:** largest first, by the latest number. The names across a heat table and the phases of a process map are in order by name, unless you list them. While the play button shows one date, names keep the order they had for all of the dates. The numbers in `lines` and `dual` stay in the order you list them. Rates are ordered by the rate itself, so a very small group can come first.
 
 | `dashboard()` gives back | What it does |
 | --- | --- |
@@ -670,7 +711,7 @@ Each chart is a rounded card on a tinted background, two across where there's ro
 
 **A chart with lines always has its last date under it, and the first unless the screen is very narrow or the text is very large.** Dates between them, such as every year, appear only when all of them fit with space around each, so a small chart may have none. One too close to the last date is left out.
 
-**Bars, gauges, levels, donuts, Sankey charts and surveys have a border** in a stronger shade of their color: darker in light mode, and lighter in dark mode.
+**Bars, gauges, levels, donuts, Sankey charts, surveys and process maps have a border** in a stronger shade of their color: darker in light mode, and lighter in dark mode.
 
 **Lines are always solid, so a break means a missing or hidden number.** What tells them apart, besides color, is marks along the inside: dashes, dots, or a hollow line. A projection of one line is hollow too.
 
@@ -692,7 +733,7 @@ Each chart is a rounded card on a tinted background, two across where there's ro
 - **Each color gets darker or lighter until it can be seen,** in light, dark and high contrast. For your own colors, the browser's console and `board.check()` say what changed.
 - In `navy` and `gray`, some colors look much alike, and in high contrast some are the same. Each line still has its own marks inside, and its name beside it.
 - **With more names than colors,** two names can share a color. The second one always shows a pattern, even with patterns off. Inside one chart, this happens only in a Sankey chart, which can have 6 names in a column.
-- **A name looks the same in every chart.** When a trend, a donut, a distribution, a density field, a Sankey chart or a categorical map colors its names, bars split by the same column use those colors and patterns too. A name that's only part of "Others" there is gray. When no chart needs colors to tell names apart, every bar is the accent color. `change` uses those colors too, but its dots have no patterns. Without them, it has one color for up and another for down.
+- **A name looks the same in every chart.** When a trend, a donut, a distribution, a density field, a Sankey chart or a categorical map colors its names, bars and process maps split by the same column use those colors and patterns too. A name that's only part of "Others" there is gray. When no chart needs colors to tell names apart, every bar is the accent color. `change` uses those colors too, but its dots have no patterns. Without them, it has one color for up and another for down.
 
 To choose the color for a name, add `colors` to the look, by column:
 
@@ -714,7 +755,7 @@ look: { colors: { department: { Fire: "#b3261e", Parks: "#2e7d32" } } }
 
 Any one of the three is enough, and none can turn off what another asked for. The charts change as soon as an attribute or the device does, and keep their filters.
 
-**Charts move when they load and when their numbers change.** At first, bars grow, before and after goes from the old number to the new one, distributions stand up from the floor, lines and density fields run across from left to right, a donut opens, a gauge fills, and a level's bubble slides into place. After that, each part shifts from where it was to where it's going. A density field fades to its new shape instead, heat tables and maps fade to their new shades (a categorical map changes at once), and dots on a map grow or shrink. A map also slides and grows to the place someone chooses, unless more than 300 places are in view. A trend with more than 5,000 points changes at once, because moving that many would stutter. So does a map with more than 120 places or dots. Nothing repeats, and it all stops in under a second. Only the play button goes on for longer, and people start and pause it themselves. With less movement, the finished chart is simply there, and pictures that move are left out of the Menu.
+**Charts move when they load and when their numbers change.** At first, bars grow, the boxes of a process map get taller, before and after goes from the old number to the new one, distributions stand up from the floor, lines and density fields run across from left to right, a donut opens, a gauge fills, and a level's bubble slides into place. After that, each part shifts from where it was to where it's going. A density field fades to its new shape instead, heat tables and maps fade to their new shades (a categorical map changes at once), and dots on a map grow or shrink. A map also slides and grows to the place someone chooses, unless more than 300 places are in view. A trend with more than 5,000 points changes at once, because moving that many would stutter. So does a map with more than 120 places or dots. Nothing repeats, and it all stops in under a second. Only the play button goes on for longer, and people start and pause it themselves. With less movement, the finished chart is simply there, and pictures that move are left out of the Menu.
 
 The page has the finished numbers, words and table from the start, so motion never delays a screen reader, a copy or the 508 checker. Nothing moves in a `number` or `pill` view, and heat tables and maps don't move when they load. Safari can't change a shape this way, so there the lines, donuts and gauges should go straight to their new places.
 
@@ -724,7 +765,7 @@ A device's forced colors, such as Windows contrast themes, replace all of these 
 
 ## Table, Info and Menu
 
-Every chart has four buttons at its upper right: a grid for the table, an i for Info, two arrows for full size, and three dots for Menu. They're ordinary buttons. Escape closes Info and Menu.
+Every chart has four buttons at its upper right: a grid for the table, two arrows for full size, an i for Info, and three dots for Menu. They're ordinary buttons. Escape closes Info and Menu.
 
 An app can leave choices out of every chart's Menu:
 
@@ -739,7 +780,7 @@ Either one is enough, and the Menus change as soon as an attribute does. Copying
 
 **Full size** makes one chart as large as the window, and draws it again to fit. Filtering by its names, its tooltip, table, Info and Menu all still work. The same button or Escape puts it back, and focus stays on the button. If Info, the Menu or the 508 results are open, the first Escape closes those. When a chart has more than fits, such as a long table or large text, the window scrolls.
 
-**Info** starts with the summary. It also says how to read a distribution and its box plot, a density field, a Sankey chart, a survey, a heat table, a map or a scale without zero, where the numbers come from, who made the shapes on a map and which regions it's pulled into, how the numbers were made, whether the chart shortened them, which dates and filters are in use, and whether anything is missing.
+**Info** starts with the summary. It also says how to read a distribution and its box plot, a density field, a Sankey chart, a process map, a survey, a heat table, a map or a scale without zero, where the numbers come from, who made the shapes on a map and which regions it's pulled into, how the numbers were made, whether the chart shortened them, which dates and filters are in use, and whether anything is missing.
 
 | Menu choice | What you get |
 | --- | --- |
@@ -759,10 +800,11 @@ Each file and copy carries the title, dates, filters and source, and the date th
 
 ## Filters
 
+- **A filter reaches every chart,** even one that doesn't show what was chosen.
 - Two choices of the same kind widen the result. Two different kinds narrow it.
 - **A chart narrows and zooms in when that helps people see more.** A map goes to the places chosen. A trend, a distribution and a density field fit their scales to what's left. A Sankey chart keeps what goes to and from the name.
-- **Bars keep every name,** because one bar alone says nothing. The chosen one keeps its color, and the others fade.
-- **To add a second name,** choose "Add another" beside the filter, or choose it in a bar chart. A chosen name keeps its color. Choose it again to let it go.
+- **Bars and process maps keep every name,** because one bar or one phase alone says little. The chosen one keeps its color, and the others fade.
+- **To add a second name,** choose "Add another" beside the filter, or choose it in a bar chart or a process map. A chosen name keeps its color. Choose it again to let it go.
 - **The shares in a survey and in a categorical map are still of everything there,** so one answer or category doesn't become 100%.
 - For groups, choosing "Safety" keeps everyone in Safety. "Safety only" is people in no other group, and "Safety + Training" is people in exactly those two. On the donut, the piece for "Safety only" reads "Safety", with "alone" after its number. Choosing a name that's already kept takes it out. So if Safety is on, choosing "Safety only" leaves the people who are in Safety and another group.
 - Every active filter is listed, with a button that removes it.
@@ -847,7 +889,7 @@ The browser tests run in Chromium. They cover ARIA with axe, use the charts by k
 | `src/draw` | Charts, controls, Info and Menu, exports and announcements | The math |
 | `proof` | Pages that show it working | |
 | `npm` | What goes in the npm package, and its README | |
-| `playground` | A page for the public to try it on, with made-up data. `npm run build` puts it in `dist/playground`. Each push to `main` runs the tests, then publishes that folder at https://scrutable.awrylabs.com | The inside of Scrutable, apart from the shapes of the states. It uses the built file |
+| `playground` | A page for the public to try it on, with made-up data. `npm run build` puts it in `dist/playground`. Each push to `main` runs the tests, then publishes that folder at https://scrutable.awrylabs.com | The inside of Scrutable, apart from the shapes of the states and `phasesFrom()`. It uses the built file |
 
 The page, speed and notebook commands need a browser. Get it once with `npx playwright install chromium`.
 

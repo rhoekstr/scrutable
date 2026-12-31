@@ -58,9 +58,10 @@ export class Reading {
       this.labels = all.map(a => a.label);
       this.meaning.label = listAll(this.labels); this.meaning.formats = all.map(a => a.format);
     }
-    if (KINDS[spec.kind].takes.includes("count")) this.meaning.counted = { ...(spec.count ? read(spec.count) : { label: "How many", format: format(",.0f") }), isNamed: !!spec.count };
+    if (KINDS[spec.kind].takes.includes("count")) this.meaning.counted = { ...(spec.count ? read(spec.count) : { label: "How many", format: format(",.0f") }), isNamed: !!spec.count, ...(spec.per && Object.hasOwn(table.columns, spec.per) && { per: this.labelOf(spec.per) }) };
     if (spec.along !== undefined) this.meaning.along = read(spec.along);
-    if (spec.shade !== undefined) this.meaning.shade = read(spec.shade);
+    const second = spec.shade ?? spec.wide;
+    if (second) this.meaning.shade = read(second);
   }
 
   take(answer: Answer, { words, names, dates, moment }: Filtered, look: Pick<Settled, "splits" | "ink" | "where">) {
@@ -77,7 +78,7 @@ export class Reading {
     this.empty = spec.kind === "pill" && answer.also.some(a => a.values.some(n => n > 0)) ? "" : whyEmpty(answer, words.length > 0);
     const { sentence } = spec, own = sentence && !this.empty ? fillAll(sentence, eachDate, { shown: this.shown, labelOf: this.labelOf, about: this.about }) : "";
     this.points = this.empty ? "" : own || join(this.chart.summary?.(this.shown), ...this.sayExtras());
-    this.notes = (this.empty ? [this.empty, someHidden(answer) && sayHidden(source)] : [this.chart.caveat?.(this.shown, this.drawn), ...this.sayCaveats(), this.hasMissing && "Some numbers are missing.", this.hasBreaks && "Some dates have no data.", someHidden(answer) && sayHidden(source)]).filter(note => !!note) as string[];
+    this.notes = (this.empty ? [this.empty, someHidden(answer) && sayHidden(source, this.spec.per)] : [this.chart.caveat?.(this.shown, this.drawn), ...this.sayCaveats(), this.hasMissing && "Some numbers are missing.", this.hasBreaks && "Some dates have no data.", someHidden(answer) && sayHidden(source, this.spec.per)]).filter(note => !!note) as string[];
     this.caveats = this.notes.join(" ");
   }
 
@@ -110,7 +111,9 @@ export class Reading {
     const { label, along, formats } = this.meaning, units = formats && (isExact ? formats : this.shorts!).map(f => f.unit);
     if (this.shown.answer.survey) return `Share of ${lower(label)}. ${this.period}`;
     // Each number says its own unit, unless they share one.
-    if (units && new Set(units).size > 1) return `${listAll(this.labels!.map((name, k) => name + (units[k] && ` in ${units[k]}`)))}. ${this.period}`;
+    const sayAll = (names: string[], units: string[]) => `${listAll(names.map((name, k) => name + (units[k] && ` in ${units[k]}`)))}. ${this.period}`;
+    if (units && new Set(units).size > 1) return sayAll(this.labels!, units);
+    if (this.spec.wide) { const { label: wide, format } = this.meaning.shade!; return sayAll([label, wide], [unit, format.unit]); }
     return `${label}${unit && `, in ${unit}`}${along ? `${unit && ","} by ${lower(along.label)}${along.format.unit && `, in ${along.format.unit}`}` : ""}. ${this.period}${this.explain()}`;
   }
 
@@ -218,12 +221,12 @@ export class Reading {
   /** Where the number comes from, for the Info panel. */
   info(): [string, string][] {
     const { answer, splits } = this.shown, { spec, source } = this;
-    const all = spec.values ?? [spec.value, ...(spec.shade ? [spec.shade] : [])], counted = [...all.flatMap(name => partsOf(source, name)!), ...(spec.along ? partsOf(source, spec.along)! : []), ...(spec.count ? [spec.count] : [])], isLast = counted.some(p => (source.columns[p] as NumberSpec).overTime === "last");
-    const others = answer.items.find(isOthers), shown = answer.items.length - (others ? 1 : 0), isShare = (!!answer.survey || hasLeaders(spec)) && splits.at(-1)!.kept.size > 0, isCompared = spec.kind === "bars" && splits[0]!.kept.size > 0;
+    const all = spec.values ?? [spec.value, spec.shade ?? spec.wide].filter(name => name !== undefined), counted = [...all.flatMap(name => partsOf(source, name)!), ...(spec.along ? partsOf(source, spec.along)! : []), ...(spec.count ? [spec.count] : [])], isLast = counted.some(p => (source.columns[p] as NumberSpec).overTime === "last");
+    const others = answer.items.find(isOthers), shown = answer.items.length - (others ? 1 : 0), isShare = (!!answer.survey || hasLeaders(spec)) && splits.at(-1)!.kept.size > 0, isCompared = ["bars", "process"].includes(spec.kind) && splits[0]!.kept.size > 0;
     const making = (name: string) => { const parts = partsOf(source, name)!, answer = source.rates?.[name]?.answer; return answer ? `The share of known answers that are "${answer.yes}".` : parts.length > 1 ? `${this.labelOf(parts[0]!)} divided by ${this.labelOf(parts[1]!)}. Each is added up first.` : `${this.labelOf(name)}, added up from the rows that match.`; };
     const made = all.length > 1 ? all.map(v => partsOf(source, v)!.length > 1 ? `${this.labelOf(v)} is ${lower(making(v))}` : making(v)).join(" ") : making(spec.value);
     const each = answer.grid?.each, when = each ? ` There's one for each ${each}.${isLast && each !== "date" ? " Things counted at a moment use only the last date in it." : ""}` : KINDS[spec.kind].eachDate ? " There's one for each date." : isLast ? " Things counted at a moment use only the latest date." : " Every date showing is included.";
-    const { regions = [] } = this.chart, { points } = this, about = this.chart.own ? this.chart.own.about(this.shown) : this.chart.about?.();
+    const { regions = [] } = this.chart, { points } = this, about = this.chart.own ? this.chart.own.about(this.shown) : this.chart.about?.(this.shown);
     return [
       ...(points ? [["In short", points] as [string, string]] : []),
       ...(about ? [["How to read it", about] as [string, string]] : []),
@@ -234,10 +237,10 @@ export class Reading {
       ["Dates", `${this.period}.`],
       ...(spec.projection ? [["Projections", `Dates after ${readDate(this.lastReal)} are projected. They come with the data, from "${this.labelOf(spec.projection.value)}". Scrutable doesn't work them out.`] as [string, string]] : []),
       ...(this.shown.extras.before ? [["Compared with", `The same dates ${answer.earlier!.years === 1 ? "a year" : `${answer.earlier!.years} years`} earlier: ${readRange(answer.earlier!.from, answer.earlier!.to)}.`] as [string, string]] : []),
-      ["Filters in use", `${this.filters.join("; ") || "None"}.${isShare ? " The shares are still of everything, so a choice doesn't make its own share 100%." : isCompared ? " The other bars stay, to compare with." : ""}`],
+      ["Filters in use", `${this.filters.join("; ") || "None"}.${isShare ? " The shares are still of everything, so a choice doesn't make its own share 100%." : isCompared ? ` The other ${spec.kind === "bars" ? "bars" : "phases"} stay, to compare with.` : ""}`],
       ...(others ? [["Not shown", `${isCompared ? `Your choices and the next largest are shown, ${shown} in all` : `The ${shown} largest are shown`}. The other ${others.others} are added up as "Others".`] as [string, string]] : []),
-      ...(source.hide ? [["Small counts", `${sayHidden(source)} When only one is small, the next smallest is hidden too. This is for presentation, and it doesn't protect the data.`] as [string, string]] : []),
-      ["Missing numbers", [this.hasMissing && "Some are missing. They're left out, and never counted as zero.", this.hasBreaks && "Some dates have no rows in the data, so the line breaks there."].filter(Boolean).join(" ") || "None."],
+      ...(source.hide ? [["Small counts", `${sayHidden(source, spec.per)} When only one is small, the next smallest is hidden too. This is for presentation, and it doesn't protect the data.`] as [string, string]] : []),
+      ["Missing numbers", [(this.hasMissing || (this.shown.answer.spread ?? this.shown.answer.field)?.hasMissing) && "Some are missing. They're left out, and never counted as zero.", this.hasBreaks && "Some dates have no rows in the data, so the line breaks there."].filter(Boolean).join(" ") || "None."],
     ];
   }
 

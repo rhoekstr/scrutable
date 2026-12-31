@@ -1,5 +1,6 @@
 export { table, type Input, type TableSpec, type Table } from "./data/table.ts";
 export { placesFrom, type Places } from "./data/places.ts";
+export { phasesFrom, type Actions, type Phases, type PhaseSpec } from "./data/phases.ts";
 export { readShapefile } from "./data/shapefile.ts";
 export type { Tiles } from "./draw/tiles.ts";
 export type { LocationColumns } from "./data/spots.ts";

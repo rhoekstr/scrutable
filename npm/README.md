@@ -64,6 +64,7 @@ board.showCheck(); // The same results, as a table on the page.
 - **Charts:** line charts, dual-axis charts, bars across or upright, single numbers, gauges, levels, and an overlap donut, which works like a Venn diagram with numbers.
 - **How numbers are spread out:** density plots with box plots over them, and 2D density plots that keep the outliers as dots.
 - **How things flow:** Sankey diagrams.
+- **A process map:** a box for each phase of a process. Its height is how many are there now, and its width is how long the phase takes on average. `phasesFrom()` works both out from a list of when each item arrived in each phase.
 - **Likert charts for survey answers:** a small bar for each answer, or bars on both sides of a line (a diverging stacked bar chart). "Not applicable" is counted apart.
 - **Before and after:** a dumbbell chart (or connected dot plot), with two dots for each name and a line between them.
 - **A highlight table** (or heat table): a real table with its cells shaded by value, like a heat map that keeps its numbers, for names over time or two categories at once.

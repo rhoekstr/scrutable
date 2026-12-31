@@ -1,5 +1,6 @@
 // What charts with a row for each name share: numbers on both sides of the marks, in columns that line up, or one under the other when there's no room.
 import { html, measure, remOf, write } from "./dom.ts";
+import type { Ink } from "./inks.ts";
 import type { Settled } from "./view.ts";
 import { GROW, moveFrom, SHIFT, type Moves } from "./motion.ts";
 
@@ -9,6 +10,11 @@ export const ROOM = { name: 9, track: 9, gap: 0.75, small: 0.875 };
 /** One number in a row, with what it is. In columns, that's only for screen readers, because it's the heading of the column. */
 export type Piece = { element: HTMLElement; what: HTMLElement; amount: HTMLElement };
 export const piece = (...children: Node[]): Piece => { const what = html("span", { class: "what" }), amount = html("strong"); return { element: html("div", { class: "part" }, what, ...children, amount), what, amount }; };
+
+/** Gives a bar its color and its pattern. */
+export function paint(bar: HTMLElement, { color, texture, isReused }: Ink) {
+  bar.style.backgroundColor = `var(--${color})`; bar.style.borderColor = `var(--rim-${color})`; bar.dataset.texture = texture; bar.classList.toggle("reused", !!isReused);
+}
 
 /** The least width of each column, in pixels, for its heading and its longest number. */
 export function widthsFor(element: Element, heads: string[], amounts: string[][], size = 1) {
