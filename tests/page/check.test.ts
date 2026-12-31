@@ -231,6 +231,10 @@ test("checking one dashboard leaves the others, and every scroll position, alone
   assert.deepEqual(await page.evaluate(() => [document.querySelector("#charts")!.parentElement!.scrollLeft, scrollY]), before);
   assert.equal(await page.evaluate(() => [...document.querySelectorAll("div")].map(d => d.shadowRoot?.activeElement?.textContent).find(Boolean)), "Other");
   await page.close();
+  // Going through a map's places, too.
+  const { page: playground } = await browser.open("/playground/", { viewport: { width: 1280, height: 900 } });
+  assert.deepEqual(await playground.evaluate(() => { scrollTo(0, 3000); window.board.check(); return [scrollY, document.querySelector("#charts")!.shadowRoot!.querySelectorAll("[data-walk]").length > 0]; }), [3000, true]);
+  await playground.close();
 });
 
 test("on a page drawn smaller, buttons grow until they're 24 pixels on the screen", async () => {

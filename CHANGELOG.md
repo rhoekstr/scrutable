@@ -2,6 +2,16 @@
 
 Something new raises the middle number, and a fix raises the last one.
 
+## 1.16.0, December 31, 2026
+
+- **A click on a density field only filters, and pointing always opens the numbers.** Its outline and the line through the middle show when there's one name, such as after a filter. They used to follow the pointer.
+- **You can choose** (`outline`, `middle`): `true` always shows it, and `false` never does. High contrast always shows the outline.
+- **The key says what they are,** with the share that's really inside the outline.
+- **Its tooltip goes to the side away from the shading** when there's room.
+- **Checking a dashboard with a map no longer scrolls the page.**
+- **In the playground,** charts added while a map's counties load always appear. Sometimes they didn't.
+- **A correction to the guide:** distributions and density fields keep the same scale when people filter. It said they fit to what's left.
+
 ## 1.15.0, December 31, 2026
 
 - **A map that goes from states to counties to dots** (`levels`). Choose a state to see its counties, and a county to see each location in it. The data only needs latitudes and longitudes, because Scrutable works out the areas from the shapes.

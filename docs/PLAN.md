@@ -62,32 +62,34 @@ Can it be fast enough on a slower computer, and can linked charts be clear and u
 | **Jupyter** | It works in a notebook. Tested without the worker only |
 | **Numbers** | Every total matches DuckDB, including "Others" |
 
-**Speed on December 30, 2026,** on Robert's M4 Mac in Chromium. Times are from the choice to the new charts on screen.
+**Speed on December 31, 2026,** on Robert's M4 Mac in Chromium. Times are from the choice to the new charts on screen.
 
 | Rows | 95 of 100 within | Loads in |
 | --- | --- | --- |
-| 100,000 | 9 ms | Under 0.1 s |
-| 1 million | 15 ms | 0.1 s |
-| 5 million, much of it adds up | 21 ms | 0.2 s |
-| 5 million, nothing adds up | 57 ms | 0.3 s |
-| 5 million, nothing adds up, 1 number in 10 missing | 62 ms | 0.4 s |
-| 5 million, nothing adds up, 8 bar charts with targets from a column | 77 ms | 0.4 s |
-| The same, with small counts hidden | 106 ms | 0.4 s |
-| 5 million, nothing adds up, with targets, comparisons, and a projection with 2 ranges | 100 ms | 0.5 s |
-| 5 million, nothing adds up, with 4 distributions and 2 density fields | 85 ms | 0.7 s |
-| The same with 100,000 | 27 ms | 0.1 s |
-| 5 million, nothing adds up, with 4 Sankey charts | 90 ms | 0.4 s |
-| The same, with small counts hidden | 92 ms | 0.5 s |
-| The same with 100,000 | 31 ms | Under 0.1 s |
+| 100,000 | 12 ms | Under 0.1 s |
+| 1 million | 17 ms | 0.1 s |
+| 5 million, much of it adds up | 22 ms | 0.3 s |
+| 5 million, nothing adds up | 54 ms | 0.3 s |
+| 5 million, nothing adds up, 1 number in 10 missing | 64 ms | 0.4 s |
+| 5 million, nothing adds up, 8 bar charts with targets from a column | 51 ms | 0.3 s |
+| The same, with small counts hidden | 82 ms | 0.4 s |
+| 5 million, nothing adds up, with targets, comparisons, and a projection with 2 ranges | 102 ms | 0.5 s |
+| 5 million, nothing adds up, with 4 distributions and 2 density fields | 87 ms | 0.7 s |
+| The same with 100,000 | 31 ms | 0.1 s |
+| 5 million, nothing adds up, with 4 Sankey charts | 73 ms | 0.4 s |
+| The same, with small counts hidden | 91 ms | 0.5 s |
+| The same with 100,000 | 37 ms | Under 0.1 s |
 | 5 million, nothing adds up, with heat tables | 62 ms | 0.4 s |
-| The same with 100,000 | 24 ms | Under 0.1 s |
-| 5 million, nothing adds up, with 4 maps of the US states | 44 ms | 0.4 s |
-| The same with 100,000 | 13 ms | 0.1 s |
-| 5 million, nothing adds up, with 4 maps of 400 dots | 54 ms | 0.4 s |
-| The same with 100,000 | 25 ms | 0.1 s |
-| 5 million, nothing adds up, with 4 categorical maps | 44 ms | 0.3 s |
-| The same, with small counts hidden | 52 ms | 0.4 s |
-| The same with 100,000, hidden or not | 14 ms | 0.1 s |
+| The same with 100,000 | 27 ms | Under 0.1 s |
+| 5 million, nothing adds up, with 4 maps of the US states | 44 ms | 0.3 s |
+| The same with 100,000 | 24 ms | 0.1 s |
+| 5 million, nothing adds up, with 4 maps of 400 dots | 58 ms | 0.4 s |
+| The same with 100,000 | 31 ms | 0.1 s |
+| 5 million, nothing adds up, with 2 maps that go from states to counties to 400 dots | 54 ms | 0.4 s |
+| The same with 100,000 | 11 ms | 0.1 s |
+| 5 million, nothing adds up, with 4 categorical maps | 45 ms | 0.3 s |
+| The same, with small counts hidden | 58 ms | 0.5 s |
+| The same with 100,000, hidden or not | 21 ms | 0.1 s |
 
 Those 8 bar charts split by 5 columns, so some share their totals. With 8 different columns and small counts hidden, it would probably miss 150 ms. So would Sankey charts of columns with hundreds of names: 4 of them, with 4 columns of 250 to 400 names each, took about 305 ms.
 
@@ -217,7 +219,7 @@ Robert's list from December 30, in the order to build it. Each stage ends with s
 ### Built: C. The shape of the data
 - **A distribution:** a real curve of how values spread. It isn't bars with another name.
 - **A field:** where two numbers meet, drawn as shaded density for up to three categories. Only outliers are single dots. The goal is the trend and the outliers, and not every dot.
-- **A field is only shading and outliers.** Center lines and outlines on top of each other were hard to read, so they show when someone points at a name or its shading. Each name's shading has its pattern, so color isn't the only thing that tells them apart.
+- **A field is only shading and outliers.** Center lines and outlines on top of each other were hard to read, so they show when there's one name. An app can always or never show each. Each name's shading has its pattern, so color isn't the only thing that tells them apart.
 - **A field's outline in words and in a table.** It gives the share really inside the outline, how far it goes, a slope, and where most of the outliers are. "Others" has no slope. This is what a screen reader gets in place of the shading.
 - **With small counts hidden,** a field draws no dots, and every chart of the same number joins the same small ranges. Otherwise, comparing two charts could give a small count away.
 - **Robert's requests along the way:**
@@ -298,10 +300,10 @@ Details chosen while building it:
 Version 1.11.0 left only the chosen name in every chart. On December 31, Robert set a rule for each kind: if a filter takes away distractions and adds context, the chart filters and zooms in.
 - **Maps zoom in** to the places chosen, with their neighbors around them. The card stays the same size. Maps of dots zoom to the places the dots are in.
 - **Bars don't.** One bar alone says nothing, so the others stay and fade.
-- **Trends, distributions, density fields, before and after charts, heat tables, Sankey charts, donuts, surveys and tables** leave only the chosen names, and fit their scales to them.
+- **Trends, distributions, density fields, before and after charts, heat tables, Sankey charts, donuts, surveys and tables** leave only the chosen names. Distributions and density fields don't fit their scales to them yet.
 - **Maps made of tiles stay whole.** A larger tile has nothing more to show.
 - **"Add another" brings in a second name,** for the charts that don't have the others any more.
-- **A density field's numbers open with a click,** because they covered the outline and the line that pointing shows.
+- **A click only filters, and pointing always opens the numbers.** On a density field, the outline and the line through the middle show once there's one name, so they don't depend on pointing. High contrast always shows the outline. This is Robert's rule from December 31, and it replaces a click for the numbers.
 - **Shares in a survey and in a categorical map are still of everything there.** Otherwise one answer alone would always be 100%.
 
 ### Built: a pass or fail pill, and a 508 check that shows how close it is

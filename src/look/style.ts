@@ -82,10 +82,9 @@ button { cursor: pointer; text-align: start; } button:hover { background: var(--
 .tip { z-index: 2; max-width: min(30rem, 90cqi); padding: .5rem .75rem; font-size: .875rem; overflow-wrap: anywhere; }
 .tip-title { font-weight: 600; } .tip-line { display: flex; gap: .5rem; align-items: center; } .tip-line svg { width: 1.75rem; height: .75rem; flex: none; } .tip-name { flex: 1; } .tip strong { font-weight: 600; font-variant-numeric: tabular-nums; } .tip li .soft { display: block; }
 .tip dl { margin: .25rem 0 0; padding-top: .25rem; border-top: 1px solid var(--line); } .tip dl div { display: flex; gap: 1rem; justify-content: space-between; } .tip dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
-.cut { stroke: var(--background); stroke-width: 3; } .band { fill-opacity: .2; } .hatch { fill-opacity: .35; } .sample { fill-opacity: .5; } .sample.hatch { fill-opacity: .8; } [data-view=density] .trend > svg { cursor: pointer; } .center { display: none; } .center.on { display: inline; }
+.cut { stroke: var(--background); stroke-width: 3; } .band { fill-opacity: .2; } .hatch { fill-opacity: .35; } .sample { fill-opacity: .5; } .sample.hatch { fill-opacity: .8; }
 /* Someone who needs more contrast always gets the outline, because shading has no edge. */
-[data-high] .center { display: inline; } [data-high] .center:not(.on) > :not(.outline, .outline + .inlay) { display: none; }
- .outline { fill: none; stroke-width: 2.5; } .trend .halo { stroke-width: 7.5; stroke-linejoin: round; } .far { stroke: var(--background); stroke-width: 1; } .ring { fill: none; stroke: var(--ink); stroke-width: 1.5; } .trend svg .axis { fill: var(--ink); font-weight: 600; }
+.board:not([data-high]) .around:not(.on) { display: none; } .outline { fill: none; stroke-width: 2.5; } .trend .halo { stroke-width: 7.5; stroke-linejoin: round; } .far { stroke: var(--background); stroke-width: 1; } .ring { fill: none; stroke: var(--ink); stroke-width: 1.5; } .trend svg .axis { fill: var(--ink); font-weight: 600; }
 .middle { fill: none; stroke-width: 2.5; } .base { stroke: var(--edge); stroke-width: 1.5; } .slot { fill: var(--track); }
 .trend svg text { fill: var(--soft); font: .8125rem var(--font); }
 .overlap > svg { display: block; width: 100%; overflow: visible; } .overlap > svg text { font-family: var(--font); }

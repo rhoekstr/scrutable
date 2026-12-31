@@ -16,7 +16,6 @@ async function sweep(page: Page, scope: string, blocks: ScrollLogicalPosition[])
   const parts = page.locator(`${scope} :is(${PARTS})`), wrong: string[] = [];
   let tried = 0;
   for (let i = 0; i < await parts.count(); i++) for (const block of blocks) {
-    const isDensity = await parts.nth(i).evaluate(p => !!p.closest("[data-view=density]"));
     const spots = await parts.nth(i).evaluate((part, block) => {
       part.scrollIntoView({ block, behavior: "instant" });
       const root = part.getRootNode() as ShadowRoot, { left, top, width, height } = part.getBoundingClientRect(), found: [number, number][] = [];
@@ -30,7 +29,6 @@ async function sweep(page: Page, scope: string, blocks: ScrollLogicalPosition[])
     for (const [x, y] of spots) {
       await page.evaluate(() => document.dispatchEvent(new PointerEvent("pointerdown"))); // Closes the last one at once.
       await page.mouse.move(1, 1); await page.mouse.move(x, y);
-      if (isDensity) { if (await parts.nth(i).evaluate(p => !!p.closest("button") || p.matches("button"))) continue; await page.mouse.down(); await page.mouse.up(); } // It waits for a click. A name's click filters.
       const said = await parts.nth(i).evaluate((part, [x, y]) => {
         const root = part.getRootNode() as ShadowRoot, tip = root.querySelector(".tip:not([hidden])"), name = `${part.closest("[data-view]")!.getAttribute("data-view")} ${part.classList} "${part.textContent!.trim().slice(0, 24)}" at ${Math.round(x)}, ${Math.round(y)}`;
         if (!tip) return `${name}: nothing opened`;
@@ -95,7 +93,6 @@ test("sliding along a chart either way, the pop-up stays off the place it's abou
       for (let i = 6; i < 40; i++) { // The scale's numbers are before that.
         const x = box.x + box.width * (way > 0 ? i : 45 - i) / 40;
         await page.mouse.move(x, box.y + box.height * 0.55);
-        if (kind === "density") { await page.mouse.down(); await page.mouse.up(); }
         const at = await page.evaluate(([x, y, kind]) => {
           const tip = document.querySelector("#charts")!.shadowRoot!.querySelector(`[data-view=${kind}] .tip:not([hidden])`), t = tip?.getBoundingClientRect();
           return t && { words: tip!.textContent!, away: Math.hypot(Math.max(t.left - x, 0, x - t.right), Math.max(t.top - y, 0, y - t.bottom)) };
@@ -137,6 +134,8 @@ test("over or under a row, to a side of a column, the closest side of anything e
   assert.equal(placeBeside(cornersOf({ left: 700, right: 900, top: 300, bottom: 330 }), size, { x: 800, y: 315 }, room, { kind: "name" }).left, 494, "to the left, because the right is full");
   const piece = cornersOf({ left: 450, right: 550, top: 200, bottom: 300 });
   assert.ok(placeBeside(piece, size, { x: 500, y: 290 }, room).top > 300);
+  const sideOf = (x: number) => placeBeside(column, size, { x: 500, y: 300 }, room, { kind: "column", clear: { x, y: 300 } }).left > 500;
+  assert.deepEqual([sideOf(700), sideOf(300)], [false, true], "a column's box goes to the side away from what should stay in sight");
   assert.notEqual(placeBeside(piece, size, { x: 500, y: 290 }, room, { clear: { x: 500, y: 350 } }).top, 306, "it keeps clear of the donut's middle");
   // A band that goes down to the right. Straight over the pointer would cover the higher end of it.
   const band = [{ x: 0, y: 100 }, { x: 1000, y: 500 }, { x: 1000, y: 540 }, { x: 0, y: 140 }], { left, top } = placeBeside(band, size, { x: 500, y: 320 }, room);

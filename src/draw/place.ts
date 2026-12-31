@@ -35,7 +35,7 @@ const NEAR = 12;
 export type Kind = "row" | "column" | "name";
 /** `at` is the pointer, or the middle of the shape. A row's box goes over or under it, and a column's or a name's goes to a side, when there's room. Anything else takes the side closest to the pointer.
  * Beside a row or a column, it also starts a little past the pointer. So people can move along the others, either way, without running into it.
- * `clear` is another place it shouldn't cover if it doesn't have to. */
+ * `clear` is another place it shouldn't cover if it doesn't have to. A column's box goes to the side away from it. */
 export function placeBeside(shape: Point[], { width, height }: { width: number; height: number }, at: Point, room: Box, { kind, clear, gap = GAP, isLast = false }: { kind?: Kind | undefined; clear?: Point | undefined; gap?: number; isLast?: boolean } = {}): { left: number; top: number } {
   const wantsSide = kind === "column" || kind === "name", isShifted = kind === "row" || kind === "column";
   /** Where it goes the other way: past the pointer, before it, or as close to its middle as there's room for. */
@@ -44,7 +44,7 @@ export function placeBeside(shape: Point[], { width, height }: { width: number; 
     const isSide = i < 2, way = isSide ? "x" : "y", long = isSide ? width : height, wide = isSide ? height : width, [low, high] = isSide ? [room.left, room.right] : [room.top, room.bottom];
     const other = isSide ? across(at.y, height, room.top, room.bottom) : across(at.x, width, room.left, room.right);
     const there = [at[way], ...reach(shape, way, other - gap, other + wide + gap)], start = side === "right" || side === "below" ? Math.max(...there) + gap : Math.min(...there) - gap - long, [left, top] = isSide ? [start, other] : [other, start];
-    return { left, top, over: Math.max(0, low - start, start + long - high), isLater: Number(kind ? isSide !== wantsSide : !!clear && clear.x > left && clear.x < left + width && clear.y > top && clear.y < top + height), far: wantsSide ? i : Math.hypot(Math.max(left - at.x, 0, at.x - left - width), Math.max(top - at.y, 0, at.y - top - height)) };
+    return { left, top, over: Math.max(0, low - start, start + long - high), isLater: Number(kind ? isSide !== wantsSide : !!clear && clear.x > left && clear.x < left + width && clear.y > top && clear.y < top + height), far: wantsSide ? i + (clear && isSide && (side === "right") === clear.x > at.x ? 2 : 0) : Math.hypot(Math.max(left - at.x, 0, at.x - left - width), Math.max(top - at.y, 0, at.y - top - height)) };
   });
   const [best] = places.filter(p => p.over < 1).sort((a, b) => a.isLater - b.isLater || a.far - b.far);
   if (best) return best;

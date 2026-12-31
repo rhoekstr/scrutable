@@ -132,8 +132,10 @@ test("a chart that's refused while another is on its way changes nothing", async
 });
 
 test("a refused chart, or another sample, doesn't lose its turn while the counties load", async () => {
+  // The file can come at any moment, so this tries a few.
+  for (const wait of [0, 0, 0, 0, 20, 300]) {
   const { page, complaints } = await browser.open("/playground/"), count = (many: number) => page.waitForFunction(many => document.querySelector("#charts")!.shadowRoot!.querySelectorAll(".view").length === many, many);
-  await page.route("**/us-counties.js", async route => { await new Promise(done => setTimeout(done, 300)); await route.continue(); });
+  await page.route("**/us-counties.js", async route => { await new Promise(done => setTimeout(done, wait)); await route.continue(); });
   await page.evaluate(() => {
     const pick = (id: string, value: string) => { const e = document.getElementById(id) as HTMLSelectElement; e.value = value; e.dispatchEvent(new Event("change")); }, add = () => (document.querySelector("#add [type=submit]") as HTMLElement).click();
     [...document.querySelectorAll<HTMLElement>("#samples label")].find(l => l.textContent!.includes("Community gardens"))!.click();
@@ -144,14 +146,22 @@ test("a refused chart, or another sample, doesn't lose its turn while the counti
   assert.equal(await page.locator("#kind [value=density]").isDisabled(), true, "this sample has only one number");
   assert.match((await page.locator("#code").textContent())!, /levels: \[usStates, usCounties\]/);
   assert.match((await page.locator("#said").textContent())!, /a groups column/);
+  assert.deepEqual(complaints, []);
   await page.close();
-  const { page: other } = await browser.open("/playground/");
+  }
+  const { page: other, complaints } = await browser.open("/playground/");
   await other.route("**/us-counties.js", async route => { await new Promise(done => setTimeout(done, 300)); await route.continue(); });
   await other.getByRole("radio", { name: "Community gardens" }).check(); await other.getByRole("radio", { name: "Trail repairs" }).check();
   await other.waitForResponse(/us-counties/); await other.waitForTimeout(300);
   assert.match((await other.locator("#code").textContent())!, /title: "Trail repairs"/); assert.equal(await other.locator("#charts h2").first().textContent(), "Trail repairs");
   assert.deepEqual(complaints, []);
   await other.close();
+  // After a download that failed, choosing the sample again tries again.
+  const { page: again } = await browser.open("/playground/");
+  await again.route("**/us-counties.js", route => route.abort()); await again.getByRole("radio", { name: "Community gardens" }).check(); await again.waitForFunction(() => /couldn't be drawn/.test(document.getElementById("said")!.textContent!));
+  await again.unroute("**/us-counties.js"); await again.getByRole("radio", { name: "Trail repairs" }).check(); await again.getByRole("radio", { name: "Community gardens" }).check();
+  await again.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelector("[data-view=map] .trail"));
+  await again.close();
 });
 
 test("the live page protects itself, because its host sends no security rules", async t => {

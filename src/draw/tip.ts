@@ -23,8 +23,6 @@ export type Pointed = {
   find(target: Element, place: Point | undefined, isAll: boolean): Spot | undefined;
   /** Marks the spot on the chart, or takes the mark away. */
   mark?(spot?: Spot): void;
-  /** For a chart that shows more of itself where the pointer is, which the box would cover. So the box waits for a click. Without a target, the pointer has left. */
-  hover?(target?: Element, at?: Point): void;
   /** Moves along the dates. It's the keyboard's way to every number. */
   slider?: HTMLInputElement;
   /** A sample of the line, to go beside its name. */
@@ -60,19 +58,12 @@ export class Tip {
     const point = (event: Event) => {
       const { clientX: x, clientY: y } = event as PointerEvent, target = event.target as Element, place = { x, y }, isPress = event.type === "pointerdown";
       this.pressed = isPress && !at.find(target, place, isAll) ? { target, place } : undefined;
-      if (at.hover) {
-        at.hover(target, place);
-        // A name's own click filters. Anywhere else, a click opens the box, which stays while people are on what it's about.
-        const spot = isPress && target.closest("button") ? undefined : at.find(target, place, isAll);
-        if (!isPress || !spot) { if (spot && keyOf(spot) === this.showing) this.stay(); else if (!this.closing) this.closeSoon(); return; }
-        this.closed = ""; // A click asks for it, even after Escape.
-      }
       this.open(target, place);
     };
     chart.addEventListener("pointermove", point);
     chart.addEventListener("pointerdown", point);
     // A finger that lifts isn't moving on. For touch, tapping anywhere else closes it.
-    const leave = (event: Event) => { if ((event as PointerEvent).pointerType !== "touch") { this.pressed = undefined; at.hover?.(); this.closeSoon(); } };
+    const leave = (event: Event) => { if ((event as PointerEvent).pointerType !== "touch") { this.pressed = undefined; this.closeSoon(); } };
     chart.addEventListener("pointerleave", leave);
     // A finger that scrolls the page, or a mouse that's dragged away, didn't choose anything.
     chart.addEventListener("pointercancel", () => { this.pressed = undefined; });
@@ -139,7 +130,7 @@ export class Tip {
     this.close();
     this.closed = this.showing;
   };
-  private outside = (event: Event) => { const path = event.composedPath(); if (!path.includes(this.chart) && !path.includes(this.element)) { this.close(); this.at.hover?.(); } };
+  private outside = (event: Event) => { const path = event.composedPath(); if (!path.includes(this.chart) && !path.includes(this.element)) this.close(); };
 
   /** After the chart is drawn again, for the new numbers. */
   update() {

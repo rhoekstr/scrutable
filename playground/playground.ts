@@ -26,9 +26,11 @@ function settings(views: DashboardSpec["views"]): DashboardSpec {
   return { title: sample.title, table: tables.get(sample)!, filters: sample.filters, look: look(), worker: "scrutable-worker.js", views };
 }
 
+/** Everyone waits for the same load, so charts are drawn in the order people asked. Two imports of one file can finish in either order. */
+let counties: Promise<typeof import("scrutable/us-counties")> | undefined;
 /** The counties are a large file, so they only load for a map that zooms in to them. */
 async function withCounties(views: DashboardSpec["views"]): Promise<DashboardSpec["views"]> {
-  const { usCounties } = await import("scrutable/us-counties");
+  const { usCounties } = await (counties ??= import("scrutable/us-counties").catch(error => { counties = undefined; throw error; })); // The next one tries again.
   return views.map(v => "levels" in v && v.levels ? { ...v, levels: [usStates, usCounties] } : v);
 }
 

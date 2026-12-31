@@ -66,8 +66,6 @@ test("pointing at a dot says whose it is, and it's really far from the rest", as
   assert.ok(await dots.count() >= 10, `${await dots.count()}`);
   const box = (await dots.first().boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  assert.equal(await page.locator("#charts .tip:not([hidden])").count(), 0, "it waits for a click");
-  await page.mouse.down(); await page.mouse.up();
   const words = (await page.locator("#charts .tip:not([hidden])").textContent())!;
   assert.match(words, /^(Main|Hill|River)Far from the restPay\$[\d,]+Years worked[\d.]+$/);
   assert.equal(await page.locator("#charts .ring").count(), 1);
@@ -108,34 +106,47 @@ test("an outline says how many are really inside, how far it goes and its slope,
   await page.close();
 });
 
-test("a click that opens every name's numbers leaves the outline the pointer is on", async () => {
-  const { page } = await browser.open("/try"); assert.equal(await show(page, [{ ...VIEWS[3]!, tooltip: "all" }]), "");
-  const picture = view(page, "Pay by branch").locator(".trend > svg"), centers = page.locator("#charts .center.on");
-  await picture.hover(); assert.equal(await centers.count(), 1);
-  await picture.click(); assert.deepEqual([await page.locator("#charts .tip:not([hidden])").count(), await centers.count()], [1, 1]);
-  await page.close();
-});
-
-test("a density field shows a name's center only while someone points at it, and one crowd's while they read it", async () => {
+test("an outline and a middle line show for one name, and an app can always or never show each", async () => {
   const { page } = await browser.open("/try", { viewport: { width: 1100, height: 900 } });
+  const [one, many] = [VIEWS[2]!, VIEWS[3]!], card = view(page, many.title);
+  /** How many outlines and middle lines people can see, and whether the key has each. */
+  const seen = (of = card) => of.evaluate(card => {
+    const shows = (e: Element) => getComputedStyle(e).display !== "none", key = [...card.querySelectorAll(".marks li")].filter(shows).map(li => li.textContent!);
+    return [[...card.querySelectorAll("g.around:has(> .outline)")].filter(shows).length, card.querySelectorAll(".trend .path").length, key.some(k => /^Outline/.test(k)), key.some(k => /^Line/.test(k))];
+  });
+  const about = async () => { await card.getByRole("button", { name: /^Info/ }).click(); const words = await card.innerText(); await page.keyboard.press("Escape"); return words; };
   await show(page);
-  const many = view(page, "Pay by branch"), centers = (of = many) => of.locator(".center").evaluateAll(all => all.map(c => getComputedStyle(c).display !== "none"));
-  assert.deepEqual(await centers(), [false, false, false]);
-  await many.locator(".line-name").nth(1).hover();
-  assert.deepEqual(await centers(), [false, true, false]);
-  assert.ok(await many.locator(".center.on .path").count() && await many.locator(".center.on .outline").count());
-  await page.mouse.move(0, 0);
-  await many.locator("button.line-name").nth(2).focus();
-  assert.deepEqual(await centers(), [false, false, true]);
-  await many.locator(".slide").focus();
-  assert.deepEqual(await centers(), [false, false, false]);
-  const one = view(page, "Pay");
-  assert.deepEqual(await centers(one), [false]);
-  await one.locator(".slide").focus();
-  assert.deepEqual(await centers(one), [true]);
-  // Shading has no edge, so high contrast always has the outlines.
-  await page.evaluate(() => window.board.look({ contrast: "high" }));
-  assert.deepEqual(await many.locator(".center").evaluateAll(all => all.map(c => [".outline", ".path"].map(s => getComputedStyle(c.querySelector(s)!).display !== "none" && getComputedStyle(c).display !== "none"))), [[true, false], [true, false], [true, false]]);
+  assert.deepEqual([await seen(), await seen(view(page, one.title))], [[0, 0, false, false], [1, 1, true, true]]);
+  assert.match(await about(), /Choose a name to see an outline around about half of them and a line through the middle\./);
+  await page.evaluate(() => window.board.filter("branch", ["Hill"])); assert.deepEqual(await seen(), [1, 1, true, true]);
+  assert.match(await about(), /It has an outline around about half of them and a line through the middle\./);
+  await page.evaluate(() => window.board.filter("branch", ["Hill", "Main"])); assert.deepEqual(await seen(), [0, 0, false, false]);
+  await page.evaluate(() => window.board.filter("branch", []));
+  // Shading has no edge, so high contrast always has the outlines, and never adds the lines.
+  await page.evaluate(() => window.board.look({ contrast: "high" })); assert.deepEqual(await seen(), [3, 0, true, false]);
+  assert.match(await about(), /Each name has an outline around about half of them\. Choose a name to see a line through the middle\./);
+  for (const [setting, all, chosen, high] of [
+    [{ outline: true }, [3, 0, true, false], [1, 1, true, true], [3, 0, true, false]], [{ middle: true }, [0, 3, false, true], [1, 1, true, true], [3, 3, true, true]],
+    [{ outline: false }, [0, 0, false, false], [0, 1, false, true], [3, 0, true, false]], [{ middle: false }, [0, 0, false, false], [1, 0, true, false], [3, 0, true, false]],
+  ] as const) {
+    assert.equal(await show(page, [{ ...many, ...setting }]), ""); const words = JSON.stringify(setting);
+    assert.deepEqual(await seen(), all, words);
+    await page.evaluate(() => window.board.filter("branch", ["Hill"])); assert.deepEqual(await seen(), chosen, words);
+    await page.evaluate(() => { window.board.filter("branch", []); window.board.look({ contrast: "high" }); }); await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelectorAll(".line-name").length === 3); assert.deepEqual(await seen(), high, words);
+    assert.deepEqual(await failed(page), [], words);
+  }
+  // With small counts hidden, a line would say exactly where the middle is, so there's never one.
+  await show(page, [{ ...many, outline: true, middle: true }], { hide: { below: 5 } }); assert.deepEqual(await seen(), [3, 0, true, false]);
+  await show(page, [many], { hide: { below: 5 }, tiny: true }); assert.doesNotMatch(await about(), /has an outline|to see an outline/, "nothing is drawn");
+  // By keyboard, and with every name's numbers, the box keeps off the outline too.
+  for (const tooltip of ["one", "all"]) {
+    await show(page, [{ ...many, tooltip }]); await page.evaluate(() => window.board.filter("branch", ["Hill"]));
+    await card.locator(".slide").focus(); await page.keyboard.press("Home"); for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
+    const [tip, outline] = [(await card.locator(".tip").boundingBox())!, (await card.locator(".around > .outline").first().boundingBox())!];
+    assert.ok(tip.x + tip.width <= outline.x + outline.width / 2, `${tooltip}: ${tip.x + tip.width} and ${outline.x}`);
+  }
+  assert.match(await show(page, [{ ...many, middle: "always" }]), /has middle: "always"\. Use true or false\./);
+  assert.match(await show(page, [{ ...VIEWS[0], outline: true }]), /can't have an outline\. Use density\./);
   await page.close();
 });
 

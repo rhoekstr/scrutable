@@ -77,37 +77,33 @@ test("a filtered share is still of everything, in a survey and on a map", async 
   await page.close();
 });
 
-test("on a density field, pointing shows the outline and a click opens the numbers", async () => {
+test("on a density field, pointing opens the numbers, a click only filters, and one name gets its outline and middle line", async () => {
   const { page } = await browser.open("/playground/", { reducedMotion: "reduce", viewport: { width: 1280, height: 900 } });
-  const card = view(page, "Pay and years worked, team by team"), tip = card.locator(".tip:not([hidden])"), centers = card.locator(".center.on"), picture = card.locator(".trend > svg");
+  const card = view(page, "Pay and years worked, team by team"), tip = card.locator(".tip:not([hidden])"), picture = card.locator(".trend > svg"), lines = async () => [await card.locator(".around.on > .outline").count(), await card.locator(".path").count()];
   await picture.scrollIntoViewIfNeeded();
-  const box = (await picture.boundingBox())!, at = [box.x + box.width * 0.4, box.y + box.height * 0.6] as const;
-  await page.mouse.move(...at);
-  assert.deepEqual([await centers.count(), await tip.count()], [1, 0]);
-  await card.locator(".line-name").nth(1).hover();
-  assert.deepEqual([await centers.count(), await tip.count()], [1, 0]);
-  await page.mouse.click(...at);
-  assert.equal(await tip.count(), 1);
-  // It closes when the pointer goes to something else in the same chart.
-  await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.3, { steps: 4 }); await tip.waitFor({ state: "detached" });
-  await page.mouse.click(...at); assert.equal(await tip.count(), 1);
-  await page.keyboard.press("Escape"); assert.equal(await tip.count(), 0);
-  await page.mouse.move(1, 1); assert.equal(await centers.count(), 0);
-  // A click right after arriving, then on to another place in the chart: the box doesn't stay over the first one.
-  await page.mouse.move(...at); await card.locator(".line-name").nth(1).hover(); await page.mouse.move(...at); await page.mouse.click(...at); assert.equal(await tip.count(), 1);
-  await page.mouse.move(box.x + box.width * 0.95, box.y + box.height * 0.1, { steps: 4 }); await tip.waitFor({ state: "detached", timeout: 1500 });
-  await page.mouse.move(1, 1);
-  // The keyboard has no pointing, so a name says its numbers when it has focus.
-  await card.locator(".line-name").first().focus(); assert.equal(await tip.count(), 1);
+  const point = async (across: number, down: number) => { const box = (await picture.boundingBox())!; await page.mouse.move(box.x + box.width * across, box.y + box.height * down); };
+  await point(0.4, 0.6);
+  assert.deepEqual([await tip.count(), await lines()], [1, [0, 0]]);
+  const said = await tip.innerText(), names = await card.locator(".line-name").count();
+  await page.mouse.down(); await page.mouse.up();
+  assert.deepEqual([await tip.innerText(), await lines(), await card.locator(".line-name").count()], [said, [0, 0], names], "a click on the shading changes nothing");
+  await card.locator(".line-name").nth(1).hover(); assert.match(await tip.innerText(), /In the outline/); assert.deepEqual(await lines(), [0, 0]);
+  await card.locator("button.line-name").nth(1).click(); await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelectorAll("[data-view=density] .line-name").length === 1);
+  assert.deepEqual([await lines(), await card.locator(".line-name").count()], [[1, 1], 1]);
+  assert.match(await card.locator(".marks").innerText(), /Outline: \d+%\s*Line: the middle/);
+  // They stay while the numbers open and close.
+  await point(0.3, 0.6); assert.deepEqual([await tip.count(), await lines()], [1, [1, 1]]);
+  await page.mouse.move(1, 1); await tip.waitFor({ state: "detached" }); assert.deepEqual(await lines(), [1, 1]);
+  await page.evaluate(() => window.board.clear()); assert.deepEqual(await lines(), [0, 0]);
   await page.close();
 });
 
-test("tapping away from a density field takes its outline away too", async () => {
+test("a tap on a density field opens its numbers, and a tap somewhere else closes them", async () => {
   const { page } = await browser.open("/playground/", { reducedMotion: "reduce", hasTouch: true, viewport: { width: 1280, height: 900 } });
-  const card = view(page, "Pay and years worked, team by team"), picture = card.locator(".trend > svg"), count = async () => [await card.locator(".tip:not([hidden])").count(), await card.locator(".center.on").count()];
+  const card = view(page, "Pay and years worked, team by team"), picture = card.locator(".trend > svg"), tips = card.locator(".tip:not([hidden])");
   await picture.scrollIntoViewIfNeeded(); const box = (await picture.boundingBox())!;
-  await page.touchscreen.tap(box.x + box.width * 0.4, box.y + box.height * 0.6); assert.deepEqual(await count(), [1, 1]);
-  await card.getByRole("heading").tap(); assert.deepEqual(await count(), [0, 0]);
+  await page.touchscreen.tap(box.x + box.width * 0.4, box.y + box.height * 0.6); assert.equal(await tips.count(), 1);
+  await card.getByRole("heading").tap(); assert.equal(await tips.count(), 0);
   await page.close();
 });
 

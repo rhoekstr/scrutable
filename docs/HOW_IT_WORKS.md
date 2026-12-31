@@ -421,7 +421,7 @@ A total or an average can hide a lot. These two charts look at each row's own nu
 
 - **Choose a distribution** for one number about each person or thing, and **a density field** for two numbers about each, when there are too many to draw.
 - **A distribution** (a density plot, or KDE, and an alternative to a histogram) shows where most of the numbers are, and the middle one, or median. Every curve holds the same area, so a small group's shape is as easy to see as a large one's. The table has the counts.
-- **A density field** (a 2D density plot or density contour plot, in place of a crowded scatter plot) shows how two numbers go together. The stronger the shade, the more rows are there. The lightest part holds about 97% or more of the rows on the scale. Point at a name or its shading to see an outline around about half of its rows, where they're closest together, and a line through the middle of them. When many rows are in one place, such as at zero, the outline goes around all of it, so it can hold far more than half. The table and Info say how many really are inside the outline, and so does the tooltip on a name, which opens with the keyboard. With high contrast on, the outlines always show. The rows farthest outside the shading are dots, up to 40 for each name. When two of them are in the same place, one dot stands for both, and its tooltip says how many there are. Shading the crowd and keeping the outliers as dots is an idea close to [Splatterplots](https://doi.org/10.1109/TVCG.2013.65), by Adrian Mayorga and Michael Gleicher (2013).
+- **A density field** (a 2D density plot or density contour plot, in place of a crowded scatter plot) shows how two numbers go together. The stronger the shade, the more rows are there. The lightest part holds about 97% or more of the rows on the scale. When it shows one name, it also has an outline around about half of the rows, where they're closest together, and a line through the middle of them. When many rows are in one place, such as at zero, the outline goes around all of it, so it can hold far more than half. The key, the table and Info say how many really are inside, and so does the tooltip on a name. The rows farthest outside the shading are dots, up to 40 for each name. When two of them are in the same place, one dot stands for both, and its tooltip says how many there are. Shading the crowd and keeping the outliers as dots is an idea close to [Splatterplots](https://doi.org/10.1109/TVCG.2013.65), by Adrian Mayorga and Michael Gleicher (2013).
 
 | Setting | What it does |
 | --- | --- |
@@ -430,7 +430,9 @@ A total or an average can hide a lot. These two charts look at each row's own nu
 | `alongScale` | The same, for `along` in a density field |
 | `zero: true` | Always has zero on the scale, or on both scales of a density field. They're never logarithmic then |
 | `boxplot: true` | Adds a box plot over a distribution, one for each curve |
-| `tooltip: "none"` | Turns off the tooltip and the keyboard slider. On a density field, pointing then shows no outline either |
+| `outline` | On a density field, `true` always shows each name's outline, and `false` never does. Without it, the outline shows when there's one name. High contrast always shows it, because shading has no edge |
+| `middle` | The same, for the line through the middle. High contrast doesn't change it, and there's no line when small counts are hidden |
+| `tooltip: "none"` | Turns off the tooltip and the keyboard slider |
 
 - **A density field in words:** the first of its two tables has a row for each name, with the share of its rows that are inside the outline, how far the outline goes each way, a slope, and its outliers. The slope is such as "About +$530, fairly closely", and the heading says what it's for, such as each 1 or each 10 more in years worked. It's the middle one of the slopes between many pairs of points (the Theil-Sen estimator), so a few far ones don't pull it. The words after it come from Kendall's tau, which runs from 0, for no pattern, to 1, when the two numbers always go up together, or one always goes down as the other goes up. It's "closely" from 0.5, "fairly closely" from 0.3, and "loosely" from 0.1.
 - **Outliers in words:** how many dots each name has, and where most of them are, such as "10, most with higher years worked". It names a side when more than two thirds are past the outline's end there. When a name has 40, there may be more, so it says "the 40 farthest".
@@ -532,7 +534,6 @@ What it says about a trend is true of `lines` and `dual` too, but they can't hav
 
 `description: "note"` adds words from a `text` or `category` column. **They show only when every row behind a mark has the same ones,** because there's no honest way to pick. For bars, `change` and donuts, that means every row with that name. For a trend, it's every row with that name on that date. Filters don't change it. A hidden number has no description. The table and the CSV have the words too.
 
-- **On a density field, a tooltip waits for a click,** because it would cover what pointing there shows: an outline and a line through the middle. A name's own click filters. With the keyboard, it opens as usual.
 - **By keyboard,** Tab to a bar or a name and its tooltip opens. Unless the tooltip is `"none"`, a trend with more than one date also has a slider over its lines, which is invisible until it has focus. The arrow keys move it a date at a time, Home and End go to the first and last, and it says every line's number.
 - **By touch,** tap or slide sideways. Tapping somewhere else closes it. A tap on a bar or a name filters by it too.
 - **It opens right beside what it's about, and never over it.** When someone moves along a trend or up and down a list of bars, it stays out of the way. If there's no room beside something tall on a phone, it only keeps clear of the finger.
@@ -759,7 +760,7 @@ Each file and copy carries the title, dates, filters and source, and the date th
 ## Filters
 
 - Two choices of the same kind widen the result. Two different kinds narrow it.
-- **A chart narrows and zooms in when that helps people see more.** A map goes to the places chosen. A trend, a distribution and a density field fit their scales to what's left. A Sankey chart keeps what goes to and from the name.
+- **A chart narrows and zooms in when that helps people see more.** A map goes to the places chosen. A trend fits its scale to what's left, and a density field shows an outline and a line through the middle. A Sankey chart keeps what goes to and from the name.
 - **Bars keep every name,** because one bar alone says nothing. The chosen one keeps its color, and the others fade.
 - **To add a second name,** choose "Add another" beside the filter, or choose it in a bar chart. A chosen name keeps its color. Choose it again to let it go.
 - **The shares in a survey and in a categorical map are still of everything there,** so one answer or category doesn't become 100%.

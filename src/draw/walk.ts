@@ -21,7 +21,7 @@ export function walker<Tag extends "path" | "circle">(tag: Tag, { title, middles
   let current: string | undefined;
 
   /** Only one place is in the Tab order at a time, or getting past a map would take one press for each. Arrow keys go to the others. */
-  const goTo = (name: string, isFocused = true) => { parts.get(current ?? name)!.group.setAttribute("tabindex", "-1"); current = name; parts.get(name)!.group.setAttribute("tabindex", "0"); if (isFocused) parts.get(name)!.group.focus(); };
+  const goTo = (name: string, isFocused = true) => { parts.get(current ?? name)!.group.setAttribute("tabindex", "-1"); current = name; parts.get(name)!.group.setAttribute("tabindex", "0"); if (isFocused) parts.get(name)!.group.focus({ preventScroll: quiet.isWalking }); };
   const nameAt = (target: Element) => named.get(target.closest(".place"));
   /** The nearest place in a direction. One that's more to the side counts as farther, but a hexagon that touches at an angle still comes before the one two rows straight up. That needs a weight under 1.73. At 1.5, Up from Missouri would go to Illinois and not Iowa. */
   function beside(name: string, dx: number, dy: number) {
