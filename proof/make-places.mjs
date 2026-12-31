@@ -51,6 +51,31 @@ export const usStates: Places = {
     South: ["DE", "DC", "FL", "GA", "MD", "NC", "SC", "VA", "WV", "AL", "KY", "MS", "TN", "AR", "LA", "OK", "TX"],
     West: ["AZ", "CO", "ID", "MT", "NV", "NM", "UT", "WY", "AK", "CA", "HI", "OR", "WA"],
   },
+  // Everyone knows this map by heart, so it's laid out by hand, with neighbors on the right side of each other. Every second row of hexagons is half a tile to the right.
+  tiles: {
+    hexagons: [
+      ". . . . . . . . . ME",
+      ". . . . . . . VT NH .",
+      ". WA MT ND MN . MI NY MA RI",
+      "OR ID WY SD IA WI OH PA CT .",
+      "CA NV UT CO NE IL IN WV NJ .",
+      ". AZ NM KS MO KY VA MD DE .",
+      ". . . . OK AR TN NC DC .",
+      ". . . TX LA MS AL GA SC .",
+      ". . . . . . . FL . .",
+    ],
+    squares: [
+      ". . . . . . . . . . ME",
+      ". . . . . . . . . VT NH",
+      ". WA MT ND MN . . . NY MA RI",
+      "OR ID WY SD IA WI MI OH PA NJ CT",
+      "CA NV UT CO NE IL IN WV MD DE .",
+      ". . AZ NM KS MO KY VA DC . .",
+      ". . . . OK AR TN NC SC . .",
+      ". . . . TX LA MS AL GA . .",
+      ". . . . . . . . FL . .",
+    ],
+  },
   each: ${ROUND},
   lines: ${JSON.stringify(lines.join("|"))},
   places: [

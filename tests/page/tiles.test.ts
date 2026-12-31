@@ -82,9 +82,15 @@ test("the arrow keys go to the tile beside, and choosing one filters every chart
   await view(page, "Tiles").locator(".place[tabindex='0']").focus();
   await page.keyboard.type("Flor"); assert.equal(await now(), "Florida");
   await page.keyboard.press("ArrowUp"); assert.ok(["Alabama", "Georgia"].includes((await now())!), await now());
+  await page.keyboard.press("ArrowDown"); assert.equal(await now(), "Florida");
   await page.keyboard.press("Enter");
   await page.waitForFunction(before => document.querySelector("#charts")!.shadowRoot!.querySelector<HTMLElement>("[data-view=number]")!.innerText !== before, all);
   assert.equal(await view(page, "Tiles").locator(".place").count(), 51, "every tile stays");
+  // The same keys go through real shapes, where the place straight up comes before one to the side.
+  await show(page, [{ ...HEX, tiles: undefined }]);
+  await view(page, "Tiles").locator(".place[tabindex='0']").focus();
+  await page.keyboard.type("Misso"); assert.equal(await now(), "Missouri");
+  await page.keyboard.press("ArrowUp"); assert.equal(await now(), "Iowa");
   await page.close();
 });
 

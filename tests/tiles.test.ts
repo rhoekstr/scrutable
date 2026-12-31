@@ -1,24 +1,26 @@
 // Where the tiles of a map go.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { atlasOf, placesFrom, type Places } from "../src/data/places.ts";
+import { atlasOf, isPlaces, placesFrom, type Places } from "../src/data/places.ts";
 import { splitApart } from "../src/draw/globe.ts";
 import { isInside } from "../src/draw/map.ts";
 import type { ViewSpec } from "../src/draw/view.ts";
 import { assign, bordersOf, layoutNames, layoutTiles, listed, TILES } from "../src/draw/tiles.ts";
 import { usStates } from "../src/places/us-states.ts";
 
+/** The US states without their hand-made layout, so where the tiles go is worked out from the shapes. */
+const { tiles: _, ...worked } = usStates;
 const lay = (tiles: typeof TILES[number], places: Places = usStates, names = places.places.map(p => p.name)) => {
   const atlas = atlasOf(places), { drawn, high } = layoutTiles(tiles, places, splitApart({ title: "T", places }, names.map(n => atlas.find(n)!)))(600, 1, 16, () => 0);
-  return { high, spots: new Map([...drawn].map(([place, { box }]) => [place.code ?? place.name, { x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2, wide: box.right - box.left, ...box }] as const)) };
+  return { high, drawn, spots: new Map([...drawn].map(([place, { box }]) => [place.code ?? place.name, { x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2, wide: box.right - box.left, ...box }] as const)) };
 };
 const far = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 
 test("every state has a tile of its own, inside the picture, and most neighbors still touch", () => {
   const main = atlasOf(usStates).places.filter(p => !usStates.apart!.includes(p.name)), borders = bordersOf(main);
   assert.equal(borders.length, 107); // 105 pairs of states, and the District of Columbia's two.
-  for (const tiles of TILES) {
-    const { spots, high } = lay(tiles), all = [...spots.values()], size = all[0]!.wide / 0.94;
+  for (const from of [usStates, worked]) for (const tiles of TILES) {
+    const { spots, high } = lay(tiles, from), all = [...spots.values()], size = all[0]!.wide / 0.94;
     assert.equal(all.length, usStates.places.length);
     for (const [i, a] of all.entries()) for (const b of all.slice(i + 1)) assert.ok(far(a, b) > size * 0.99, `${tiles}: two tiles touch`);
     assert.ok(all.every(b => b.left >= 0 && b.right <= 600 && b.top >= 0 && b.bottom <= high), `${tiles}: inside`);
@@ -37,13 +39,39 @@ test("every state has a tile of its own, inside the picture, and most neighbors 
 test("a place's tile is in the same spot whether the data has names or codes", () => {
   const { places } = atlasOf(usStates), inOrder = (key: (p: typeof places[number]) => string) => places.map(key).sort();
   // A new copy each time, because the layout is kept for the same places.
-  for (const tiles of TILES) assert.deepEqual(lay(tiles, structuredClone(usStates), inOrder(p => p.code!)).spots, lay(tiles, structuredClone(usStates), inOrder(p => p.name)).spots, tiles);
+  for (const tiles of TILES) assert.deepEqual(lay(tiles, structuredClone(worked), inOrder(p => p.code!)).spots, lay(tiles, structuredClone(worked), inOrder(p => p.name)).spots, tiles);
 });
 
-test("no layout leaves a gap inland", () => {
+test("the US states are where people know them to be", () => {
+  const codes = atlasOf(usStates).places.filter(p => !usStates.apart!.includes(p.name)).map(p => p.code!).toSorted();
+  for (const rows of Object.values(usStates.tiles!)) assert.deepEqual(rows.flatMap(row => row.split(" ")).filter(code => code !== ".").toSorted(), codes, "each is there once");
+  for (const tiles of TILES) {
+    const { spots } = lay(tiles), at = (code: string) => spots.get(code)!, isBeside = (a: string, b: string) => far(at(a), at(b)) < at(a).wide / 0.94 * 1.42;
+    for (const [north, south] of [["VA", "NC"], ["KS", "OK"], ["OK", "TX"], ["GA", "FL"], ["ND", "SD"], ["OR", "CA"], ["ME", "NH"], ["WI", "IL"]] as const) assert.ok(at(north).y < at(south).y && isBeside(north, south), `${tiles}: ${north} is above ${south}`);
+    for (const [west, east] of [["TN", "NC"], ["NV", "UT"], ["AZ", "NM"], ["IL", "IN"], ["IN", "OH"], ["PA", "NJ"], ["VT", "NH"], ["MS", "AL"], ["AL", "GA"]] as const) assert.ok(at(west).x < at(east).x && isBeside(west, east), `${tiles}: ${west} is left of ${east}`);
+  }
+});
+
+test("a layout made by hand isn't used when it's missing a place, and refused when it isn't rows of codes", () => {
+  assert.equal(lay("hexagons", { ...usStates, tiles: { hexagons: ["NC SC"], squares: [] } }).spots.size, usStates.places.length);
+  // NC and SC would be apart in the whole country's layout.
+  for (const tiles of TILES) { const { spots } = lay(tiles, usStates, ["NC", "SC"]), [a, b] = [...spots.values()]; assert.ok(far(a!, b!) < a!.wide / 0.94 * 1.01, `${tiles}: two states on their own touch`); }
+  for (const tiles of [{ hexagons: 1, squares: [] }, { hexagons: [] }, null]) assert.equal(isPlaces({ ...usStates, tiles }), false);
+});
+
+test("extra spaces in a layout made by hand move nothing, and never hold a place without a code", () => {
+  const square = (code: string | undefined, i: number) => ({ properties: { name: `P${i}`, ...(code && { code }) }, geometry: { type: "Polygon", coordinates: [[[i, 0], [i + 1, 0], [i + 1, 1], [i, 1], [i, 0]]] } });
+  const own = (codes: (string | undefined)[], rows?: string[]) => lay("squares", { ...placesFrom({ data: { features: codes.map(square) }, name: "name", code: "code", source: "S", what: "ward" }), ...(rows && { tiles: { hexagons: rows, squares: rows } }) }).spots;
+  assert.deepEqual(own(["A", "B", "C"], ["  A   . B ", " .  C"]), own(["A", "B", "C"], ["A . B", ". C"]));
+  assert.deepEqual(own(["A", "B", undefined], ["B  A", "", ""]), own(["A", "B", undefined]), "it's worked out from the shapes");
+  const [a, b] = [...lay("squares", { ...listed(["P", "Q"], "ward"), tiles: { hexagons: [], squares: ["A"] }, places: usStates.places.slice(3, 5).map(p => ({ ...p, code: "A" })), lines: usStates.lines, each: usStates.each }).drawn.values()];
+  assert.notDeepEqual(a!.box, b!.box, "two places with one code have a tile each");
+});
+
+test("no layout that's worked out leaves a gap inland", () => {
   const inland = usStates.places.map(p => p.name).filter(n => !usStates.apart!.includes(n));
   for (const tiles of TILES) for (const names of [inland, inland.slice(0, 30), inland.slice(10)]) {
-    const all = [...lay(tiles, structuredClone(usStates), names).spots.values()], size = all[0]!.wide / 0.94, sides = tiles === "squares" ? 4 : 6;
+    const all = [...lay(tiles, structuredClone(worked), names).spots.values()], size = all[0]!.wide / 0.94, sides = tiles === "squares" ? 4 : 6;
     const beside = (x: number, y: number) => all.filter(t => Math.abs(far(t, { x, y }) - size) < size * 0.05).length, isTaken = (x: number, y: number) => all.some(t => far(t, { x, y }) < size * 0.5);
     const gaps = all.flatMap(({ x, y }) => Array.from({ length: sides }, (_, i) => [x + size * Math.cos(i * 2 * Math.PI / sides), y + size * Math.sin(i * 2 * Math.PI / sides)] as const)).filter(([x, y]) => !isTaken(x, y) && beside(x, y) >= sides - 1);
     assert.equal(gaps.length, 0, `${tiles}, ${names.length} places`);

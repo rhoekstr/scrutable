@@ -238,6 +238,15 @@ export function layoutNames(tiles: Tiles, all: Place[]): LayTiles {
   };
 }
 
+/** Where a layout made by hand puts these places, or nothing when it isn't for exactly these, or puts two in one spot. */
+function givenSpots(tiles: Tiles, places: Places, shown: Place[]) {
+  const isOffset = tiles !== "squares", rows = places.tiles?.[isOffset ? "hexagons" : "squares"] ?? [];
+  const at = new Map(rows.flatMap((row, r) => row.trim().split(/\s+/).map((code, c): [string, Spot] => [code, [c + (isOffset && r % 2 ? 0.5 : 0), r * DOWN[tiles]]])));
+  const spots = shown.map(({ code }) => code ? at.get(code) : undefined);
+  at.delete(".");
+  return spots.every(spot => spot !== undefined) && spots.length === at.size && new Set(spots).size === at.size ? spots : undefined;
+}
+
 /** Where tiles go for these places, so that drawing the same map again doesn't work it out again. */
 const known = new WeakMap<Places, Map<string, Spot[]>>();
 /** Puts places about where they are on the map, with the far ones in a row at the lower left. */
@@ -247,7 +256,7 @@ export function layoutTiles(tiles: Tiles, places: Places, split: Split): LayTile
   const { camera: { at, box: around } } = split, shown = inOrder(split.shown), alone = inOrder(split.alone);
   const key = JSON.stringify([tiles, ...shown.map(p => p.name)]), made = known.get(places) ?? new Map<string, Spot[]>();
   known.set(places, made);
-  let spots = made.get(key);
+  let spots = made.get(key) ?? givenSpots(tiles, places, shown);
   if (!spots) {
     // A shape whose points are all in one place has none left, so its tile starts from the middle of the others. Without a number to start from, giving out the spots would never end.
     const box = Number.isFinite(around.left) ? around : { left: 0, right: 0, top: 0, bottom: 0 };

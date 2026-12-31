@@ -2,6 +2,11 @@
 
 Something new raises the middle number, and a fix raises the last one.
 
+## 1.14.1, December 30, 2026
+
+- **A tile map of all the US states is laid out by hand.** Virginia is above North Carolina, Tennessee is to its left, and Kansas, Oklahoma and Texas go from north to south. Other places, and a few states on their own, are still laid out from their shapes.
+- **The up and down arrow keys go to the next row of hexagons or circles.** They used to skip every other row.
+
 ## 1.14.0, December 30, 2026
 
 - **Maps made of tiles** (`tiles`): a hexagon, a circle or a square for each place, all the same size, so a small state is as easy to see as a large one. Each tile is about where its place is, and most neighbors stay side by side. It works for the US states and for your own places.

@@ -22,10 +22,10 @@ export function walker<Tag extends "path" | "circle">(tag: Tag, { title, middles
   /** Only one place is in the Tab order at a time, or getting past a map would take one press for each. Arrow keys go to the others. */
   const goTo = (name: string, isFocused = true) => { parts.get(current ?? name)!.group.setAttribute("tabindex", "-1"); current = name; parts.get(name)!.group.setAttribute("tabindex", "0"); if (isFocused) parts.get(name)!.group.focus(); };
   const nameAt = (target: Element) => named.get(target.closest(".place"));
-  /** The nearest place in a direction. One that's more to the side counts as farther. */
+  /** The nearest place in a direction. One that's more to the side counts as farther, but a hexagon that touches at an angle still comes before the one two rows straight up. That needs a weight under 1.73. At 1.5, Up from Missouri would go to Illinois and not Iowa. */
   function beside(name: string, dx: number, dy: number) {
     const all = middles(), [x, y] = all.find(([key]) => key === name)![1];
-    return all.flatMap(([key, [px, py]]) => { const along = (px - x) * dx + (py - y) * dy, side = Math.abs((px - x) * dy + (py - y) * dx); return along > 1 && side < 2 * along ? [{ key, far: along + 2 * side }] : []; }).sort((a, b) => a.far - b.far)[0]?.key;
+    return all.flatMap(([key, [px, py]]) => { const along = (px - x) * dx + (py - y) * dy, side = Math.abs((px - x) * dy + (py - y) * dx); return along > 1 && side < 2 * along ? [{ key, far: along + 1.7 * side }] : []; }).sort((a, b) => a.far - b.far)[0]?.key;
   }
   /** What has been typed, for a moment. Typing one letter again goes to the next name with it. */
   let typed = "", typedAt = 0;

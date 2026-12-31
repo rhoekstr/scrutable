@@ -12,6 +12,8 @@ export type Places = {
   apart?: string[];
   /** Parts of the whole, such as the South, with the names in each. A map can pull them apart. */
   regions?: Record<string, string[]>;
+  /** A layout made by hand for maps of tiles, in rows of codes, with "." where there's no tile. Every second row of hexagons is half a tile to the right. It's used when the map shows exactly these places. Otherwise the layout is worked out from the shapes, so a few places on their own still touch. Circles go where hexagons do. */
+  tiles?: { hexagons: string[]; squares: string[] };
   /** How many steps of a line are in one degree. */
   each: number;
   /** Every line, with a "|" between them. Each is steps east and north, and the first ones start from zero. */
@@ -127,8 +129,8 @@ export function whyNotRegions(regions: Record<string, string[]>, places: Places)
 
 /** Whether every part is there and is what it should be, because an app can build places by hand or load them from a file. */
 export function isPlaces(given: unknown): given is Places {
-  const { source, what, apart = [], regions, each, lines, places } = (given ?? {}) as Partial<Places>;
-  if (typeof source !== "string" || typeof what !== "string" || !areWords(apart) || regions !== undefined && !isRegions(regions) || !(each! > 0) || typeof lines !== "string" || !Array.isArray(places)) return false;
+  const { source, what, apart = [], regions, tiles, each, lines, places } = (given ?? {}) as Partial<Places>;
+  if (typeof source !== "string" || typeof what !== "string" || !areWords(apart) || regions !== undefined && !isRegions(regions) || tiles !== undefined && !(areWords(tiles?.hexagons) && areWords(tiles.squares)) || !(each! > 0) || typeof lines !== "string" || !Array.isArray(places)) return false;
   const many = lines.split("|").length;
   return places.every(place => areWords([place?.name, place?.code ?? "", ...[place?.also ?? []].flat()]) && Array.isArray(place.shapes) && place.shapes.flat().length > 0
     && place.shapes.every(polygon => Array.isArray(polygon) && polygon.every(Array.isArray)) && place.shapes.flat(2).every(at => Number.isInteger(at) && (at < 0 ? ~at : at) < many));
