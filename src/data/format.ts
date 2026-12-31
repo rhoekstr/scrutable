@@ -61,8 +61,9 @@ const MOST_PLACES = 2;
 /**
  * The same format, shortened as little as it takes for the largest of these numbers to fit. First it gives up decimals, and then it counts in larger units.
  * Every number in a chart shares one format, so they stay easy to compare. It keeps enough decimals for the smallest one to show, up to 2.
+ * A `difference` that has to show gets decimals too. Without that, 158.1M and 158.4M would both be 158M.
  */
-export function fitted(usual: Format, numbers: Iterable<number>, longest = LONGEST): Format {
+export function fitted(usual: Format, numbers: Iterable<number>, longest = LONGEST, difference = 0): Format {
   let largest = 0, smallest = Infinity;
   for (const n of numbers) { const size = Math.abs(n); if (size > largest) largest = size; if (size && size < smallest) smallest = size; }
   const fits = (f: Format) => f.short(largest).length <= longest;
@@ -76,8 +77,8 @@ export function fitted(usual: Format, numbers: Iterable<number>, longest = LONGE
     const [size] = SCALES[name], tens = (n: number) => Math.floor(Math.log10(n / size) + 1e-9);
     if (largest < size) break;
     // Decimals that still wouldn't show the smallest one are only in the way.
-    const least = -tens(smallest) > MOST_PLACES ? 0 : -tens(smallest);
-    for (let places = Math.min(MOST_PLACES, Math.max(0, 2 - tens(largest), least)); places >= 0; places--) if (fits(last = make(places, name)) && largest < size * 1e4) return last;
+    const least = -tens(smallest) > MOST_PLACES ? 0 : -tens(smallest), fine = difference > 0 ? -tens(difference) : 0;
+    for (let places = Math.min(MOST_PLACES, Math.max(0, 2 - tens(largest), least, fine)); places >= 0; places--) if (fits(last = make(places, name)) && largest < size * 1e4) return last;
   }
   return last;
 }

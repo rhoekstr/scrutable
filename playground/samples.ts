@@ -45,15 +45,16 @@ function trails(): Input {
 }
 
 const STATES = usStates.places.map(p => p.name).filter(name => !["Guam", "American Samoa", "Northern Mariana Islands", "US Virgin Islands"].includes(name)), KINDS_OF_TREE = ["Oak", "Maple", "Pine", "Fruit trees"];
-/** Where each nursery is, and the states it sends trees to. */
-const NURSERIES: Record<string, [lat: number, lon: number, states: string]> = {
+/** Cities across the country, with where each one is and the states around it. */
+const CITIES: Record<string, [lat: number, lon: number, states: string]> = {
   Albany: [42.65, -73.75, "ME NH VT MA RI CT NY"], Anchorage: [61.22, -149.9, "AK"], Asheville: [35.6, -82.55, "NC SC TN GA"], Denver: [39.74, -104.99, "CO WY NE KS"], "Des Moines": [41.59, -93.62, "IA MN ND SD MO"], Hilo: [19.71, -155.08, "HI"], Knoxville: [35.96, -83.92, "KY WV"],
   Lancaster: [40.04, -76.31, "PA NJ DE MD DC VA"], Madison: [43.07, -89.4, "WI MI IL IN OH"], Phoenix: [33.45, -112.07, "AZ NM NV UT"], Ponce: [18.01, -66.61, "PR"], Portland: [45.52, -122.68, "OR WA ID MT"], Sacramento: [38.58, -121.49, "CA"], Shreveport: [32.53, -93.75, "TX OK AR LA"], Tallahassee: [30.44, -84.28, "FL AL MS"],
 };
+const codeOf = new Map(usStates.places.map(p => [p.name, p.code!])), cityFor = (state: string) => Object.entries(CITIES).find(([, [, , states]]) => states.split(" ").includes(codeOf.get(state)!))!;
 function trees(): Input {
   const dates = months(24), next = random(33), rows = [...every(dates, STATES, KINDS_OF_TREE)], size = STATES.map(() => 0.3 + 2.2 * next() ** 2), likes = STATES.map(() => KINDS_OF_TREE.map(() => 0.4 + next()));
   const planted = rows.map(([d, state, tree]) => Math.round(400 * size[state!]! * likes[state!]![tree!]! * (1 + 0.6 * Math.sin((d % 12 - 1) / 12 * 2 * Math.PI)) * (0.8 + next() * 0.4)));
-  const codes = new Map(usStates.places.map(p => [p.name, p.code!])), from = STATES.map(state => Object.entries(NURSERIES).find(([, [, , states]]) => states.split(" ").includes(codes.get(state)!))!);
+  const from = STATES.map(cityFor);
   return { month: rows.map(r => dates[r[0]]!), state: rows.map(r => STATES[r[1]!]!), nursery: rows.map(r => from[r[1]!]![0]), lat: rows.map(r => from[r[1]!]![1][0]), lon: rows.map(r => from[r[1]!]![1][1]), tree: rows.map(r => KINDS_OF_TREE[r[2]!]!), planted, alive: planted.map((n, i) => Math.round(n * (0.6 + 0.35 * likes[rows[i]![1]!]![3]! / 1.4))) };
 }
 
@@ -78,14 +79,20 @@ function buses(): Input {
 const BEFORE = ["Another city", "A company", "A school or college", "The military", "A nonprofit", "A hospital", "Self-employed"], HOURS = ["Full time", "Part time", "Seasonal"];
 const CAME = [[30, 8, 6, 46, 4, 4, 2], [10, 14, 20, 4, 16, 34, 2], [26, 30, 12, 2, 24, 2, 4], [12, 12, 52, 1, 18, 1, 4], [18, 26, 28, 4, 10, 1, 13], [34, 10, 10, 38, 4, 2, 2], [30, 44, 8, 8, 2, 1, 7], [10, 8, 68, 2, 9, 1, 2], [34, 42, 6, 10, 2, 1, 5], [40, 36, 12, 6, 2, 1, 3]];
 const WORKS = [[96, 3, 1], [76, 23, 1], [88, 11, 1], [48, 50, 2], [34, 18, 48], [95, 4, 1], [80, 5, 15], [62, 34, 4], [82, 16, 2], [92, 5, 3]];
+/** Where people grew up. Each department hires more from some states than others. */
+function grewUp(departments: Uint8Array, many: number) {
+  const next = random(29), size = STATES.map(() => 0.2 + 2.5 * next() ** 3), all = Array.from({ length: many }, (_, d) => { let sum = 0; return STATES.map((_, s) => sum += size[s]! * (0.15 + (next() < 0.12 + d * 0.02 ? 4 : 1) * next())); });
+  return Uint8Array.from(departments, d => { const sums = all[d]!, at = next() * sums.at(-1)!; return sums.findIndex(sum => at < sum); });
+}
 const pickFrom = (shares: number[], at: number) => { let left = at * 100; return Math.max(0, shares.findIndex(share => (left -= share) < 0)); };
 
 /** The city's jobs, with how many are funded, what was set aside for pay, and how long each team has worked there. */
 function jobs(): Input {
   const next = random(3), input = madeUp(200_000, { missing: 0 }), { employees, pay, month, department } = input as unknown as { employees: Float64Array; pay: Float64Array; month: { codes: Uint16Array }; department: { codes: Uint8Array } };
-  const codes = (shares: number[][]) => Uint8Array.from(department.codes, code => pickFrom(shares[code]!, next())), before = codes(CAME), hours = codes(WORKS);
+  const codes = (shares: number[][]) => Uint8Array.from(department.codes, code => pickFrom(shares[code]!, next())), before = codes(CAME), hours = codes(WORKS), states = grewUp(department.codes, CAME.length);
+  const homes = STATES.map(cityFor), cities = Object.keys(CITIES), cityAt = homes.map(([name]) => cities.indexOf(name));
   // Fewer jobs are empty each month.
-  return { ...input, before: { codes: before, names: BEFORE }, hours: { codes: hours, names: HOURS }, funded: employees.map((n, i) => n + Math.floor(next() * n * (0.6 - month.codes[i]! * 0.0075))), budget: pay.map(n => n * (0.93 + next() * 0.11)),
+  return { ...input, before: { codes: before, names: BEFORE }, hours: { codes: hours, names: HOURS }, state: { codes: states, names: STATES }, city: { codes: states.map(s => cityAt[s]!), names: cities }, lat: Float64Array.from(states, s => homes[s]![1][0]), lon: Float64Array.from(states, s => homes[s]![1][1]), funded: employees.map((n, i) => n + Math.floor(next() * n * (0.6 - month.codes[i]! * 0.0075))), budget: pay.map(n => n * (0.93 + next() * 0.11)),
     // Teams with more years are paid more, apart from a few. People stay longest in Fire.
     years: employees.map((n, i) => { const usual = (pay[i]! / n - 44_000) / 2600 + (department.codes[i] ? 5 : 13), far = next() < 0.01 ? 8 + next() * 8 : 0; return Math.max(0.5, Math.round((usual + (next() + next() + next() - 1.5) * 4 + far) * 10) / 10); }) };
 }
@@ -110,13 +117,15 @@ export const SAMPLES: Sample[] = [
     name: "City jobs", title: "Who works for the city", data: jobs, filters: ["job", "courses"],
     spec: {
       ...city,
-      columns: { ...city.columns, before: { type: "category", label: "Came from" }, hours: { type: "category", label: "Hours" }, funded: { type: "number", across: "sum", overTime: "last", label: "Funded jobs", format: ",.0f" }, budget: { type: "number", across: "sum", overTime: "last", label: "Pay budget", format: "$,.1f millions" }, years: { type: "number", across: "none", overTime: "last", label: "Years worked", format: ",.1f" } },
+      columns: { ...city.columns, before: { type: "category", label: "Came from" }, hours: { type: "category", label: "Hours" }, state: { type: "category", label: "Home state" }, city: { type: "category", label: "City nearest home" }, lat: { ...degrees, label: "Latitude" }, lon: { ...degrees, label: "Longitude" }, funded: { type: "number", across: "sum", overTime: "last", label: "Funded jobs", format: ",.0f" }, budget: { type: "number", across: "sum", overTime: "last", label: "Pay budget", format: "$,.1f millions" }, years: { type: "number", across: "none", overTime: "last", label: "Years worked", format: ",.1f" } },
       rates: { ...city.rates, filled: { label: "Jobs filled", format: ".1%", divide: ["employees", "funded"] } },
     },
     // One of each kind except a survey, which has its own sample.
     views: [
       { kind: "number", title: "Average pay now", value: "averagePay", earlier: true },
       { kind: "level", title: "Pay, against the budget", value: "pay", compare: "budget", earlier: true },
+      { kind: "map", title: "Where employees grew up", value: "employees", by: "state", places: usStates, width: "half" },
+      { kind: "map", title: "City nearest to where they grew up", value: "employees", shade: "averagePay", by: "city", at: { latitude: "lat", longitude: "lon" }, places: usStates, width: "half" },
       { kind: "gauge", title: "Jobs filled now", value: "filled", target: { min: 0.9 }, earlier: true },
       { kind: "trend", title: "Employees over time", value: "employees", by: "department" },
       { kind: "dual", title: "Employees and pay over time", values: ["employees", "pay"] },
@@ -129,6 +138,7 @@ export const SAMPLES: Sample[] = [
       { kind: "density", title: "Pay and years worked, team by team", value: "averagePay", along: "years", by: "department" },
       { kind: "change", title: "Jobs filled, before and after", value: "filled", by: "department", width: "full" },
       { kind: "heat", title: "Employees in each department", value: "employees", by: "department", width: "full" },
+      { kind: "map", title: "Largest department from each state", value: "employees", by: "state", across: "department", places: usStates },
       { kind: "heat", title: "Average pay, by department and area", value: "averagePay", by: "department", across: "area" },
       { kind: "table", title: "Every department at a glance", by: "department", width: "full", columns: [
         { kind: "trend", value: "employees" }, { kind: "bars", title: "Pay and budget", value: "pay", compare: "budget" },
@@ -136,7 +146,7 @@ export const SAMPLES: Sample[] = [
       ] },
       { kind: "multiples", title: "Jobs filled, in each area", by: "area", width: "full", chart: { kind: "trend", value: "filled" } },
     ],
-    ideas: ["Choose a department in any chart that lists them. Every other chart changes to match.", "Choose a second department to compare them, then choose it again to let it go.",
+    ideas: ["Choose a department in any chart that lists them. Every other chart changes to match.", "Choose a state on the map to see only the people who grew up there.", "Choose a second department to compare them, then choose it again to let it go.",
       "Choose The military in Where people came from. The darker part of each band follows those people through their departments to their hours.",
       "Point at a dot in Pay and years worked. Each one is a team far from the rest. With the keyboard, Tab to the chart and hold the right arrow key.",
       "Press Play under a chart over time, and watch the other charts follow. Press it again to stop on a date.",

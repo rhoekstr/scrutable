@@ -4,9 +4,12 @@ Something new raises the middle number, and a fix raises the last one.
 
 ## 1.10.0, December 30, 2026
 
-- **A scale leaves zero out when it would flatten the changes,** and the chart says so. Before, a line from 85% to 93% looked almost flat. This is new for trends, charts of several numbers and small trends. Zero stays when the changes are easy to see with it.
-- **You can choose** (`zero`): `true` always has zero on the scale, and `false` goes without it. It works on trends, charts of several numbers, before and after charts, distributions, density fields, and the small ones. Bars and other charts that people read by size always start at zero.
+- **A scale leaves zero out when it would flatten the changes,** and the chart says so. Before, a line from 85% to 93% looked almost flat. This is new for trends, charts of several numbers, charts with two scales and small trends. Zero stays when the changes are easy to see with it.
+- **You can choose** (`zero`): `true` always has zero on the scale, and `false` lets the scale go without it. It works on trends, charts of several numbers, charts with two scales, before and after charts, distributions, density fields, and the small ones. Bars and other charts that people read by size always start at zero.
 - **Before and after charts keep zero when the changes are easy to see with it.** They never added it before.
+- **Tooltips are as wide as their words.** They wrapped short names before, even with room to spare. Now words only wrap when the chart has no room.
+- **Names on a map of dots stay apart** when a reader spaces letters out.
+- **The playground opens with maps.** City jobs has all three kinds, linked to its other charts. The long parts, such as "Things to try", start closed, so the charts are closer to the top.
 
 ## 1.9.0, December 30, 2026
 

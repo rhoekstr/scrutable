@@ -19,9 +19,9 @@ async function sweep(page: Page, scope: string, blocks: ScrollLogicalPosition[])
     const spots = await parts.nth(i).evaluate((part, block) => {
       part.scrollIntoView({ block, behavior: "instant" });
       const root = part.getRootNode() as ShadowRoot, { left, top, width, height } = part.getBoundingClientRect(), found: [number, number][] = [];
-      // Only where this part is on top. A thin line or a bent band has few of these places.
+      // Only where this part is on top. A thin line or a bent band has few of these places. A mouse is always on a whole pixel, and a part of one can be on the band beside it.
       for (const down of [0.5, 0.12, 0.88]) for (const across of [0.5, 0.1, 0.9, 0.3, 0.7]) {
-        const x = left + width * across, y = top + height * down;
+        const x = Math.round(left + width * across), y = Math.round(top + height * down);
         if (found.length < 3 && x > 0 && y > 0 && x < innerWidth && y < innerHeight && part.contains(root.elementFromPoint(x, y))) found.push([x, y]);
       }
       return found;

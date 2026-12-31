@@ -146,7 +146,7 @@ A `trend` splits one number by a category. To see different numbers over the sam
 - **Choose `lines`** when the numbers are in the same unit, such as all dollars, and about the same size. Scrutable refuses to mix dollars, percents and plain numbers on one scale, but it can't tell people from hours, so check that yourself. A small number beside a very large one looks flat, so give it its own chart.
 - **Choose `dual`** for two numbers that need different scales. It's also called a dual-axis chart, or a line chart with two y-axes. The first number's name is at the left and the second's is at the right, on the side its scale is on. A long name gets a line of its own. Each scale has an edge drawn like its line.
 - **More than five numbers are refused.** The smallest names in a `trend` can be added up as "Others", because they're parts of one number. People and money can't be.
-- **Where the lines of a `dual` chart cross means nothing.** It depends only on the two scales, so compare how each line moves. When the scales have zero, it's at the same height on both. When they go without it, both do. See "Zero baseline: choose whether a scale starts at zero".
+- **Where the lines of a `dual` chart cross means nothing.** It depends only on the two scales, so compare how each line moves. When both scales have zero, it's at the same height, so neither line looks steeper because its scale starts higher. When zero would flatten either line, neither scale has to have it. See "Zero baseline: choose whether a scale starts at zero".
 - Each number has the same color in every `lines` and `dual` chart on the dashboard, unless that would make two lines in one chart look alike. Two numbers with the same label get the same color. Filters change these charts like any other, but there are no names in them to choose, so they can't filter the rest. They don't take targets, comparisons or projections.
 
 ### Put small charts side by side
@@ -169,7 +169,7 @@ A small chart has only its marks and one number: the latest for a trend, the mid
 ```
 
 - **Choose `table`** to see several things about each name. **Choose `multiples`** to compare the shape of one chart across names. In both, every small chart also has its value as text.
-- **Kinds that work small:** `trend`, `bars`, `change`, `gauge`, `level`, `distribution` and `survey`, and `number` in a table. Each one takes its usual settings, such as `target`, `compare` or `answers`, but not `by`, a size, `upright`, `questions`, a tooltip or a description. A `sentence` works on all but bars, `change`, distributions and surveys. The others can't be read at that size, so they're refused.
+- **Kinds that work small:** `trend`, `bars`, `change`, `gauge`, `level`, `distribution` and `survey`, and `number` in a table. Each one takes its usual settings, such as `target`, `compare`, `zero` or `answers`, but not `by`, a size, `upright`, `questions`, a tooltip or a description. A `sentence` works on all but bars, `change`, distributions and surveys. The others can't be read at that size, so they're refused.
 - **A column's `title`** is its number's label unless you give it another. Two columns can't have the same title.
 - **The charts in a column share a scale when all of them can be read on it.** Otherwise each has its own, and the column's heading says so. Without headings, such as on a phone, a note at the lower left does. Names that aren't showing yet count too. Bars with no target or comparison always share, because a bar alone on its own scale is always full. Surveys share too, unless you ask for separate scales. `scales: "shared"` or `scales: "separate"` on the view decides for every column, apart from distributions, which always share.
 - **Every name gets a row,** and none are added up as "Others". The first 10 show, and a button shows 50 more at a time. The first column puts them in order.
@@ -189,7 +189,7 @@ A dumbbell chart shows two values for each name as dots, with a line between the
 - **The hollow dot is before, and the solid one is now.** It compares with the same dates a year earlier. `compare` uses another column or rate instead, such as `value: "pay", compare: "budget"`. Then the chart says "Difference", "Above" and "Below", and nothing calls it a change. An amount needs another amount, and a rate needs another rate.
 - **For a total that adds up every date, choose dates first.** Every date is showing when a dashboard loads, so there's nothing earlier, and the chart says so. See "Compare with a target, a plan or last year".
 - **Both numbers always show,** beside the dots, or under them on a phone. The difference comes after them. For an amount over time, it's a percent, or the plain amount when there's no percent to give. For a rate, it's points for a percentage, and the plain amount for anything else, such as $518. For a plan, it's how far off the number is.
-- **The scale is written under the dots, and it doesn't have to start at zero.** A bar has to start at zero, because people read its length. A dot is read by its place. So zero stays only while the changes are easy to see with it.
+- **The scale is written under the dots, and it doesn't have to start at zero.** A bar has to start at zero, because people read its length. A dot is read by its place. So zero stays only while the changes are easy to see with it, and `zero` can decide instead. See "Zero baseline: choose whether a scale starts at zero".
 - **Without colors of their own in another chart,** names that went up have one color, names that went down have another, and the rest are gray. The key says which. The dots and the arrows say it too.
 - **Its summary names the largest rise and the largest fall,** by amount, with every name that ties for one. "Shown" is added when one that's hidden, missing or in "Others" could be larger. With `compare`, it names the ones farthest above and below.
 - **Names are in order of their numbers now,** largest first, and not by how much they changed. With more than 12 names, one that changed a lot can be in "Others".
@@ -348,6 +348,7 @@ A total or an average can hide a lot. These two charts look at each row's own nu
 | `count: "employees"` | How many each row stands for. Without it, each row is one |
 | `scale: { from, to, log }` | Where the scale starts and ends, and `log: true` for a logarithmic one, where each step multiplies. That one can't show zero or below, so those numbers are off the scale |
 | `alongScale` | The same, for `along` in a density field |
+| `zero: true` | Always has zero on the scale, or on both scales of a density field. They're never logarithmic then |
 | `boxplot: true` | Adds a box plot over a distribution, one for each curve |
 | `tooltip: "none"` | Turns off the tooltip and the keyboard slider |
 
@@ -356,7 +357,7 @@ A total or an average can hide a lot. These two charts look at each row's own nu
 - **There's no slope** when the left and right halves clearly go different ways, when the pattern is weaker than that, when the rows are in fewer than 10 spots on the chart, or for "Others", which mixes names that may each go their own way. On a logarithmic scale, it only says up or down. With small counts hidden, there are no slopes and no counts, the share is rounded to the nearest 10%, and the outline's ends are rounded out to the ends of the ranges.
 - **Each row you send is one number,** so send people if you want to see people. A row for each team shows teams.
 - **Rows that are averages** can use a rate, such as pay divided by employees. The curve is then of the rows' averages, and not of each person's pay.
-- **The scale is picked once,** from all the data, so it doesn't jump when people filter. It's logarithmic when the numbers are all above zero and spread out by multiplying, and Info says so. `log: false` turns that off. A logarithmic scale starts at the smallest number the format can show or higher, so give small numbers enough decimals.
+- **The scale is picked once,** from all the data, so it doesn't jump when people filter. It's logarithmic when the numbers are all above zero and spread out by multiplying, and Info says so. `log: false` or `zero: true` turns that off. A logarithmic scale starts at the smallest number the format can show or higher, so give small numbers enough decimals.
 - **A distribution's scale stops before numbers that are far from the rest.** It ends about 3 standard deviations from the average, plus a little room. A standard deviation is a usual distance from the average, and nearly all numbers are within 3 of them. An end is cut only when that saves at least a sixth of the scale. The farthest 1% at each end are set aside while working that out, because a few huge numbers would stretch it. Each row counts once here, whatever `count` says. On a logarithmic scale, the distances are in how many times larger or smaller a number is.
 - **What's past an end is one bar there,** with how many there are over it and the farthest one under it, such as "12" and "to 510". With more than one name, each has its own bar, and the number over them is for all of them. A bar is drawn to the same scale as the curve, so 5% of a name's numbers fill the same space in either one. A bar that would be taller than the curves is cut short, with a gap near its top, so the curves keep their height. When there isn't room, the words under a bar are left out, and the table still has them. An end with nothing past it has no bar, so the bars come and go as people filter. `scale` sets the ends instead.
 - **A box plot** marks percentiles. The box is the middle half (the 25th to the 75th percentile), the line in it is the middle one, and the whiskers run from the 5th to the 95th, so they hold the middle 90%. Many box plots end their whiskers somewhere else, so the key says what these mean. A whisker without a cap goes past the end of the scale.
@@ -364,7 +365,7 @@ A total or an average can hide a lot. These two charts look at each row's own nu
 - **The curves are smoothed,** so use the table for exact counts. The middle and the percentiles are exact to about a 500th of the scale. A curve stops at the smallest and largest numbers, unless they're so close together that there'd be nothing to see.
 - **For numbers counted at a moment,** only the latest date is used, as on other charts. With `overTime: "all"`, every date showing counts. But if any column the chart uses is `"last"`, including `count` and `along`, only the latest date does.
 - **By keyboard,** Tab to the chart. The arrow keys move from range to range, bars past the ends included, and then from dot to dot in a density field. With a box plot, Home reads its numbers. The table lists the same ranges and dots. With more than one name, Tab to a name to hear its middle 90%.
-- **A dot can be one person,** and so can the number under a bar past an end, which is the farthest one, rounded away from the scale. When the table hides small counts, no dots or bars past the ends are drawn, small ranges are joined to the ones beside them, there's no box plot, and nothing says how many are past the end of the scale. The middle is given only as the range it's in. Charts of the same number then need the same `scale`, or they're refused.
+- **A dot can be one person,** and so can the number under a bar past an end, which is the farthest one, rounded away from the scale. When the table hides small counts, no dots or bars past the ends are drawn, small ranges are joined to the ones beside them, there's no box plot, and nothing says how many are past the end of the scale. The middle is given only as the range it's in. Charts of the same number then need the same `scale`, and `zero: true` in all of them or none, or they're refused.
 - They can't have a target, a comparison or a description.
 
 ### Follow a total from one column to the next
@@ -502,27 +503,28 @@ Charts over time (`trend`, `lines` and `dual`, a `heat` table of dates, and smal
 
 ### Zero baseline: choose whether a scale starts at zero
 
-A scale that starts at zero shows how large a change is next to the whole number. But when every number is far from zero, such as 85% to 93%, it also flattens the line until nobody can see the change. So Scrutable keeps zero while people can still see the changes, and leaves it out when they can't.
+A scale that starts at zero shows how large a change is next to the whole number. But when every number is far from zero, such as 85% to 93%, it also flattens the line until nobody can see the change. So Scrutable keeps zero while people can still see the changes, and leaves it out when they can't. Leaving it out is often called a truncated y-axis.
 
 ```js
 { kind: "trend", title: "Buses on time", value: "punctual" }              // The data decides.
 { kind: "trend", title: "Buses on time", value: "punctual", zero: true }  // Zero is always there.
-{ kind: "trend", title: "Buses on time", value: "punctual", zero: false } // The scale goes without it.
+{ kind: "trend", title: "Buses on time", value: "punctual", zero: false } // The scale can go without it.
 ```
 
 | Kind | Without `zero`, the scale has zero when |
 | --- | --- |
-| `trend`, `lines` | The numbers use at least a fifth of the height with it. Targets, comparisons and projections count too |
-| `dual` | Both numbers do. If either would be flat, both go without zero, unless one of them reaches zero |
-| `change` | The usual change is at least a twentieth of the width with it, or the numbers use at least three quarters of the width |
-| `distribution`, `density` | The data reaches it, or nearly does. `zero: true` always adds it, both ways in a density field |
+| `trend`, `lines` | The numbers use at least a fifth of the height with it, or never change. All of the lines count together, and so do a trend's targets, comparisons and projections |
+| `dual` | Each number uses at least a fifth of the height on its own scale. If either would be flat, neither scale has to have zero, unless one of the numbers reaches zero |
+| `change` | The usual change (the middle one, or median) is at least a twentieth of the width with it, or the numbers use at least three quarters of the width |
+| `distribution`, `density` | The data reaches it, or nearly does. `zero: false` does the same. `zero: true` always adds it, both ways in a density field |
 
-- **It decides once,** from the data that's showing when the dashboard loads. Zero doesn't come and go as people filter.
-- **The chart says so when zero is left out:** "The scale doesn't start at zero." Info adds that changes look larger than they would with it. A line has no shading under it then, because people read shading as an amount.
-- **`zero: false` doesn't cut anything off.** When the numbers are near zero, the scale can still land on it.
+- **It decides once,** from the data that's showing when the dashboard loads. A `change` chart with nothing earlier to compare with decides when it first has something. After that, zero doesn't come and go as people filter, so a filter can still leave a flat line.
+- **A line or a `change` chart says so when zero is left out:** "The scale doesn't start at zero." With several scales, it says whether that's all of them, some or one, and a chart with two scales says which. Info adds that changes look larger than they would with it. A line has no shading under it then, because people read shading as an amount. Distributions and density fields don't say it, but their scales are always written beside them.
+- **`zero: false` doesn't cut anything off.** When the numbers are near zero or on both sides of it, the scale can still have it.
+- **`zero: true` can't go with a `scale` that leaves zero out,** or with a logarithmic one, which can't show zero. They're refused together.
 - **Small charts decide together.** They leave zero out when more than half of them would be flat, so that they can be compared. The whole chart that opens from one does the same as the small one. Put `zero` in the column, or in the `chart` of small multiples.
-- **Bars, donuts, Sankey charts and surveys always start at zero,** because people read them by size. On a scale from 50 to 52, the bar for 52 would be twice as long as the one for 51. They refuse `zero`, and the message says why. A gauge has `scale: { from, to }` instead.
-- **Heat tables and maps have no line for zero,** only shades. `scale: { from: 0 }` starts those at zero.
+- **Bars, donuts, Sankey charts and surveys always start at zero,** because people read them by size. On a scale from 50 to 52, the bar for 52 would be twice as long as the one for 51. They refuse `zero`, and the message says why. A gauge has `scale: { from, to }` instead, and a level has `reach`.
+- **Heat tables and shaded maps have no axis,** so they refuse `zero` too. `scale: { from: 0 }` starts their shades at zero.
 
 ### Compare with a target, a plan or last year
 
@@ -652,7 +654,7 @@ Either one is enough, and the Menus change as soon as an attribute does. Copying
 
 **Full size** makes one chart as large as the window, and draws it again to fit. Filtering by its names, its tooltip, table, Info and Menu all still work. The same button or Escape puts it back, and focus stays on the button. If Info, the Menu or the 508 results are open, the first Escape closes those. When a chart has more than fits, such as a long table or large text, the window scrolls.
 
-**Info** starts with the summary. It also says how to read a distribution and its box plot, a density field, a Sankey chart, a survey, a heat table or a map, where the numbers come from, who made the shapes on a map, how the numbers were made, whether the chart shortened them, which dates and filters are in use, and whether anything is missing.
+**Info** starts with the summary. It also says how to read a distribution and its box plot, a density field, a Sankey chart, a survey, a heat table, a map or a scale without zero, where the numbers come from, who made the shapes on a map, how the numbers were made, whether the chart shortened them, which dates and filters are in use, and whether anything is missing.
 
 | Menu choice | What you get |
 | --- | --- |

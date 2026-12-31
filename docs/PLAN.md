@@ -281,17 +281,17 @@ In version 1.6.0. Robert picked it on December 30:
 - **It has no small size.** A table of shades without numbers would depend on color alone.
 
 ### Built: whether a scale includes zero
-Robert asked for this on December 30, for every chart that can do without zero:
+In version 1.10.0. Robert asked for this on December 30, for every chart that can do without zero:
 - **An app can choose:** `zero: true` always includes it, and `zero: false` lets the scale float.
 - **Without a choice, the data decides.** Zero stays while people can still plainly see the changes. If it would flatten them, the scale floats.
 
 Details chosen while building it:
 - **Lines float when they'd use less than a fifth of the height.** The plan was a quarter. Drawn at six sizes, the changes were still easy to see at a fifth, and hard to see at 15%.
 - **Before and after charts look at the changes, and not at the spread.** Names can be far apart while each one hardly moves.
-- **It decides once, when the dashboard loads,** so zero doesn't come and go as people filter. The cost: a filter can still leave a flat line.
+- **It decides once, when the chart first has numbers to compare,** so zero doesn't come and go as people filter. The cost: a filter can still leave a flat line.
 - **Distributions and density fields follow their data unless an app says otherwise.** People read their shape, and zero would often add only empty space.
 - **Bars, donuts, Sankey bands and surveys always start at zero,** because people read their size.
-- **The chart says when zero is left out,** and a line isn't shaded underneath then.
+- **Lines and before and after charts say when zero is left out,** and a line isn't shaded underneath then. Distributions and density fields only have their scales written beside them.
 - **Two scales, and small charts side by side, decide together.**
 
 ### Then: more ways to compare

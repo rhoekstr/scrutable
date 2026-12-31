@@ -73,6 +73,7 @@ const results = board.check(); // What passed, what was fixed, what failed, and 
 - **Linked filters:** choosing a name in one chart filters the others.
 - **A play button** on charts over time (an animated line chart), which moves every chart through the dates.
 - **Comparisons:** targets, plans, year-over-year, and projections with confidence ranges.
+- **A zero baseline when it helps:** a line chart's scale starts at zero unless that would flatten the changes. The chart says when zero is left out (a truncated y-axis), and you can choose.
 - **For every chart:** a table, a summary in words, tooltips by keyboard, mouse or touch, and exports as PNG, SVG, animated GIF or CSV.
 - **Your look:** seven color palettes or your own colors, and your own font. Load the font on your page, and name it with `look: { font: "Your Font" }`.
 - **For the reader:** light and dark, high contrast, patterns on colors, and less movement.

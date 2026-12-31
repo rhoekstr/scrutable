@@ -75,7 +75,7 @@ for (const [name, options] of SCREENS)
 test("each color in a donut gets its own pattern, and pictures keep them", async () => {
   const { page, complaints } = await browser.open("/playground/");
   await page.getByRole("radio", { name: "Trail repairs" }).check();
-  await page.locator("#charts .piece").first().waitFor();
+  await page.locator("#charts h3", { hasText: "Why repairs are open" }).waitFor();
   const save = async (kind: string) => {
     await page.getByRole("button", { name: "Menu: Why repairs are open" }).click();
     const [file] = await Promise.all([page.waitForEvent("download"), page.locator("#charts").getByRole("button", { name: `Download picture (${kind})` }).click()]);
@@ -161,14 +161,15 @@ test("a name has the same color and pattern in every chart, before and after a f
       // The Sankey chart has room for one more name than the trend. Its second column is the departments.
       flows: Object.fromEntries([...view("Where people came from, and the hours they work").querySelectorAll<HTMLElement>(".stages > :nth-child(2) .stage-name")].map(n => [n.querySelector(".text")!.textContent!.replace(/^✓ /, ""), getComputedStyle(root.querySelector(`.stop[data-name="${n.dataset.name}"]`)!).fill])),
       bars: Object.fromEntries([...view("Largest departments").querySelectorAll(".bar")].map(b => [b.querySelector(".label span:last-child")!.textContent!, paint(b.querySelector(".fill")!, "backgroundColor")])),
+      places: Object.fromEntries([...view("Largest department from each state").querySelectorAll(".place")].map(p => [/: ([^,]+)/.exec(p.getAttribute("aria-label")!)![1]!, getComputedStyle(p.querySelector("path")!).fill])),
       textures: [...view("Largest departments").querySelectorAll<HTMLElement>(".fill")].map(f => f.dataset.texture),
     };
   });
   const agree = async () => {
-    const { lines, bars, flows } = await looks(), named = Object.keys(lines).filter(n => !n.startsWith("Others")), rest = lines[Object.keys(lines).find(n => n.startsWith("Others"))!];
+    const { lines, bars, flows, places } = await looks(), named = Object.keys(lines).filter(n => !n.startsWith("Others")), rest = lines[Object.keys(lines).find(n => n.startsWith("Others"))!];
     assert.equal(named.length, 4);
     for (const name of named) assert.equal(flows[name], lines[name], name);
-    for (const [name, color] of Object.entries(bars)) assert.equal(color, lines[name] ?? flows[name] ?? rest, name);
+    for (const [name, color] of Object.entries(bars)) assert.equal(color, lines[name] ?? flows[name] ?? places[name] ?? rest, name);
   };
   await agree();
   assert.deepEqual((await looks()).textures.slice(0, 5), ["series-1", "series-2", "series-3", "series-4", "series-5"]);

@@ -5,7 +5,7 @@ import { format, readDate, type Format } from "../data/format.ts";
 import { groupsIn } from "../data/filter.ts";
 import { INSIDES } from "../look/theme.ts";
 import { isUsable, type NumberSpec, type Table, type TableSpec } from "../data/table.ts";
-import type { Scale } from "../data/shape.ts";
+import type { AskedScale, Scale } from "../data/shape.ts";
 import { bars } from "./bars.ts";
 import { change } from "./change.ts";
 import { Card, HEIGHTS, type Shell } from "./card.ts";
@@ -127,7 +127,7 @@ type OneSpec = {
   reach?: number;
 };
 type ZeroSpec = {
-  /** `true` always has zero on the scale, and `false` lets the scale go without it when the numbers are far from it. Without this, lines and before and after charts keep zero while people can still see the changes, and distributions and density fields follow their data. */
+  /** `true` always has zero on the scale, and `false` lets the scale go without it when the numbers are far from it. Without this, lines and before and after charts keep zero while people can still see the changes. Distributions and density fields follow their data, and `false` does the same there. */
   zero?: boolean;
 };
 type SaidSpec = {
@@ -198,8 +198,8 @@ export type Chart = {
   summary?(shown: Settled): string;
   /** Whether its scale can go without zero. It decides once. */
   floats?(shown: Settled): boolean;
-  /** What would mislead people if the chart didn't say it, such as numbers it can't draw. */
-  caveat?(shown: Settled): string;
+  /** What would mislead people if the chart didn't say it, such as numbers it can't draw. `drawn` is the same, with the chart's own short numbers, which decide where a scale ends. */
+  caveat?(shown: Settled, drawn: Settled): string;
   /** How to read it, for the Info panel, when it has no words and tables of its own. */
   about?(): string;
   /** True when it has to be drawn again at a new width. */
@@ -228,6 +228,7 @@ const MAKE: Record<Exclude<ViewSpec["kind"], "table" | "multiples">, (spec: AnyV
 /** A view as the rest of Scrutable reads it. With several numbers, the first is its value. */
 export function readView(view: ViewSpec, table: TableSpec): AnyView {
   const any = view as AnyView, small = any?.kind === "multiples" ? any.chart && [any.chart] : any?.kind === "table" ? any.columns : undefined;
+  if (small && any.zero !== undefined) fail(`"${any.title}" has zero: ${any.zero}. Put it in ${any.columns ? "the column" : "chart"} instead, because the small charts are what have scales.`);
   if (any?.kind === "multiples" && any.columns !== undefined) fail(`"${any.title}" ${refuse("multiples", "columns")}`);
   if (Array.isArray(small)) return { ...any, columns: small.map(column => ({ ...withEarlier(column), title: column?.title ?? (partsOf(table, column?.value) ? specOf(table, column.value).label : column?.value) })), value: small[0]?.value ?? "" };
   return Array.isArray(any?.values) ? { ...any, value: any.value ?? any.values[0]! } : withEarlier(any);
@@ -367,7 +368,8 @@ export function questionFor(view: AnyView, table: Table): Question {
   if (typeof view.title !== "string" || !view.title.trim()) fail(`Every chart needs a title. Add one to the ${view.kind} of "${view.value}".`);
   if (by === "never" && view.by) fail(`"${view.title}" is ${KINDS[view.kind].name}, so it can't be split by "${view.by}". Use bars instead.`);
   // People read these by their size, so without zero, a small difference would look like a large one.
-  if (view.zero !== undefined && !takes.includes("zero") && ["bars", "overlap", "sankey", "survey"].includes(view.kind)) fail(`"${view.title}" is ${KINDS[view.kind].name}, which always starts at zero, because people read its size. Leave out zero.`);
+  if (view.zero !== undefined && ["bars", "overlap", "sankey", "survey"].includes(view.kind)) fail(`"${view.title}" is ${KINDS[view.kind].name}, which always starts at zero, because people read its size. Leave out zero.`);
+  // Leaving zero out is a choice, too, so zero: false counts. For the others, false is the same as not asking.
   const isSet = (setting: typeof SETTINGS[number]) => setting === "zero" ? view.zero !== undefined : (view[setting] ?? false) !== false;
   for (const setting of SETTINGS) if (isSet(setting) && !takes.includes(setting)) fail(`"${view.title}" ${refuse(view.kind, setting)}`);
   // One that's there but off, such as upright: false, does no harm on any kind.
@@ -394,7 +396,6 @@ export function questionFor(view: AnyView, table: Table): Question {
   const pieces = { overlap: "pieces", sankey: "flows", survey: "answers" }[view.kind as string];
   if (pieces && partsOf(spec, view.value)?.length === 2) fail(`"${view.title}" can't show "${view.value}", because a rate can't be split into ${pieces} that add up. Use bars instead.`);
   // Names that aren't there are refused later, with the ones to choose from.
-  const withZero = (scale?: Scale) => view.zero ? { ...scale, zero: true } : scale;
   const inUse = (name: string) => partsOf(spec, name)?.map(part => spec.columns[part] as NumberSpec), main = inUse(view.value);
   for (const name of [view.target?.min, view.target?.max, view.compare, view.projection?.value]) {
     const other = typeof name === "string" && inUse(name);
@@ -402,7 +403,8 @@ export function questionFor(view: AnyView, table: Table): Question {
     if (main.length !== other.length) fail(`"${view.title}" can't use "${name}" with "${view.value}", because one is a rate and the other is an amount.`);
     if (!eachDate && main.some((part, i) => part.overTime !== other[i]!.overTime)) fail(`"${view.title}" can't use "${name}" with "${view.value}", because one uses only the latest date and the other adds up every date. Give them the same overTime, or use a trend.`);
   }
-  return { value: view.value, by: view.by, ...(view.stages && { stages: view.stages }), ...(view.answers && { answers: { ...view.answers, rows: view.questions } }), ...((view.kind === "heat" || hasLeaders(view)) && { across: view.across, grid: { order: view.order, each: view.each } }), eachDate: hasDates(view), most: columnsOf(view).length ? most : undefined, ...askFor(view), ...(view.values && { also: view.values.slice(1).map(value => ({ value, isDrawn: true })) }), ...(view.shade && { also: [{ value: view.shade }] }), ...(takes.includes("count") && { shape: { count: view.count, scale: withZero(view.scale), ...(view.along !== undefined && { along: { value: view.along, scale: withZero(view.alongScale) } }) } }) };
+  const asked = (scale?: Scale): AskedScale | undefined => view.zero ? { ...scale, zero: true } : scale;
+  return { value: view.value, by: view.by, ...(view.stages && { stages: view.stages }), ...(view.answers && { answers: { ...view.answers, rows: view.questions } }), ...((view.kind === "heat" || hasLeaders(view)) && { across: view.across, grid: { order: view.order, each: view.each } }), eachDate: hasDates(view), most: columnsOf(view).length ? most : undefined, ...askFor(view), ...(view.values && { also: view.values.slice(1).map(value => ({ value, isDrawn: true })) }), ...(view.shade && { also: [{ value: view.shade }] }), ...(takes.includes("count") && { shape: { count: view.count, scale: asked(view.scale), ...(view.along !== undefined && { along: { value: view.along, scale: asked(view.alongScale) } }) } }) };
 }
 
 function checkSettings({ kind, title, value, along, upright, list, boxplot, tooltip, count, scale: anyScale, alongScale, reach, target, compare, earlier, zero }: AnyView) {
@@ -478,8 +480,8 @@ export class View extends Card {
 
   /** Only the chart shortens long numbers. The table, the tooltip, the files and the sentences have them as they were asked for. */
   protected draw(moves?: Moves) {
-    const { shown, short, shorts } = this.contents;
-    this.contents.short = this.chart.draw({ ...shown, tall: this.tall, most: this.showing, at: this.momentPlace, format: short, ...(shorts && { formats: shorts }) }, moves) ?? short;
+    const { drawn, short } = this.contents;
+    this.contents.short = this.chart.draw({ ...drawn, tall: this.tall, most: this.showing, at: this.momentPlace }, moves) ?? short;
   }
 
   override get spoken() { return this.contents.spoken; }

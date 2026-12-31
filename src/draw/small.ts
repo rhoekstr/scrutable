@@ -23,8 +23,7 @@ export type Ends = [low: number, high: number];
 /** One small chart: which name's it is, how large, and what makes it look like that name everywhere. */
 type Spot = { shown: Settled; k: number; wide: number; high: number; /** The page's text size. Asking for it again for every chart is slow. */ rem: number; ends: Ends; ink: Ink; /** The place of the date it shows. */ at: number; sides?: AnyView["sides"]; named<E extends SVGElement>(name: string, part: E): E };
 type Small = {
-  /** The scale that suits one name, or these numbers. Without this, every name is on the same one already. */
-  /** `spec.zero` says whether it has zero, which all of them decide together. */
+  /** The scale that suits one name, or these numbers. Without this, every name is on the same one already. `spec.zero` says whether it has zero, which all of them decide together. */
   ends?(shown: Settled, k: number, spec: AnyView): Ends;
   draw(spot: Spot): SVGElement[];
   /** On one scale, every chart still has to use at least this much of it. Bars only have to be seen, and a line needs room for its shape. */

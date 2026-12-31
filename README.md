@@ -26,6 +26,7 @@ Every chart can say where its numbers came from, and can be saved as a picture o
 - **Linked filters:** choosing a name in one chart filters the others.
 - **A play button** on charts over time, such as line charts (an animated line chart). A bar moves through the dates, and every other chart shows that date's numbers.
 - **Comparisons:** targets, plans, the same dates a year earlier (year-over-year), and projections with confidence ranges.
+- **A zero baseline when it helps:** a line chart's scale starts at zero unless that would flatten the changes. The chart says when zero is left out (a truncated y-axis), and you can choose.
 - **Tooltips** that work with a mouse, touch or the keyboard.
 - **A table for every chart,** and a summary in words, in Info and for screen readers.
 - **A 508 checker** for each chart, and for the whole dashboard, where it also checks zoom.

@@ -1,6 +1,6 @@
 // What a chart's numbers say: in its tooltip, its table, its sentences, its Info panel and its files.
 import { isOthers, partsOf, specOf, STATUS, type Answer } from "../data/answer.ts";
-import { fitted, format, readDate, type Format } from "../data/format.ts";
+import { fitted, format, LONGEST, readDate, type Format } from "../data/format.ts";
 import { fill, fillAll } from "./sentence.ts";
 import type { Notes } from "../data/notes.ts";
 import type { NumberSpec, TableSpec } from "../data/table.ts";
@@ -12,6 +12,7 @@ import type { MarkName, Spot, Words } from "./tip.ts";
 import { sayLine } from "./trend.ts";
 import type { AnyView, Chart, Settled, Shown } from "./view.ts";
 import { full, isHidden, keyOf, listAll, lower, nameBefore, nameItem, readPeriod, readRange, readSource, readValue, readWhole, sayHidden, someEmpty, someHidden, someMissing, upper, whyEmpty } from "./words.ts";
+import { lowHigh } from "./zero.ts";
 
 /** The filters that are on, in words. `names` and `dates` say whether other columns or the dates are filtered. */
 export type Filtered = { words: string[]; names: boolean; dates: boolean; /** The one date that's showing. */ moment?: string | undefined };
@@ -72,20 +73,24 @@ export class Reading {
     this.empty = whyEmpty(answer, words.length > 0);
     const { sentence } = spec, own = sentence && !this.empty ? fillAll(sentence, eachDate, { shown: this.shown, labelOf: this.labelOf, about: this.about }) : "";
     this.points = this.empty ? "" : own || join(this.chart.summary?.(this.shown), ...this.sayExtras());
-    this.notes = (this.empty ? [this.empty, someHidden(answer) && sayHidden(source)] : [this.chart.caveat?.(this.shown), ...this.sayCaveats(), this.hasMissing && "Some numbers are missing.", this.hasBreaks && "Some dates have no data.", someHidden(answer) && sayHidden(source)]).filter(note => !!note) as string[];
+    this.notes = (this.empty ? [this.empty, someHidden(answer) && sayHidden(source)] : [this.chart.caveat?.(this.shown, this.drawn), ...this.sayCaveats(), this.hasMissing && "Some numbers are missing.", this.hasBreaks && "Some dates have no data.", someHidden(answer) && sayHidden(source)]).filter(note => !!note) as string[];
     this.caveats = this.notes.join(" ");
   }
 
   /** The usual format, or a shorter one when the chart's numbers are long. A chart about shape shortens its own, because its values are counts. */
   shorten() {
+    // A scale without zero is there to show small changes, so its numbers have to show them too. It has about 4 steps.
+    const fit = (usual: Format, all: number[]) => { const [low, high] = lowHigh(all); return fitted(usual, all, LONGEST, this.hasZero === false ? (high - low) / 4 : 0); };
     const { format, formats } = this.meaning, { answer: { values, spread, field, survey } } = this.shown;
     // Lines on one scale all have to fit it. With two scales, each has its own.
-    this.shorts = formats?.map((f, k) => fitted(f, this.spec.kind === "dual" ? values.filter((_, at) => at % formats.length === k) : values));
+    this.shorts = formats?.map((f, k) => fit(f, [...values].filter((_, at) => this.spec.kind !== "dual" || at % formats.length === k)));
     if (this.shorts || spread || field || survey) { this.short = this.shorts?.[0] ?? format; return; }
-    const short = fitted(format, this.drawnNumbers()), main = Math.abs(values[0]!);
+    const short = fit(format, [...this.drawnNumbers()]), main = Math.abs(values[0]!);
     // One large target can't leave a chart's only number with nothing to say.
     this.short = this.kind.isOne && main && main < 10 * short.step ? format : short;
   }
+  /** What the chart draws, with its short numbers. */
+  get drawn(): Settled { const { shown, short, shorts } = this; return { ...shown, format: short, ...(shorts && { formats: shorts }) }; }
   /** Every number the chart has room for, so they can all be written the same way. */
   *drawnNumbers() {
     const { answer: { values, flow, extent, grid }, extras: { min, max, compare, before, ranges } } = this.shown, besides = [min, max, compare?.at, before?.at, ...ranges.flatMap(r => [r.low, r.high])].filter(at => at !== undefined);
@@ -158,8 +163,8 @@ export class Reading {
   }
   /** What a trend's latest number is compared with is one date, and not the whole range. */
   private get oneDate() { const { extras } = this.shown; return this.kind.eachDate && extras.before ? { ...extras, before: { ...extras.before, from: extras.before.to } } : extras; }
-  /** Whether the scale has zero. Undefined for a chart that doesn't choose. */
-  get hasZero() { const isOff = this.chart.floats?.(this.shown); return isOff === undefined ? undefined : !isOff; }
+  /** Whether the scale always has zero. Undefined for a chart that doesn't choose. */
+  get hasZero() { const floats = this.chart.floats?.(this.shown); return floats === undefined ? undefined : !floats; }
   private sayCaveats() {
     const { answer: { dates, items, also, leftOut }, extras } = this.shown;
     return [

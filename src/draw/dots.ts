@@ -20,6 +20,8 @@ const LARGE = 1.5, SAME = 0.5, NONE = 0.25;
 const LEAST = 3, NEAR = 12;
 /** Room for the line around a dot, and the outline when it has focus, in pixels. */
 const EDGE = 3;
+/** How much wider each letter can get when people space them out, next to its height. Names keep that far apart, too. */
+const SPACED = 0.14;
 /** The most names written on a map, largest numbers first. */
 const MOST_LABELS = 40;
 
@@ -73,14 +75,14 @@ export function dots({ title, places, scale: asked, apart }: AnyView, all: Spots
   function label(rem: number, pen: ReturnType<typeof measure>) {
     const taken: Box[] = [], all = [...drawn], high = SMALL * rem, written = new Set<string>();
     for (const name of order!.slice(0, MOST_LABELS)) {
-      const { text } = parts.get(name)!, { at: [x, y], r, room } = drawn.get(name)!, wide = pen(name, high, 700), off = r + rem / 4;
+      const { text } = parts.get(name)!, { at: [x, y], r, room } = drawn.get(name)!, wide = pen(name, high, 700), spread = high * SPACED * name.length / 2, off = r + rem / 4;
       const spot = [[x + off + wide / 2, y], [x - off - wide / 2, y], [x, y - off - high / 2], [x, y + off + high / 2]].find(([mx, my]) => {
         const box = { left: mx! - wide / 2, right: mx! + wide / 2, top: my! - high / 2, bottom: my! + high / 2 };
-        if (box.left < room.left || box.right > room.right || box.top < room.top || box.bottom > room.bottom || taken.some(t => isOver(t, box))) return false;
+        if (box.left < room.left || box.right > room.right || box.top < room.top || box.bottom > room.bottom || taken.some(t => isOver(t, { ...box, left: box.left - spread, right: box.right + spread }))) return false;
         // A name from the large map would look like it's about a small one.
         if (framed.some(f => f !== room && isOver(f, box))) return false;
         if (all.some(([other, o]) => other !== name && Math.hypot(Math.max(box.left - o.at[0], 0, o.at[0] - box.right), Math.max(box.top - o.at[1], 0, o.at[1] - box.bottom)) < o.r + 1)) return false;
-        taken.push(box);
+        taken.push({ ...box, left: box.left - spread, right: box.right + spread });
         return true;
       });
       if (!spot) continue;

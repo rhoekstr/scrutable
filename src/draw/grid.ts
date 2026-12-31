@@ -20,6 +20,7 @@ import { DOT, nearest } from "./trend.ts";
 import { makeChart, type AnyView, type Split } from "./view.ts";
 import { middleOf, WHOLE } from "./distribution.ts";
 import { full, listAll, lower, nameItem, readValue, sayHidden, upper } from "./words.ts";
+import { isOff, sayOff, whyOff } from "./zero.ts";
 
 /** What small charts get from the dashboard they're in. */
 export type AroundGrid = Shell & {
@@ -29,7 +30,7 @@ export type AroundGrid = Shell & {
   /** Shows one of them as a whole chart, in the full-size window. */
   open(column: number, name: string): void;
 };
-type Column = { title: string; reading: Reading; /** The place of each name in its answer. */ places: Map<string, number>; /** Undefined when each name has its own scale. */ shared?: Ends | undefined; /** The place of the date it shows. */ at: number; wide: number };
+type Column = { title: string; reading: Reading; /** The place of each name in its answer. */ places: Map<string, number>; /** Undefined when each name has its own scale. */ shared?: Ends | undefined; /** What it says about zero. */ off: string; /** The place of the date it shows. */ at: number; wide: number };
 type Row = { element: HTMLElement; name: HTMLElement; cells: { element: HTMLElement; picture: SVGSVGElement; amount: HTMLElement; words: HTMLElement; mark: SVGElement }[] };
 
 /** In rem: how tall a chart is, in a table and on its own, and the least room for a column. With less than two of them, a chart goes under its column's name. */
@@ -55,7 +56,7 @@ export class Grid extends Card {
     const columns = spec.columns!.map((column): Column => {
       // The table's own summary is about every column, so it's always the built-in one.
       const whole = { ...column, by: spec.by, sentence: undefined } as AnyView;
-      return { title: column.title!, reading: new Reading(whole, table, makeChart(whole, [], [], true), undefined, around.lastReal), places: new Map(), at: 0, wide: NARROW };
+      return { title: column.title!, reading: new Reading(whole, table, makeChart(whole, [], [], true), undefined, around.lastReal), places: new Map(), off: "", at: 0, wide: NARROW };
     });
     const heads = columns.map(({ title }) => html("th", { scope: "col", role: "columnheader" }, html("span", {}, title), html("span", { class: "soft" })));
     const body = isTable ? html("tbody", { role: "rowgroup" }) : html("ul", { class: "tiles" });
@@ -114,6 +115,8 @@ export class Grid extends Card {
       if (!small) return;
       const own = this.names.map(name => { const k = places.get(name); return k !== undefined && small.ends ? small.ends(shown, k, spec) : [0, 0] as Ends; });
       column.shared = small.ends && this.share(column, own);
+      const drawn = own.filter(([low, high]) => high > low).map(ends => column.shared ?? ends);
+      column.off = spec.zero === false ? sayOff(drawn.filter(isOff).length, drawn.length) : "";
       rows.forEach((row, i) => {
         const name = names[i]!, k = places.get(name), { picture, mark } = row.cells[c]!;
         picture.setAttribute("viewBox", `0 0 ${wide} ${high}`);
@@ -197,8 +200,8 @@ export class Grid extends Card {
       get points() { return join(columns.map(({ title, reading }) => reading.points && `${columns.length > 1 ? `${title}: ` : ""}${reading.points}`)); },
       // What's true of every column is said once. Anything else says which columns it's about.
       get caveats() {
-        const notes = [...new Set(columns.flatMap(c => c.reading.notes))];
-        return notes.map(note => { const about = columns.filter(c => c.reading.notes.includes(note)); return about.length === columns.length || note === sayHidden(grid.source) ? note : `${listAll(about.map(c => c.title))}: ${lower(note)}`; }).join(" ");
+        const notesOf = ({ off, reading }: Column) => off ? [off, ...reading.notes] : reading.notes, notes = [...new Set(columns.flatMap(notesOf))];
+        return notes.map(note => { const about = columns.filter(c => notesOf(c).includes(note)); return about.length === columns.length || note === sayHidden(grid.source) ? note : `${listAll(about.map(c => c.title))}: ${lower(note)}`; }).join(" ");
       },
       shorten() { for (const { reading } of columns) reading.shorten(); },
       shows: isExact => columns.length > 1 ? `One row for each ${lower(this.label)}` : first.shows(isExact),
@@ -209,7 +212,7 @@ export class Grid extends Card {
       info: () => {
         const all = columns.map(c => new Map(c.reading.info())), about = all[0]!, one = (name: string): [string, string][] => about.has(name) ? [[name, about.get(name)!]] : [], shared = columns.filter(c => c.shared);
         return [...(this.contents.points ? [["In short", this.contents.points] as [string, string]] : []), ["To see more", "Click a small chart, or press Enter on it, to open the whole chart."], ...one("Source"),
-          ...columns.flatMap(({ title }, c): [string, string][] => [[title, [all[c]!.get("How to read it"), all[c]!.get("How it's made"), all[c]!.get("Dates") && `Dates: ${all[c]!.get("Dates")}`].filter(Boolean).join(" ")]]),
+          ...columns.flatMap(({ title }, c): [string, string][] => [[title, [whyOff(columns[c]!.off) || all[c]!.get("How to read it"), all[c]!.get("How it's made"), all[c]!.get("Dates") && `Dates: ${all[c]!.get("Dates")}`].filter(Boolean).join(" ")]]),
           ...(shared.length ? [["One scale", `Every ${lower(this.label)} is on the same scale${shared.length < columns.length ? ` in ${listAll(shared.map(c => c.title))}` : ""}, so sizes can be compared.`] as [string, string]] : []),
           ...(new Set(all.map(a => a.get("Filters in use"))).size > 1 ? columns.map(({ title }, c): [string, string] => [`Filters in use for ${lower(title)}`, all[c]!.get("Filters in use")!]) : one("Filters in use")), ...one("Small counts"), ["Missing numbers", join(all.map(a => a.get("Missing numbers")!).filter(text => text !== "None.")) || "None."]];
       },

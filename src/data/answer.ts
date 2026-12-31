@@ -1130,7 +1130,7 @@ function columnsFor({ spec, coded }: Table, questions: Question[], filters: stri
   // Two scales for one number have different ranges, and comparing them would show how many are in between.
   const scales = new Map<string, string>();
   if (spec.hide) for (const { value, shape } of questions) if (shape) for (const [name, scale] of [[value, shape.scale], ...(shape.along ? [[shape.along.value, shape.along.scale]] : [])] as [string, AskedScale?][]) {
-    if ((scales.get(name) ?? scaleOf(name, scale)) !== scaleOf(name, scale)) fail(`"${name}" has two different scales. With hide on, comparing them could give small counts away, so use the same scale in every chart.`);
+    if ((scales.get(name) ?? scaleOf(name, scale)) !== scaleOf(name, scale)) fail(`"${name}" has two different scales. With hide on, comparing them could give small counts away, so use the same scale and the same zero in every chart.`);
     scales.set(name, scaleOf(name, scale));
   }
   if (spec.hide?.count) { numbers.add(spec.hide.count); added.add(spec.hide.count); }
