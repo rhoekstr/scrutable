@@ -36,6 +36,7 @@ export function groupsIn({ members }: CodedColumn) {
 }
 
 /** Which names a choice keeps. Choosing one group keeps every intersection that includes it. A pair of places isn't a name anyone can choose, and a place can be called "A → B" too. */
-export function keeps({ names, members, isFlow }: CodedColumn, chosen: ReadonlySet<string>) {
+export function keeps(column: CodedColumn, chosen: ReadonlySet<string>) {
+  const { names, members, isFlow } = column;
   return names.map((name, i) => !isFlow && chosen.has(name) || !!members?.[i]!.some(m => chosen.has(m)));
 }

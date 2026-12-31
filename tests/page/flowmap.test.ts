@@ -100,10 +100,10 @@ test("dots, tiles and levels work alone, and another filter goes in only when bo
   const { page } = await browser.open("/try");
   assert.equal(await show(page, { ...SPOTS, places: "states" }), "");
   assert.equal(await map(page).locator(".place circle").count(), 6); assert.equal(await arrows(page), 8);
-  await place(page, "Boise").click();
+  await place(page, "Boise").locator("circle").click();
   assert.equal(await map(page).locator(".place circle").count(), 6, "the others stay, because its arrows go to them"); assert.equal(await arrows(page), 2);
   assert.equal(await place(page, "Boise").locator("circle").getAttribute("style"), "", "its own number doesn't stretch the shades");
-  await place(page, "Austin").click(); assert.match(await map(page).locator(".trail").innerText(), /All locations[\s\S]*2 locations/);
+  await place(page, "Austin").locator("circle").click(); assert.match(await map(page).locator(".trail").innerText(), /All locations[\s\S]*2 locations/);
   assert.equal(await show(page, { ...NAMED, tiles: "hexagons" }), ""); assert.equal(await arrows(page), 4);
   assert.equal(await show(page, { ...SPOTS, levels: ["states"] }), ""); assert.equal(await arrows(page), 4);
   await view(page, "Reached").getByRole("button", { name: /Idaho/ }).click();
@@ -170,7 +170,7 @@ for (const [name, options] of SCREENS) test(`a flow map passes both checkers: ${
   for (const spec of [NAMED, DEEP, { ...SPOTS, places: "states" }, { ...NAMED, tiles: "circles" }]) {
     assert.equal(await show(page, spec, { look: { textures: true } }), "");
     assert.deepEqual(await failed(page), []); assert.deepEqual(await axe(page), []);
-    await place(page, spec === NAMED || spec === DEEP || "tiles" in spec ? "Texas" : "Dallas").click();
+    await (spec === NAMED || spec === DEEP || "tiles" in spec ? place(page, "Texas") : place(page, "Dallas").locator("circle")).click(); // The middle of a dot and its name can be bare map.
     assert.deepEqual(await failed(page), []); assert.deepEqual(await axe(page), []);
   }
   assert.deepEqual(complaints, []);
