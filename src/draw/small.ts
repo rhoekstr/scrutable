@@ -4,7 +4,7 @@ import type { Format } from "../data/format.ts";
 import { stepsIn } from "../data/shape.ts";
 import { endsWith, smooth, widthFor } from "../data/smooth.ts";
 import { lookOf, pairOf } from "./change.ts";
-import { marksOf, px, roundUp } from "./dial.ts";
+import { circleAt, marksOf, px, roundUp } from "./dial.ts";
 import { leastWidth, middleStep } from "./distribution.ts";
 import { svg } from "./dom.ts";
 import { othersIn, type Extras } from "./extras.ts";
@@ -105,7 +105,7 @@ const DRAWN: Record<Exclude<SmallSpec["kind"], "number">, Small> = {
       if (!target || Number.isNaN(shown.answer.values[k]!) || !past) return [];
       const [least, most] = target, first = least - past, place = (v: number) => left + (v - first) / (most + past - first) * (right - left), gap = r + 2, tube = round(EDGE, y, wide - 2 * EDGE, tall, tall / 2), x = bubbleAt(shown, k, target, place, gap, r), { min, max } = shown.extras;
       return [svg("path", { class: "inside", d: tube, "data-decoration": true }), svg("path", { class: "tube", d: tube }),
-        ...filled(spot, `M${px(x - r)} ${px(high / 2)}a${px(r)} ${px(r)} 0 1 1 ${px(2 * r)} 0a${px(r)} ${px(r)} 0 1 1 ${px(-2 * r)} 0Z`),
+        ...filled(spot, circleAt(x, high / 2, r)),
         ...[min || !max ? place(least) - gap : undefined, max || !min ? place(most) + gap : undefined].flatMap(side => side === undefined ? [] : tickAt(`M${px(side)} ${px(y)}V${px(y + tall)}`))];
     },
   },

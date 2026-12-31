@@ -1,5 +1,6 @@
 // Moves focus through the places on a map with the keyboard. The map is one stop for Tab.
 import { arrange, html, svg } from "./dom.ts";
+import type { Settled } from "./view.ts";
 
 type Walk = {
   title: string;
@@ -9,10 +10,13 @@ type Walk = {
   outline(name: string): string;
   pick(name: string): void;
 };
-export function walker<Part extends { group: SVGGElement }>({ title, middles, outline, pick }: Walk) {
+/** One that's drawn: its shape and its name, in a group that's a button when there's something to choose. */
+type Part<Tag extends "path" | "circle"> = { group: SVGGElement; shape: SVGElementTagNameMap[Tag]; text: SVGTextElement };
+/** `tag` is what kind of shape each one is. */
+export function walker<Tag extends "path" | "circle">(tag: Tag, { title, middles, outline, pick }: Walk) {
   const picture = svg("svg", { role: "group", "data-walk": true, "aria-label": `Map: ${title}. Use the arrow keys, or type the start of a name.` }), rings = ["halo", "focus"].map(name => svg("path", { class: name, "data-decoration": true })), over = svg("g", {}, ...rings), element = html("div", { class: "map" }, picture);
   /** In order by name, and the name of each group. */
-  const parts = new Map<string, Part>(), named = new Map<Element | null, string>();
+  const parts = new Map<string, Part<Tag>>(), named = new Map<Element | null, string>();
   let current: string | undefined;
 
   /** Only one place is in the Tab order at a time, or getting past a map would take one press for each. Arrow keys go to the others. */
@@ -53,8 +57,20 @@ export function walker<Part extends { group: SVGGElement }>({ title, middles, ou
 
   return {
     element, picture, parts, nameAt,
-    /** Adds one. They have to come in order by name. */
-    add(name: string, part: Part) { parts.set(name, part); named.set(part.group, name); return part; },
+    /** Says what one is and whether it's chosen, and makes it the first time. They have to come in order by name. */
+    mark(name: string, said: string, { kept, pick: canPick }: Settled) {
+      let part = parts.get(name);
+      if (!part) {
+        const shape = svg(tag), text = svg("text", { "aria-hidden": "true" }), group = svg("g", { class: "place", tabindex: -1, role: canPick ? "button" : "img" }, shape, text);
+        parts.set(name, part = { group, shape, text }); named.set(group, name);
+        group.addEventListener("click", () => pick(name));
+      }
+      const { group } = part, isChosen = kept.has(name);
+      group.classList.toggle("chosen", isChosen);
+      group.setAttribute("aria-label", said);
+      if (canPick) group.setAttribute("aria-pressed", String(isChosen));
+      return part;
+    },
     /** Puts them in the picture. The ones with a higher `level` are over the others. */
     show(back: Element, level: (name: string) => number) {
       const [first] = parts.keys();

@@ -1,6 +1,6 @@
 // Where the dots on a map are, from a latitude and a longitude in the data.
 import { fail, list } from "./error.ts";
-import { atlasOf, dot, onGlobe, sized, viewFrom, type Place, type Places, type Vector } from "./places.ts";
+import { atlasOf, dot, onGlobe, plus, sized, viewFrom, type Place, type Places, type Point, type Vector } from "./places.ts";
 import type { NumberSpec, Table } from "./table.ts";
 
 /** The number columns with each row's latitude and longitude, in degrees. They need `across: "none"`. */
@@ -21,21 +21,21 @@ const turn = (degrees: number) => Math.abs(degrees - 360 * Math.round(degrees / 
 
 /** Reads where every name is. Filters can't move a dot, so it's read once. */
 export function readSpots(title: string, { coded, numbers, rows }: Table, by: string, { latitude, longitude }: LocationColumns, places: Places): Spots {
-  const { codes, names } = coded[by]!, lats = numbers[latitude]!, lons = numbers[longitude]!, found = new Float64Array(names.length * 2).fill(NaN);
+  const { codes, names } = coded[by]!, lats = numbers[latitude]!, lons = numbers[longitude]!, found: Point[] = [];
   if (names.length > MOST) fail(`"${title}" would have ${names.length.toLocaleString("en")} dots, and a map can have up to ${MOST.toLocaleString("en")}. Use a column with fewer names, such as cities in place of addresses.`);
   for (let i = 0; i < rows; i++) {
-    const lat = lats[i]!, lon = lons[i]!, k = codes[i]! * 2;
+    const lat = lats[i]!, lon = lons[i]!, k = codes[i]!, was = found[k];
     if (Number.isNaN(lat) || Number.isNaN(lon)) continue;
-    if (Number.isNaN(found[k]!)) {
-      if (Math.abs(lat) > 90 || Math.abs(lon) > 360) fail(`"${title}" has "${names[codes[i]!]}" at latitude ${lat} and longitude ${lon}, which isn't on a globe. Check that "${latitude}" and "${longitude}" are in degrees, and aren't the wrong way around.`);
-      found[k] = lat; found[k + 1] = lon;
-    } else if (Math.abs(lat - found[k]!) > SAME || turn(lon - found[k + 1]!) > SAME) fail(`"${title}" has "${names[codes[i]!]}" in more than one place: ${found[k]}, ${found[k + 1]} and ${lat}, ${lon}. Give each one its own name, or one location.`);
+    if (!was) {
+      if (Math.abs(lat) > 90 || Math.abs(lon) > 360) fail(`"${title}" has "${names[k]}" at latitude ${lat} and longitude ${lon}, which isn't on a globe. Check that "${latitude}" and "${longitude}" are in degrees, and aren't the wrong way around.`);
+      found[k] = [lon, lat];
+    } else if (Math.abs(lat - was[1]) > SAME || turn(lon - was[0]) > SAME) fail(`"${title}" has "${names[k]}" in more than one place: ${was[1]}, ${was[0]} and ${lat}, ${lon}. Give each one its own name, or one location.`);
   }
-  if (found.every(Number.isNaN)) fail(`"${title}" has no dots on its map, because no row has both a "${latitude}" and a "${longitude}".`);
+  if (!found.length) fail(`"${title}" has no dots on its map, because no row has both a "${latitude}" and a "${longitude}".`);
   const { places: all } = atlasOf(places), spots: Spots = new Map();
-  names.forEach((name, i) => {
-    if (Number.isNaN(found[i * 2]!)) return;
-    const at = onGlobe([found[i * 2 + 1]!, found[i * 2]!]), home = homeOf(at, all);
+  names.forEach((name, k) => {
+    if (!found[k]) return;
+    const at = onGlobe(found[k]), home = homeOf(at, all);
     if (home) spots.set(name, { at, home });
   });
   if (!spots.size) fail(`"${title}" has no dots on its map. Check that "${latitude}" and "${longitude}" are the right way around, and that its places are the right ones. The data has ${list(names.slice(0, 3))}.`);
@@ -49,13 +49,13 @@ export function checkAt(title: string, at: unknown, { columns }: Table["spec"]):
   if (latitude === longitude) fail(`"${title}" uses "${latitude}" for both the latitude and the longitude. Use two different columns.`);
 }
 
-/** The smallest circle on the globe around the middle of a place, as the cosine of how far it reaches. */
+/** A circle on the globe around the middle of a place, and how far it reaches, as an angle. */
 const circles = new WeakMap<Place, { middle: Vector; reach: number }>();
 function circleOf(place: Place) {
   let made = circles.get(place);
   if (!made) {
-    const points = place.rings.flat(), middle = sized(points.reduce((a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], [0, 0, 0]));
-    circles.set(place, made = { middle, reach: points.reduce((least, p) => Math.min(least, dot(p, middle)), 1) });
+    const points = place.rings.flat(), middle = sized(points.reduce(plus, [0, 0, 0]));
+    circles.set(place, made = { middle, reach: Math.acos(Math.max(-1, points.reduce((least, p) => Math.min(least, dot(p, middle)), 1))) });
   }
   return made;
 }
@@ -63,8 +63,8 @@ function circleOf(place: Place) {
 function homeOf(at: Vector, places: Place[]): Place | undefined {
   const look = viewFrom(at), near: { place: Place; far: number }[] = [];
   for (const place of places) {
-    const { middle, reach } = circleOf(place), size = Math.acos(Math.max(-1, reach)), spare = Math.min(size / 10, Math.PI / 180);
-    if (Math.acos(Math.min(1, dot(at, middle))) > size + spare) continue;
+    const { middle, reach } = circleOf(place), spare = Math.min(reach / 10, Math.PI / 180);
+    if (Math.acos(Math.min(1, dot(at, middle))) > reach + spare) continue;
     let isIn = false, best = -1;
     // From straight above it, the point is at 0, 0.
     for (const ring of place.rings) {

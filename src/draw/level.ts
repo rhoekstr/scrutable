@@ -1,6 +1,6 @@
 // A builder's level. The bubble sits between the lines when the number is where it should be, and drifts away as it misses.
 import type { Format } from "../data/format.ts";
-import { endLabels, keyList, limit, markIcon, marked, marksOf, pointer, px, roundUp, sayMark } from "./dial.ts";
+import { circleAt, endLabels, keyList, limit, markIcon, marked, marksOf, pointer, px, roundUp, sayMark } from "./dial.ts";
 import { html, measure, remOf, svg } from "./dom.ts";
 import { distance, judge, showChange } from "./extras.ts";
 import { GROW, moveFrom, SHIFT } from "./motion.ts";
@@ -67,7 +67,7 @@ export function level({ reach }: { reach?: number }): Chart {
       const x = bubbleAt(shown, 0, target, place, gap, r);
       /** The tube, or part of it. Without a side, it goes all the way to that round end. */
       const tube = (from?: number, to?: number) => `M${px(from ?? left)} 0H${px(to ?? right)}${to === undefined ? `A${px(round)} ${px(round)} 0 0 1 ${px(right)} ${px(tall)}` : `V${px(tall)}`}H${px(from ?? left)}${from === undefined ? `A${px(round)} ${px(round)} 0 0 1 ${px(left)} 0` : ""}Z`;
-      const dot = `M${px(x - r)} ${px(round)}a${px(r)} ${px(r)} 0 1 1 ${px(2 * r)} 0a${px(r)} ${px(r)} 0 1 1 ${px(-2 * r)} 0Z`;
+      const dot = circleAt(x, round, r);
       const bubble = svg("g", { "data-grow": "slide", "data-by": px(start - x) }, ...inInk(shown.ink(answer.items[0]!), dot));
       // With only a minimum, everything to its right is fine, so there's no line on that side.
       const low = min || !max ? place(least) - gap : undefined, high = max || !min ? place(most) + gap : undefined, sides = ([[low, min ? "min" : "compare"], [high, max ? "max" : "compare"]] as const).filter(([side]) => side !== undefined);

@@ -25,7 +25,7 @@ const STEP = 1;
 const MOST_POINTS = 1_000_000;
 export type Vector = [x: number, y: number, z: number];
 export const onGlobe = ([lon, lat]: Point): Vector => { const a = lon * RADIANS, b = lat * RADIANS, c = Math.cos(b); return [c * Math.cos(a), c * Math.sin(a), Math.sin(b)]; };
-const plus = (a: Vector, b: Vector): Vector => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+export const plus = (a: Vector, b: Vector): Vector => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const cross = ([ax, ay, az]: Vector, [bx, by, bz]: Vector): Vector => [ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx];
 export const dot = (a: Vector, b: Vector) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const sized = ([x, y, z]: Vector): Vector => { const size = Math.hypot(x, y, z) || 1; return [x / size, y / size, z / size]; };

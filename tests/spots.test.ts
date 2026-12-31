@@ -39,6 +39,7 @@ test("a shape with a stray point in it still finds its dots", () => {
 
 test("mistakes are refused with a reason", () => {
   assert.throws(() => spots(["Boise", -116.2, 43.62]), /isn't on a globe\. Check that "lat" and "lon" are in degrees/);
+  assert.throws(() => spots(["Unknown", null, null], ["Half", 35, null]), /no row has both a "lat" and a "lon"/);
   assert.throws(() => spots(["Paris", 48.86, 2.35]), /has no dots on its map.*Paris/);
   assert.throws(() => spots(...Array.from({ length: 1001 }, (_, i): Row => [`City ${i}`, 40, -100])), /1,001 dots, and a map can have up to 1,000/);
   const check = (at: unknown) => () => checkAt("Visits", at, spec);

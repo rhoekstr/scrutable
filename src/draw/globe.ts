@@ -1,5 +1,6 @@
 // Where the places on a map go in its picture: most of them together, and the far ones in small maps of their own.
-import { boxOf, cameraFor, middleOf, type Box, type Camera, type Place } from "../data/places.ts";
+import { fail } from "../data/error.ts";
+import { atlasOf, boxOf, cameraFor, isTooWide, middleOf, type Box, type Camera, type Place, type Places } from "../data/places.ts";
 import { px } from "./dial.ts";
 import { svg } from "./dom.ts";
 
@@ -9,6 +10,8 @@ const SPARE = 1.1;
 const HEIGHT = 30, LEAST = 10, APART = 7;
 /** The space between two small maps, in rem. */
 const GAP = 0.5;
+/** The size of a label, in rem. */
+export const SMALL = 0.8125;
 
 export type Drawn = { path: string; /** Its largest ring, for its label, and the others, which can be holes in it. */ ring: [number, number][]; others: [number, number][][]; box: Box };
 
@@ -23,7 +26,20 @@ function cutTo({ left, right, top, bottom }: Box, ring: [number, number][]) {
   }
   return ring;
 }
-export const wideOf = (b: Box) => b.right - b.left, highOf = (b: Box) => b.bottom - b.top;
+const wideOf = (b: Box) => b.right - b.left, highOf = (b: Box) => b.bottom - b.top;
+
+/** The places on the main map, the ones that get small maps, and the land around them. It's refused when one side of the globe can't show the main ones. */
+export function splitApart(title: string, all: Place[], places: Places, own = places.apart ?? []) {
+  const atlas = atlasOf(places), wanted = new Set(own.map(name => atlas.find(name))), rest = all.filter(p => !wanted.has(p));
+  // When everything would be apart, nothing is.
+  const main = rest.length ? rest : all, alone = rest.length ? all.filter(p => wanted.has(p)) : [];
+  const camera = cameraFor(main);
+  if (isTooWide(main, camera)) fail(`"${title}" has places on more of the globe than one side can show. Keep places that are closer together, or name some to go in small maps of their own with apart: ["..."].`);
+  // Data for most of the land shows all of it, or the few places without any would be cut off at the edge.
+  const usual = new Set([...main, ...alone, ...(places.apart ?? []).map(name => atlas.find(name))]), behind = atlas.places.filter(p => !usual.has(p)), whole = cameraFor([...main, ...behind]);
+  const isMost = wideOf(camera.box) > wideOf(whole.box) / 2 && highOf(camera.box) > highOf(whole.box) / 2 && !isTooWide([...main, ...behind], whole);
+  return { main, alone, behind, camera: isMost ? whole : camera };
+}
 
 /** `main` go together, `alone` each get a small map, and `behind` is the land around them. */
 export function layout({ main, alone, camera, behind }: { main: Place[]; alone: Place[]; camera: Camera; behind: Place[] }) {
