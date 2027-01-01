@@ -32,18 +32,24 @@ for (const file of files) {
   await writeFile(join(TO, "types", file), text.replace(/((?:from |import\()"\.[^"]+)\.ts"/g, '$1.js"'));
 }
 
+// Everything here becomes public, so anything unexpected stops it, and nothing is left to publish by mistake.
+const stop = async why => { await rm(TO, { recursive: true }); throw new Error(why); };
+const listed = await readFile("examples/README.md", "utf8");
+const made = (await readdir(TO, { recursive: true, withFileTypes: true })).filter(f => f.isFile()).map(f => join(f.parentPath, f.name).slice(TO.length + 1)).sort();
 await writeFile(join(TO, "package.json"), `${JSON.stringify({
   name: "@awrylabs/scrutable", version, description, keywords, homepage, repository, bugs, author, license, type: "module",
   exports: { ...Object.fromEntries(IMPORTS.map(([name, types]) => [name === "index" ? "." : `./${name}`, { types: `./types/${types}.d.ts`, default: `./${name}.js` }])), "./scrutable.js": { types: "./types/parts/all.d.ts", default: "./scrutable.js" }, "./scrutable-worker.js": "./scrutable-worker.js", "./package.json": "./package.json" },
   types: "./types/index.d.ts",
   publishConfig: { access: "public" },
+  // npm packs only these, and any README or LICENSE. A folder that syncs can add copies, such as "index 2.js", before someone publishes.
+  files: made.map(f => `/${f}`),
 }, null, 2)}\n`);
-// Everything here becomes public, so anything unexpected stops it.
-const made = (await readdir(TO, { recursive: true, withFileTypes: true })).filter(f => f.isFile()).map(f => join(f.parentPath, f.name).slice(TO.length + 1)).sort();
+made.push("package.json");
 const strange = made.filter(f => !["CHANGELOG.md", "GUIDE.md", "LICENSE", "README.md", "inter-license.txt", "package.json", "scrutable-worker.js", "scrutable.js", ...IMPORTS.map(([name]) => `${name}.js`)].includes(f) && !/^shared\/[A-Z0-9]+\.js$/.test(f) && !/^examples\/[\w-]+\.(ts|json|html|md)$/.test(f) && !/^types\/[\w/-]+\.d\.ts$/.test(f));
-if (strange.length) throw new Error(`These files don't belong in the package: ${strange.join(", ")}`);
+if (strange.length) await stop(`These files don't belong in the package: ${strange.join(", ")}`);
+for (const file of made.filter(f => f.startsWith("examples/") && f !== "examples/README.md")) if (!listed.includes(`(${file.slice(9)})`)) await stop(`${file} isn't in the list in examples/README.md.`);
 for (const file of made) {
   const found = (await readFile(join(TO, file), "utf8")).match(/\/Users\/|\/home\/|sourceMappingURL|CLAUDE\.md|[\w.+-]+@(?!awrylabs\b)[\w-]+\.(?:com|org|net|gov|edu|mil|us)\b/);
-  if (found) throw new Error(`${file} has "${found[0]}" in it, which shouldn't be public.`);
+  if (found) await stop(`${file} has "${found[0]}" in it, which shouldn't be public.`);
 }
 console.log(`${TO}: version ${version}, ${made.length} files`);

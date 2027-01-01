@@ -4,6 +4,7 @@ import "./distribution.ts";
 import "./density.ts";
 import "./curve.ts";
 import "./sankey.ts";
+import "./stacked.ts";
 import "./overlap.ts";
 import "./survey.ts";
 import "./heat.ts";

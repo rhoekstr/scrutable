@@ -2,7 +2,7 @@
 import { isOthers } from "../data/answer.ts";
 import { plain } from "../data/format.ts";
 import { keyList } from "./dial.ts";
-import { arrange, choice, html, measure, remOf, reuse, svg, tick, write, writePair } from "./dom.ts";
+import { arrange, choice, html, measure, picks, remOf, reuse, svg, tick, write, writePair } from "./dom.ts";
 import { nameIn, PRIOR, showGap } from "./extras.ts";
 import { MAIN, OTHERS, type Ink } from "./inks.ts";
 import { extremes, pairOf, placesWithRow } from "./pairs.ts";
@@ -77,7 +77,7 @@ export function change({ zero, isEach }: { zero?: boolean; isEach: boolean }): C
       const ticks = scaleFor(shown), first = ticks[0]!, last = ticks.at(-1)!;
       const part = (v: number) => `${((v - first) / (last - first) * 100).toFixed(2)}%`;
       const lines = ticks.map(part).join();
-      const made = reuse(rows, places.map(k => keyOf(items[k]!)), key => build(pick && (() => pick(key))));
+      const made = reuse(rows, places.map(k => keyOf(items[k]!)), key => build(picks(pick, key)));
       const drawn = places.map((k, i) => {
         const key = keyOf(items[k]!), row = made[i]!, { now, was } = pairs[i]!, { color } = lookOf(shown, k, ink(items[k]!)), hasBoth = !Number.isNaN(now + was);
         write(row.text, nameItem(items[k]!));

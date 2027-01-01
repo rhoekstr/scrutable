@@ -1,9 +1,8 @@
 // What people answered, with a row for each question: a small bar for every answer, or bars on both sides of a line.
 import { STATUS, type Survey } from "../data/answer.ts";
-import { format as formatOf } from "../data/format.ts";
 import { keyList } from "./dial.ts";
 import { spotFor, WHOLE, type Words } from "./tip.ts";
-import { arrange, choice, html, remOf, reuse, svg, tick, widthOf, write, writePair } from "./dom.ts";
+import { arrange, choice, html, picks, remOf, reuse, svg, tick, widthOf, write, writePair } from "./dom.ts";
 import type { Cell } from "./export.ts";
 import { MAIN, OTHERS, type Ink } from "./inks.ts";
 import { MOST_MOVING } from "./motion.ts";
@@ -11,16 +10,13 @@ import { cornersOf } from "./place.ts";
 import { columnsBeside, headBeside, mover, piece, ROOM, steadier, sum, widthsFor, type Piece } from "./rows.ts";
 import { inInk, isPale, RIM, type Texture } from "./texture.ts";
 import type { AnyView, Chart, Settled } from "./view.ts";
-import { full, keyOf, listAll, lower, nameItem, readValue, readWhole, sayEnds, upper } from "./words.ts";
+import { full, keyOf, listAll, lower, nameItem, readValue, readWhole, sayEnds, sayPercent, upper } from "./words.ts";
 
-const PERCENT = formatOf(".0%");
 /** The shades of each side, from its end toward the middle, for one answer on a side and up. */
 const STEPS = [["series"], ["series", "pale"], ["series", "mid", "pale"]] as const;
 /** With more answers than this, a side would run out of shades. */
 export const MOST_ANSWERS = 2 * STEPS.length + 1;
 
-/** A part of the people who answered, such as 47%. One that isn't zero never reads "0%". */
-function percent(share: number) { return Number.isNaN(share) ? "–" : share > 0 && share < 0.005 ? "<1%" : PERCENT.short(share); }
 /** What the numbers of one question are. `a` is the place of an answer. */
 export function rowOf({ answer, format }: Settled, k: number) {
   const { names, many, values, status, answered, among } = answer.survey!, at = (a: number) => k * names.length + a, isGone = (a: number) => status[at(a)] === STATUS.hidden, all = answered[k]!;
@@ -29,7 +25,7 @@ export function rowOf({ answer, format }: Settled, k: number) {
   const isKnown = isWhole && !Number.isNaN(sum(scale)), isNobody = !among && scale.every(a => values[at(a)] === 0);
   return {
     share, sum, isGone, isWhole, isKnown, isNobody, value: (a: number) => values[at(a)]!, status: (a: number) => status[at(a)]!,
-    say: (list: number[]) => list.some(isGone) ? "Hidden" : percent(sum(list)),
+    say: (list: number[]) => list.some(isGone) ? "Hidden" : sayPercent(sum(list)),
     count: (a: number) => readWhole({ values, status }, at(a), format),
     /** The answer the most people gave, or every one of them when there's a tie. None when a number is hidden or missing, because it could be the largest. */
     top() { const most = Math.max(...scale.map(a => share(a) || 0)); return isKnown ? scale.filter(a => share(a) === most) : []; },
@@ -96,7 +92,7 @@ export function headline(shown: Settled, k: number, { sides }: AnyView) {
   const row = rowOf(shown, k), survey = shown.answer.survey!, main = mainOf(survey, sides);
   if (main?.answers.length) return row.say(main.answers);
   const [top] = row.top();
-  return sidesOf(survey).all.some(row.isGone) ? "Hidden" : percent(top === undefined ? NaN : row.share(top));
+  return sidesOf(survey).all.some(row.isGone) ? "Hidden" : sayPercent(top === undefined ? NaN : row.share(top));
 }
 
 type Row = { item: HTMLElement; name: HTMLElement; text: HTMLElement; line?: HTMLElement; bars: HTMLElement[]; pieces: Piece[] };
@@ -181,7 +177,7 @@ export function survey({ title, sides }: AnyView): Chart {
       // From date to date, the scale only gets longer, so bars can be followed.
       scale = isSteady(now) && scale[1] ? [Math.max(scale[0], far[0]), Math.max(scale[1], far[1])] : [...far];
       const size = scale[0] + scale[1] || 1, part = (share: number) => `${(share * 100).toFixed(2)}%`, long = (share: number) => `max(${2 * RIM}px, ${part(share / size)})`;
-      const made = reuse(rows, items.map(keyOf), key => build(names, many, titles.length, pick && (() => pick(key))));
+      const made = reuse(rows, items.map(keyOf), key => build(names, many, titles.length, picks(pick, key)));
       arrange(list, items.map((item, k) => {
         const row = made[k]!;
         write(row.text, nameItem(item));

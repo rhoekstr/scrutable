@@ -1,7 +1,7 @@
 import { isOthers, STATUS, type Answer } from "../data/answer.ts";
 import { fitted, type Format } from "../data/format.ts";
 import { keyList, markIcon } from "./dial.ts";
-import { arrange, choice, html, measure, remOf, reuse, tick, write } from "./dom.ts";
+import { arrange, choice, html, measure, picks, remOf, reuse, tick, write } from "./dom.ts";
 import { mover, paint, trader } from "./rows.ts";
 import { RIM } from "./texture.ts";
 import { spotFor, type MarkName } from "./tip.ts";
@@ -92,7 +92,7 @@ export function bars({ upright: wantsUpright, width }: { upright?: boolean; widt
       element.style.setProperty("--room", `${Math.max(...[...amounts, ...longest(format)].map(a => width(a.replace(/\d/g, "0"), 16, 600) / 16)).toFixed(2)}rem`);
       // The names get what the longest one needs, with its check mark, up to a third of the card.
       element.style.setProperty("--named", `${(Math.max(0, ...items.map(item => width(nameItem(item), 16, 600))) / 16 + 1.25).toFixed(2)}rem`);
-      const made = reuse(rows, items.map(keyOf), (key, k) => build(isOthers(items[k]!) || !pick ? undefined : () => pick(key)));
+      const made = reuse(rows, items.map(keyOf), (key, k) => build(isOthers(items[k]!) ? undefined : picks(pick, key)));
       arrange(element, items.map((item, k) => {
         const others = isOthers(item), key = keyOf(item), value = values[k]! || 0; // A missing number has no bar, like zero.
         const row = made[k]!, { bar } = row;

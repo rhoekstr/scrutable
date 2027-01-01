@@ -1,6 +1,6 @@
 // How answers read in words, the same in every chart, table and export.
 import { isOthers, STATUS, type Answer, type Extent, type Item, type Numbers } from "../data/answer.ts";
-import { readDate, type Format } from "../data/format.ts";
+import { format, readDate, type Format } from "../data/format.ts";
 import type { TableSpec } from "../data/table.ts";
 
 /** What a chart knows an item by. "Others" is "", because how many it holds can change. */
@@ -10,6 +10,10 @@ export const nameItem = (item: Item) => isOthers(item) ? `Others (${item.others}
 export function readValue({ values, status }: Numbers, at: number, format: Format, isSpoken = false) {
   return status[at] === STATUS.dividedByZero ? "Can't divide by 0" : status[at] === STATUS.hidden ? "Hidden" : format[isSpoken ? "spoken" : "short"](values[at]!);
 }
+
+const PERCENT = format(".0%");
+/** A part of a whole, such as 47%. One that isn't zero never reads "0%". */
+export const sayPercent = (share: number) => Number.isNaN(share) ? "–" : share > 0 && share < 0.005 ? "<1%" : PERCENT.short(share);
 
 /** What a chart says on the dates that have no number, so it can leave room for those words. */
 export const sayGaps = ({ gaps }: Extent, format: Format) => Array.from(gaps, status => readValue({ values: Float64Array.of(NaN), status: Uint8Array.of(status) }, 0, format));

@@ -1,7 +1,7 @@
 import { isOthers, STATUS, type Answer } from "../data/answer.ts";
 import { exactly, plain, readDate, type Format } from "../data/format.ts";
 import { lengthOf, startOf, timeOf } from "../data/periods.ts";
-import { arrange, choice, html, measure, remOf, reuse, svg, tick, widthOf, writePair } from "./dom.ts";
+import { arrange, choice, html, measure, picks, remOf, reuse, svg, tick, widthOf, writePair } from "./dom.ts";
 import type { Extras } from "./extras.ts";
 import { moveFrom, partsThatMove, SHIFT, type Moves } from "./motion.ts";
 import { textured } from "./texture.ts";
@@ -283,7 +283,7 @@ export const sampleOf = (look: LineLook) => svg("svg", { "aria-hidden": "true" }
 function namesBeside(lines: Element) {
   const labels = new Map<string, HTMLElement>();
   return ({ answer: { items }, kept, pick }: Shown, look: LineLook[], read: (k: number) => string, sample = (k: number) => sampleOf(look[k]!)) => {
-    const made = reuse(labels, items.map(keyOf), (key, k) => html("li", {}, choice("line-name", pick && !isOthers(items[k]!) ? () => pick(key) : undefined, tick(), svg("svg"), html("span", { class: "text" }), html("strong"))));
+    const made = reuse(labels, items.map(keyOf), (key, k) => html("li", {}, choice("line-name", isOthers(items[k]!) ? undefined : picks(pick, key), tick(), svg("svg"), html("span", { class: "text" }), html("strong"))));
     arrange(lines, items.map((item, k) => {
       const label = made[k]!;
       label.querySelector("svg")!.replaceWith(sample(k));

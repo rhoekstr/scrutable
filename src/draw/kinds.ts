@@ -14,6 +14,10 @@ export type Kind = {
   most: number | undefined;
   /** Has a button for more names than that. */
   grows?: true;
+  /** Shows what share each one is, and not its number. */
+  shares?: true;
+  /** Keeps every name when one of them is chosen, to compare it with the rest. */
+  keeps?: true;
   by: "never" | "maybe" | "always";
   /** Color tells its names apart. The other charts then use the same colors for those names. */
   tellsApart: boolean;
@@ -36,17 +40,19 @@ export const KINDS: Kinds = {
   // The lines are different things, so there's no "Others" to add the rest up in. Too many are refused.
   lines: { ...MANY_NUMBERS, name: "a Multi-Line" },
   dual: { ...MANY_NUMBERS, name: "a Dual Axis" },
-  bars: { ...SPLIT, name: "a Bar", isSmall: true, most: 12, grows: true, takes: ["target", "compare", "earlier", "upright", "sentence", ...POINTED] },
+  bars: { ...SPLIT, name: "a Bar", isSmall: true, most: 12, grows: true, keeps: true, takes: ["target", "compare", "earlier", "upright", "sentence", ...POINTED] },
+  // "Others" is gray, so there's room for one more than there are colors.
+  stacked: { ...SPLIT, name: "a Stacked Bar", most: INSIDES.length + 1, shares: true, keeps: true, tellsApart: true, takes: ["order", "upright", "tooltip"] },
   change: { ...SPLIT, name: "a Before/After", isSmall: true, most: 12, takes: ["compare", "earlier", "sentence", "zero", ...POINTED] },
   overlap: { ...SPLIT, name: "an Overlap", most: undefined, tellsApart: true, takes: ["list", ...POINTED] },
   distribution: { ...SPLIT, name: "a Distribution", isSmall: true, most: INSIDES.length, by: "maybe", tellsApart: true, takes: ["count", "per", "scale", "boxplot", "tooltip", "zero"] },
   density: { ...SPLIT, name: "a Density", most: 3, by: "maybe", tellsApart: true, takes: ["along", "count", "scale", "alongScale", "outline", "middle", "tooltip", "zero"] },
   curve: { ...SPLIT, name: "a Curve", most: undefined, by: "maybe", tellsApart: true, takes: ["along", "alongScale", "tooltip", "zero"] },
   sankey: { ...SPLIT, name: "a Sankey", most: INSIDES.length + 1, by: "never", tellsApart: true, takes: ["stages", "tooltip"] },
-  survey: { ...SPLIT, name: "a Survey", isSmall: true, most: undefined, takes: ["answers", "sides", "questions", "tooltip"] },
+  survey: { ...SPLIT, name: "a Survey", isSmall: true, most: undefined, shares: true, takes: ["answers", "sides", "questions", "tooltip"] },
   heat: { ...SPLIT, name: "a Heat Table", moves: false, most: undefined, takes: ["across", "order", "each", "scale", "tooltip"] },
   map: { ...SPLIT, name: "a Map", moves: false, most: undefined, takes: ["places", "layers", "levels", "tiles", "at", "to", "toAt", "apart", "regions", "across", "shade", "scale", "tooltip"] },
-  process: { ...SPLIT, name: "a Process Map", most: undefined, takes: ["wide", "order", "valueAs", "wideAs", "to", "moves", "arrivals", ...POINTED] },
+  process: { ...SPLIT, name: "a Process Map", most: undefined, keeps: true, takes: ["wide", "order", "valueAs", "wideAs", "to", "moves", "arrivals", ...POINTED] },
   number: { ...ONE, name: "a Card", moves: false, takes: ["target", "compare", "earlier", "sentence"] },
   pill: { ...ONE, name: "a Pill", moves: false, takes: [] },
   gauge: { ...ONE, name: "a Gauge", moves: true, takes: ["target", "compare", "earlier", "scale", "sentence"] },

@@ -10,18 +10,15 @@ Every chart can say where its numbers came from, and can be saved as a picture o
 
 ## Get it
 
-**Scrutable isn't on npm yet.** Until then, build it from this repository. You need Node 22.18 or later:
-
 ```bash
-npm install
+npm install @awrylabs/scrutable
 ```
 
-```bash
-npm run package
-```
+It has no dependencies, and its types are included.
 
-- **For an app with a build tool,** such as Vite, run `npm install path/to/scrutable/dist/npm` in the app. Then import from `@awrylabs/scrutable`, as the examples do.
-- **For a page without one,** copy `dist/scrutable.js`, which has every chart, `dist/scrutable-worker.js`, `dist/inter-license.txt` and `LICENSE` into your site. The last two are the licenses for the font and for Scrutable. For a map, copy the shapes it uses too, such as `dist/us-states.js`.
+- **For an app with a build tool,** such as Vite, that's all. Import from `@awrylabs/scrutable`, as the examples do.
+- **For a page without one,** copy `scrutable.js`, which has every chart and the Inter font, from `node_modules/@awrylabs/scrutable` into your site, with `inter-license.txt` and `LICENSE`. Import from `"./scrutable.js"`. For a map, copy the shapes it uses too, such as `us-states.js`. [Other ways to do this](npm/README.md#without-a-build-tool).
+- **To build it from this repository,** you need Node 22.18 or later. Run `npm install`, then `npm run package`. The package is then in `dist/npm`, and `npm install path/to/scrutable/dist/npm` adds it to an app.
 
 Or [try it in the playground](https://scrutable.awrylabs.com), with made-up data. There's more [about Scrutable](https://awrylabs.com/scrutable.html) on Awry Labs' site.
 
@@ -32,7 +29,7 @@ Or [try it in the playground](https://scrutable.awrylabs.com), with made-up data
 The page needs an empty `<div id="charts"></div>`, and this in a module script:
 
 ```js
-import { dashboard, table } from "./scrutable.js";
+import { dashboard, table } from "@awrylabs/scrutable";
 
 const board = await dashboard(document.getElementById("charts"), {
   title: "Who works for the city",
@@ -50,7 +47,6 @@ const board = await dashboard(document.getElementById("charts"), {
     department: ["Parks", "Water", "Parks", "Water"],
     employees: [40, 25, 42, null],
   }),
-  worker: "scrutable-worker.js", // Counts in the background. The address is relative to the page.
   views: [
     { kind: "trend", title: "Employees over time", value: "employees", by: "department" },
     { kind: "bars", title: "Largest departments", value: "employees", by: "department" },
@@ -92,6 +88,7 @@ Each one is complete and uses made-up data. Copy the closest one, and change the
 | Averages before and after a change | [before-and-after-dumbbell.ts](examples/before-and-after-dumbbell.ts) |
 | A process, and where it gets stuck | [process-bottleneck.ts](examples/process-bottleneck.ts) |
 | Answers to a survey | [likert-survey-chart.ts](examples/likert-survey-chart.ts) |
+| What share of the total each one is | [stacked-bar-of-shares.ts](examples/stacked-bar-of-shares.ts) |
 | A path through several steps | [sankey-diagram.ts](examples/sankey-diagram.ts) |
 | People in several groups at once | [venn-diagram-of-overlapping-groups.ts](examples/venn-diagram-of-overlapping-groups.ts) |
 | How numbers are spread out, and how two go together | [distribution-box-plot-and-density.ts](examples/distribution-box-plot-and-density.ts) |
@@ -119,6 +116,7 @@ Each one is complete and uses made-up data. Copy the closest one, and change the
 | How did two numbers in different units change? | Dual Axis | `dual` | Main |
 | Is a percent at its target? | Gauge | `gauge` | `/gauge` |
 | How far over or under is it? | Level | `level` | `/level` |
+| What share of the total is each one? | Stacked Bar | `stacked` | `/stacked` |
 | What changed, before and after? | Before/After | `change` | `/change` |
 | How are the numbers spread out? | Distribution | `distribution` | `/distribution` |
 | How do two numbers go together? | Density | `density` | `/density` |
@@ -161,6 +159,7 @@ Give Scrutable a table and say which charts you want. You don't have to decide a
 
 - **Trend:** a line chart, with a line for each name. **Multi-Line** has several numbers on one scale, and **Dual Axis** is a line chart with a second y-axis.
 - **Horizontal Bar** and **Vertical Bar:** a bar chart, and a column chart.
+- **Stacked Bar:** one bar split by category, such as 80% full time and 20% part time (a 100% stacked bar chart, or part-to-whole chart). It lies across or stands up, and does the job of a pie chart in less room.
 - **Card:** a single number, also called a KPI card. **Pill** is a status badge, for pass or fail, yes or no, or not known.
 - **Gauge:** a gauge chart, or KPI gauge. **Level** shows how far one number is from its target, like the bubble in a builder's level. It can do some of the work of a bullet chart.
 - **Before/After:** a dumbbell chart (also called a dumbbell plot or a connected dot plot), with two dots for each name, a line between them and every number beside it.
@@ -223,7 +222,7 @@ Give Scrutable a table and say which charts you want. You don't have to decide a
 
 ## Load only the charts you use
 
-The npm package comes in pieces. The main import is 107 KB zipped, and has bars, line charts, single numbers, pills, filters, tables, exports and the 508 check. Each other chart is one more line, such as `import "@awrylabs/scrutable/map"`, and most add 3 to 10 KB. Everything together is 255 KB. [Every import and its size](docs/HOW_IT_WORKS.md#add-the-charts-you-need).
+The npm package comes in pieces. The main import is 107 KB zipped, and has bars, line charts, single numbers, pills, filters, tables, exports and the 508 check. Each other chart is one more line, such as `import "@awrylabs/scrutable/map"`, and most add 3 to 10 KB. Everything together is 259 KB. [Every import and its size](docs/HOW_IT_WORKS.md#add-the-charts-you-need).
 
 ## Run the sample page and the playground
 
@@ -235,7 +234,7 @@ Then open http://127.0.0.1:8010 for a sample dashboard, or http://127.0.0.1:8010
 
 ## Version and testing
 
-**Version 2.11.0.** [What changed in each version](CHANGELOG.md). [Vision and plan](docs/VISION.md). The goal is a chart you can read in five seconds. The charts are tested in Chromium (the browser behind Chrome and Edge), Firefox and WebKit (the engine behind Safari), and version 2.1.0 was checked in Safari on a simulated iPhone. Testing with people, including those who use a screen reader every day, is still to come.
+**Version 2.12.0.** [What changed in each version](CHANGELOG.md). [Vision and plan](docs/VISION.md). The goal is a chart you can read in five seconds. The charts are tested in Chromium (the browser behind Chrome and Edge), Firefox and WebKit (the engine behind Safari), and version 2.1.0 was checked in Safari on a simulated iPhone. Testing with people, including those who use a screen reader every day, is still to come.
 
 ## License
 

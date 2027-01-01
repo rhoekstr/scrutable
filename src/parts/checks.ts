@@ -13,6 +13,6 @@ export function checkAcross(title: string, by: string, across: unknown, { spec }
 export function checkOrder({ title, order }: AnyView, what: string, column: string, names = order) {
   if (order === undefined) return;
   if (!isList(order)) return fail(`"${title}" has an order that isn't a list of different names. Use order: ["...", "..."].`);
-  const lost = order.filter(name => !names!.includes(name));
+  const known = new Set(names), lost = order.filter(name => !known.has(name));
   if (lost.length) fail(`"${title}" lists ${what} that aren't in "${column}": ${list(lost)}. Check how they're written.`);
 }

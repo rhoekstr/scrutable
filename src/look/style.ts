@@ -3,8 +3,8 @@ import { RIM, THICK, type InkTexture } from "../draw/texture.ts";
 
 /** The same patterns as in texture.ts, for bars, which aren't drawn as pictures. Each is lines at an angle, and a dashed one is cut across. */
 const lines = (angle: number, color: string, every: number, thick: number) => `repeating-linear-gradient(${angle}deg, transparent 0 ${(every - thick).toFixed(2)}px, ${color} 0 ${every.toFixed(2)}px)`;
-const up = (wide = 8) => lines(-45, "var(--background)", wide / Math.SQRT2, THICK), down = lines(45, "var(--background)", 8 / Math.SQRT2, THICK), cut = (angle: number) => `; mask-image: ${lines(angle, "#000", 8 / Math.SQRT2, 4 / Math.SQRT2)}`;
-const BAR_TEXTURES = { "series-1": up(), "series-2": down, "series-3": up() + cut(45), "series-4": `${up()}, ${down}`, "series-5": down + cut(-45), others: up(16) } satisfies Record<InkTexture, string>;
+const up = (wide = 8) => lines(-45, "var(--background)", wide / Math.SQRT2, THICK), down = (wide = 8) => lines(45, "var(--background)", wide / Math.SQRT2, THICK), cut = (angle: number) => `; mask-image: ${lines(angle, "#000", 8 / Math.SQRT2, 4 / Math.SQRT2)}`;
+const BAR_TEXTURES = { "series-1": up(), "series-2": down(), "series-3": up() + cut(45), "series-4": `${up()}, ${down()}`, "series-5": down() + cut(-45), spare: down(16), others: up(16) } satisfies Record<InkTexture, string>;
 
 /** What every dashboard has. A chart that's loaded on its own brings the rest, which goes after this. */
 export const STYLE = `

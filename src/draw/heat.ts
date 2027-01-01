@@ -2,7 +2,7 @@
 import type { GridColumn } from "../data/answer.ts";
 import { readDate } from "../data/format.ts";
 import { keyList } from "./dial.ts";
-import { arrange, choice, html, remOf, reuse, tick, write } from "./dom.ts";
+import { arrange, choice, html, picks, remOf, reuse, tick, write } from "./dom.ts";
 import type { Cell } from "./export.ts";
 import { MOST_MOVING, moveFrom, SHIFT } from "./motion.ts";
 import { cornersOf } from "./place.ts";
@@ -79,7 +79,7 @@ export function heat({ title, scale: asked, across }: AnyView): Chart {
       // All the asking comes before any change, or the browser would work out the styles again for each cell.
       const shades = read.map(row => names.map((_, a) => shadeOf(row.value(a), shading)));
       const befores = isMoving ? items.map((item, k) => rows.get(keyOf(item))?.cells.map(({ element }, a) => a < names.length && element.dataset.shade !== shades[k]![a] ? getComputedStyle(element).backgroundColor : undefined)) : [];
-      const made = reuse(rows, items.map(keyOf), key => build(pick && (() => pick(key))), all.map(keyOf));
+      const made = reuse(rows, items.map(keyOf), key => build(picks(pick, key)), all.map(keyOf));
       arrange(body, items.map((item, k) => {
         const row = made[k]!;
         write(row.text, nameItem(item));

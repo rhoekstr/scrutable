@@ -82,6 +82,7 @@ Each one is complete and uses made-up data. Copy the closest one, and change the
 | Averages before and after a change | `examples/before-and-after-dumbbell.ts` |
 | A process, and where it gets stuck | `examples/process-bottleneck.ts` |
 | Answers to a survey | `examples/likert-survey-chart.ts` |
+| What share of the total each one is | `examples/stacked-bar-of-shares.ts` |
 | A path through several steps | `examples/sankey-diagram.ts` |
 | People in several groups at once | `examples/venn-diagram-of-overlapping-groups.ts` |
 | How numbers are spread out, and how two go together | `examples/distribution-box-plot-and-density.ts` |
@@ -109,6 +110,7 @@ They're in `node_modules/@awrylabs/scrutable`, and `GUIDE.md` there has every se
 | How did two numbers in different units change? | Dual Axis | `dual` | Main |
 | Is a percent at its target? | Gauge | `gauge` | `/gauge` |
 | How far over or under is it? | Level | `level` | `/level` |
+| What share of the total is each one? | Stacked Bar | `stacked` | `/stacked` |
 | What changed, before and after? | Before/After | `change` | `/change` |
 | How are the numbers spread out? | Distribution | `distribution` | `/distribution` |
 | How do two numbers go together? | Density | `density` | `/density` |
@@ -147,6 +149,7 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 | `@awrylabs/scrutable` | Trend, Multi-Line, Dual Axis, Horizontal Bar, Vertical Bar, Card, Pill, filters, tables, exports and the 508 check | 107 KB |
 | `/gauge` | Gauge | 3 KB |
 | `/level` | Level | 3 KB |
+| `/stacked` | Stacked Bar | 3 KB |
 | `/change` | Before/After | 5 KB |
 | `/heat` | Heat Table | 5 KB |
 | `/process` | Process Map, and `phasesFrom()` | 10 KB |
@@ -158,13 +161,13 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 | `/distribution` | Distribution, with its box plot | 8 KB |
 | `/density` | Density | 10 KB |
 | `/curve` | Curve | 6 KB |
-| `/map` | Every type of map, and map stacks, with `placesFrom()` and `readShapefile()` | 34 KB |
+| `/map` | Every type of map, and map stacks, with `placesFrom()` and `readShapefile()` | 35 KB |
 | `/inter` | The Inter font | 51 KB |
 | `/us-states` | The shapes of US states | 20 KB |
 | `/us-congress` | Congressional districts | 46 KB |
 | `/us-metro-areas` | Metro areas | 75 KB |
 | `/us-counties` | Counties | 291 KB |
-| `/all` | Every chart and the font, without the shapes | 255 KB in all |
+| `/all` | Every chart and the font, without the shapes | 259 KB in all |
 
 Two charts can share some code, and an app loads that once, so together they add less than this.
 
@@ -196,6 +199,7 @@ Give Scrutable a table and say which charts you want. You don't have to decide a
 ## What it does
 
 - **Charts:** line charts, dual-axis charts, bars across or upright, single numbers, gauges, levels, and an overlap donut, which works like a Venn diagram with numbers.
+- **Shares of a total:** one bar split by category (a 100% stacked bar chart, or part-to-whole chart). It does the job of a pie chart in less room.
 - **How a number changes as another one grows:** lines along a number, such as learning curves, on a linear or logarithmic scale.
 - **How numbers are spread out:** density plots with box plots over them, and 2D density plots that keep the outliers as dots.
 - **How things flow:** Sankey diagrams.

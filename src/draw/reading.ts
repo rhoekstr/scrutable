@@ -86,10 +86,10 @@ export class Reading {
   shorten() {
     // A scale without zero is there to show small changes, so its numbers have to show them too. It has about 4 steps.
     const fit = (usual: Format, all: number[]) => { const [low, high] = lowHigh(all); return fitted(usual, all, LONGEST, this.hasZero === false ? (high - low) / 4 : 0); };
-    const { format, formats } = this.meaning, { answer: { values, spread, field, survey } } = this.shown;
+    const { format, formats } = this.meaning, { answer: { values, spread, field } } = this.shown;
     // Lines on one scale all have to fit it. With two scales, each has its own.
     this.shorts = formats?.map((f, k) => fit(f, [...values].filter((_, at) => this.spec.kind !== "dual" || at % formats.length === k)));
-    if (this.shorts || spread || field || survey) { this.short = this.shorts?.[0] ?? format; return; }
+    if (this.shorts || spread || field || this.kind.shares) { this.short = this.shorts?.[0] ?? format; return; }
     const short = fit(format, [...this.drawnNumbers()]), main = Math.abs(values[0]!);
     // One large target can't leave a chart's only number with nothing to say.
     this.short = this.kind.isOne && main && main < 10 * short.step ? format : short;
@@ -110,7 +110,7 @@ export class Reading {
     const { unit } = isExact ? this.meaning.format : this.short;
     const { label, along, formats } = this.meaning, units = formats && (isExact ? formats : this.shorts!).map(f => f.unit);
     const when = this.isDated ? `. ${this.period}` : "";
-    if (this.shown.answer.survey) return `Share of ${lower(label)}${when}`;
+    if (this.kind.shares) return `Share of ${lower(label)}${when}`;
     // Each number says its own unit, unless they share one.
     const sayAll = (names: string[], units: string[]) => listAll(names.map((name, k) => name + (units[k] && ` in ${units[k]}`))) + when;
     if (units && new Set(units).size > 1) return sayAll(this.labels!, units);
@@ -228,7 +228,7 @@ export class Reading {
   info(): [string, string][] {
     const { answer, splits } = this.shown, { spec, source } = this;
     const all = spec.values ?? [spec.value, spec.shade ?? spec.wide].filter(name => name !== undefined), counted = [...all.flatMap(name => partsOf(source, name)!), ...(spec.along ? partsOf(source, spec.along)! : []), ...(spec.count ? [spec.count] : [])], isLast = counted.some(p => (source.columns[p] as NumberSpec).overTime === "last");
-    const names = this.names, isShare = (!!answer.survey || hasLeaders(spec)) && splits.at(-1)!.kept.size > 0, isCompared = ["bars", "process"].includes(spec.kind) && splits[0]!.kept.size > 0;
+    const names = this.names, isShare = (this.kind.shares || hasLeaders(spec)) && splits.at(-1)!.kept.size > 0, isCompared = this.kind.keeps && splits[0]!.kept.size > 0;
     const isRunning = (part: string) => overTimeOf(source, part) === "running";
     const making = (name: string) => { if (name.startsWith(MOST)) return `${this.labelOf(name)} is the most on any date showing.`; const parts = partsOf(source, name)!, answer = source.rates?.[name]?.answer; return answer ? `The share of known answers that are "${answer.yes}".` : parts.length > 1 ? `${this.labelOf(parts[0]!)} divided by ${this.labelOf(parts[1]!)}. Each is added up first.` : (source.columns[name] as NumberSpec).across === "none" ? `${this.labelOf(name)}, as it was sent in each row.` : `${this.labelOf(name)}, added up from the rows that match${isRunning(name) ? ", from the first date there is to the last one showing" : ""}.`; };
     const made = all.length > 1 ? all.map(v => partsOf(source, v)!.length > 1 ? `${this.labelOf(v)} is ${lower(making(v))}` : making(v)).join(" ") : making(spec.value);

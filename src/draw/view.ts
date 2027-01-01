@@ -59,6 +59,14 @@ export type ViewSpec = {
       by: string;
       /** Bars that stand up. They lie down when there isn't room for their names. */
       upright?: boolean } & Omit<ExtraSpec, "projection"> & WordSpec & SaidSpec
+  /** One bar for everything, split by category. Each piece is as long as its share of the total. */
+  | { kind: "stacked";
+      /** The category column to split it by. With more than 6 names, it has the 5 largest and "Others". */
+      by: string;
+      /** The names in an order of their own, such as age groups. Without it, the largest is first. Any that are left out go last. It takes a column with 6 names at most. */
+      order?: string[];
+      /** A bar that stands up, with the first name at the top. */
+      upright?: boolean } & Pick<WordSpec, "tooltip">
   /** Before and after: a dot for each name's number, a hollow one for where it was, and a line between them. It compares with the same dates a year earlier, unless `compare` names another column or rate. */
   | { kind: "change"; by: string } & Pick<ExtraSpec, "compare" | "earlier"> & WordSpec & SaidSpec & ZeroSpec
   /** `by` is a groups column with two or three groups. */
@@ -367,7 +375,7 @@ function checkValues({ kind, title, value, values = [] }: AnyView, spec: TableSp
 }
 
 /** Whether it's a list of different names, with this many of them. */
-export const isList = (names: unknown, least = 1, most = Infinity) => Array.isArray(names) && names.length >= least && names.length <= most && names.every(n => typeof n === "string" && n.trim()) && new Set(names).size === names.length;
+export const isList = (names: unknown, least = 1, most = Infinity) => Array.isArray(names) && names.length >= least && names.length <= most && [...names].every(n => typeof n === "string" && n.trim()) && new Set(names).size === names.length;
 /** @internal The names in a category column. Columns that aren't there are refused later, with the ones to choose from. */
 export const namesIn = ({ coded }: Table, column: string) => Object.hasOwn(coded, column) ? coded[column]!.names : undefined;
 
@@ -401,13 +409,13 @@ export const canPlay = (view: AnyView) => hasDates(view) || moreOf(view).length 
 /** Checks a view, and says what it needs to know. */
 export function questionFor(view: AnyView, table: Table): Question {
   const { spec } = table;
-  if (typeof view?.kind !== "string" || !Object.hasOwn(KINDS, view.kind)) fail(`"${view?.kind}" isn't a kind of chart.${near({ card: "number", line: "trend", column: "bars", dumbbell: "change", donut: "overlap", histogram: "distribution", sparkline: "table", heatmap: "heat", scatter: "density" }[String(view?.kind).toLowerCase()] ?? view?.kind, Object.keys(KINDS))} Use ${kindsThat(() => true)}.`);
+  if (typeof view?.kind !== "string" || !Object.hasOwn(KINDS, view.kind)) fail(`"${view?.kind}" isn't a kind of chart.${near({ card: "number", line: "trend", column: "bars", dumbbell: "change", donut: "overlap", histogram: "distribution", sparkline: "table", pie: "stacked", treemap: "stacked", stack: "stacked", heatmap: "heat", scatter: "density" }[String(view?.kind).toLowerCase()] ?? view?.kind, Object.keys(KINDS))} Use ${kindsThat(() => true)}.`);
   if (typeof view.title !== "string" || !view.title.trim()) fail(`Every chart needs a title. Add one to the ${view.kind} of "${view.value}".`);
   const { eachDate, most, by, takes }: Kind = KINDS[view.kind], part = partOf(view.kind);
   if (!part && !CORE[view.kind]) fail(`"${view.title}" ${sayMissing(view.kind)}`);
   if (by === "never" && view.by) fail(`"${view.title}" is ${KINDS[view.kind].name}, so it can't be split by "${view.by}". Use bars instead.`);
   // People read these by their size, so without zero, a small difference would look like a large one.
-  if (view.zero !== undefined && ["bars", "overlap", "sankey", "survey"].includes(view.kind)) fail(`"${view.title}" is ${KINDS[view.kind].name}, which always starts at zero, because people read its size. Leave out zero.`);
+  if (view.zero !== undefined && ["bars", "stacked", "overlap", "sankey", "survey"].includes(view.kind)) fail(`"${view.title}" is ${KINDS[view.kind].name}, which always starts at zero, because people read its size. Leave out zero.`);
   // Leaving zero out is a choice, too, so zero: false counts. For the others, false is the same as not asking.
   const isSet = (setting: typeof SETTINGS[number]) => setting === "zero" ? view.zero !== undefined : (view[setting] ?? false) !== false;
   for (const setting of SETTINGS) if (isSet(setting) && !takes.includes(setting)) fail(`"${view.title}" ${refuse(view.kind, setting)}`);
@@ -426,7 +434,7 @@ export function questionFor(view: AnyView, table: Table): Question {
   const own = part?.check?.(view, table);
   const rate = Object.hasOwn(spec.rates ?? {}, view.value) ? spec.rates![view.value] : undefined;
   if (view.kind === "pill" && !rate?.answer) fail(`"${view.title}" is a pill, which needs a yesno column, and "${view.value}" isn't one.`);
-  const pieces = { overlap: "pieces", sankey: "flows", survey: "answers" }[view.kind as string];
+  const pieces = { stacked: "shares", overlap: "pieces", sankey: "flows", survey: "answers" }[view.kind as string];
   if (pieces && partsOf(spec, view.value)?.length === 2) fail(`"${view.title}" can't show "${view.value}", because a rate can't be split into ${pieces} that add up. Use bars instead.`);
   // Names that aren't there are refused later, with the ones to choose from.
   const inUse = (name: string) => partsOf(spec, name)?.map(part => isAtMoment(spec, part)), main = inUse(view.value);
@@ -437,7 +445,7 @@ export function questionFor(view: AnyView, table: Table): Question {
     if (!eachDate && main.some((isIt, i) => isIt !== other[i])) fail(`"${view.title}" can't use "${name}" with "${view.value}", because one uses only the latest date and the other adds up every date. Give them the same overTime, or use a trend.`);
   }
   const asked = (scale?: Scale): AskedScale | undefined => view.zero ? { ...scale, zero: true } : scale;
-  return { value: view.value, by: view.by, isCompared: view.kind === "bars" || view.kind === "process", eachDate: hasDates(view), most: columnsOf(view).length ? most : undefined, ...askFor(view), ...own, ...(view.kind === "pill" && { also: [...rate!.divide, rate!.answer!.unknown].map(value => ({ value })) }), ...(view.values && { also: view.values.slice(1).map(value => ({ value, isDrawn: true })) }), ...(view.shade && { also: [{ value: view.shade }] }), ...(takes.includes("count") && { shape: { ...(view.per === undefined ? { count: view.count } : { per: view.per, only: view.count }), scale: asked(view.scale), ...(view.along !== undefined && { along: { value: view.along, scale: asked(view.alongScale) } }) } }) };
+  return { value: view.value, by: view.by, isCompared: !!KINDS[view.kind].keeps, eachDate: hasDates(view), most: columnsOf(view).length ? most : undefined, ...askFor(view), ...own, ...(view.kind === "pill" && { also: [...rate!.divide, rate!.answer!.unknown].map(value => ({ value })) }), ...(view.values && { also: view.values.slice(1).map(value => ({ value, isDrawn: true })) }), ...(view.shade && { also: [{ value: view.shade }] }), ...(takes.includes("count") && { shape: { ...(view.per === undefined ? { count: view.count } : { per: view.per, only: view.count }), scale: asked(view.scale), ...(view.along !== undefined && { along: { value: view.along, scale: asked(view.alongScale) } }) } }) };
 }
 
 /** Refuses what's only about dates, when the table has none. */

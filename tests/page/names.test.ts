@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
-import { axe, failed, startOnce, view } from "./open.ts";
+import { axe, BROWSER, failed, startOnce, view } from "./open.ts";
 
 const browser = startOnce();
 
@@ -132,4 +132,23 @@ test("small counts stay hidden when more names show", async () => {
   await press(page, "Jobs: Showing 65 of 65 names.");
   assert.deepEqual(await hidden.locator(".label").allTextContents().then(all => all.map(t => t.replace(/^\W*/, ""))), ["Job 63", "Job 64", "Job 65"]);
   await page.close();
+});
+
+test("rows that leave a chart are let go, however many times the filters change", { skip: BROWSER !== "chromium" && "Only Chromium counts what a page holds" }, async () => {
+  for (const view of [{ kind: "bars" }, { kind: "change", compare: "half" }, { kind: "heat", across: "area" }, { kind: "stacked" }]) {
+    const { page } = await browser.open("/try"), session = await page.context().newCDPSession(page);
+    await page.evaluate(async view => {
+      const { table, dashboard } = window.scrutable, rows = Array.from({ length: 1200 }, (_, i) => ({ name: `Name ${i % 100}`, area: `Area ${(i * i >> 3) % 7}`, part: `Part ${(i * i >> 5) % 5}`, people: 101 - i % 100 + i * i % 97, half: 20 }));
+      const number = (label: string) => ({ type: "number", label, format: ",.0f" }) as const, category = (label: string) => ({ type: "category", label }) as const;
+      window.board = await dashboard(document.getElementById("charts")!, { title: "Names", look: { motion: "reduced" }, filters: ["area", "part"], views: [{ title: "All", value: "people", by: "name", ...view }] as never, table: table({ source: "Test", asOf: "2026-12-31", columns: { name: category("Name"), area: category("Area"), part: category("Part"), people: number("People"), half: number("Half") } }, rows) });
+    }, view);
+    const held = async () => {
+      await page.evaluate(async () => { for (let i = 0; i < 12; i++) for (const [column, names] of [["area", ["Area 1"]], ["part", ["Part 2"]], ["name", ["Name 53", "Name 79"]], ["area", []], ["part", []], ["name", []]] as [string, string[]][]) await window.board.filter(column, names); });
+      await session.send("HeapProfiler.collectGarbage"); await session.send("HeapProfiler.collectGarbage");
+      return (await session.send("Memory.getDOMCounters")).nodes;
+    };
+    const before = await held(), after = await held();
+    assert.ok(after < before * 1.1, `${view.kind}: ${before}, then ${after}`);
+    await page.close();
+  }
 });

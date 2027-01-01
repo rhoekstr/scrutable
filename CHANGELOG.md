@@ -2,6 +2,15 @@
 
 A change that breaks code already using Scrutable raises the first number, something new raises the middle one, and a fix raises the last.
 
+## 2.12.0, January 1, 2027
+
+**One bar can show the shares of a total.**
+
+- **A new chart, Stacked Bar,** is one bar split by category, such as 80% full time and 20% part time: `{ kind: "stacked", value: "employees", by: "hours" }`. Every name and its percent are beside the bar, and choosing one filters the other charts. `upright: true` stands it up, and `order` puts the names in an order of their own, such as ages. It adds 3 KB when you use it.
+- **One more example,** `stacked-bar-of-shares.ts`.
+- **Fixed: a bar chart kept the bars that filters had taken away,** so a page that stayed open for a long time used more and more memory.
+- **The npm package lists its own files,** so copies that a synced folder makes stay out of it. Version 2.11.0 on npm has some. They do no harm, but they make it larger.
+
 ## 2.11.0, January 1, 2027
 
 **Bars can show every name.**

@@ -118,6 +118,8 @@ export const GENERAL: Sample[] = [
       { kind: "lines", title: "Jobs funded and filled", values: ["funded", "employees"], sentence: "{name} go from {value.earliest} to {value.latest}, with a high of {value.highest} in {date.highest}." },
       { kind: "bars", title: "Largest departments", value: "employees", by: "department", earlier: true },
       { kind: "bars", title: "Employees by area", value: "employees", by: "area", upright: true },
+      { kind: "stacked", title: "Hours people work", value: "employees", by: "hours" },
+      { kind: "stacked", title: "Kinds of jobs", value: "employees", by: "job", upright: true },
       { kind: "overlap", title: "Courses people took", value: "employees", by: "courses" },
       { kind: "sankey", title: "Where people came from, and the hours they work", value: "employees", stages: ["before", "department", "hours"] },
       { kind: "distribution", title: "How long people have worked here", value: "years", count: "employees", boxplot: true },

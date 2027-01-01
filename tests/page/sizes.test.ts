@@ -10,7 +10,7 @@ const browser = startOnce();
 
 const BARS = { kind: "bars", title: "Bars", value: "n", by: "area" }, TREND = { kind: "trend", title: "Trend", value: "n", by: "area" }, ONE = { kind: "number", title: "One", value: "n" };
 const EVERY = [BARS, TREND, ONE, { kind: "bars", title: "Upright", value: "n", by: "area", upright: true }, { kind: "gauge", title: "Gauge", value: "rate" }, { kind: "level", title: "Level", value: "n", target: { min: 500 } },
-  { kind: "distribution", title: "Curve", value: "size" }, { kind: "density", title: "Field", value: "size", along: "n" }, { kind: "sankey", title: "Flow", value: "n", stages: ["area", "team"] }, { kind: "lines", title: "Lines", values: ["n", "m"] }, { kind: "dual", title: "Dual", values: ["n", "m"] }, { kind: "overlap", title: "Overlap", value: "n", by: "groups" }];
+  { kind: "distribution", title: "Curve", value: "size" }, { kind: "density", title: "Field", value: "size", along: "n" }, { kind: "sankey", title: "Flow", value: "n", stages: ["area", "team"] }, { kind: "lines", title: "Lines", values: ["n", "m"] }, { kind: "dual", title: "Dual", values: ["n", "m"] }, { kind: "overlap", title: "Overlap", value: "n", by: "groups" }, { kind: "stacked", title: "Stacked", value: "n", by: "area" }, { kind: "stacked", title: "Standing", value: "n", by: "area", upright: true }];
 /** Five years of months for four areas. Returns why, when the views are refused. */
 const show = (page: Page, views: object[], look: object = { motion: "reduced" }) => page.evaluate(async ({ views, look }) => {
   const { table, dashboard } = window.scrutable, number = (label: string) => ({ type: "number", label, format: ",.0f", across: "sum", overTime: "last" }) as const, category = (label: string) => ({ type: "category", label }) as const;
@@ -174,7 +174,7 @@ test("filled shapes have a border in a stronger shade, with patterns too, and pi
     });
     assert.ok(found.bars.length === 8 && found.bars.every(([fill, edge]) => mode === "light" ? edge! < fill! - 60 : edge! > fill! + 60), `${mode}: ${JSON.stringify(found.bars)}`);
     assert.ok(found.shapes.length > 8 && found.shapes.filter(([fill, edge]) => fill !== edge).length >= found.shapes.length - 1 && found.shapes.every(([fill, edge]) => fill === edge || (mode === "light" ? edge! < fill! : edge! > fill!)), `${mode}: ${JSON.stringify(found.shapes)}`);
-    assert.deepEqual([...new Set(found.kinds)].sort(), ["gauge", "level", "overlap", "sankey"]);
+    assert.deepEqual([...new Set(found.kinds)].sort(), ["gauge", "level", "overlap", "sankey", "stacked"]);
     await page.getByRole("button", { name: "Menu: Bars", exact: true }).click();
     const waiting = page.waitForEvent("download");
     await view(page, "Bars").getByRole("button", { name: "Download picture (SVG)" }).click();

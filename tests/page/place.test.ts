@@ -8,7 +8,7 @@ import { cornersOf, placeBeside } from "../../src/draw/place.ts";
 const browser = startOnce();
 
 /** Everything that can be pointed at, apart from places along a chart's dates or ranges. */
-const PARTS = ".bar, .phase .box, .goal, .line-name, .piece, [data-link], [data-name], [data-mark]";
+const PARTS = ".bar, .rod .fill, .phase .box, .goal, .line-name, .piece, [data-link], [data-name], [data-mark]";
 /** Points at each part in turn, near its middle and near its edges, and says what's wrong with where the pop-up went. */
 async function sweep(page: Page, scope: string, blocks: ScrollLogicalPosition[]) {
   const parts = page.locator(`${scope} :is(${PARTS})`), wrong: string[] = [];
@@ -66,7 +66,7 @@ for (const [name, viewport, blocks] of [["on a wide screen", { width: 1280, heig
 test("it's the same at full size", async () => {
   const { page } = await browser.open("/playground/", { viewport: { width: 1280, height: 900 } });
   await page.locator("#charts .view").nth(8).waitFor();
-  for (const kind of ["bars", "overlap", "sankey", "trend"]) {
+  for (const kind of ["bars", "stacked", "overlap", "sankey", "trend"]) {
     await page.locator(`#charts [data-view=${kind}]`).first().getByRole("button", { name: /^Full size/ }).click();
     const { tried, wrong } = await sweep(page, "dialog[open]", ["center"]);
     assert.ok(tried > 3, kind);
@@ -134,6 +134,8 @@ test("over or under a row, to a side of a column, the closest side of anything e
   assert.ok(placeBeside(piece, size, { x: 500, y: 290 }, room).top > 300);
   const sideOf = (x: number) => placeBeside(column, size, { x: 500, y: 300 }, room, { kind: "column", clear: { x, y: 300 } }).left > 500;
   assert.deepEqual([sideOf(700), sideOf(300)], [false, true], "a column's box goes to the side away from what should stay in sight");
+  const isUnder = (y: number) => placeBeside(row, size, { x: 500, y: 315 }, room, { kind: "row", clear: { x: 500, y } }).top > 330;
+  assert.deepEqual([isUnder(500), isUnder(100)], [false, true], "and so does a row's, over or under it");
   assert.notEqual(placeBeside(piece, size, { x: 500, y: 290 }, room, { clear: { x: 500, y: 350 } }).top, 306, "it keeps clear of the donut's middle");
   // A band that goes down to the right. Straight over the pointer would cover the higher end of it.
   const band = [{ x: 0, y: 100 }, { x: 1000, y: 500 }, { x: 1000, y: 540 }, { x: 0, y: 140 }], { left, top } = placeBeside(band, size, { x: 500, y: 320 }, room);

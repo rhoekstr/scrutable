@@ -20,6 +20,7 @@ const ONE: Record<string, Views[number]> = {
   density: { kind: "density", title: "One", value: "days", along: "count" },
   curve: { kind: "curve", title: "One", value: "count", along: "days" },
   sankey: { kind: "sankey", title: "One", value: "count", stages: ["team", "answer"] },
+  stacked: { kind: "stacked", title: "One", value: "count", by: "team" },
   overlap: { kind: "overlap", title: "One", value: "count", by: "skills" },
   survey: { kind: "survey", title: "One", value: "count", by: "team", answers: { column: "answer", order: ["No", "Maybe", "Yes"] } },
   heat: { kind: "heat", title: "One", value: "count", by: "team" },

@@ -118,6 +118,9 @@ export function arrange(parent: Element, items: Element[]) {
   next?.focus({ preventScroll: true });
 }
 
+/** What choosing a name does. It's made here because one made while drawing would hold on to every row of that drawing, for as long as its own row stays. */
+export const picks = (pick: ((name: string) => void) | undefined, name: string) => pick && (() => pick(name));
+
 /** A row for each of these names. One that's there already stays, so it keeps focus and its parts can move from where they were. The rows of names that aren't in `all` go. */
 export function reuse<Row>(rows: Map<string, Row>, names: string[], build: (name: string, i: number) => Row, all = names): Row[] {
   const stays = new Set(all);
