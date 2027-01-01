@@ -5,7 +5,7 @@ import { around, boxOf, cameraFor, type Box, type Place } from "../data/places.t
 import { homesOf, MOST, type Spot, type Spots } from "../data/spots.ts";
 import { circleAt, keyList, px } from "./dial.ts";
 import { measure, remOf, set, svg, widthOf, write } from "./dom.ts";
-import { closer, framesOf, isOver, landOf, layout, SMALL, SPACED, splitApart, zoom, type Drawn } from "./globe.ts";
+import { borderFor, closer, framesOf, isOver, landOf, layout, SMALL, SPACED, splitApart, zoom, type Drawn } from "./globe.ts";
 import { ramp, sayShades, shadeOf, shader, type Shading } from "./shades.ts";
 import { MOST_MOVING, moveFrom, SHIFT } from "./motion.ts";
 import { cornersOf, edgeOf } from "./place.ts";
@@ -144,7 +144,7 @@ export function dots(view: AnyView, given: Spots, over?: Over): Placed {
         land = made.drawn; framed = frames;
         element.classList.toggle("close", part !== whole);
         drawn = new Map(names.filter(name => isInside(name)).map(name => { const { at, home } = spots.get(name)!, [x, y] = cameraOf(home).at(at); return [name, { at: [x, y], r: 0, room: small.get(home)?.box ?? { left: 0, right: wide, top: 0, bottom: high } }]; }));
-        picture.setAttribute("viewBox", `0 0 ${px(wide)} ${px(high)}`); picture.style.height = `${px(high)}px`;
+        picture.setAttribute("viewBox", `0 0 ${px(wide)} ${px(high)}`); picture.style.height = `${px(high)}px`; picture.style.setProperty("--border", borderFor([...land.values()]));
         back.replaceChildren(...framesOf(frames), ...[...land].map(([place, d]) => landOf(d.path, !!areas && !areas.has(place.name))));
         const home = part === whole ? undefined : spots.get(here[0]!)?.home, same = home ?? near;
         if (moves && isSame && same && was.has(same) && land.has(same)) zoom(moves, stage, was.get(same)!.box, land.get(same)!.box);

@@ -23,7 +23,7 @@ export const SMALL = 0.8125, SMALLER = 0.6875;
 export const SPACED = 0.14;
 export const isOver = (a: Box, b: Box) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 
-export type Drawn = { path: string; /** Its largest ring, for its label, and the others, which can be holes in it. */ ring: [number, number][]; others: [number, number][][]; box: Box };
+export type Drawn = { path: string; /** Its largest ring, for its label, and the others, which can be holes in it. */ ring: [number, number][]; others: [number, number][][]; box: Box; /** How wide its border is in a small map, when that isn't the same as on the large one. */ border?: string };
 
 /** Cuts off what's outside a box, one side at a time. */
 function cutTo({ left, right, top, bottom }: Box, ring: [number, number][]) {
@@ -109,6 +109,7 @@ export function layout({ main, alone, behind, box: around, atFor }: Split) {
     const from = asked === undefined ? Math.max(under, high - space) : high + GAP * rem - 1, frames = alone.map(({ places }, i) => { const left = (i % inRow) * (each + GAP * rem), top = from + Math.floor(i / inRow) * (low + GAP * rem), box = { left, right: left + each, top, bottom: top + low }; const camera = fit(cameras[i]!, box); for (const place of places) small.set(place, camera); return box; });
     // The land around them is only there to show where they are, so it stops at the edge.
     const drawn = new Map([...behind, ...main, ...alone.flatMap(a => a.places)].flatMap(place => { const made = drawPlace(place, cameraOf(place)); return made ? [[place, made] as const] : []; }));
+    for (const { places } of alone) { const all = places.flatMap(p => drawn.get(p) ?? []), border = borderFor(all); for (const made of all) made.border = border; }
     return { drawn, cameraOf, small, frames, high: alone.length ? Math.max(high, from + space - GAP * rem + 1, asked ?? 0) : high };
   };
 }
@@ -123,6 +124,17 @@ export function zoom(moves: Moves, stage: SVGElement, was: Box, now: Box) {
   // While it moves, what's past the edge of the picture stays out of the card.
   moves.add(() => () => { moveFrom(stage, { transform: `translate(${px(x - scale * u)}px, ${px(y - scale * v)}px) scale(${scale})` }, SHIFT); moveFrom(picture, [edge, edge], SHIFT); });
 }
+/** With fewer places than this, such as a few islands, borders are always as wide as they can be, because there's more sea to see them against. */
+const CROWD = 20;
+/** How wide borders are, in pixels. On a phone, thousands of counties are a few pixels each, and wider borders would cover their colors. */
+export function borderFor(all: Drawn[]) {
+  const sizes = Float64Array.from(all, ({ box }) => Math.sqrt(wideOf(box) * highOf(box))).sort();
+  return `${px(all.length < CROWD ? 0.75 : Math.min(0.75, sizes[sizes.length >> 1]! / 20))}px`;
+}
 /** The boxes around small maps. */
 export const framesOf = (frames: Box[]) => frames.map(b => svg("rect", { class: "frame", "data-decoration": true, x: px(b.left + 0.5), y: px(b.top + 0.5), width: px(wideOf(b) - 1), height: px(highOf(b) - 1), rx: 6 }));
-export const landOf = (d: string, isAround = false) => svg("path", { class: isAround ? "land around" : "land", "data-decoration": true, d });
+export function landOf(d: string, isAround = false, border = "") {
+  const land = svg("path", { class: isAround ? "land around" : "land", "data-decoration": true, d });
+  land.style.setProperty("--border", border);
+  return land;
+}

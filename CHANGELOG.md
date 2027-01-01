@@ -2,6 +2,13 @@
 
 A change that breaks code already using Scrutable raises the first number, something new raises the middle one, and a fix raises the last.
 
+## 2.10.1, January 1, 2027
+
+**A map of thousands of small places shows its colors on a phone.**
+
+- **Borders are thinner when places are tiny,** such as every US county on a phone, where they used to cover the shades. They're as wide as before when places are larger, such as the states, or in a closer look.
+- **The 508 checker says "Not known" for shape contrast** when borders are under half a pixel wide, because they can look paler than their color.
+
 ## 2.10.0, January 1, 2027
 
 **Data doesn't need dates, and lines can go along a number.**

@@ -145,7 +145,7 @@ How it works, and every setting: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 
 Give Scrutable a table and say which charts you want. You don't have to decide any of this:
 
-- **Contrast.** Lines, bars and borders reach at least 3 to 1 against the background, and text 4.5 to 1. If you choose a color that's too pale, it's adjusted, and the console says what changed. Shades on maps and heat tables can be paler, so their numbers are written out too.
+- **Contrast.** Lines, bars and borders reach at least 3 to 1 against the background, and text 4.5 to 1. If you choose a color that's too pale, it's adjusted, and the console says what changed. Shades on maps and heat tables can be paler, and so can the thin borders of places that are only a few pixels wide, so their numbers are written out too.
 - **More than color.** Lines have different marks inside as well as different colors, and every number is in words or a table.
 - **Keyboard.** Anything people can click also works from the keyboard, and so do the tooltips.
 - **A table and a summary.** Both are written from the data, and change with each filter.
@@ -235,7 +235,7 @@ Then open http://127.0.0.1:8010 for a sample dashboard, or http://127.0.0.1:8010
 
 ## Version and testing
 
-**Version 2.10.0.** [What changed in each version](CHANGELOG.md). [Vision and plan](docs/VISION.md). The goal is a chart you can read in five seconds. The charts are tested in Chromium (the browser behind Chrome and Edge), Firefox and WebKit (the engine behind Safari), and version 2.1.0 was checked in Safari on a simulated iPhone. Testing with people, including those who use a screen reader every day, is still to come.
+**Version 2.10.1.** [What changed in each version](CHANGELOG.md). [Vision and plan](docs/VISION.md). The goal is a chart you can read in five seconds. The charts are tested in Chromium (the browser behind Chrome and Edge), Firefox and WebKit (the engine behind Safari), and version 2.1.0 was checked in Safari on a simulated iPhone. Testing with people, including those who use a screen reader every day, is still to come.
 
 ## License
 

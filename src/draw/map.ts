@@ -5,7 +5,7 @@ import { areasIn, noneOf } from "../data/areas.ts";
 import { around, atlasOf, boxOf, isInside, middleOf, type Box, type Place, type Places } from "../data/places.ts";
 import { keyList, px } from "./dial.ts";
 import { choice, html, measure, remOf, set, svg, tick, widthOf, write } from "./dom.ts";
-import { closer, framesOf, isOver, landOf, layout, SMALL, SMALLER, SPACED, splitApart, zoom, type Drawn, type Inset, type Split } from "./globe.ts";
+import { borderFor, closer, framesOf, isOver, landOf, layout, SMALL, SMALLER, SPACED, splitApart, zoom, type Drawn, type Inset, type Split } from "./globe.ts";
 import { coloredIn, leaderOf, leadersOf, LED, sayLeader, sayLeaders, WHY } from "./leaders.ts";
 import { MOST_MOVING, moveFrom, SHIFT } from "./motion.ts";
 import { OTHERS, type Ink } from "./inks.ts";
@@ -196,8 +196,9 @@ export function map(view: AnyView & { names: string[] }, over?: Over): Placed {
         }
         ({ drawn } = at); spots.clear();
         picture.style.setProperty("--letters", `${px(at.letter)}px`);
+        picture.style.setProperty("--border", borderFor([...drawn].flatMap(([place, made]) => isHere(place) && !made.border ? [made] : [])));
         picture.setAttribute("viewBox", `0 0 ${px(wide)} ${px(at.high)}`); picture.style.height = `${px(at.high)}px`;
-        back.replaceChildren(...[...drawn].flatMap(([place, made]) => found.has(place) && isHere(place) ? [] : [landOf(made.path, !isHere(place))]), ...framesOf(at.frames));
+        back.replaceChildren(...[...drawn].flatMap(([place, made]) => found.has(place) && isHere(place) ? [] : [landOf(made.path, !isHere(place), made.border)]), ...framesOf(at.frames));
         const same = close ? chosen.find(p => was.has(p)) : near;
         if (moves && isSame && same && drawn.has(same) && drawn.size <= MOST_ZOOMING) zoom(moves, stage, was.get(same)!.box, drawn.get(same)!.box);
         near = close && chosen[0];
@@ -220,6 +221,7 @@ export function map(view: AnyView & { names: string[] }, over?: Over): Placed {
         shows.add(name);
         const k = placeOf.get(name) ?? -1, isOut = k < 0 && (isLed && now.splits[1]!.kept.size > 0 || kept.size > 0 && !kept.has(name)), value = values[k] ?? NaN, leader = leaders[k], spot = labels.get(place), lines = spot ? words.get(place)! : [], label = lines.join(" "), [x, y] = spot ?? [0, 0];
         const { shape: path, text } = mark(name, `${name}${label && place.code !== undefined && !name.startsWith(place.code) ? `, ${place.code}` : ""}${regionFor(place)}: ${k < 0 ? isOut ? WHY.out : WHY.empty : leader ? sayLeader(now, leader) : `${over ? `${over.name} ` : ""}${readValue(answer, k, format)}`}`, now, !!stack), shade = shadeOf(toned[k] ?? NaN, shading), before = befores.get(name);
+        if (isLaid && path.style.getPropertyValue("--border") !== (made.border ?? "")) path.style.setProperty("--border", made.border ?? "");
         set(path, "d", made.path); set(path, "data-shade", shade); set(path, "class", isOut ? "out" : leader ? leader.why ?? "led" : status[k] === STATUS.hidden ? "gone" : Number.isNaN(value) ? "empty" : over && kept.has(name) ? "own" : "");
         const isWon = leader && !leader.why;
         if (isWon) wins.add(leader.name);

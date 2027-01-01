@@ -49,6 +49,10 @@ export const shapePaints = (all: Element[]): Paint[][] => all.filter(e => e.matc
   return paints.length ? [paints.map(property => ({ item, property, least: SHAPE }))] : [];
 });
 
+/** A line thinner than this, in pixels, looks paler than its color. */
+const HAIR = 0.5;
+export const isHair = ({ item, property }: Paint) => property === "stroke" && parseFloat(getComputedStyle(item).strokeWidth) < HAIR;
+
 /** How thick a line around letters has to be to count as what's behind them. Half of it shows. */
 const HALO = 3;
 /** Measures many colors. Things that share a parent share the work. */

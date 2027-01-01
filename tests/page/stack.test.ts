@@ -432,3 +432,19 @@ test("a place chosen somewhere else isn't on the way back from here", async () =
   assert.deepEqual(await trail(page), ["All states", "North Carolina", "Wake County"]);
   await page.close();
 });
+
+test("borders get thinner when places are tiny, so they don't cover the shades, and come back with a closer look", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 390, height: 800 } }), widths = () => map(page).locator(".place path:not(.texture)").evaluateAll(all => { const ws = all.map(p => parseFloat(getComputedStyle(p).strokeWidth)).sort((a, b) => a - b); return [ws[ws.length >> 1]!, ws.at(-1)!] as const; });
+  const counties = await page.evaluate(async () => (await import("/us-counties.js" as string)).usCounties.places.map((p: { name: string }) => p.name)) as string[];
+  const look = (places: string, names: string[], kind: string) => draw(page, [{ kind: "map", title: "Visits", value: "n", by: kind, places }], { [kind]: names, n: names.map((_, i) => i % 9 + 1) });
+  assert.equal(await look("counties", counties, "county"), "");
+  const [usual, most] = await widths();
+  assert.ok(usual > 0 && usual < 0.3, `a county's border is ${usual}`); assert.equal(most, 0.75, "a small map with a few islands");
+  const contrast = () => page.evaluate(() => window.board.check().find(r => r.rule === "Shape contrast")!);
+  const hairs = await contrast();
+  assert.equal(hairs.result, "unknown"); assert.match(hairs.detail, /^[\d,]+ shapes have borders under half a pixel wide/);
+  assert.equal(await look("counties", counties.filter(c => c.endsWith(", Nebraska")), "county"), "");
+  assert.equal((await widths())[0], 0.75);
+  assert.equal((await contrast()).result, "passed");
+  await page.close();
+});

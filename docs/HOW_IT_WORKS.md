@@ -1162,6 +1162,7 @@ The checker measures what the browser drew, and not a list of colors, so the two
 - Whether a control works when you press a key. It only checks that the control can take focus.
 - Whether filled shapes in different colors have labels to tell them apart. When some of them have no pattern of their own either, the result is `unknown`. `textures: true` gives most charts patterns. Some stay `unknown`, such as donuts, before and after charts, and maps of dots.
 - The shades of a heat table or a map against the page. They can't all reach 3 to 1. It does check the number in each cell, and the names or letters on a map.
+- Borders under half a pixel wide. On a map of very small places, such as every county in the country, the result for shape contrast is `unknown`.
 - The size of places and dots on a map, which can be smaller than 24 by 24 pixels.
 - Valid ARIA.
 
