@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
-import { axe, failed, pick, SCREENS, start, startOnce } from "./open.ts";
+import { axe, failed, openLook, pick, SCREENS, start, startOnce } from "./open.ts";
 
 const browser = startOnce();
 
@@ -55,8 +55,9 @@ test("anything that moves stops when the app, the page or the device asks", asyn
 
 for (const [name, options] of SCREENS)
   test(`patterns and high contrast pass both checkers in ${name}`, async () => {
-    const { page, complaints } = await browser.open("/playground/", options);
+    const { page, complaints } = await browser.open("/playground/#chart-types", options);
     await pick(page, "Trail repairs");
+    await openLook(page);
     await page.getByLabel("Patterns on colors").check();
     await page.locator("#charts .piece").first().waitFor();
     for (const high of [false, true]) {
@@ -71,7 +72,7 @@ for (const [name, options] of SCREENS)
   });
 
 test("each color in a donut gets its own pattern, and pictures keep them", async () => {
-  const { page, complaints } = await browser.open("/playground/");
+  const { page, complaints } = await browser.open("/playground/#chart-types");
   await pick(page, "Trail repairs");
   await page.locator("#charts h3", { hasText: "Why repairs are open" }).waitFor();
   const save = async (kind: string) => {
@@ -151,9 +152,9 @@ test("a dashboard's own menu setting holds, whatever the page says, and mistakes
 });
 
 test("a name has the same color and pattern in every chart, before and after a filter", async () => {
-  const { page } = await browser.open("/playground/");
+  const { page } = await browser.open("/playground/#chart-types");
   const looks = () => page.evaluate(() => {
-    const root = document.querySelector("#charts")!.shadowRoot!, paint = (e: Element, name: "stroke" | "backgroundColor") => getComputedStyle(e)[name], view = (title: string) => [...root.querySelectorAll(".view")].find(v => v.querySelector("h3")!.textContent === title)!;
+    const root = document.querySelector("#charts")!.shadowRoot!, paint = (e: Element, name: "stroke" | "backgroundColor") => getComputedStyle(e)[name], view = (title: string) => [...root.querySelectorAll(".view")].find(v => v.querySelector(".name")!.textContent === title)!;
     return {
       lines: Object.fromEntries([...view("Employees over time").querySelectorAll(".line-name")].map(l => [l.textContent!.replace(/^✓ /, "").split(":")[0]!, paint(l.querySelector(".path")!, "stroke")])),
       // The Sankey chart has room for one more name than the trend. Its second column is the departments.
@@ -181,7 +182,7 @@ test("a name has the same color and pattern in every chart, before and after a f
 });
 
 test("an app can give names their own colors, and the console says what changed", async () => {
-  const { page } = await browser.open("/playground/"), said: string[] = [];
+  const { page } = await browser.open("/playground/#chart-types"), said: string[] = [];
   page.on("console", m => said.push(m.text()));
   const colors = { department: { Fire: "#b3261e", Water: "#ffe680", Helth: "#000000" }, courses: { Safety: "#0f6e56" } };
   await page.evaluate(colors => { window.board.look({ colors }); window.board.look({ colors, textures: true }); }, colors);

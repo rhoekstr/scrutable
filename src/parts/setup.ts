@@ -72,7 +72,7 @@ function listedIn(settings: unknown) {
 }
 
 addSetup({ style: STYLE, make({ table: { spec, coded }, views, inside, each }) {
-  // Only the names that a setting lists, so the rest of the table can go. Every other name in the code is made up.
+  // Only the names that a setting lists, so the rest of the table can go. Every other name in the code is made up, or a place on the map.
   const listed = listedIn(views), names: Data["names"] = {}, { asOf } = spec, all = coded[spec.date]!.names, past = all.filter(date => date.slice(0, asOf.length) <= asOf);
   for (const [column, { names: all }] of Object.entries(coded)) if (column !== spec.date) names[column] = all.filter(name => listed.has(name));
   const data: Data = { spec: plain(spec), names, dates: past, next: all[past.length], each };
@@ -115,8 +115,8 @@ function withoutTags<T extends ViewSpec | AnyView>(view: T, known: (tag: string)
   const fill = (text: string) => text.replace(TAG, tag => { const name = tag.slice(1, -1).split(":")[0]!; return known(name) ? tag : fillTitle(tag, tagsFor([[name, name]]), new Map(), ""); });
   return { ...view, title: fill(view.title), ...("text" in view && view.text && { text: fill(view.text) }) };
 }
-/** In a page, this would end the script that the code is in. */
-const safe = (code: string) => code.replace(/<(?=\/?script|!--)/gi, "\\x3c");
+/** In a page, the first would end the script that the code is in. The second are letters no one can see, which can make a line look like something else. */
+const safe = (code: string) => code.replace(/<(?=\/?script|!--)/gi, "\\x3c").replace(/[\u2028-\u202e\u2066-\u2069]/g, letter => `\\u${letter.charCodeAt(0).toString(16)}`);
 
 /** `card` is the Expanding Card that the chart is in, and `small` the chart in a cell that someone opened. */
 function codeFor(own: AnyView, card: ViewSpec | undefined, { spec: { columns, rates, ...table }, names, dates, next, each }: Data, small: string | undefined) {

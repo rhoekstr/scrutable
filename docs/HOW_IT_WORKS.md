@@ -1269,7 +1269,7 @@ The browser tests run in Chromium, Firefox and WebKit, the engine behind Safari.
 | `proof` | Pages that show it working | |
 | `examples` | Complete dashboards to copy, which go in the npm package. A test draws each one | |
 | `npm` | What goes in the npm package, and its README | |
-| `playground` | A page for the public to try it on, with made-up data. Each kind of data has a tab, and a file in `playground/samples`. `npm run build` puts it in `dist/playground`. Each push to `main` runs the tests, then publishes that folder at https://scrutable.awrylabs.com | The inside of Scrutable, apart from the shapes of the states and `phasesFrom()`. It uses the built file |
+| `playground` | A page for the public to try it on, with made-up data. Each part shows one idea, with a few steps to try, and its data is in `playground/samples`. `npm run build` puts it in `dist/playground`. Each push to `main` runs the tests, then publishes that folder at https://scrutable.awrylabs.com | The inside of Scrutable, apart from shapes, `phasesFrom()` and one helper that finds where a place is. It uses the built file |
 
 To add a kind of chart:
 
@@ -1289,6 +1289,6 @@ The page, speed and notebook commands need a browser. Get it once with `npx play
 | `npm run test:page` | Tests real pages in Chromium, by keyboard and with axe. `BROWSER=firefox npm run test:page` or `BROWSER=webkit` runs them there. GitHub runs them in Chromium only |
 | `npm run share-picture` | Makes `playground/share.png` again, for links to the playground. Run it when the look changes |
 | `npm run speed` | Times filters on up to 5 million rows |
-| `npm run measure` | Measures the sizes, times and memory on the playground's Technical info tab, and puts them in `playground/measured.json`. The tests say when the sizes are out of date |
+| `npm run measure` | Measures the sizes, times and memory on the playground's "Add it to a page" part, and puts them in `playground/measured.json`. The tests say when the sizes are out of date |
 | `npm run notebook` | Runs it in JupyterLab. Needs `jupyterlab`, `anywidget` and `pandas`. Set `JUPYTER` if the `jupyter` command is somewhere else |
 | `npm run types` | Checks types |

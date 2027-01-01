@@ -58,8 +58,10 @@ function flow({ seed, many, unit, item: label, from, asOf, phases, kinds, groups
 /** A whole sample. The same questions suit any process, so each one has these charts, in its own words. */
 function sample({ name, title, items, idea, each, ...made }: Flow & Pick<Sample, "each"> & { name: string; title: string; items: string; idea: string }): Sample {
   const { unit, phases } = made, Unit = capital(unit), many = items.toLowerCase(), [one, kind, group] = [made.item, made.kinds.label, made.groups.label].map(word => word.toLowerCase());
+  let all: ReturnType<typeof flow> | undefined;
+  const get = () => all ??= flow(made); // Made when someone opens it, so the first charts don't wait for it.
   return {
-    name, title, filters: ["phase", "kind", "group"], hasPriorYear: false, dates: "day", each, ...flow(made),
+    name, title, filters: ["phase", "kind", "group"], hasPriorYear: false, dates: "day", each, get spec() { return get().spec; }, data: () => get().data(),
     views: [
       { kind: "process", title: `Where ${many} are, and how long each phase takes`, by: "phase", order: phases.map(p => p.name), width: "full" },
       { kind: "distribution", title: `${Unit} for each ${one}`, value: "time", per: "item", count: "left", width: "half" },
@@ -76,7 +78,8 @@ function sample({ name, title, items, idea, each, ...made }: Flow & Pick<Sample,
       { kind: "change", title: `Average ${unit}, against the plan`, value: "average", by: "kind", compare: "planned", width: "half" },
       { kind: "table", title: `Every ${group} at a glance`, by: "group", width: "full", columns: [{ kind: "number", value: "here", title: "There now" }, { kind: "gauge", value: "punctual", target: { min: 0.8 } }, { kind: "distribution", title: `${Unit} in a phase`, value: "time", count: "left" }, { kind: "trend", title: "Over time", value: "punctual" }] },
     ],
-    ideas: [`Choose the play button under the process map, and watch the ${many} move from phase to phase.`, `Choose a phase. The curve then shows how long each ${one} spent in that phase, and every other chart is only about it.`, "Scrutable works out when each one left a phase, and adds up the times it came back.", idea],
+    steps: [`Find the tallest box. That's where the most ${many} wait now.`, `Choose it. The curve then shows how long each ${one} spent there, and every other chart is about that phase.`, `Press Play, at the lower right of the first chart, and watch the ${many} move from phase to phase.`],
+    ideas: ["Scrutable works out when each one left a phase, and adds up the times it came back.", idea],
   };
 }
 
@@ -87,11 +90,11 @@ const HIRING: Phase[] = [{ name: "Applied", usual: 9, plan: 10, ends: 0.55 }, { 
 export const PROCESSES: Sample[] = [
   sample({
     name: "Permits", each: "month", title: "How permits move through the office", items: "Applications", seed: 41, many: 900, unit: "days", item: "Application", from: "2026-01-05", asOf: "2026-12-31", phases: PERMITS, kinds: { label: "Permit", names: [["Home addition", 1, 1.1], ["Electrical", 0.7, 0.6], ["Business sign", 0.6, 0.4], ["New building", 1.6, 2]] }, groups: { label: "Office", names: ["Downtown", "North", "West"] },
-    idea: "Choose New building under Applications there now, and see which phase takes longer.",
+    idea: "Choose New building in Applications there now, by permit, and see how far each phase runs past its plan.",
   }),
   sample({
     name: "Help desk", each: "week", title: "How questions get answered", items: "Tickets", seed: 52, many: 1600, unit: "hours", item: "Ticket", from: "2026-10-01", asOf: "2026-12-31", phases: HELP, kinds: { label: "Topic", names: [["Password", 0.3, 0.2], ["Email", 0.8, 0.8], ["Laptop", 1.3, 1.1], ["Building access", 1.1, 1.6]] }, groups: { label: "Team", names: ["Days", "Evenings", "Weekends"] },
-    idea: "Choose Password under Tickets there now, and see how rarely those wait for an answer.",
+    idea: "Choose Password in Tickets there now, by topic, and see how rarely those wait for an answer.",
   }),
   sample({
     name: "Hiring", each: "month", title: "From an application to a first day", items: "People", seed: 63, many: 1200, unit: "days", item: "Person", from: "2026-01-05", asOf: "2026-12-31", phases: HIRING, kinds: { label: "Job", names: [["Bus driver", 1, 0.5], ["Nurse", 0.8, 1], ["Lifeguard", 0.5, 0.2], ["Engineer", 1.4, 2]] }, groups: { label: "Department", names: ["Transit", "Health", "Parks", "Roads"] },

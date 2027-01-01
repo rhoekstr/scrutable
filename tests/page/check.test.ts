@@ -99,7 +99,7 @@ test("each kind of problem is caught by its own rule", async () => {
 });
 
 test("shapes that are still growing from nothing don't stop the check", async () => {
-  const { page, complaints } = await browser.open("/playground/");
+  const { page, complaints } = await browser.open("/playground/#chart-types");
   await pick(page, "Bus service");
   // Each one is as flat as a line, right behind some of its picture's words.
   const flat = await page.evaluate(() => [...document.querySelector("#charts")!.shadowRoot!.querySelectorAll("svg text")].flatMap(text => {
@@ -159,7 +159,7 @@ async function crowded(page: Page) {
 const ZOOMS = { "zoomed to 200%": { width: 640, scale: 2 }, "zoomed to 400%": { width: 320, scale: 4 }, "text at 200%": { width: 1280, scale: 1, text: "200%" }, "text at 200% on a phone": { width: 390, scale: 1, text: "200%" } };
 for (const [name, { width, scale, ...more }] of Object.entries(ZOOMS)) test(`every sample works ${name}`, async () => {
   // What a 1,280-pixel window does when it's zoomed: fewer pixels for the page, and each one drawn larger.
-  const { page, complaints } = await browser.open("/playground/", { viewport: { width, height: 900 / scale }, deviceScaleFactor: scale });
+  const { page, complaints } = await browser.open("/playground/#chart-types", { viewport: { width, height: 900 / scale }, deviceScaleFactor: scale });
   if ("text" in more) await page.evaluate(size => { document.documentElement.style.fontSize = size; }, more.text);
   for (const { name, title } of SAMPLES) {
     await pick(page, name);
@@ -170,7 +170,7 @@ for (const [name, { width, scale, ...more }] of Object.entries(ZOOMS)) test(`eve
     assert.ok(await page.evaluate(() => [...document.querySelectorAll("select, button")].every(e => e.getBoundingClientRect().right <= innerWidth)), "the page's own form fits too");
   }
   // The menu still opens on the screen, and its last choice can be reached.
-  await page.locator("#charts [aria-expanded=false]", { hasText: "" }).last().click();
+  await page.locator("#charts [aria-label^=Menu]:visible").last().click();
   const last = page.locator("#charts .menu:visible button").last();
   await last.scrollIntoViewIfNeeded();
   const box = (await last.boundingBox())!;
@@ -253,7 +253,7 @@ test("checking one dashboard leaves the others, and every scroll position, alone
   assert.equal(await page.evaluate(() => [...document.querySelectorAll("div")].map(d => d.shadowRoot?.activeElement?.textContent).find(Boolean)), "Other");
   await page.close();
   // Going through a map's places, too.
-  const { page: playground } = await browser.open("/playground/", { viewport: { width: 1280, height: 900 } });
+  const { page: playground } = await browser.open("/playground/#chart-types", { viewport: { width: 1280, height: 900 } });
   assert.deepEqual(await playground.evaluate(() => { scrollTo(0, 3000); window.board.check(); return [scrollY, document.querySelector("#charts")!.shadowRoot!.querySelectorAll("[data-walk]").length > 0]; }), [3000, true]);
   await playground.close();
 });
@@ -430,9 +430,8 @@ test("a number never says more than the check knows", async () => {
 });
 
 test("shapes are told apart by their patterns, whatever order they're drawn in", async () => {
-  const { page } = await browser.open("/playground/");
-  const unknown = (name: string, title: string, textures: boolean) => page.evaluate(async ([name, title, textures]) => {
-    [...document.querySelectorAll<HTMLElement>("section .choices label")].find(l => l.textContent!.includes(name))!.click();
+  const { page } = await browser.open("/playground/#chart-types");
+  const unknown = async (name: string, title: string, textures: boolean) => { await pick(page, name); return page.evaluate(async ([title, textures]) => {
     const root = document.querySelector("#charts")!.shadowRoot!;
     for (let i = 0; i < 100 && ![...root.querySelectorAll(".view .name")].some(n => n.textContent === title); i++) await new Promise(done => setTimeout(done, 50));
     if (textures) document.documentElement.dataset.textures = "on"; else delete document.documentElement.dataset.textures;
@@ -441,7 +440,7 @@ test("shapes are told apart by their patterns, whatever order they're drawn in",
     [...card.querySelectorAll<HTMLElement>(".menu button")].find(b => b.textContent === "Check 508")!.click();
     const row = [...card.querySelectorAll(".checked tbody tr")].find(r => r.textContent!.startsWith("More than color"))!;
     return [row.querySelector(".pill")!.textContent];
-  }, [name, title, textures] as const);
+  }, [title, textures] as const); };
   assert.deepEqual(await unknown("Bus service", "Every route at a glance", false), ["Pass"], "a line has no inside, so it isn't a second color");
   assert.deepEqual(await unknown("City jobs", "Courses people took", false), ["Not known"]);
   assert.deepEqual(await unknown("City jobs", "Courses people took", true), ["Pass"], "a dot with no pattern doesn't undo its shape's");

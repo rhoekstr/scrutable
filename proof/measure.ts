@@ -1,4 +1,4 @@
-// Measures what the playground's Technical info tab shows, and writes playground/measured.json. Takes a few minutes, on a computer that isn't doing much else.
+// Measures what the playground's "Add it to a page" part shows, and writes playground/measured.json. Takes a few minutes, on a computer that isn't doing much else.
 import os from "node:os";
 import { readFile, writeFile } from "node:fs/promises";
 import { chromium } from "playwright";

@@ -3,14 +3,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
-import { pick, startOnce } from "./open.ts";
+import { openLook, pick, startOnce } from "./open.ts";
 
 const browser = startOnce();
 
 const MOVING = { reducedMotion: "no-preference" } as const;
 const TRAILS = { sample: "Trail repairs", act: `window.board.filter("reasons", ["Safety"])` }, LIBRARIES = { sample: "Library visits", act: `window.board.filter("time", ["Evening"])` };
 /** The first sample is already moving when the page opens, so it goes away and comes back. */
-const open = async (sample: string) => { const opened = await browser.open("/playground/", MOVING); if (sample === "City jobs") { await pick(opened.page, "Staff survey"); await opened.page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelector("[data-view=survey]")); } await pick(opened.page, sample); await opened.page.waitForFunction(sample => { const root = document.querySelector("#charts")!.shadowRoot!; return root.querySelector(".title")!.textContent !== (sample === "City jobs" ? "" : "Who works for the city") && (sample !== "City jobs" || root.querySelector("[data-view=change]")) && root.getAnimations().length; }, sample); return opened; };
+const open = async (sample: string) => { const opened = await browser.open("/playground/#chart-types", MOVING); if (sample === "City jobs") { await pick(opened.page, "Staff survey"); await opened.page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelector("[data-view=survey]")); } await pick(opened.page, sample); await opened.page.waitForFunction(sample => { const root = document.querySelector("#charts")!.shadowRoot!; return root.querySelector(".title")!.textContent !== (sample === "City jobs" ? "" : "Who works for the city") && (sample !== "City jobs" || root.querySelector("[data-view=change]")) && root.getAnimations().length; }, sample); return opened; };
 /** Stops everything part of the way along. */
 const stopAt = (page: Page, share: number) => page.evaluate(share => { for (const a of document.querySelector("#charts")!.shadowRoot!.getAnimations()) { a.pause(); a.currentTime = share * Number(a.effect!.getTiming().duration); } }, share);
 const finish = (page: Page) => page.evaluate(() => document.querySelector("#charts")!.shadowRoot!.getAnimations().forEach(a => a.finish()));
@@ -192,7 +192,7 @@ test("the finished chart is there from the start, for the checker and for pictur
 test("nothing moves for people who ask, or behind a table", async () => {
   const count = (page: Page) => page.evaluate(() => { const real = Element.prototype.animate; const seen = window as unknown as { moved: number }; seen.moved = 0; Element.prototype.animate = function (...all) { seen.moved++; return real.apply(this, all); }; });
   const moved = (page: Page) => page.evaluate(() => (window as unknown as { moved: number }).moved);
-  const { page } = await browser.open("/playground/");
+  const { page } = await browser.open("/playground/#chart-types");
   await count(page);
   await pick(page, "Library visits");
   await page.locator("#charts .title", { hasText: "How the libraries are used" }).waitFor();
@@ -222,6 +222,7 @@ test("moving pictures are offered only for charts that move, while motion is on"
   assert.deepEqual(await offered("number"), []);
   await page.locator("#charts [data-view=bars]").first().locator(".tools button[aria-label^=Table]").click();
   assert.deepEqual(await offered("bars"), [], "a table doesn't move");
+  await openLook(page);
   await page.getByLabel("Less movement").check();
   assert.deepEqual(await offered("trend"), []);
   assert.match((await page.locator("#code").textContent())!, /motion: "reduced"/);

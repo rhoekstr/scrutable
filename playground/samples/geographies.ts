@@ -70,7 +70,7 @@ export const GEOGRAPHIES: Sample[] = [
       rates: { connected: { label: "Homes with internet", format: ".1%", divide: ["online", "homes"] }, average: { label: "Average speed in Mbps", format: ",.0f", divide: ["total", "online"] } },
     },
     views: [
-      { kind: "map", title: "Homes with internet, from states to counties", value: "connected", by: "county", layers: [{ places: usStates }, { places: COUNTIES }], width: "full", height: "tall" },
+      { kind: "map", title: "Homes with internet, from states to counties", value: "connected", by: "county", layers: [{ places: usStates }, { places: COUNTIES }], width: "full" },
       { kind: "title", title: "{state} at a glance" },
       { kind: "gauge", title: "Homes with internet now", value: "connected", target: { min: 0.9 }, earlier: true, width: "third" },
       { kind: "number", title: "Average speed now, in Mbps", value: "average", earlier: true, width: "third" },
@@ -85,7 +85,8 @@ export const GEOGRAPHIES: Sample[] = [
       { kind: "heat", title: "Average speed each year", value: "average", by: "setting", width: "half" },
       { kind: "table", title: "Every setting at a glance", by: "setting", width: "full", columns: [{ kind: "gauge", value: "connected", target: { min: 0.9 } }, { kind: "trend", title: "Year by year", value: "connected" }, { kind: "distribution", title: "Speed", value: "speed" }, { kind: "number", value: "average", earlier: true }] },
     ],
-    ideas: ["The first map is a map stack: states on top, and counties under them. Choose your state to see its counties. The curve and the shaded field then show only those.", "Choose a county, and the gauge, the numbers and the lines are about that county alone. The names over the map go back up.", "The State menu and the map are one filter, so use either. The heading under the map follows it, from \"All states at a glance\" to \"Ohio at a glance\".", "Choose Rural in any chart that lists it, and see where those counties are.", "Click a dot in Speed and homes with internet to read its numbers. Each one is a county far from the rest."],
+    steps: ["Choose Ohio on the map. It opens to its counties, and every chart is about Ohio.", "Choose a county. The gauge and the numbers are about that county alone.", "Press All states, over the map, to go back out.", "Choose Rural in any chart that lists it, then a state. Only its rural counties are shaded."],
+    ideas: ["Click a dot in Speed and homes with internet to read its numbers. Each one is a county far from the rest."],
   },
   {
     name: "Tree planting", title: "Trees planted by state", data: trees, filters: ["state", "tree"],
@@ -108,8 +109,9 @@ export const GEOGRAPHIES: Sample[] = [
       { kind: "change", title: "Trees planted, and alive a year later", value: "alive", by: "tree", compare: "planted", width: "half" },
       { kind: "multiples", title: "Trees planted over time, by kind", by: "tree", width: "full", chart: { kind: "trend", value: "planted" } },
     ],
-    ideas: ["The first map has the four regions of the US Census Bureau, pulled a little apart. The other maps have them together.", "Point at a state to read its number, or choose it, and Kinds of tree shows only its trees.", "With the keyboard, Tab to the map. The arrow keys go to the state beside it, and typing the start of a name goes straight there.", "Pick Pine from the Tree menu, and see which states get a stronger shade.",
-      "Choose Pine under Tree planted most in each state, and the other maps show only pines.", "Choose Denver in Trees from each nursery, and see which states its trees went to.", "Alaska, Hawaii and Puerto Rico have small maps of their own, and a line says they aren't to scale.", "In Share still alive, every state is a hexagon of the same size, so Rhode Island is as easy to see as Texas. Alaska, Hawaii and Puerto Rico are at the lower left.", "Press Play under Trees planted over time, and watch the maps change from month to month."],
+    steps: ["Choose a state, and the other charts show only its trees. Then press the funnel to clear it.", "Choose Pine in Kinds of tree, to see which states plant it most. Clear that too.", "Choose Denver in Trees from each nursery, to see where its trees went."],
+    ideas: ["The first map has the four regions of the US Census Bureau, pulled a little apart. The other maps have them together.", "With the keyboard, Tab to the map. The arrow keys go to the state beside it, and typing the start of a name goes straight there.",
+      "Alaska, Hawaii and Puerto Rico have small maps of their own, and a line says they aren't to scale.", "In Share still alive, every state is a hexagon of the same size, so Rhode Island is as easy to see as Texas. Alaska, Hawaii and Puerto Rico are at the lower left.", "Press Play under Trees planted over time, and watch the maps change from month to month."],
   },
   {
     name: "Moving house", dates: "year", title: "Where people moved, from county to county", data: moves, filters: ["reason"],
@@ -118,13 +120,14 @@ export const GEOGRAPHIES: Sample[] = [
       columns: { year: { type: "date", label: "Year" }, from: category("County they left"), to: category("County they moved to"), left: category("State they left"), arrived: category("State they moved to"), reason: category("Reason"), people: { ...sums, label: "People who moved", format: ",.0f" } },
     },
     views: [
-      { kind: "map", title: "Where people moved", value: "people", by: "from", to: "to", layers: [{ places: usStates }, { places: COUNTIES }], width: "full", height: "tall" },
+      { kind: "map", title: "Where people moved", value: "people", by: "from", to: "to", layers: [{ places: usStates }, { places: COUNTIES }], width: "full" },
       { kind: "bars", title: "States with the most people arriving", value: "people", by: "arrived" },
       { kind: "bars", title: "States with the most people leaving", value: "people", by: "left" },
       { kind: "trend", title: "People who moved each year", value: "people", by: "reason", width: "half" },
       { kind: "map", title: "The same moves, with states as hexagons", value: "people", by: "left", to: "arrived", places: usStates, tiles: "hexagons", width: "half" },
     ],
-    ideas: ["The largest flows are arrows, and a wider one is more people. Each state is shaded by its net: how many people came in, minus how many went out.", "Choose a state to see its counties, and the largest flows between them. A line under the map says how many people came from other states, and how many went there.", "Point at a state to read how many people came in and went out, and where most of them went. Or point at an arrow.", "Choose a state on the map of hexagons. The arrows are then its own largest flows, and the other states are shaded by what they gained from it or lost to it.", "Choose a reason, and both maps show only the people who moved for that."],
+    steps: ["Follow the arrows. A wider one is more people, and a state with a stronger shade gained or lost more.", "Choose Texas to see the moves between its counties.", "Choose a reason in People who moved each year, and both maps show only those moves."],
+    ideas: ["Each state is shaded by its net: how many people came in, minus how many went out.", "With a state chosen, a line under the map says how many people came from other states, and how many went there.", "Point at a state to read how many people came in and went out, and where most of them went. Or point at an arrow.", "Choose a state on the map of hexagons. The arrows are then its own largest flows, and the other states are shaded by what they gained from it or lost to it."],
   },
   {
     name: "Community gardens", title: "Where people garden together", data: gardens, filters: ["by"],
@@ -146,6 +149,7 @@ export const GEOGRAPHIES: Sample[] = [
       { kind: "heat", title: "Hours over time, by who runs the garden", value: "hours", by: "by", width: "full" },
       { kind: "table", title: "Who runs the gardens, at a glance", by: "by", width: "full", columns: [{ kind: "gauge", value: "full", target: { min: 0.8 } }, { kind: "bars", value: "plots" }, { kind: "trend", title: "Over time", value: "hours" }] },
     ],
-    ideas: ["The first map is a map stack with three layers. Choose a state to see its counties, each a hexagon of the same size. Choose a county to see each garden as a dot.", "The names over the map go back up, one step at a time or all the way.", "The other charts follow, so in Texas they're only about gardens in Texas.", "The data only has where each garden is. Scrutable works out its state and county from the shapes.", "Pick Schools from the Run by menu to see only their gardens.", "With the keyboard, Tab to the map, and use the arrow keys and Enter to go in."],
+    steps: ["Choose Texas. Its counties open as hexagons, all the same size.", "Choose a county with a stronger shade, to see each garden as a dot.", "Press All states, over the map, to go back out.", "Open the map's menu, the three dots, and choose Setup code. The data only says where each garden is, and Scrutable works out its state and county."],
+    ideas: ["Pick Schools from the Run by menu to see only their gardens.", "With the keyboard, Tab to the map, and use the arrow keys and Enter to go in."],
   },
 ];

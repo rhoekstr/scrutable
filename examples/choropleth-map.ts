@@ -5,7 +5,7 @@ import { dashboard, table } from "@awrylabs/scrutable";
 
 const clinics = [
   { clinic: "Asheville", state: "NC", lat: 35.595, lon: -82.551, visits: 5120, seen: 4890 },
-  { clinic: "Sylva", state: "NC", lat: 35.374, lon: -83.226, visits: 1310, seen: 1275 },
+  { clinic: "Boone", state: "NC", lat: 36.217, lon: -81.675, visits: 1310, seen: 1275 },
   { clinic: "Greenville", state: "SC", lat: 34.852, lon: -82.394, visits: 4025, seen: 3610 },
   { clinic: "Knoxville", state: "TN", lat: 35.961, lon: -83.921, visits: 6240, seen: 5702 },
   { clinic: "Johnson City", state: "TN", lat: 36.313, lon: -82.353, visits: 1985, seen: 1900 },

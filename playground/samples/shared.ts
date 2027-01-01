@@ -3,7 +3,11 @@ import type { DashboardSpec, Input, Places, TableSpec } from "scrutable";
 import { usStates } from "../../src/places/us-states.ts";
 
 export type Sample = {
-  name: string; title: string; spec: TableSpec; filters: string[]; views: DashboardSpec["views"]; ideas: string[];
+  name: string; title: string; spec: TableSpec; filters: string[]; views: DashboardSpec["views"];
+  /** What to do first, in order. */
+  steps: string[];
+  /** More to try. */
+  ideas: string[];
   /** The counties are there only when a view uses them. */
   data(counties: Places): Input;
   /** False when the data covers a year or less, so nothing can be compared with the year before. */

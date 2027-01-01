@@ -16,7 +16,7 @@
 <meta property="og:image" content="https://scrutable.awrylabs.com/share.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Two linked charts about made-up city jobs: a gauge that shows 94.2% of jobs filled, past a target of 90%, and a line chart of employees over time by department.">
+<meta property="og:image:alt" content="Two linked charts about made-up city jobs: bars for the largest departments, starting with Fire at 25,159 employees, and a line chart of the same departments over time, in the same colors.">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">
 {
@@ -37,46 +37,84 @@
 <a class="skip" href="#charts">Skip to the charts</a>
 <header>
   <div class="brand"><h1>Scrutable playground</h1> <a class="home" href="https://awrylabs.com/">by <em>awry</em><strong>Labs</strong></a></div>
-  <p>Scrutable is a JavaScript library for accessible charts that filter each other. They work without a mouse, and check themselves against part of WCAG 2.2 AA. The data in the samples is made up. Scrutable collects nothing.</p>
+  <p>Scrutable is a JavaScript library for accessible charts that answer questions together. They work without a mouse, and each one has a real data table. Each part below shows one idea, with charts to try it on. All of the data is made up, and nothing you do here is collected.</p>
   <!-- These are plain links, so they work by keyboard and with the Back button, and go to the right part when scripts are off. -->
   <nav aria-label="Playground">
     <ul class="tabs">
-      <li><a href="#general">General data</a></li>
-      <li><a href="#geographies">Geographies</a></li>
+      <li><a href="#start">Start</a></li>
+      <li><a href="#maps">Maps</a></li>
+      <li><a href="#surveys">Surveys</a></li>
       <li><a href="#processes">Processes</a></li>
+      <li><a href="#over-time">Over time</a></li>
+      <li><a href="#chart-types">Chart types</a></li>
       <li><a href="#508">508</a></li>
-      <li><a href="#technical">Technical info</a></li>
+      <li><a href="#add-it">Add it to a page</a></li>
     </ul>
   </nav>
 </header>
 <main>
   <div class="top">
-    <section id="general" aria-labelledby="about-general">
-      <h2 id="about-general">Charts that filter each other</h2>
-      <p>Counts and amounts, by group, over time or along a number: city jobs, a staff survey, library visits, trail repairs, bus service and garden beds.</p>
-      <fieldset><legend>Pick a sample</legend><div class="choices"></div></fieldset>
+    <section id="start" aria-labelledby="about-start">
+      <h2 id="about-start">Click a name, and every chart follows</h2>
+      <p>A question about one chart leads to the next one. All the charts on a page come from one table, so they always agree. There are city departments, library visits, trail repairs and garden beds to pick from.</p>
+      <fieldset><legend>Pick some data</legend><div class="choices"></div></fieldset>
     </section>
-    <section id="geographies" aria-labelledby="about-geographies">
-      <h2 id="about-geographies">Maps of states, counties and your own places</h2>
-      <p>Data by place, where a map leads and the other charts follow: home internet, tree planting, moving house and community gardens.</p>
-      <fieldset><legend>Pick a sample</legend><div class="choices"></div></fieldset>
+    <section id="maps" aria-labelledby="about-maps">
+      <h2 id="about-maps">Start with the country, then go in</h2>
+      <p>Choose a state, and the map goes in to it. Some maps go on to its counties, and then to each place. The other charts follow. There are home internet, moving house, community gardens and tree planting to pick from. The places are real, and the numbers are made up.</p>
+      <fieldset><legend>Pick some data</legend><div class="choices"></div></fieldset>
+    </section>
+    <section id="surveys" aria-labelledby="about-surveys">
+      <h2 id="about-surveys">Show what people said, not only the average</h2>
+      <p>Agree goes one way and disagree goes the other, so you can see where people are divided. This is a staff survey.</p>
+      <fieldset><legend>Pick some data</legend><div class="choices"></div></fieldset>
     </section>
     <section id="processes" aria-labelledby="about-processes">
-      <h2 id="about-processes">Process maps: find the bottleneck</h2>
-      <p>Things that go through phases, from a list of when each one arrived: permits, a help desk and hiring.</p>
-      <fieldset><legend>Pick a sample</legend><div class="choices"></div></fieldset>
+      <h2 id="about-processes">Find where things get stuck</h2>
+      <p>Each box is a phase. A taller one has more waiting in it, and a wider one takes longer. The data is only a list of when each item got to each phase. There are permits, a help desk and hiring to pick from.</p>
+      <fieldset><legend>Pick some data</legend><div class="choices"></div></fieldset>
+    </section>
+    <section id="over-time" aria-labelledby="about-over-time">
+      <h2 id="about-over-time">Press Play, and every chart moves through the dates</h2>
+      <p>A bar goes along the chart, and the others show what was true on that date. There are five years of city jobs, and a bus service with what's expected next.</p>
+      <fieldset><legend>Pick some data</legend><div class="choices"></div></fieldset>
+    </section>
+    <section id="chart-types" aria-labelledby="about-chart-types">
+      <h2 id="about-chart-types">Pick the chart by the question</h2>
+      <p>Here is nearly every chart, from one table about city jobs. Open a chart's menu, the three dots, and choose Setup code to see how to make it. A table under the charts has every question, and which chart answers it.</p>
+      <fieldset><legend>Pick some data</legend><div class="choices"></div></fieldset>
     </section>
     <section id="508" aria-labelledby="about-508">
       <h2 id="about-508">Check charts against Section 508 and WCAG 2.2 AA</h2>
       <p>Section 508 says that the US government's websites have to work for people with disabilities. Its standard is WCAG 2.0 AA. Scrutable checks its charts against part of that, and part of WCAG 2.2 AA, and fixes what it can.</p>
     </section>
-    <section id="technical" aria-labelledby="about-technical">
-      <h2 id="about-technical">How to add Scrutable to a page</h2>
+    <section id="add-it" aria-labelledby="about-add-it">
+      <h2 id="about-add-it">How to add Scrutable to a page</h2>
       <p>How to install Scrutable, how large and how fast it is, and what it works with. The charts here are Scrutable's own.</p>
     </section>
+    <section id="trying" aria-labelledby="try">
+        <h3 id="try">Try this</h3>
+        <!-- These are the first data's, for readers that don't run scripts. The script puts in each one's own. -->
+        <ol id="steps">
+          <li>Choose a department, such as Fire, in either of the first two charts. Every chart is about it now, and the line over them says so.</li>
+          <li>Choose Part time in Hours people work. Two filters work together.</li>
+          <li>Open Info, the i on a chart, to see where its number comes from. The grid beside it shows the chart as a table.</li>
+          <li>Press the funnel on any chart to clear the filters.</li>
+        </ol>
+      <details>
+        <summary>More to try</summary>
+        <ul id="ideas">
+          <li>Open the Menu, the three dots, to copy a chart, download it or check it.</li>
+          <li>Open Dates, and drag either end of the slider. Or type a year.</li>
+          <li>To see two departments together, choose one, then Add another beside the filters. Choose a name again to let it go.</li>
+          <li>Put the mouse away. Tab moves (Option and Tab in Safari on a Mac), Space and Enter choose, and Escape closes a menu.</li>
+        </ul>
+      </details>
+    </section>
     <form id="setup">
-      <fieldset>
-        <legend>Look</legend>
+      <details>
+      <summary><h3 id="look">Change how it looks</h3></summary>
+      <fieldset aria-labelledby="look">
         <div class="choices">
           <label><input type="radio" name="mode" value="auto" checked> Same as my device</label>
           <label><input type="radio" name="mode" value="light"> Light</label>
@@ -94,37 +132,71 @@
           <label><input type="checkbox" name="still"> Less movement</label>
         </div>
       </fieldset>
+      </details>
     </form>
   </div>
   <p id="said" role="status"></p>
 
   <div id="data">
-  <section aria-labelledby="try">
-    <details>
-      <summary><h3 id="try">Things to try</h3></summary>
-      <!-- These are the first sample's, for readers that don't run scripts. The script puts in each sample's own. -->
-      <ul id="ideas">
-        <li>Choose a department in any chart that lists them. Every chart changes to match.</li>
-        <li>Choose a state on the map to zoom in to it, and see only the people who grew up there.</li>
-        <li>Scroll down after you filter. The funnel on each chart lists the filters, and pressing it clears them.</li>
-        <li>Type part of a name in Find a name, such as park. It looks through every chart at once.</li>
-        <li>Open Dates, and drag either end of the slider. Or type a year.</li>
-        <li>To see two departments together, choose one, then Add another beside the filters. Choose a name again to let it go.</li>
-        <li>Choose The military in Where people came from. The bands show only those people, through their departments to their hours.</li>
-        <li>Click a dot in Pay and years worked to read its numbers. Each one is a team far from the rest. With the keyboard, Tab to the chart and hold the right arrow key.</li>
-        <li>Press Play under a chart over time, and watch the other charts follow. Press it again to stop on a date.</li>
-        <li>Click a small chart in Every department at a glance to open all of it. Escape goes back.</li>
-        <li>Open Info, the i beside Average pay now, to see how it was worked out, and what it's compared with.</li>
-        <li>Choose the grid at the top of a chart to see its table, then again for the chart.</li>
-        <li>Put the mouse away. Tab moves (Option and Tab in Safari on a Mac), Space and Enter choose, and Escape closes a menu.</li>
-      </ul>
-    </details>
-  </section>
   <div id="charts"><p>The charts go here, and they need JavaScript. If they don't appear, reload the page.</p></div>
+
+  <section id="which" aria-labelledby="questions">
+    <h3 id="questions">Which chart answers which question</h3>
+    <div class="wide" tabindex="0" role="region" aria-label="Questions and charts, in a table">
+    <table>
+      <thead><tr><th scope="col">Question</th><th scope="col">Chart</th><th scope="col">See it</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">How much is it in all?</th><td>Card</td><td>Above</td></tr>
+        <tr><th scope="row">Did it pass?</th><td>Pill</td><td><a href="#over-time" data-pick="Bus service">Over time, Bus service</a></td></tr>
+        <tr><th scope="row">Is it at its target?</th><td>Gauge, Level</td><td>Above</td></tr>
+        <tr><th scope="row">Which is largest?</th><td>Horizontal Bar, Vertical Bar</td><td>Above</td></tr>
+        <tr><th scope="row">What share is each one?</th><td>Stacked Bar</td><td>Above</td></tr>
+        <tr><th scope="row">How did it change over time?</th><td>Trend, Multi-Line, Dual Axis</td><td>Above</td></tr>
+        <tr><th scope="row">What changed, before and after?</th><td>Before/After</td><td>Above</td></tr>
+        <tr><th scope="row">How are the numbers spread out?</th><td>Distribution</td><td>Above</td></tr>
+        <tr><th scope="row">How do two numbers go together?</th><td>Density</td><td>Above</td></tr>
+        <tr><th scope="row">How does one number change as another grows?</th><td>Curve</td><td><a href="#start" data-pick="Garden beds">Start, Garden beds</a></td></tr>
+        <tr><th scope="row">How much do groups share?</th><td>Overlap</td><td>Above</td></tr>
+        <tr><th scope="row">How does a total split, step by step?</th><td>Sankey</td><td>Above</td></tr>
+        <tr><th scope="row">What did people answer?</th><td>Survey</td><td><a href="#surveys">Surveys</a></td></tr>
+        <tr><th scope="row">Where does a process get stuck?</th><td>Process Map</td><td><a href="#processes">Processes</a></td></tr>
+        <tr><th scope="row">What's the number for each pair of names?</th><td>Heat Table, or Heat Timeline for each date</td><td>Above</td></tr>
+        <tr><th scope="row">Where is it?</th><td>Filled Map, Tile Map, Point Map</td><td><a href="#maps" data-pick="Tree planting">Maps, Tree planting</a></td></tr>
+        <tr><th scope="row">What's inside each place?</th><td>Map Stack</td><td><a href="#maps" data-pick="Community gardens">Maps, Community gardens</a></td></tr>
+        <tr><th scope="row">What goes from place to place?</th><td>Flow Map</td><td><a href="#maps" data-pick="Moving house">Maps, Moving house</a></td></tr>
+        <tr><th scope="row">How is each name doing, on several things?</th><td>Chart Table, Small Multiples</td><td>Above</td></tr>
+        <tr><th scope="row">How can a page start short?</th><td>Expanding Card</td><td>Above</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <section id="own-map" aria-labelledby="make-map">
+    <h3 id="make-map">Make a map from your own data</h3>
+    <p>You don't draw anything or look up any borders. Start with these lines:</p>
+    <pre tabindex="0" role="region" aria-label="What a map imports"><code>import "@awrylabs/scrutable/map";
+import { usStates } from "@awrylabs/scrutable/us-states";
+import { usCounties } from "@awrylabs/scrutable/us-counties"; // For counties</code></pre>
+    <p>Your data says where things are in one of three ways. Each map here goes in your dashboard's list of <code>views</code>:</p>
+    <ul>
+      <li><strong>The name of a place</strong> in each row, such as Ohio or OH, written one way throughout, makes a Filled Map. Scrutable has US states, counties, metro areas and congressional districts.
+        <pre tabindex="0" role="region" aria-label="A map by name"><code>{ kind: "map", title: "Visits by state", value: "visits",
+  by: "state", places: usStates }</code></pre></li>
+      <li><strong>A latitude and a longitude</strong> in each row makes a Map Stack. Scrutable works out the state and the county, so the map can open from one to the next. Give both columns <code>across: "none"</code>, because they can't be added up.
+        <pre tabindex="0" role="region" aria-label="A map in layers"><code>{ kind: "map", title: "Visits by clinic", value: "visits", by: "clinic",
+  at: { latitude: "lat", longitude: "lon" },
+  layers: [{ places: usStates }, { places: usCounties }, { dots: true }] }</code></pre></li>
+      <li><strong>Where it came from and where it went</strong> makes a Flow Map, with arrows.
+        <pre tabindex="0" role="region" aria-label="A map with arrows"><code>{ kind: "map", title: "Who moved where", value: "people",
+  by: "from", to: "to", places: usStates }</code></pre></li>
+    </ul>
+    <p>To make every place the same size, add <code>tiles: "hexagons"</code> to the first or the last one. In a Map Stack, it goes in a layer: <code>{ places: usCounties, tiles: "hexagons" }</code>.</p>
+    <p>For anywhere else, bring your own shapes, as GeoJSON or a shapefile. There are complete examples for <a href="https://github.com/rhoekstr/scrutable/blob/main/examples/choropleth-map.ts">places with a latitude and a longitude</a>, <a href="https://github.com/rhoekstr/scrutable/blob/main/examples/migration-flow-map.ts">arrows</a> and <a href="https://github.com/rhoekstr/scrutable/blob/main/examples/custom-map-from-geojson.ts">your own shapes</a>.</p>
+  </section>
 
   <form id="add">
     <fieldset>
-      <legend>Add a chart</legend>
+      <legend>Make a chart of your own from this data</legend>
       <div class="row">
         <label class="field">Kind <select id="kind"><option value="bars">Horizontal Bar</option><option value="upright">Vertical Bar</option><option value="stacked">Stacked Bar</option><option value="standing">Vertical Stacked Bar</option><option value="change">Before/After</option><option value="trend">Trend</option><option value="dual">Dual Axis</option><option value="lines">Multi-Line</option><option value="distribution">Distribution</option><option value="density">Density</option><option value="curve">Curve</option><option value="overlap">Overlap</option><option value="sankey">Sankey</option><option value="heat">Heat Timeline</option><option value="names">Heat Table</option><option value="map">Filled Map</option><option value="hexagons">Hex Map</option><option value="circles">Circle Map</option><option value="squares">Square Map</option><option value="multiples">Small Multiples</option><option value="number">Card</option><option value="gauge">Gauge</option><option value="level">Level</option></select></label>
         <label class="field">Showing <select id="value"></select></label>
@@ -137,6 +209,7 @@
         <button type="submit">Add it</button>
         <button type="button" id="reset">Start over</button>
       </div>
+      <p id="told" role="status"></p>
     </fieldset>
   </form>
 
@@ -159,7 +232,7 @@
   <div id="checks">
     <section aria-labelledby="live">
       <h3 id="live">See it check</h3>
-      <p>Choose Check these charts for a result on each rule, and a score where there's a number. Change the look above, or try the color that's too pale, and check again.</p>
+      <p>Choose Check these charts for a result on each rule, and a score where there's a number. Then open Change how it looks, press Try one that's too pale, and check again.</p>
       <button type="button" id="recheck">Check these charts</button>
     </section>
     <div id="checked" class="board"></div>
@@ -201,7 +274,7 @@
     </section>
     <section aria-labelledby="own">
       <h3 id="own">Use it on your own page</h3>
-      <p>Everyone can choose Check 508 in a chart's Menu. In code, it's one line:</p>
+      <p>Everyone can choose Check 508 in a chart's Menu. In code, use either of these:</p>
       <pre tabindex="0" role="region" aria-label="How to check from code"><code>board.showCheck();             // Shows the results above the charts
 const results = board.check(); // Gives you a list, such as for a test</code></pre>
     </section>
@@ -217,7 +290,38 @@ const results = board.check(); // Gives you a list, such as for a test</code></p
 import "@awrylabs/scrutable/gauge";
 import "@awrylabs/scrutable/map";
 import { usStates } from "@awrylabs/scrutable/us-states";</code></pre>
-      <p>For a page without a build step, one file has every chart: <code>scrutable.js</code>.</p>
+      <p>For a page without a build step, one file in the package has every chart: <code>scrutable.js</code>. A map needs its shapes too, such as <code>us-states.js</code>.</p>
+    </section>
+    <section aria-labelledby="chart">
+      <h3 id="chart">Your first charts</h3>
+      <p>The page needs an empty <code>&lt;div id="charts"&gt;&lt;/div&gt;</code>, and this in a module script:</p>
+      <pre tabindex="0" role="region" aria-label="A first dashboard"><code>import { dashboard, table } from "@awrylabs/scrutable";
+
+const board = await dashboard(document.getElementById("charts"), {
+  title: "Who works for the city",
+  table: table({
+    source: "City payroll",
+    asOf: "2026-12-31",
+    date: "month",
+    columns: {
+      month: { type: "date", label: "Month" },
+      department: { type: "category", label: "Department" },
+      employees: { type: "number", label: "Employees", format: ",.0f", across: "sum", overTime: "last" },
+    },
+  }, {
+    month: ["2026-11", "2026-11", "2026-12", "2026-12"],
+    department: ["Parks", "Water", "Parks", "Water"],
+    employees: [40, 25, 42, null],
+  }),
+  views: [
+    { kind: "trend", title: "Employees over time", value: "employees", by: "department" },
+    { kind: "bars", title: "Largest departments", value: "employees", by: "department" },
+  ],
+});
+
+const results = board.check(); // What passed, what was fixed, what failed, and how close each one came.
+board.showCheck(); // The same results, as a table on the page.</code></pre>
+      <p>Every chart in the other parts can show its own code. Open its menu, the three dots, and choose Setup code. There are also <a href="https://github.com/rhoekstr/scrutable/tree/main/examples">complete examples</a> and <a href="https://github.com/rhoekstr/scrutable/blob/main/docs/HOW_IT_WORKS.md">every setting, explained</a>.</p>
     </section>
     <section aria-labelledby="works">
       <h3 id="works">What it works with</h3>
@@ -241,84 +345,8 @@ import { usStates } from "@awrylabs/scrutable/us-states";</code></pre>
     </section>
     <div id="timed" class="board"></div>
   <section aria-labelledby="new">
-    <details>
-      <summary><h3 id="new">What's new</h3></summary>
-      <p>This is version 2.14.0. More is on the way.</p>
-      <ul>
-        <li><time datetime="2027-01-01">January 1, 2027</time>:
-          <ul>
-            <li>Every chart can show how it's made. Open its menu, the three dots, and choose Setup code.</li>
-            <li>A new card opens to a set of charts, under it or over the page. Two are at the end of City jobs, under General data.</li>
-            <li>Scrutable is on npm. Technical info, above, says how to install it.</li>
-            <li>A new chart, Stacked Bar, shows the shares of a total in one bar. Two are in City jobs, under General data.</li>
-            <li>Bars can show every name. Pick Home internet, under Geographies, and press Show more names under States with the most homes without internet.</li>
-            <li>Data doesn't need dates, and a new chart, Curve, draws lines along a number. Pick Garden beds, under General data, to see both.</li>
-          </ul>
-        </li>
-        <li><time datetime="2026-12-31">December 31, 2026</time>:
-          <ul>
-            <li>A process map can play, with bubbles that go from phase to phase. Open Processes, and press the play button under the first chart.</li>
-            <li>Dates can be weeks, months, quarters or years. Choose one beside Palette, under Each date is a, then open Dates or press Play.</li>
-            <li>A new map has arrows for what goes from place to place. Pick Moving house, under Geographies, and choose a state to see the moves between its counties.</li>
-            <li>Titles can follow the filters. In Home internet, choose a state and watch the heading under the map.</li>
-            <li>Maps can go in layers now. A filled map, tiles or dots can stand alone, or go together as a map stack, such as states over counties. Home internet and Community gardens, under Geographies, both open with one.</li>
-            <li>Kinds of chart have shorter names, such as Horizontal Bar, Dual Axis and Card.</li>
-            <li>On a touch screen, the first tap on a funnel lists the filters, and the second clears them.</li>
-            <li>Menus take several names, a search finds names in every chart, and dates can be typed or dragged on a slider.</li>
-            <li>While a filter is on, every chart has a funnel at its upper right. Point at it to see the filters, or press it to clear them all.</li>
-            <li>The playground has a tab for each kind of data, one about the 508 check, and one with sizes and speeds. Home internet, Help desk and Hiring are new samples.</li>
-            <li>An app loads only the charts it uses, so the smallest one is less than half the size.</li>
-            <li>A process map shows how many are in each phase and how long it takes. Pick Permits, under Processes, then choose a phase to see its times.</li>
-            <li>On a density field, pointing opens the numbers and a click only filters. Choose one name to zoom in to it, with its outline and the line through its middle. City jobs has one, called "Pay and years worked, team by team".</li>
-            <li>A new map goes from states to counties to a dot for each place. The data only needs a latitude and longitude. Pick Community gardens, under Geographies, to try it.</li>
-            <li>Choosing a place on a map zooms in to it, with its neighbors around it. Bar charts keep the other names, so you can compare.</li>
-            <li>Patterns on colors now puts dots on shaded maps, closer together for a stronger shade.</li>
-            <li>The 508 check shows a result for each rule, a score where there's a number, and a link to the standard.</li>
-          </ul>
-        </li>
-        <li><time datetime="2026-12-30">December 30, 2026</time>:
-          <ul>
-            <li>Maps made of tiles: a hexagon, a circle or a square for each place, all the same size, so Rhode Island is as easy to see as Texas. Tree planting has one for the states. They work for names that aren't on a map too, such as the branches in Library visits, and you can add your own.</li>
-            <li>A pill says pass or fail, or yes or no, with an icon and a word. Pick Bus service to see which routes passed inspection.</li>
-            <li>A map can pull its regions a little apart. Pick Tree planting, under Geographies, to see the US in its four Census regions. Each state keeps its shape, and they all have one scale.</li>
-            <li>Choosing a name leaves only that name in most charts. Add another, beside the filters, brings in a second one.</li>
-            <li>Scales that leave zero out when it would flatten the changes, and say so. Pick Bus service and look at "Share of buses on time". When you add a chart that can do without zero, such as a trend, you can choose.</li>
-            <li>Maps, as they look from above a globe: places with a stronger shade for more, places in the color of their largest category, or a dot at each latitude and longitude. They come with US states, counties, metro areas and congressional districts, and an app can bring shapes of its own. City jobs has all three, and Tree planting has more.</li>
-            <li>Heat tables: a real table with a stronger shade for a larger number. The columns are dates, or the names of a second category. City jobs has "Employees in each department" and "Average pay, by department and area", and you can add your own.</li>
-            <li>Before and after: two dots for each name, with a line from where it was to where it is now. City jobs has one, called "Jobs filled, before and after", and you can add your own.</li>
-            <li>Survey answers, two ways: a small bar for each answer, or bars on both sides of a line. Pick Staff survey to try both.</li>
-            <li>An app can put a chart's main points in its own words, and the numbers in them stay right when people filter. Info on Jobs funded and filled has one.</li>
-            <li>Small charts, side by side. A table has a row for each name, with a small trend, bar, gauge or curve in each column. Small multiples show the same chart once for each name. Click one to open all of it. Both are near the end of City jobs.</li>
-            <li>Charts over time have a play button at the lower right. A bar goes through the dates, and every other chart shows each date's numbers. With less movement, each press goes forward one date.</li>
-            <li>Two arrows at the upper right of a chart make it as large as the window. Escape puts it back.</li>
-            <li>A chart can be a third, half or all of a row wide, and short, medium or tall. Try it under Add a chart.</li>
-            <li>Bars, gauges, levels, donuts and Sankey charts have a border in a stronger shade of their color, so they're easier to see.</li>
-            <li>Every card is laid out the same way, with its chart or number in the middle. A trend has more dates under it when there's room.</li>
-            <li>A density field is now only shading, with each name's pattern, and outliers. Its words and table say how many are really inside, how far the outline goes, the slope, and where most of the outliers are.</li>
-            <li>In a Sankey chart, the names in the middle columns are in boxes of their own color.</li>
-            <li>A trend can show different numbers together. Up to five in the same unit share one scale, and two in different units each get their own, on the left and the right. Both are in City jobs.</li>
-            <li>The boxes in a Sankey diagram fit more closely around their words, and "All others" is now "Others" everywhere.</li>
-            <li>Wording is shorter, and what a chart's marks mean is always at the bottom left of its card. A donut says there how many are in none of its groups. Beside a trend, names line up on the left and numbers on the right.</li>
-            <li>A Sankey chart follows people from where they came from, through their department, to the hours they work. Choose a name to see only what goes to and from it. It's in City jobs, and you can add one to any sample with two columns to split by.</li>
-            <li>Lines are solid now, with a pattern inside in place of dashes and dots. A break in a line always means a missing or hidden number.</li>
-            <li>Two new charts show how things are spread out. A distribution is a smooth curve, and a density field shows how two numbers go together, with dots for the ones far from the rest. Both are in City jobs.</li>
-            <li>A distribution's scale stops before numbers that are far from the rest. A bar past the end says how many there are, and how far they go. It can also have a box plot, which marks the middle half and the middle 90%. Both are in City jobs.</li>
-            <li>City jobs now opens with nearly every kind of chart, and each department has the same color in all of them.</li>
-            <li>Charts are simpler. Their sentences moved to Info, marks have a key at the bottom, and pointing at a mark says what it is.</li>
-            <li>A number that's too long for a chart is shortened, such as $1,235M for $1,234,567,890. The table and the CSV file have it in full.</li>
-            <li>The overlap donut puts every number in the same place, and its pieces are buttons. The list beside it is now optional.</li>
-            <li>A gauge and a builder's level show one number against its target, a plan or the prior year. The prior year is a small triangle, and it can go along with a target or a plan.</li>
-            <li>Point at a chart, tap it or use the keyboard to read its numbers and notes. Library visits has notes, and bars that stand up.</li>
-            <li>Charts can compare with the same dates a year earlier, and City jobs does. They can also show a target, a plan, or a projection with confidence ranges, as in Bus service.</li>
-            <li>Charts grow when they load and shift when you filter. You can turn that off, or download it as a moving picture.</li>
-            <li>There are seven palettes, high contrast, patterns on colors, and a button on each chart that shows its table.</li>
-            <li>A table can ask to hide numbers that come from too few people. Trail repairs has that rule.</li>
-            <li>The 508 checker tests zoom.</li>
-          </ul>
-        </li>
-        <li><time datetime="2026-12-29">December 29, 2026</time>: The playground opened, with bars, trends, single numbers and the overlap donut, for things that belong to more than one group.</li>
-      </ul>
-    </details>
+      <h3 id="new">What's new</h3>
+      <p>This is version 2.15.0. <a href="https://github.com/rhoekstr/scrutable/blob/main/CHANGELOG.md">What changed in each version</a> is on GitHub, with the code.</p>
   </section>
   </div>
 </main>

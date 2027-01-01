@@ -14,11 +14,11 @@ const choose = async (page: Page, names: string[], column = "department") => { a
 const shown = (page: Page) => page.evaluate(names => Object.fromEntries([...document.querySelector("#charts")!.shadowRoot!.querySelectorAll(".view")].flatMap(v => {
   const text = [...v.querySelectorAll(".line-name, .stage-name, th, h4, button[aria-pressed]")].map(e => e.textContent!.replace("✓", "").trim()), found = names.filter(n => text.some(t => new RegExp(`^${n}(?![a-z])`).test(t)));
   const others = text.some(t => /^Others/.test(t)) && v.getAttribute("data-view") !== "sankey" ? ["Others"] : [];
-  return found.length ? [[v.querySelector("h3")!.textContent!, [...found, ...others]]] : [];
+  return found.length ? [[v.querySelector(".name")!.textContent!, [...found, ...others]]] : [];
 })), DEPARTMENTS);
 
 test("choosing a name leaves only that one, except in bars", async () => {
-  const { page, complaints } = await browser.open("/playground/", { reducedMotion: "reduce" });
+  const { page, complaints } = await browser.open("/playground/#chart-types", { reducedMotion: "reduce" });
   const before = await shown(page), titles = Object.keys(before);
   assert.ok(titles.length >= 7, titles.join(", "));
   for (const title of ["Pay and years worked, team by team", "Jobs filled, before and after", "Employees in each department", "Where people came from, and the hours they work"]) assert.ok(before[title]!.length > 1, title);
@@ -36,7 +36,7 @@ test("choosing a name leaves only that one, except in bars", async () => {
 });
 
 test("a second name comes from beside the filter, by keyboard, and its color doesn't change", async () => {
-  const { page } = await browser.open("/playground/", { reducedMotion: "reduce" }), focus = () => page.evaluate(() => { const e = document.querySelector("#charts")!.shadowRoot!.activeElement; return e?.getAttribute("aria-label") ?? e?.textContent; });
+  const { page } = await browser.open("/playground/#chart-types", { reducedMotion: "reduce" }), focus = () => page.evaluate(() => { const e = document.querySelector("#charts")!.shadowRoot!.activeElement; return e?.getAttribute("aria-label") ?? e?.textContent; });
   const color = (name: string) => view(page, "Largest departments").locator(".bar", { hasText: name }).locator(".fill").evaluate(f => getComputedStyle(f).backgroundColor), was = [await color("Health"), await color("Fire")];
   await choose(page, [NAME]);
   assert.equal(await color("Health"), was[0]);
@@ -56,7 +56,7 @@ test("a second name comes from beside the filter, by keyboard, and its color doe
 });
 
 test("a filtered share is still of everything, in a survey and on a map", async () => {
-  const { page, complaints } = await browser.open("/playground/", { reducedMotion: "reduce" });
+  const { page, complaints } = await browser.open("/playground/#chart-types", { reducedMotion: "reduce" });
   await pick(page, "Staff survey");
   const rows = () => view(page, "What people said, on both sides").locator(".asked > li").evaluateAll(all => all.map(li => li.textContent!));
   await page.locator("#charts h2", { hasText: "What people who work" }).waitFor();
@@ -73,7 +73,7 @@ test("a filtered share is still of everything, in a survey and on a map", async 
 });
 
 test("on a density field, pointing opens the numbers, a click only filters, and one name gets its outline and middle line", async () => {
-  const { page } = await browser.open("/playground/", { reducedMotion: "reduce", viewport: { width: 1280, height: 900 } });
+  const { page } = await browser.open("/playground/#chart-types", { reducedMotion: "reduce", viewport: { width: 1280, height: 900 } });
   const card = view(page, "Pay and years worked, team by team"), tip = card.locator(".tip:not([hidden])"), picture = card.locator(".trend > svg"), lines = async () => [await card.locator(".around.on > .outline").count(), await card.locator(".path").count()];
   await picture.scrollIntoViewIfNeeded();
   const point = async (across: number, down: number) => { const box = (await picture.boundingBox())!; await page.mouse.move(box.x + box.width * across, box.y + box.height * down); };
@@ -94,7 +94,7 @@ test("on a density field, pointing opens the numbers, a click only filters, and 
 });
 
 test("a tap on a density field opens its numbers, and a tap somewhere else closes them", async () => {
-  const { page } = await browser.open("/playground/", { reducedMotion: "reduce", hasTouch: true, viewport: { width: 1280, height: 900 } });
+  const { page } = await browser.open("/playground/#chart-types", { reducedMotion: "reduce", hasTouch: true, viewport: { width: 1280, height: 900 } });
   const card = view(page, "Pay and years worked, team by team"), picture = card.locator(".trend > svg"), tips = card.locator(".tip:not([hidden])");
   await picture.scrollIntoViewIfNeeded(); const box = (await picture.boundingBox())!;
   await page.touchscreen.tap(box.x + box.width * 0.4, box.y + box.height * 0.6); assert.equal(await tips.count(), 1);
@@ -103,7 +103,7 @@ test("a tap on a density field opens its numbers, and a tap somewhere else close
 });
 
 test("a map with one number left says that number, and not a range around it", async () => {
-  const { page, complaints } = await browser.open("/playground/", { reducedMotion: "reduce" });
+  const { page, complaints } = await browser.open("/playground/#chart-types", { reducedMotion: "reduce" });
   await choose(page, ["Nevada"], "state");
   const map = view(page, "Where employees grew up"), number = (await map.locator('.place[aria-label^="Nevada"]').getAttribute("aria-label"))!.split(": ")[1]!;
   assert.equal(await map.locator(".shades").textContent(), `Shades: ${number}`); assert.equal(await map.locator(".shades rect:not(.ramp-edge)").count(), 1);
@@ -112,14 +112,14 @@ test("a map with one number left says that number, and not a range around it", a
 });
 
 test("before and after gives a name the room it needs, and no more", async () => {
-  const { page } = await browser.open("/playground/", { reducedMotion: "reduce", viewport: { width: 1280, height: 900 } });
+  const { page } = await browser.open("/playground/#chart-types", { reducedMotion: "reduce", viewport: { width: 1280, height: 900 } });
   const card = view(page, "Jobs filled, before and after"), ends = await card.locator(".asked > li").evaluateAll(all => all.map(li => { const [name, was] = [li.querySelector("button")!, li.querySelector(".track")!].map(e => e.getBoundingClientRect()) as [DOMRect, DOMRect]; return [name.width, was.width]; }));
   assert.ok(ends.every(([name]) => name! < 150), JSON.stringify(ends)); assert.ok(ends.every(([name, track]) => track! > name! * 4), JSON.stringify(ends));
   await page.close();
 });
 
 for (const [name, options] of SCREENS) test(`filtered charts pass both checkers in ${name}`, async () => {
-  const { page, complaints } = await browser.open("/playground/", { ...options, reducedMotion: "reduce" });
+  const { page, complaints } = await browser.open("/playground/#chart-types", { ...options, reducedMotion: "reduce" });
   for (const names of [[NAME], [NAME, "Water"]]) { await choose(page, names); assert.deepEqual([await failed(page), await axe(page)], [[], []], names.join()); }
   assert.deepEqual(complaints, []);
   await page.close();
@@ -214,7 +214,7 @@ test("scrolling over a place with nothing in it doesn't open its tooltip later",
 });
 
 test("a second name doesn't change the colors that come back afterwards", async () => {
-  const { page } = await browser.open("/playground/", { reducedMotion: "reduce" }), colors = () => view(page, "Largest departments").locator(".fill").evaluateAll(all => all.map(f => getComputedStyle(f).backgroundColor)), was = await colors();
+  const { page } = await browser.open("/playground/#chart-types", { reducedMotion: "reduce" }), colors = () => view(page, "Largest departments").locator(".fill").evaluateAll(all => all.map(f => getComputedStyle(f).backgroundColor)), was = await colors();
   await choose(page, ["Water"]); await choose(page, ["Water", "Fire"]); await choose(page, []);
   assert.deepEqual(await colors(), was);
   await page.close();

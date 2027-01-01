@@ -54,7 +54,7 @@ async function sweep(page: Page, scope: string, blocks: ScrollLogicalPosition[])
 describe("pointing at every part of every chart", { concurrency: 4 }, () => {
 for (const [name, viewport, blocks] of [["on a wide screen", { width: 1280, height: 900 }, ["center"]], ["at the edges of a wide screen", { width: 1280, height: 900 }, ["start", "end"]], ["on a phone", { width: 390, height: 780 }, ["center"]]] as const)
   test(`a pop-up is beside what it's about and never over it, ${name}`, async () => {
-    const { page, complaints } = await browser.open("/playground/", { viewport });
+    const { page, complaints } = await browser.open("/playground/#chart-types", { viewport });
     await page.locator("#charts .view").nth(8).waitFor();
     await page.getByRole("button", { name: "Charts: Pay", exact: true }).click(); // The charts in a card count too.
     const { tried, wrong } = await sweep(page, "#charts", [...blocks]);
@@ -65,7 +65,7 @@ for (const [name, viewport, blocks] of [["on a wide screen", { width: 1280, heig
   });
 
 test("it's the same at full size", async () => {
-  const { page } = await browser.open("/playground/", { viewport: { width: 1280, height: 900 } });
+  const { page } = await browser.open("/playground/#chart-types", { viewport: { width: 1280, height: 900 } });
   await page.locator("#charts .view").nth(8).waitFor();
   for (const kind of ["bars", "stacked", "overlap", "sankey", "trend"]) {
     await page.locator(`#charts [data-view=${kind}]`).first().getByRole("button", { name: /^Full size/ }).click();
@@ -81,7 +81,7 @@ test("it's the same at full size", async () => {
 });
 
 test("sliding along a chart either way, the pop-up stays off the place it's about and out of the way", async () => {
-  const { page } = await browser.open("/playground/", { viewport: { width: 1280, height: 900 } });
+  const { page } = await browser.open("/playground/#chart-types", { viewport: { width: 1280, height: 900 } });
   await page.locator("#charts .view").nth(8).waitFor();
   for (const kind of ["trend", "dual", "distribution", "density"]) {
     const picture = page.locator(`#charts [data-view=${kind}] .trend > svg`).first();
@@ -89,15 +89,15 @@ test("sliding along a chart either way, the pop-up stays off the place it's abou
     const box = (await picture.boundingBox())!;
     for (const way of [1, -1]) {
       const seen = new Set<string>();
-      for (let i = 6; i < 40; i++) { // The scale's numbers are before that.
-        const x = box.x + box.width * (way > 0 ? i : 45 - i) / 40;
+      for (let i = 6; i < (kind === "dual" ? 38 : 40); i++) { // The scale's numbers are before that, and the second scale's are after.
+        const x = box.x + box.width * (way > 0 ? i : (kind === "dual" ? 43 : 45) - i) / 40;
         await page.mouse.move(x, box.y + box.height * 0.55);
         const at = await page.evaluate(([x, y, kind]) => {
           const tip = document.querySelector("#charts")!.shadowRoot!.querySelector(`[data-view=${kind}] .tip:not([hidden])`), t = tip?.getBoundingClientRect();
           return t && { words: tip!.textContent!, away: Math.hypot(Math.max(t.left - x, 0, x - t.right), Math.max(t.top - y, 0, y - t.bottom)) };
         }, [x, box.y + box.height * 0.55, kind] as const);
-        assert.ok(at, `${kind} at ${i}`);
-        assert.ok(at.away > 5 && at.away < 60, `${kind} at ${i}, going ${way}: ${at.away}`);
+        assert.ok(at, `${kind} at ${i}`); // A density's pop-up is beside a whole column, and the pointer can be on its far side.
+        assert.ok(at.away > 5 && at.away < (kind === "density" ? 75 : 60), `${kind} at ${i}, going ${way}: ${at.away}`);
         seen.add(at.words);
       }
       assert.ok(seen.size > 9, `${kind} says something new as the pointer goes: ${seen.size}`);
@@ -108,7 +108,7 @@ test("sliding along a chart either way, the pop-up stays off the place it's abou
 });
 
 test("going up and down a list of bars, the pop-up never gets in the way", async () => {
-  const { page } = await browser.open("/playground/", { viewport: { width: 1280, height: 900 } });
+  const { page } = await browser.open("/playground/#chart-types", { viewport: { width: 1280, height: 900 } });
   await page.locator("#charts .view").nth(8).waitFor();
   const card = page.locator("#charts .view:has(.bars:not(.upright))").first(), chart = card.locator(".bars"), rows = chart.locator(".bar"), many = await rows.count();
   await chart.evaluate(c => c.scrollIntoView({ block: "center", behavior: "instant" }));

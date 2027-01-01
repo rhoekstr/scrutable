@@ -94,7 +94,10 @@ export async function axe(page: Page, where = "#charts"): Promise<string[]> {
 export const said = (page: Page) => page.locator("#charts [role=status]").first().textContent();
 /** Picks one of the playground's samples, on whichever tab it's on. */
 export async function pick(page: Page, name: string) {
-  const choice = page.getByRole("radio", { name, includeHidden: true });
-  if (!await choice.isVisible()) { await page.evaluate(tab => { location.hash = tab; }, (await choice.getAttribute("name"))!); await choice.waitFor(); }
-  await choice.check();
+  const choice = page.getByRole("radio", { name, exact: true, includeHidden: true });
+  const part = (await choice.getAttribute("name"))!, section = page.locator(`[id="${part}"]`);
+  if (!await section.isVisible()) { await page.evaluate(part => { location.hash = part; }, part); await section.waitFor(); }
+  if (await choice.isVisible()) await choice.check(); // With only one, there's nothing to choose.
 }
+/** Opens the playground's settings for how it looks, which start closed. */
+export const openLook = (page: Page) => page.locator("#setup details").evaluate(all => { (all as HTMLDetailsElement).open = true; });

@@ -23,7 +23,7 @@ async function run(page: Page, code: string) {
   return typeof found === "string" ? found : EMPTY.exec(found.text) ? `It says "${found.text.slice(EMPTY.exec(found.text)!.index - 60).slice(0, 160)}"` : found.names;
 }
 
-for (const tab of ["general", "geographies", "processes"]) test(`the code for every chart on the ${tab} tab draws that chart`, async () => {
+for (const tab of ["start", "maps", "surveys", "processes", "over-time", "chart-types"]) test(`the code for every chart on the ${tab} tab draws that chart`, async () => {
   const [{ page }, { page: empty }] = await Promise.all([browser.open(`/playground/#${tab}`), browser.open("/try")]), wrong: string[] = [];
   const choices = page.locator(`#${tab} .choices input`);
   for (let s = 0; s < await choices.count(); s++) {
@@ -38,7 +38,7 @@ for (const tab of ["general", "geographies", "processes"]) test(`the code for ev
       }
       return found;
     });
-    assert.ok(codes.length > 2);
+    assert.ok(codes.length > 2, String(codes.length));
     for (const [name, code] of codes) {
       const drew = await run(empty, code);
       if (!Array.isArray(drew) || !drew.length) wrong.push(`${name}: ${drew}\n${code}`);

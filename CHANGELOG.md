@@ -2,6 +2,18 @@
 
 A change that breaks code already using Scrutable raises the first number, something new raises the middle one, and a fix raises the last.
 
+## 2.15.0, January 1, 2027
+
+**The [playground](https://scrutable.awrylabs.com) is a guide now.**
+
+- **Each part shows one idea,** with a few steps to try: charts that follow each other, maps that open to smaller places, surveys, processes, playing through the dates, nearly every type of chart, and how to add one to a page.
+- **Chart types starts with the question,** and says which chart answers it.
+- **Maps has the three ways to make one** from your own data, with the code for each.
+- **Add it to a page has the code for a first dashboard,** and links to complete examples.
+- **Each part has its own address,** such as `#maps`. The old ones still work.
+
+The library is the same as 2.14.0, apart from one fix: Setup code writes letters that no one can see as codes, so each line looks like what it does.
+
 ## 2.14.0, January 1, 2027
 
 **A chart can show how it's made.**

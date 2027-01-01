@@ -268,7 +268,7 @@ test("a tooltip that's open doesn't get in the way when the page hides the chart
 });
 
 test("a tooltip is wide enough for its words, and only wraps them when the chart has no room", async () => {
-  const { page } = await browser.open("/playground/", { viewport: { width: 1280, height: 900 } });
+  const { page } = await browser.open("/playground/#chart-types", { viewport: { width: 1280, height: 900 } });
   /** What's on more than one line in the open tooltip. */
   const wrapped = () => page.evaluate(() => [...document.querySelector("#charts")!.shadowRoot!.querySelectorAll(".tip:not([hidden]) :is(.tip-title, .tip-name, strong, dt, dd)")].filter(e => { const words = document.createRange(); words.selectNodeContents(e); return new Set([...words.getClientRects()].map(r => Math.round(r.top))).size > 1; }).map(e => e.textContent));
   for (const [sample, part, words] of [["Tree planting", '.place[aria-label^="Phoenix"] circle', "Share still alive"], ["Bus service", ".bar", "Minimum"], ["City jobs", '[data-view=level] [data-mark=before]', "Prior year"]] as const) {
@@ -285,7 +285,7 @@ test("a tooltip is wide enough for its words, and only wraps them when the chart
 });
 
 test("a tooltip follows what's under the pointer when a filter draws it again", async () => {
-  const { page } = await browser.open("/playground/", { hasTouch: true });
+  const { page } = await browser.open("/playground/#chart-types", { hasTouch: true });
   await pick(page, "Trail repairs");
   await page.locator("#charts h3", { hasText: "Why repairs are open" }).waitFor();
   const piece = page.locator("#charts .piece").first();

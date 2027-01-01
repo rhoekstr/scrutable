@@ -64,15 +64,18 @@ function grewUp(departments: Uint8Array, many: number) {
   return Uint8Array.from(departments, d => { const sums = all[d]!, at = next() * sums.at(-1)!; return sums.findIndex(sum => at < sum); });
 }
 
+/** How each job's pay compares with the average: Clerical, Field, Management, Professional and Technical. */
+const PAID = [0.78, 0.88, 1.32, 1.12, 0.94];
 /** The city's jobs, with how many are funded, what was set aside for pay, and how long each team has worked there. */
 function jobs(): Input {
-  const next = random(3), input = madeUp(200_000, { missing: 0 }), { employees, pay, month, department } = input as unknown as { employees: Float64Array; pay: Float64Array; month: { codes: Uint16Array }; department: { codes: Uint8Array } };
+  const next = random(3), input = madeUp(200_000, { missing: 0 }), { employees, month, department, job, pay: base } = input as unknown as { employees: Float64Array; pay: Float64Array; month: { codes: Uint16Array }; department: { codes: Uint8Array }; job: { codes: Uint8Array } };
+  const pay = base.map((n, i) => Math.round(n * PAID[job.codes[i]!]!));
   const codes = (shares: number[][]) => Uint8Array.from(department.codes, code => pickFrom(shares[code]!, next())), before = codes(CAME), hours = codes(WORKS), states = grewUp(department.codes, CAME.length);
   const homes = STATES.map(cityFor), cities = Object.keys(CITIES), cityAt = homes.map(([name]) => cities.indexOf(name));
   // Fewer jobs are empty each month.
-  return { ...input, before: { codes: before, names: BEFORE }, hours: { codes: hours, names: HOURS }, state: { codes: states, names: STATES }, city: { codes: states.map(s => cityAt[s]!), names: cities }, lat: Float64Array.from(states, s => homes[s]![1][0]), lon: Float64Array.from(states, s => homes[s]![1][1]), funded: employees.map((n, i) => n + Math.floor(next() * n * (0.6 - month.codes[i]! * 0.0075))), budget: pay.map(n => n * (0.93 + next() * 0.11)),
+  return { ...input, pay, before: { codes: before, names: BEFORE }, hours: { codes: hours, names: HOURS }, state: { codes: states, names: STATES }, city: { codes: states.map(s => cityAt[s]!), names: cities }, lat: Float64Array.from(states, s => homes[s]![1][0]), lon: Float64Array.from(states, s => homes[s]![1][1]), funded: employees.map((n, i) => n + Math.floor(next() * n * (0.6 - month.codes[i]! * 0.0075))), budget: pay.map(n => n * (0.93 + next() * 0.11)),
     // Teams with more years are paid more, apart from a few. People stay longest in Fire.
-    years: employees.map((n, i) => { const usual = (pay[i]! / n - 44_000) / 2600 + (department.codes[i] ? 5 : 13), far = next() < 0.01 ? 8 + next() * 8 : 0; return Math.max(0.5, Math.round((usual + (next() + next() + next() - 1.5) * 4 + far) * 10) / 10); }) };
+    years: employees.map((n, i) => { const usual = (pay[i]! / n - 38_000) / 3600 + (department.codes[i] ? 5 : 13), far = next() < 0.01 ? 8 + next() * 8 : 0; return Math.max(0.5, Math.round((usual + (next() + next() + next() - 1.5) * 4 + far) * 10) / 10); }) };
 }
 
 const OFFICES = ["City Hall", "Fire", "Health", "Libraries", "Parks"], ASKED = ["I know what is expected of me", "My manager gives useful feedback", "I have the tools that I need", "I would recommend working here"], ANSWERS = ["Strongly disagree", "Disagree", "Neutral", "Agree", "Strongly agree"], NONE = "Not applicable";
@@ -98,70 +101,28 @@ function beds(): Input {
 }
 
 const answers = { column: "answer", order: ANSWERS, none: [NONE] };
-export const GENERAL: Sample[] = [
-  {
-    name: "City jobs", title: "Who works for the city", data: jobs, filters: ["job", "courses"],
-    spec: {
+/** One table, for three parts of the page. */
+const cityJobs: Pick<Sample, "data" | "spec"> = {
+  data: jobs,
+  spec: {
       ...city,
       columns: { ...city.columns, before: category("Came from"), hours: category("Hours"), state: category("Home state"), city: category("City nearest home"), lat: { ...degrees, label: "Latitude" }, lon: { ...degrees, label: "Longitude" }, funded: { ...latest, label: "Funded jobs", format: ",.0f" }, budget: { ...latest, label: "Pay budget", format: "$,.1f millions" }, years: { ...latest, across: "none", label: "Years worked", format: ",.1f" } },
       rates: { ...city.rates, filled: { label: "Jobs filled", format: ".1%", divide: ["employees", "funded"] } },
     },
-    // One of each kind except a survey, which has its own sample, a pill, which is in Bus service, and a process map, which has its own tab.
-    views: [
-      { kind: "number", title: "Average pay now", value: "averagePay", earlier: true },
-      { kind: "level", title: "Pay, against the budget", value: "pay", compare: "budget", earlier: true },
-      { kind: "map", title: "Where employees grew up", value: "employees", by: "state", places: usStates, width: "half" },
-      { kind: "map", title: "City nearest to where they grew up", value: "employees", shade: "averagePay", by: "city", at: { latitude: "lat", longitude: "lon" }, places: usStates, width: "half" },
-      { kind: "gauge", title: "Jobs filled now", value: "filled", target: { min: 0.9 }, earlier: true },
-      { kind: "trend", title: "Employees over time", value: "employees", by: "department" },
-      { kind: "dual", title: "Employees and pay over time", values: ["employees", "pay"] },
-      { kind: "lines", title: "Jobs funded and filled", values: ["funded", "employees"], sentence: "{name} go from {value.earliest} to {value.latest}, with a high of {value.highest} in {date.highest}." },
-      { kind: "bars", title: "Largest departments", value: "employees", by: "department", earlier: true },
-      { kind: "bars", title: "Employees by area", value: "employees", by: "area", upright: true },
-      { kind: "stacked", title: "Hours people work", value: "employees", by: "hours" },
-      { kind: "stacked", title: "Kinds of jobs", value: "employees", by: "job", upright: true },
-      { kind: "overlap", title: "Courses people took", value: "employees", by: "courses" },
-      { kind: "sankey", title: "Where people came from, and the hours they work", value: "employees", stages: ["before", "department", "hours"] },
-      { kind: "distribution", title: "How long people have worked here", value: "years", count: "employees", boxplot: true },
-      { kind: "density", title: "Pay and years worked, team by team", value: "averagePay", along: "years", by: "department" },
-      { kind: "change", title: "Jobs filled, before and after", value: "filled", by: "department", width: "full" },
-      { kind: "heat", title: "Employees in each department", value: "employees", by: "department", width: "full" },
-      { kind: "map", title: "Largest department from each state", value: "employees", by: "state", across: "department", places: usStates },
-      { kind: "heat", title: "Average pay, by department and area", value: "averagePay", by: "department", across: "area" },
-      { kind: "table", title: "Every department at a glance", by: "department", width: "full", columns: [
-        { kind: "trend", value: "employees" }, { kind: "bars", title: "Pay and budget", value: "pay", compare: "budget" },
-        { kind: "gauge", value: "filled", target: { min: 0.9 } }, { kind: "distribution", value: "years", count: "employees" }, { kind: "number", value: "averagePay", earlier: true },
-      ] },
-      { kind: "multiples", title: "Jobs filled, in each area", by: "area", width: "full", chart: { kind: "trend", value: "filled" } },
-      { kind: "expand", title: "Pay", text: "What people earn, and how that has changed.", columns: [{ kind: "number", title: "Average pay", value: "averagePay" }, { kind: "trend", title: "Total pay", value: "pay" }], views: [
-        { kind: "trend", title: "Total pay, over time", value: "pay" }, { kind: "bars", title: "Average pay, by job", value: "averagePay", by: "job" },
-      ] },
-      { kind: "expand", title: "Open jobs", text: "How many of the funded jobs have someone in them.", opens: "popup", columns: [{ kind: "gauge", title: "Filled", value: "filled", target: { min: 0.9 } }, { kind: "trend", title: "Jobs funded", value: "funded" }], views: [
-        { kind: "trend", title: "Jobs filled, over time", value: "filled", target: { min: 0.9 } }, { kind: "bars", title: "Jobs filled, by department", value: "filled", by: "department", target: { min: 0.9 } },
-      ] },
-    ],
-    ideas: ["Choose a department in any chart that lists them. Every chart changes to match.", "Choose a state on the map to zoom in to it, and see only the people who grew up there.", "Scroll down after you filter. The funnel on each chart lists the filters, and pressing it clears them.", "Type part of a name in Find a name, such as park. It looks through every chart at once.", "Open Dates, and drag either end of the slider. Or type a year.", "To see two departments together, choose one, then Add another beside the filters. Choose a name again to let it go.",
-      "Choose The military in Where people came from. The bands show only those people, through their departments to their hours.",
-      "Click a dot in Pay and years worked to read its numbers. Each one is a team far from the rest. With the keyboard, Tab to the chart and hold the right arrow key.",
-      "Press Play under a chart over time, and watch the other charts follow. Press it again to stop on a date.",
-      "Click a small chart in Every department at a glance to open all of it. Escape goes back.",
-      "Open Info, the i beside Average pay now, to see how it was worked out, and what it's compared with."],
-  },
+};
+const CITY_IDEAS = ["Type part of a name in Find a name, such as park. It looks through every chart at once.", "Open Dates, and drag either end of the slider. Or type a year.", "To see two departments together, choose one, then Add another beside the filters. Choose a name again to let it go."];
+export const START: Sample[] = [
   {
-    name: "Staff survey", dates: "year", title: "What people who work for the city said", data: staff, filters: ["office"],
-    spec: {
-      source: "Made-up staff survey", asOf: "2026-10-31", date: "year",
-      columns: { year: { type: "date", label: "Survey" }, office: category("Office"), question: category("Question"), answer: category("Answer"), people: { ...latest, label: "People", format: ",.0f" }, agreed: { ...latest, label: "Agreed", format: ",.0f" }, answered: { ...latest, label: "Answered", format: ",.0f" } },
-      rates: { agree: { label: "Agree or strongly agree", format: ".0%", divide: ["agreed", "answered"] } },
-    },
+    ...cityJobs, name: "City departments", title: "Who works for the city", filters: [],
     views: [
-      { kind: "survey", title: "What people said, on both sides", value: "people", by: "question", questions: ASKED, answers, sides: true, width: "full" },
-      { kind: "survey", title: "What people said, answer by answer", value: "people", by: "question", questions: ASKED, answers, width: "full" },
-      { kind: "trend", title: "Who agrees, survey by survey", value: "agree", by: "question" },
-      { kind: "table", title: "Each office", by: "office", columns: [{ kind: "survey", title: "All questions", value: "people", answers, sides: true }, { kind: "trend", title: "Agree", value: "agree" }] },
+      { kind: "bars", title: "Largest departments", value: "employees", by: "department" },
+      { kind: "trend", title: "Employees over time", value: "employees", by: "department" },
+      { kind: "stacked", title: "Hours people work", value: "employees", by: "hours", width: "third" },
+      { kind: "gauge", title: "Jobs filled now", value: "filled", target: { min: 0.9 }, earlier: true, width: "third" },
+      { kind: "number", title: "Average pay now", value: "averagePay", earlier: true, width: "third" },
     ],
-    ideas: ["Point at part of a bar to see how many people gave that answer. With the keyboard, Tab to the chart and use the arrow keys.", "Choose a question, and see which office agrees with it most.", "Pick one office from the Office menu. Both survey charts change to what people said there.",
-      "Press Play under Who agrees, and watch the answers move from one survey to the next.", "Click a small chart in Each office to open all of it."],
+    steps: ["Choose a department, such as Fire, in either of the first two charts. Every chart is about it now, and the line over them says so.", "Choose Part time in Hours people work. Two filters work together.", "Open Info, the i on a chart, to see where its number comes from. The grid beside it shows the chart as a table.", "Press the funnel on any chart to clear the filters."],
+    ideas: ["Open the Menu, the three dots, to copy a chart, download it or check it.", "Open Dates, and drag either end of the slider. Or type a year.", "To see two departments together, choose one, then Add another beside the filters. Choose a name again to let it go."],
   },
   {
     name: "Library visits", title: "How the libraries are used", data: libraries, filters: ["time"],
@@ -177,8 +138,8 @@ export const GENERAL: Sample[] = [
       { kind: "bars", title: "Loans by time of day", value: "loans", by: "time", upright: true },
       { kind: "map", title: "Visits to each branch", value: "visits", by: "branch", tiles: "circles" },
     ],
-    ideas: ["Slide across Visits over time to read every line at once. With the keyboard, Tab to the chart and use the arrow keys.", "Point at a bar in Busiest branches to read about that branch.", "Choose Lakeview. Its line has a gap, because nobody counted during repairs. A missing number is never shown as zero.", "Open Dates, type 2026 in From, and press Enter. Every total then covers only that year, and says so.",
-      "Pick Evening from the Time of day menu, and see which branch gets busier."],
+    steps: ["Slide across Visits over time to read every line at once.", "Choose Lakeview. Its line has a gap, because nobody counted during repairs. A missing number is never shown as zero.", "Pick Evening from the Time of day menu, and see which branch is busiest then."],
+    ideas: ["With the keyboard, Tab to Visits over time, and use the arrow keys to read every line at once.", "Point at a bar in Busiest branches to read about that branch.", "Open Dates, type 2026 in From, and press Enter. Every total then covers only that year, and says so."],
   },
   {
     name: "Trail repairs", title: "Trail repairs", data: trails, filters: ["reasons"],
@@ -193,8 +154,41 @@ export const GENERAL: Sample[] = [
       { kind: "overlap", title: "Why repairs are open", value: "open", by: "reasons" },
       { kind: "trend", title: "Open repairs over time", value: "open", by: "trail" },
     ],
-    ideas: ["One repair can have several reasons. Pick Safety from the Reasons menu to keep every repair that includes it.", "Press Show all in the Reasons menu, then choose the Safety piece in the donut, for repairs with no other reason.",
-      "Choose a trail, open the Menu on a chart, and download it. The file says which filters were on.", "This data hides any number that comes from fewer than 5 repairs. Choose the Access piece in the donut, and see which months of the trend are hidden."],
+    steps: ["Look at Why repairs are open. One repair can have several reasons, so the gray pieces are repairs with two, and the middle is repairs with all three.", "Choose the Access piece, which has no other reason. Some months of the line are hidden, because this data hides any number from fewer than 5 repairs.", "Press the funnel to clear that. Then pick Safety from the Reasons menu, to keep every repair that includes it."],
+    ideas: ["Open the same menu and choose Safety again to let it go, or pick Drainage too.",
+      "Choose a trail, open the Menu on a chart, and download it. The file says which filters were on."],
+  },
+  {
+    name: "Garden beds", title: "How much water the garden needs", data: beds, filters: ["garden"], hasPriorYear: false,
+    spec: {
+      source: "Made-up garden data", asOf: "2026-10-31",
+      columns: { crop: category("Crop"), garden: category("Garden"), harvest: { type: "number", label: "Harvest in kilograms", format: ",.1f" }, water: { type: "number", label: "Water for each bed, in liters a week", format: ",.0f", across: "none" }, hoped: { type: "number", label: "Hoped for", format: ",.1f" }, beds: { type: "number", label: "Beds", format: ",.0f" } },
+      rates: { each: { label: "Kilograms from each bed", format: ",.1f", divide: ["harvest", "beds"] } },
+    },
+    views: [
+      { kind: "curve", title: "Harvest by how much water each bed got", value: "each", along: "water", by: "crop", width: "full", height: "tall" },
+      { kind: "number", title: "Harvest in kilograms", value: "harvest" },
+      { kind: "bars", title: "Kilograms from each bed", value: "each", by: "crop" },
+      { kind: "change", title: "Harvest, against what was hoped for", value: "harvest", by: "crop", compare: "hoped", width: "full" },
+      { kind: "heat", title: "Kilograms from each bed, garden by garden", value: "each", by: "crop", across: "garden" },
+    ],
+    steps: ["Follow the lines to see where each crop did best, and where more water did harm.", "Choose Beans. The scale zooms in to its line, and Info says where it was highest.", "Open the chart's menu, the three dots, and choose Setup code to see how to make it."],
+    ideas: ["With the keyboard, Tab to the lines and use the arrow keys.", "This data has no dates, so there's no Dates menu and no play button."],
+  },
+];
+export const OVER_TIME: Sample[] = [
+  {
+    ...cityJobs, name: "Five years of city jobs", title: "The city, month by month", filters: [],
+    views: [
+      { kind: "trend", title: "Employees in each department", value: "employees", by: "department", width: "full" },
+      { kind: "bars", title: "Largest departments", value: "employees", by: "department" },
+      { kind: "map", title: "Where employees grew up", value: "employees", by: "state", places: usStates },
+      { kind: "gauge", title: "Jobs filled", value: "filled", target: { min: 0.9 }, width: "third" },
+      { kind: "stacked", title: "Hours people work", value: "employees", by: "hours", width: "third" },
+      { kind: "number", title: "Average pay", value: "averagePay", width: "third" },
+    ],
+    steps: ["Press Play, at the lower right of the first chart. A bar goes through the months, and every other chart shows that month.", "Press it again to stop on a month. The ✕ beside it shows all of the months again.", "Choose a department, then press Play. The line, the map and the numbers are about that department."],
+    ideas: ["Type part of a name in Find a name, such as park. It looks through every chart at once.", "Under Change how it looks, choose Quarter for each date, and each step is longer. Then set it back to Month.", "Choose Less movement there, and each press goes forward by one date.", "Processes have a play button too. Permits go from phase to phase as bubbles."],
   },
   {
     name: "Bus service", title: "How the buses are doing", data: buses, filters: ["route"],
@@ -216,23 +210,81 @@ export const GENERAL: Sample[] = [
       { kind: "pill", title: "Routes that passed inspection", value: "inspected" },
       { kind: "table", title: "Every route at a glance", by: "route", width: "full", columns: [{ kind: "pill", value: "inspected" }, { kind: "bars", title: "Riders and plan", value: "riders", compare: "plan" }, { kind: "gauge", value: "punctual", target: { min: 0.9 } }] },
     ],
-    ideas: ["Choose Crosstown in Buses on time by route. The gauge drops below its target, and the bubble shows how far riders are from that route's own plan.", "Choose Harbor. The projection gets its 80% and 95% ranges, which can't be added up across routes.", "Look at Share of buses on time. The line should be in the shaded area, which is 90% or more.",
+    steps: ["Choose Harbor in Buses on time by route. Riders expected next year gets shaded bands, for how sure that forecast is.", "Choose Harbor again, then Crosstown. The gauge drops below its target.", "Press Play under Share of buses on time, and the other charts follow."],
+    ideas: ["With one route chosen, the bubble in All riders, against the plan shows how far it is from its own plan.", "Look at Share of buses on time. The line should be in the shaded area, which is 90% or more.",
       "See Every route at a glance for which route failed its inspection, and which result isn't known yet.", "Show Riders against the plan as a table to see the difference for each date."],
   },
+];
+export const SURVEYS: Sample[] = [
   {
-    name: "Garden beds", title: "How much water the garden needs", data: beds, filters: ["garden"], hasPriorYear: false,
+    name: "Staff survey", dates: "year", title: "What people who work for the city said", data: staff, filters: ["office"],
     spec: {
-      source: "Made-up garden data", asOf: "2026-10-31",
-      columns: { crop: category("Crop"), garden: category("Garden"), harvest: { type: "number", label: "Harvest in kilograms", format: ",.1f" }, water: { type: "number", label: "Water for each bed, in liters a week", format: ",.0f", across: "none" }, hoped: { type: "number", label: "Hoped for", format: ",.1f" }, beds: { type: "number", label: "Beds", format: ",.0f" } },
-      rates: { each: { label: "Kilograms from each bed", format: ",.1f", divide: ["harvest", "beds"] } },
+      source: "Made-up staff survey", asOf: "2026-10-31", date: "year",
+      columns: { year: { type: "date", label: "Survey" }, office: category("Office"), question: category("Question"), answer: category("Answer"), people: { ...latest, label: "People", format: ",.0f" }, agreed: { ...latest, label: "Agreed", format: ",.0f" }, answered: { ...latest, label: "Answered", format: ",.0f" } },
+      rates: { agree: { label: "Agree or strongly agree", format: ".0%", divide: ["agreed", "answered"] } },
     },
     views: [
-      { kind: "curve", title: "Harvest by how much water each bed got", value: "each", along: "water", by: "crop", width: "full", height: "tall" },
-      { kind: "number", title: "Harvest in kilograms", value: "harvest" },
-      { kind: "bars", title: "Kilograms from each bed", value: "each", by: "crop" },
-      { kind: "change", title: "Harvest, against what was hoped for", value: "harvest", by: "crop", compare: "hoped", width: "full" },
-      { kind: "heat", title: "Kilograms from each bed, garden by garden", value: "each", by: "crop", across: "garden" },
+      { kind: "survey", title: "What people said, on both sides", value: "people", by: "question", questions: ASKED, answers, sides: true, width: "full" },
+      { kind: "survey", title: "What people said, answer by answer", value: "people", by: "question", questions: ASKED, answers, width: "full" },
+      { kind: "trend", title: "Who agrees, survey by survey", value: "agree", by: "question" },
+      { kind: "table", title: "Each office", by: "office", columns: [{ kind: "survey", title: "All questions", value: "people", answers, sides: true }, { kind: "trend", title: "Agree", value: "agree" }] },
     ],
-    ideas: ["Follow the lines to see where each crop did best, and where more water did harm. With the keyboard, Tab to the chart and use the arrow keys.", "Choose Beans. The scale zooms in to its line, and the words say where it was highest.", "This data has no dates, so there's no Dates menu and no play button. Nothing on the charts says a date."],
+    steps: ["Look for a long bar on both sides. That's a question people are divided on.", "Choose a question, to see which office agrees with it most.", "Pick one office from the Office menu, and every chart changes to what people said there.", "Press Play under Who agrees, to go from one survey to the next."],
+    ideas: ["Click a small chart in Each office to open all of it."],
+  },
+];
+export const CHART_TYPES: Sample[] = [
+  {
+    ...cityJobs, name: "City jobs", title: "City jobs, in nearly every kind of chart", filters: ["job", "courses"],
+    // One of each kind, except the ones that need data of their own: a survey, a pill, a curve, a flow map and a process map.
+    views: [
+      { kind: "title", title: "How much, and is it enough?" },
+      { kind: "number", title: "Average pay now", value: "averagePay", earlier: true },
+      { kind: "level", title: "Pay, against the budget", value: "pay", compare: "budget", earlier: true },
+      { kind: "gauge", title: "Jobs filled now", value: "filled", target: { min: 0.9 }, earlier: true },
+      { kind: "title", title: "Which is largest, and what share is it?" },
+      { kind: "bars", title: "Largest departments", value: "employees", by: "department", earlier: true },
+      { kind: "bars", title: "Employees by area", value: "employees", by: "area", upright: true },
+      { kind: "stacked", title: "Hours people work", value: "employees", by: "hours" },
+      { kind: "stacked", title: "Kinds of jobs", value: "employees", by: "job", upright: true },
+      { kind: "title", title: "How did it change?" },
+      { kind: "trend", title: "Employees over time", value: "employees", by: "department" },
+      { kind: "dual", title: "Employees and pay over time", values: ["employees", "pay"] },
+      { kind: "lines", title: "Jobs funded and filled", values: ["funded", "employees"], sentence: "{name} go from {value.earliest} to {value.latest}, with a high of {value.highest} in {date.highest}." },
+      { kind: "change", title: "Jobs filled, before and after", value: "filled", by: "department", width: "full" },
+      { kind: "title", title: "How are the numbers spread out?" },
+      { kind: "distribution", title: "How long people have worked here", value: "years", count: "employees", boxplot: true },
+      { kind: "density", title: "Pay and years worked, team by team", value: "averagePay", along: "years", by: "department" },
+      { kind: "title", title: "What goes together, and where does it go?" },
+      { kind: "overlap", title: "Courses people took", value: "employees", by: "courses" },
+      { kind: "sankey", title: "Where people came from, and the hours they work", value: "employees", stages: ["before", "department", "hours"] },
+      { kind: "title", title: "What's the number for each pair?" },
+      { kind: "heat", title: "Employees in each department", value: "employees", by: "department", width: "full" },
+      { kind: "heat", title: "Average pay, by department and area", value: "averagePay", by: "department", across: "area" },
+      { kind: "title", title: "Where is it?" },
+      { kind: "map", title: "Where employees grew up", value: "employees", by: "state", places: usStates, width: "half" },
+      { kind: "map", title: "City nearest to where they grew up", value: "employees", shade: "averagePay", by: "city", at: { latitude: "lat", longitude: "lon" }, places: usStates, width: "half" },
+      { kind: "map", title: "Largest department from each state", value: "employees", by: "state", across: "department", places: usStates },
+      { kind: "title", title: "How is each one doing?" },
+      { kind: "table", title: "Every department at a glance", by: "department", width: "full", columns: [
+        { kind: "trend", value: "employees" }, { kind: "bars", title: "Pay and budget", value: "pay", compare: "budget" },
+        { kind: "gauge", value: "filled", target: { min: 0.9 } }, { kind: "distribution", value: "years", count: "employees" }, { kind: "number", value: "averagePay", earlier: true },
+      ] },
+      { kind: "multiples", title: "Jobs filled, in each area", by: "area", width: "full", chart: { kind: "trend", value: "filled" } },
+      { kind: "title", title: "How can it start short?" },
+      { kind: "expand", title: "Pay", text: "What people earn, and how that has changed.", columns: [{ kind: "number", title: "Average pay", value: "averagePay" }, { kind: "trend", title: "Total pay", value: "pay" }], views: [
+        { kind: "trend", title: "Total pay, over time", value: "pay" }, { kind: "bars", title: "Average pay, by job", value: "averagePay", by: "job" },
+      ] },
+      { kind: "expand", title: "Open jobs", text: "How many of the funded jobs have someone in them.", opens: "popup", columns: [{ kind: "gauge", title: "Filled", value: "filled", target: { min: 0.9 } }, { kind: "trend", title: "Jobs funded", value: "funded" }], views: [
+        { kind: "trend", title: "Jobs filled, over time", value: "filled", target: { min: 0.9 } }, { kind: "bars", title: "Jobs filled, by department", value: "filled", by: "department", target: { min: 0.9 } },
+      ] },
+    ],
+    steps: ["Choose a department in any chart that lists them. Every chart changes to match.", "Choose a state on the map to zoom in to it, and see only the people who grew up there.", "Scroll down after you filter. The funnel on each chart lists the filters, and pressing it clears them."],
+    ideas: [...CITY_IDEAS,
+      "Choose The military in Where people came from. The bands show only those people, through their departments to their hours.",
+      "Click a dot in Pay and years worked to read its numbers. Each one is a team far from the rest. With the keyboard, Tab to the chart and hold the right arrow key.",
+      "Press Play under a chart over time, and watch the other charts follow. Press it again to stop on a date.",
+      "Click a small chart in Every department at a glance to open all of it. Escape goes back.",
+      "Open Info, the i beside Average pay now, to see how it was worked out, and what it's compared with."],
   },
 ];

@@ -1,4 +1,4 @@
-// The Technical info tab: Scrutable's own sizes and speeds, drawn with Scrutable.
+// The "Add it to a page" part: Scrutable's own sizes and speeds, drawn with Scrutable.
 import { dashboard, table, type Dashboard, type Look, type Table } from "scrutable";
 import measured from "./measured.json" with { type: "json" };
 import { category } from "./samples/shared.ts";
@@ -11,7 +11,7 @@ const TIMES = { ms: each("Milliseconds for each filter", ",.1f"), wait: added("M
 const ROWS: Record<number, string> = { 1e5: "100,000 rows", 1e6: "1 million rows", 5e6: "5 million rows" };
 const CHARTS: Record<string, string> = { linked: "Bars and Trend", shapes: "Distribution and Density", flows: "Sankey", heats: "Heat Table", maps: "Maps" };
 /** What people see for each import, and which group it's in. */
-const NAMES: Record<string, string> = { index: "The main import", inter: "The Inter font", setup: "Setup code", density: "Density", curve: "Curve", sankey: "Sankey", stacked: "Stacked Bar", overlap: "Overlap", table: "Chart Table, Small Multiples", survey: "Survey", change: "Before/After", expand: "Expanding Card", heat: "Heat Table", process: "Process Map", distribution: "Distribution", gauge: "Gauge", level: "Level", map: "Maps and map stacks", "us-states": "US states", "us-counties": "US counties", "us-metro-areas": "US metro areas", "us-congress": "US House districts" };
+const NAMES: Record<string, string> = { index: "The main import", inter: "The Inter font", setup: "Setup code", density: "Density", curve: "Curve", sankey: "Sankey", stacked: "Stacked Bar", overlap: "Overlap", table: "Chart Table, Small Multiples", survey: "Survey", change: "Before/After", expand: "Expanding Card", heat: "Heat Table", process: "Process Map", distribution: "Distribution", gauge: "Gauge", level: "Level", map: "Maps and map stacks", "us-states": "US states", "us-counties": "US counties", "us-metro-areas": "US metro areas", "us-congress": "Congressional districts" };
 const nameOf = (id: string) => NAMES[id] ?? id;
 /** The main import, the font and the shapes. Everything else is a chart. */
 const isChart = (id: string) => id !== "index" && id !== "inter" && id !== "setup" && !id.startsWith("us-");
@@ -35,15 +35,12 @@ function speedTable(): Table {
 
 /** Draws the tab's charts. */
 export async function showFacts(boards: Map<string, Dashboard>, jobs: Table, look: () => Look) {
-  boards.set("sizes", await dashboard(at("sizes"), {
-    title: "How large it is", table: sizeTable(false), look: look(),
-    views: [
-      { kind: "bars", title: "Main import, font and shapes, in KB", value: "size", by: "part", width: "full" },
-    ],
-  }));
-  boards.set("added", await dashboard(at("added"), {
-    title: "What each chart adds", table: sizeTable(true), look: look(),
-    views: [{ kind: "bars", title: "Each chart's import, in KB", value: "size", by: "part", width: "full" }],
+  for (const [id, title, bars] of [
+    ["sizes", "How large it is", "Main import, font, Setup code and shapes, in KB"],
+    ["added", "What each chart adds", "Each chart's import, in KB"],
+  ] as const) boards.set(id, await dashboard(at(id), {
+    title, table: sizeTable(id === "added"), look: look(),
+    views: [{ kind: "bars", title: bars, value: "size", by: "part", width: "full" }],
   }));
   boards.set("speeds", await dashboard(at("speeds"), {
     title: "How fast it is", table: speedTable(), look: look(), filters: ["rows", "charts"],

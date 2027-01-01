@@ -279,7 +279,7 @@ test("a filter never changes whether the shades are logarithmic", async () => {
 });
 
 test("five columns of pay fit side by side in half of a laptop's width", async () => {
-  const { page } = await browser.open("/playground/", { viewport: { width: 1280, height: 900 } });
+  const { page } = await browser.open("/playground/#chart-types", { viewport: { width: 1280, height: 900 } });
   const chart = view(page, "Average pay, by department and area");
   await chart.locator("thead th").last().waitFor();
   assert.equal(await chart.locator(".heat.stacked").count(), 0);

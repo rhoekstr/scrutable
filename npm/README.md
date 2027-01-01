@@ -4,9 +4,9 @@ Scrutable is a JavaScript library for accessible charts that filter each other. 
 
 An app hands over one plain table. Scrutable draws the charts and links their filters, which is often called cross-filtering. It also checks itself against part of WCAG 2.2 AA, and fixes what it can, such as a color that would be hard to see. People still have to test a page for Section 508.
 
-![Two linked charts about made-up city jobs: a gauge that shows 94.2% of jobs filled, past a target of 90%, and a line chart of employees over time by department.](https://scrutable.awrylabs.com/share.png)
+![Two linked charts about made-up city jobs: bars for the largest departments, starting with Fire at 25,159 employees, and a line chart of the same departments over time, in the same colors.](https://scrutable.awrylabs.com/share.png)
 
-**[Try it in the playground](https://scrutable.awrylabs.com)**, with made-up data. There's more about [what it does, with pictures](https://awrylabs.com/scrutable.html).
+**[See how it works in the playground](https://scrutable.awrylabs.com)**, a guide with charts to try and made-up data. There's more about [what it does, with pictures](https://awrylabs.com/scrutable.html).
 
 ## Install it
 
