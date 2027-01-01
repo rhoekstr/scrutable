@@ -1,7 +1,7 @@
 import { isOthers, STATUS, type Answer } from "../data/answer.ts";
 import { exactly, plain, readDate, type Format } from "../data/format.ts";
 import { lengthOf, startOf, timeOf } from "../data/periods.ts";
-import { arrange, choice, html, remOf, reuse, svg, tick, widthOf, writePair } from "./dom.ts";
+import { arrange, choice, html, measure, remOf, reuse, svg, tick, widthOf, writePair } from "./dom.ts";
 import type { Extras } from "./extras.ts";
 import { moveFrom, partsThatMove, SHIFT, type Moves } from "./motion.ts";
 import { textured } from "./texture.ts";
@@ -11,8 +11,8 @@ import type { Chart, Settled, Shown } from "./view.ts";
 import { isHidden, keyOf, lower, nameItem, readValue, sayDate } from "./words.ts";
 import { decider, FLAT, isOff, lowHigh, reachesZero, sayOff, usedOf, whyOff } from "./zero.ts";
 
-/** Sizes in rem, so the picture follows the reader's own text size. `LETTER` is about as wide as one gets in a label, for a reader who spaces letters out. */
-const SPACE = { top: 0.75, bottom: 1.625, height: 15 }, LETTER = 0.56;
+/** Sizes in rem, so the picture follows the reader's own text size. */
+const SPACE = { top: 0.75, bottom: 1.625, height: 15, letters: 0.8125 };
 /** The least of the width that two scales leave for the lines. */
 const PLOT = 0.45;
 /** How much space there is at least between two dates under the chart, in rem. */
@@ -101,7 +101,7 @@ export function trend({ title, kind, zero, isEach }: { title: string; kind: stri
       const { dates, items, values, projected } = answer, width = items.length, last = projected - 1, isAlone = isOnly(answer), look = looksOf(shown);
 
       const rem = remOf(), TOP = SPACE.top * rem, BOTTOM = SPACE.bottom * rem, HEIGHT = SPACE.height * shown.tall * rem, given = Math.max(widthOf(picture), 160), scales = scalesOf(shown), ticks = scales[0]!, high = ticks.at(-1)!, low = ticks[0]!;
-      const room = (text: string) => text.length * LETTER * rem, write = (longest?: number) => scales.map((all, i) => { const usual = formats?.[i] ?? format; return all.map(plain(longest ? exactly(usual, all, longest) : usual, all).short); });
+      const size = measure(picture), room = (text: string) => size(text, SPACE.letters * rem), write = (longest?: number) => scales.map((all, i) => { const usual = formats?.[i] ?? format; return all.map(plain(longest ? exactly(usual, all, longest) : usual, all).short); });
       const sides = (names: string[][]) => { const [left, end = 6] = names.map(all => Math.max(...all.map(room)) + 8) as [number, number?]; return { left, end }; };
       // Two scales can take most of a narrow screen, so their numbers get shorter there. If that isn't enough, the picture shrinks to fit.
       const taken = (names: string[][]) => { const { left, end } = sides(names); return left + end; }, tries = (isDual ? [undefined, 5, 4, 3] : [undefined]).map(write);
