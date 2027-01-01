@@ -3,7 +3,7 @@ import { isOthers, STATUS, type Answer, type Item, type Numbers } from "../data/
 import type { Format } from "../data/format.ts";
 import { BUBBLE, bubbleIcon, bubbles, fitIn, unitFor, type Way } from "./bubbles.ts";
 import { keyList } from "./dial.ts";
-import { arrange, choice, html, measure, remOf, svg, tick, widthOf, write } from "./dom.ts";
+import { arrange, choice, html, measure, remOf, reuse, svg, tick, widthOf, write } from "./dom.ts";
 import { cornersOf } from "./place.ts";
 import { mover, paint, sum, type Piece } from "./rows.ts";
 import { RIM } from "./texture.ts";
@@ -99,14 +99,15 @@ export function process({ title, value, wide: across, moves, arrivals }: { title
       const rem = remOf(), pen = measure(element), icon = 1.25 * rem, { more: [moved] = [] } = answer, isMoving = !!moved, gap = (isMoving ? BUBBLE.gap : SIZE.gap) * rem, whole = widthOf(element), isOne = shown.moment !== undefined;
       const pad = SIZE.pad * rem, named = names.map(name => Math.max(...name.split(" ").map(word => pen(word, SIZE.small * rem, 600))) + pad);
       const room = whole - gap * (items.length - (isMoving ? -1 : 1));
-      // A change goes without its words, because its sign says the same, when that lets the boxes stay side by side.
+      // In one column, a box can be as wide as the space between the names and the numbers.
+      const before = Math.ceil(Math.max(...named)) + rem, besideOf = (numbered: number[]) => whole - before - Math.ceil(Math.max(...numbered)) - 2 * rem, isTightFor = (fit: { isStacked: boolean; numbered: number[] }) => fit.isStacked && besideOf(fit.numbered) < SIZE.least * rem;
+      // A change goes without its words, because its sign says the same, when that lets the boxes stay side by side, or stay between the names and the numbers.
       let isLong = true;
       const fit = () => { const amounts = items.map((_, k) => [read(answer, k, 0), read(second, k, 1)] as const), numbered = amounts.map((both, k) => Math.max(...[...both, ...(eachOf(k) ? formats.flatMap((f, i) => [mostSaid(k, i), ...sayGaps(eachOf(k)!, f)]) : [])].map(a => icon + pen(a.replace(/\d/g, "0"), rem, 600))) + pad), least = named.map((name, k) => Math.ceil(Math.max(name, numbered[k]!))); return { amounts, numbered, least, isStacked: sum(least) > room }; };
       let fitted = fit();
-      if (fitted.isStacked && isChange.includes(true)) { isLong = false; const short = fit(); if (short.isStacked) isLong = true; else fitted = short; }
+      if (fitted.isStacked && isChange.includes(true)) { isLong = false; const short = fit(); if (short.isStacked && isTightFor(short) >= isTightFor(fitted)) isLong = true; else fitted = short; }
       const { amounts, numbered, least, isStacked } = fitted;
-      // In one column, a box can be as wide as the space between the names and the numbers.
-      const before = Math.ceil(Math.max(...named)) + rem, after = Math.ceil(Math.max(...numbered)), beside = whole - before - after - 2 * rem, isTight = isStacked && beside < SIZE.least * rem;
+      const after = Math.ceil(Math.max(...numbered)), beside = besideOf(numbered), isTight = isTightFor(fitted);
       // With very large words, a phase's numbers go under its name, and all of the boxes are on the left.
       const across = isStacked ? { scale: Math.min(SIZE.wide * rem, isTight ? Math.max(rem, whole - Math.max(before, after) - rem) : beside), widths: [] } : layOut(widths.map((w, k) => Math.max(w, isChange[1] ? 1 : mostOf(k, 1) / largest[1]!)), least, room, SIZE.wide * rem, pad), high = (isStacked ? SIZE.short : SIZE.tall) * tall * rem;
       const ways = moved?.flow ? waysOf(moved.flow, names, leftAndCame(answer)[1]?.values) : [], isAside = ({ from, to }: Ends) => from === undefined ? to !== 0 : to === undefined ? from !== names.length - 1 : to !== from + 1;
@@ -119,10 +120,9 @@ export function process({ title, value, wide: across, moves, arrivals }: { title
       element.classList.toggle("stacked", isStacked); element.classList.toggle("tight", isTight);
       element.style.gridTemplateColumns = isTight ? `${across.scale}px minmax(0, 1fr)` : isStacked ? `${before}px minmax(0, 1fr) ${after}px` : across.widths.map(w => `${w.toFixed(1)}px`).join(" ");
       element.style.setProperty("--high", `${high + (isStacked ? 0 : 2 * lane)}px`);
-      for (const name of rows.keys()) if (!names.includes(name)) rows.delete(name);
+      const made = reuse(rows, names, name => build(pick && (() => pick(name))));
       arrange(element, items.map((item, k) => {
-        const name = names[k]!, row = rows.get(name) ?? build(pick && (() => pick(name)));
-        rows.set(name, row);
+        const name = names[k]!, row = made[k]!;
         write(row.name, name);
         if (pick) row.body.setAttribute("aria-pressed", String(kept.has(name)));
         for (const [part, what, amount] of [[row.tall, label, amounts[k]![0]], [row.wide, shade!.label, amounts[k]![1]]] as const) { write(part.what, `${what}: `); write(part.amount, amount); }
@@ -142,8 +142,8 @@ export function process({ title, value, wide: across, moves, arrivals }: { title
           if (isStacked) return { ...way, home, ...(inLane ? { left: calc(50 + side * 50, -side * lane / 2), top: "50%", wide: lane, tall: BUBBLE.row * rem } : { left: "50%", top: from === undefined ? calc(0, -gap / 2) : calc(100, gap / 2), wide: 6 * rem, tall: gap }) };
           const beside = inLane ? from === undefined || to === undefined ? 0 : (middleOf(to) - middleOf(from)) / 2 : (across.widths[home]! + gap) / 2 * (from === undefined ? -1 : 1);
           return { ...way, home, left: calc(50, beside), top: calc(50, inLane ? side * (high + lane) / 2 : 0), wide: inLane ? 6 * rem : gap, tall: inLane ? lane : high };
-        }) : [], shownRows = names.map(name => rows.get(name)!);
-        flying.draw(placed, unit, shownRows.map(r => r.box), shownRows.map(r => r.sky), rem, unit ? moves : undefined);
+        }) : [];
+        flying.draw(placed, unit, made.map(r => r.box), made.map(r => r.sky), rem, unit ? moves : undefined);
       }
       key.draw([{ icon: wayIcon(true), words: `Height: ${lower(label)}` }, { icon: wayIcon(false), words: `Width: ${lower(shade!.label)}` }, ...(unit ? [{ icon: bubbleIcon(), words: `${format.short(unit).replace("+", "")} ${unit === 1 ? "move" : "moves"}` }] : [])]);
     },

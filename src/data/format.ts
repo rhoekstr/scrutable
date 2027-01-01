@@ -85,6 +85,16 @@ export function fitted(usual: Format, numbers: Iterable<number>, longest = LONGE
   return last;
 }
 
+/** The same format with no more decimals than these numbers need, for a scale: "0%", "50%" and "100%", and not "0.0%". */
+export function plain(usual: Format, numbers: number[]): Format {
+  const digits = Number(/\.(\d)/.exec(usual.code)![1]);
+  for (let places = 0; places < digits; places++) {
+    const f = format(usual.code.replace(/\.\d/, `.${places}`));
+    if (numbers.every(n => Math.abs(n / f.step - Math.round(n / f.step)) < 1e-6)) return f;
+  }
+  return usual;
+}
+
 /** The shortest format that still writes each of these numbers exactly, for round numbers such as the ones on a scale. It's the usual one when they fit, or when none can. */
 export function exactly(usual: Format, numbers: number[], longest = LONGEST): Format {
   const largest = Math.max(...numbers.map(Math.abs)), fits = (f: Format) => f.short(largest).length <= longest;

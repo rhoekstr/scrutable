@@ -1,14 +1,12 @@
 // Before and after: two dots for each name, their numbers, and what they say.
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
 import type { DashboardSpec } from "../../src/index.ts";
-import { axe, failed, SCREENS, start, TAB, view } from "./open.ts";
+import { axe, failed, SCREENS, startOnce, TAB, view } from "./open.ts";
 
-let browser: Awaited<ReturnType<typeof start>>;
-before(async () => { browser = await start(); });
-after(() => browser.stop());
+const browser = startOnce();
 
 type Pair = [was: number | null, now: number | null, plan?: number];
 /** One goes up, one goes down, one stays, and one is new. */
@@ -40,8 +38,8 @@ test("every name has where it was, where it is and how it changed", async () => 
   assert.equal(await show(page, [CHANGE]), "");
   assert.deepEqual(await rowsIn(page), [["North", "100", "150", "▲ 50.0%"], ["South", "120", "90", "▼ 25.0%"], ["East", "70", "70", "No change"], ["West", "No data", "60", "No data"]]);
   assert.deepEqual(await dots(page), [[100, 150], [120, 90], [70, 70], [null, 60]], "the dots are where the scale says");
-  assert.deepEqual(await view(page, "Changes").locator(".heads > *").allTextContents().then(t => t.filter(Boolean)), ["Prior Year", "People", "Change"]);
-  assert.deepEqual(await view(page, "Changes").locator(".marks li").allTextContents(), ["Prior Year (as of Dec 2025)", "People (as of Dec 2026)", "Up", "Down"]);
+  assert.deepEqual(await view(page, "Changes").locator(".heads > *").allTextContents().then(t => t.filter(Boolean)), ["Prior year", "People", "Change"]);
+  assert.deepEqual(await view(page, "Changes").locator(".marks li").allTextContents(), ["Prior year (as of Dec 2025)", "People (as of Dec 2026)", "Up", "Down"]);
   assert.equal(await summary(page), "Largest rise shown: North, up 50 to 150. Largest fall shown: South, down 30 to 90. 1 of 3 rows are above the prior year.");
   assert.deepEqual(complaints, []);
   await page.close();
@@ -50,7 +48,7 @@ test("every name has where it was, where it is and how it changed", async () => 
 test("it can compare with another column, and doesn't call that a change", async () => {
   const { page } = await browser.open("/try");
   assert.equal(await show(page, [PLAN, { ...CHANGE, title: "Rate", value: "rate" }]), "");
-  assert.deepEqual((await rowsIn(page, "Against the plan"))[0], ["North", "120", "150", "▲ 30"]);
+  assert.deepEqual((await rowsIn(page, "Against the plan"))[0], ["North", "120", "150", "+30"]);
   assert.match((await summary(page, "Against the plan"))!, /^Farthest above plan: North, by 30, at 150\. Farthest below plan: West, by 20, at 60\. 1 of 4 rows are above plan\.$/);
   assert.deepEqual(await view(page, "Against the plan").locator(".marks li").allTextContents(), ["Plan", "People", "Above", "Below"]);
   assert.deepEqual((await rowsIn(page, "Rate"))[0], ["North", "50%", "75%", "▲ 25 points"]);
@@ -66,6 +64,22 @@ test("what it says fits one name, no change and no earlier data", async () => {
   await show(page, [CHANGE], { at: "2025-12" });
   assert.match((await view(page, "Changes").innerText()), /has no prior period to compare with/);
   assert.deepEqual((await rowsIn(page))[0], ["South", "No data", "120", "No data"]);
+  assert.match((await summary(page))!, /^None have two numbers to compare\./); assert.deepEqual(await failed(page), []);
+  await page.close();
+});
+
+test("bars leave out Others when it would be the longest one, and a note has its number", async () => {
+  const { page } = await browser.open("/try"), bars = [{ kind: "bars", title: "Bars", value: "n", by: "area" }], shown = view(page, "Bars"), many = (rest: number): Record<string, Pair> => Object.fromEntries(Array.from({ length: 14 }, (_, i) => [`Area ${i + 1}`, [1, i < 11 ? 100 - i : rest]]));
+  const read = () => shown.locator(".bar").evaluateAll(all => all.map(bar => { const fill = bar.querySelector<HTMLElement>(".fill")!; return [bar.querySelector(".label > :last-child")!.textContent, Math.round(fill.offsetWidth / (fill.parentElement as HTMLElement).offsetWidth * 100)]; }));
+  await show(page, bars, { areas: many(50) });
+  assert.deepEqual([(await read()).length, (await read())[0]], [11, ["Area 1", 100]], "the longest name has the whole width");
+  assert.match(await shown.locator(".caveats").innerText(), /Others \(3\), not drawn: 150\.$/);
+  await shown.getByRole("button", { name: "Table: Bars" }).click();
+  await shown.getByRole("button", { name: /^Show more rows/ }).click();
+  assert.match(await shown.locator("table").innerText(), /Others \(3\)\s+150/, "the table still has it");
+  await show(page, bars, { areas: many(30) });
+  assert.deepEqual([(await read()).length, (await read()).at(-1)], [12, ["Others (3)", 90]], "a shorter one is drawn");
+  assert.doesNotMatch(await shown.innerText(), /not drawn/);
   await page.close();
 });
 
@@ -94,9 +108,9 @@ test("pointing at a row says both numbers, and pointing at a hollow dot says wha
   await show(page, [CHANGE]);
   const chart = view(page, "Changes"), first = chart.locator(".asked > li").first();
   await first.locator(".dot:not(.was)").hover();
-  assert.match((await tip.innerText()).replace(/\s+/g, " "), /North People 150 Prior Year 100 Difference \+50 Change \(%\) \+50\.0%/);
+  assert.match((await tip.innerText()).replace(/\s+/g, " "), /North People 150 Prior year 100 Difference \+50 Change \(%\) \+50\.0%/);
   await first.locator(".dot.was").hover();
-  assert.match((await tip.innerText()).replace(/\s+/g, " "), /Prior Year \(as of Dec 2025\) 100/);
+  assert.match((await tip.innerText()).replace(/\s+/g, " "), /Prior year \(as of Dec 2025\) 100/);
   await page.mouse.move(0, 0); await page.keyboard.press(TAB);
   await first.locator(".ask").focus();
   assert.match(await tip.innerText(), /North/);
@@ -196,7 +210,7 @@ test("a picture has each number once, with nothing on top of it", async () => {
   await view(page, "Changes").getByRole("button", { name: /^Menu/ }).click();
   const [file] = await Promise.all([page.waitForEvent("download"), view(page, "Changes").getByRole("button", { name: "Download picture (SVG)" }).click()]), text = await readFile(await file.path(), "utf8");
   const words = [...text.matchAll(/<text[^>]*>([^<]*)</g)].map(m => m[1]);
-  assert.deepEqual(["Prior Year", "People", "Change"].map(word => words.filter(w => w === word).length), [1, 1, 1], words.join(" | "));
+  assert.deepEqual(["Prior year", "People", "Change"].map(word => words.filter(w => w === word).length), [1, 1, 1], words.join(" | "));
   await page.close();
 });
 

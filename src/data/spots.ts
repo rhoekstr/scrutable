@@ -4,7 +4,12 @@ import { atlasOf, dot, onGlobe, plus, sized, waysFrom, type Place, type Places, 
 import type { NumberSpec, Table } from "./table.ts";
 
 /** The number columns with each row's latitude and longitude, in degrees. They need `across: "none"`. */
-export type LocationColumns = { latitude: string; longitude: string };
+export type LocationColumns = {
+  /** The number column with the latitude, such as 35.6. */
+  latitude: string;
+  /** The number column with the longitude. It's below zero in the Americas. */
+  longitude: string;
+};
 /** Where each name is, and the place it's in. Names that aren't in any place, or have no location, aren't here. */
 export type Spot = { at: Vector; home: Place };
 export type Spots = Map<string, Spot>;

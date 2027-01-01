@@ -12,6 +12,7 @@ import { spotFor, type Words } from "./tip.ts";
 import { within } from "./trend.ts";
 import type { Chart, Settled, Shown } from "./view.ts";
 import { full, keyOf, lower, nameItem, readOne, readValue } from "./words.ts";
+import { sum as add } from "./rows.ts";
 
 /** Sizes in rem. `band` is how tall the whole total is, and `flow` is the least room for the bands between two columns. When names can wrap to make space, the bands share `BANDS` of the whole width instead. When three or more columns don't fit, they're drawn as pairs, one under the other. */
 const SIZE = { band: 11, bar: 0.5, gap: 0.375, between: 0.5, flow: 3, text: 0.875, line: 1.25, pad: 0.25, rows: 1.5 };
@@ -61,7 +62,7 @@ export function sankey({ title, tooltip }: { title: string; tooltip?: "one" | "a
       const namesIn = (stage: number, isBox: boolean) => [...isBox ? [] : [splits[stage]!.label], ...flow.stages[stage]!.items.map(item => isBox ? nameItem(item) : `✓ ${nameItem(item)}`)];
       const numbersIn = (stage: number, isBox: boolean) => flow.stages[stage]!.items.map((_, k) => `${isBox ? "✓ " : ""}${zeros(stage, k)}`);
       const end = flow.stages.length - 1;
-      const add = (all: number[]) => all.reduce((a, b) => a + b, 0), roomFor = (row: number[], flows: number) => wide - 2 * side - (row.length - 2) * 2 * boxed - (row.length - 1) * flows;
+      const roomFor = (row: number[], flows: number) => wide - 2 * side - (row.length - 2) * 2 * boxed - (row.length - 1) * flows;
       const boxed = size("bar") + BOX.gap * rem, mostFor = (row: number[]) => roomFor(row, Math.min(size("flow"), wide * 0.2));
       const plan = () => {
         /** The least room for each column, which is its longest word or number, and the least for its numbers alone. */

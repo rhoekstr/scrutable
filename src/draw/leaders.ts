@@ -1,5 +1,5 @@
 // Which category has the largest number in each place, for a map colored by category.
-import { STATUS, type Answer, type Numbers } from "../data/answer.ts";
+import { numbersAt, STATUS, type Answer } from "../data/answer.ts";
 import type { Atlas } from "../data/places.ts";
 import { INSIDES } from "../look/theme.ts";
 import type { Cell } from "./export.ts";
@@ -34,8 +34,7 @@ export function leaderOf({ answer: { grid, values: totals, status: known }, isRa
 /** Only the places where a chosen category is the largest, or where a hidden one could be, because then nobody can say it isn't. Its share is still of everything there. */
 export function onlyLed(now: Given, chosen: ReadonlySet<string>): Answer {
   const { answer } = now, { grid } = answer, many = grid!.columns.length, places = leadersOf(now).flatMap(({ name, why }, k) => why === "gone" || !why && chosen.has(name) ? [k] : []), cells = places.flatMap(k => grid!.columns.map((_, a) => k * many + a));
-  const take = <N extends Numbers>(all: N, from: number[]): N => ({ ...all, values: Float64Array.from(from, at => all.values[at]!), status: Uint8Array.from(from, at => all.status[at]!) });
-  return { ...take(answer, places), items: places.map(k => answer.items[k]!), grid: take(grid!, cells) };
+  return { ...numbersAt(answer, places), items: places.map(k => answer.items[k]!), grid: numbersAt(grid!, cells) };
 }
 export const leadersOf = (now: Given) => now.answer.items.map((_, k) => leaderOf(now, k));
 /** Every category that's the largest somewhere, with how many places that is. The ones with the most places are first. */
@@ -72,7 +71,7 @@ export const LED: NonNullable<Chart["own"]> = {
     const { answer: { items, grid }, splits } = now, columns = columnsIn(now), leaders = leadersOf(now), hasShare = leaders.some(l => l.share !== undefined);
     return [[splits[0]!.label, "Largest", ...(hasShare ? ["Its share"] : []), ...columns.map(a => grid!.columns[a]!.name)], ...items.slice(0, most).map((item, k): Cell[] => {
       const { name, share } = leaders[k]!, row = rowOf(now, k);
-      return [nameItem(item), name, ...(hasShare ? [share === undefined ? "" : isFile ? full(share) : readShare(share)] : []), ...columns.map((a): Cell => isFile && !row.isGone(a) ? full(row.value(a)) : row.read(a))];
+      return [nameItem(item), name, ...(hasShare ? [share === undefined ? "" : isFile ? full(share) : readShare(share)] : []), ...columns.map(a => row.cell(a, isFile))];
     })];
   },
   read(now, { k }) {

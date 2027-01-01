@@ -1,12 +1,10 @@
 // Titles and headings that follow the filters.
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
-import { axe, failed, said, start } from "./open.ts";
+import { axe, failed, said, startOnce } from "./open.ts";
 
-let browser: Awaited<ReturnType<typeof start>>;
-before(async () => { browser = await start(); });
-after(() => browser.stop());
+const browser = startOnce();
 
 const VIEWS = [{ kind: "title", title: "{state} at a glance" }, { kind: "number", title: "{state} population", value: "n" }, { kind: "trend", title: "{state} over time, {dates}", value: "n" }, { kind: "title", title: "By state" }, { kind: "bars", title: "Every state", value: "n", by: "state" }, { kind: "map", title: "Map of {state}", value: "n", by: "state", places: "states" }];
 const show = (page: Page, views: object[] = VIEWS, title = "{state}: people") => page.evaluate(async ({ views, title }) => {

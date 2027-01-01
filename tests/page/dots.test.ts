@@ -1,15 +1,13 @@
 // Dots on a map: where they are, how large, what they say, and how people choose one.
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
 import { placesFrom } from "../../src/data/places.ts";
 import type { DashboardSpec } from "../../src/index.ts";
-import { axe, failed, SCREENS, start, view } from "./open.ts";
+import { axe, failed, SCREENS, startOnce, view } from "./open.ts";
 
-let browser: Awaited<ReturnType<typeof start>>;
-before(async () => { browser = await start(); });
-after(() => browser.stop());
+const browser = startOnce();
 
 type City = [name: string, lat: number | null, lon: number | null, n: number | null, members?: number];
 const DOTS = { kind: "map", title: "Visits", value: "n", by: "city", at: { latitude: "lat", longitude: "lon" } };

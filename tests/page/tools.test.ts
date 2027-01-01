@@ -1,13 +1,11 @@
 // The Info button, the Menu and everything in it.
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
-import { axe, CLIPBOARD, failed, said, start, TAB, view } from "./open.ts";
+import { axe, CLIPBOARD, failed, said, startOnce, TAB, view } from "./open.ts";
 
-let browser: Awaited<ReturnType<typeof start>>;
-before(async () => { browser = await start(); });
-after(() => browser.stop());
+const browser = startOnce();
 
 const open = async (page: Page, title: string, what: "Info" | "Menu") => { await page.getByRole("button", { name: `${what}: ${title}`, exact: true }).click(); return view(page, title); };
 const focusName = (page: Page) => page.evaluate(() => { const e = document.querySelector("#charts")!.shadowRoot!.activeElement; return e?.getAttribute("aria-label") ?? e?.textContent; });

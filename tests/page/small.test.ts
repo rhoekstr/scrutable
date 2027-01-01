@@ -1,13 +1,11 @@
 // Small tables where the right answer is known. Most of these were real bugs once.
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
 import type { DashboardSpec } from "../../src/index.ts";
-import { opener, pickIn, start } from "./open.ts";
+import { opener, pickIn, startOnce } from "./open.ts";
 
-let browser: Awaited<ReturnType<typeof start>>;
-before(async () => { browser = await start(); });
-after(() => browser.stop());
+const browser = startOnce();
 
 type Data = { month?: string[]; c?: string[]; g?: string[][]; r?: string[]; n: (number | null)[]; d?: (number | null)[]; format?: string };
 type Small = { data: Data; views: DashboardSpec["views"]; filters?: string[]; worker?: boolean; look?: DashboardSpec["look"] };

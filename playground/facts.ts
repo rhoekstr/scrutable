@@ -82,7 +82,7 @@ async function timeHere(boards: Map<string, Dashboard>, jobs: Table, look: () =>
       place.getBoundingClientRect();
       times.push(performance.now() - from);
     }
-    const day = new Date().toISOString().slice(0, 10), total = times.reduce((a, b) => a + b, 0);
+    const day = new Date().toLocaleDateString("sv"), total = times.reduce((a, b) => a + b, 0);
     boards.set("timed", await dashboard(place, {
       title: "This device", look: look(),
       table: table({ source: "Timed on this device just now", asOf: day, date: "day", columns: { day: date, ...TIMES, drawn: added("Milliseconds to draw") }, rates: { filter: FILTER } },

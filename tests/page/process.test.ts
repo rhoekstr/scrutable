@@ -1,14 +1,12 @@
 // The process map: a box for each phase, as tall and as wide as its two numbers, and how it works with the charts around it.
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
 import type { DashboardSpec } from "../../src/index.ts";
-import { axe, failed, SCREENS, start, view } from "./open.ts";
+import { axe, failed, SCREENS, startOnce, view } from "./open.ts";
 
-let browser: Awaited<ReturnType<typeof start>>;
-before(async () => { browser = await start(); });
-after(() => browser.stop());
+const browser = startOnce();
 
 const STEPS = ["Arrive", "Check", "Repair", "Pay"];
 const MAP = { kind: "process", title: "Map", by: "phase", order: STEPS }, TIME = { kind: "distribution", title: "Time", value: "time", per: "item" }, BARS = { kind: "bars", title: "Waiting", value: "here", by: "shop" }, ONE = { kind: "number", title: "All", value: "here" };
@@ -110,9 +108,9 @@ test("other numbers can set the height and the width, and mistakes say what to d
   const { page } = await browser.open("/try");
   assert.equal(await show(page, [{ ...MAP, value: "average", wide: "here" }]), "");
   assert.match(await view(page, "Map").innerText(), /Height: average days\s+Width: here now/);
-  assert.equal(await show(page, [{ ...MAP, wide: "nothing" }]), '"nothing" isn\'t a number column or a rate. Choose one of: time, here, finished, left, average.');
+  assert.equal(await show(page, [{ ...MAP, wide: "nothing" }]), '"Map": "nothing" isn\'t a number column or a rate. Choose one of: time, here, finished, left, average.');
   assert.match(await show(page, [{ ...MAP, wide: 5 }]), /needs wide: "\.\.\.".* Without it, that's "average", which phasesFrom\(\) makes/);
-  for (const by of ["time", "started"]) assert.match(await show(page, [{ ...MAP, by }]), new RegExp(`^"${by}" isn't a category or groups column.* These are: item, phase, shop`));
+  for (const by of ["time", "started"]) assert.match(await show(page, [{ ...MAP, by }]), new RegExp(`^"${MAP.title}": "${by}" isn't a category or groups column.* These are: item, phase, shop`));
   assert.equal(await show(page, [{ ...MAP, order: ["Pay"] }]), ""); assert.deepEqual((await rows(page)).map(r => r[0]), ["Pay", "Arrive", "Check", "Repair"], "ones that aren't in the order come after it");
   assert.match(await show(page, [{ ...MAP, by: undefined }]), /needs by: /);
   assert.match(await show(page, [{ ...MAP, order: undefined }], {}, Array.from({ length: 13 }, (_, i) => `S${i}`)), /12/);

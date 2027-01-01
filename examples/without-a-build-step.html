@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A page without a build step</title>
+<h1>Library visits</h1>
+<div id="charts"></div>
+<!-- Two charts on a plain page, from data in the page. Copy scrutable.js from the npm package and put it beside this file. It has every chart.
+     Open the page from a web server, because browsers don't load modules from a file. -->
+<script type="module">
+  import { dashboard } from "./scrutable.js";
+
+  await dashboard(document.getElementById("charts"), {
+    title: "Visits to each branch",
+    table: {
+      source: "Door counters", asOf: "2026-12-31", date: "month",
+      columns: {
+        month: { type: "date", label: "Month" },
+        branch: { type: "category", label: "Branch" },
+        visits: { type: "number", label: "Visits", format: ",.0f", overTime: "sum" },
+      },
+      data: [
+        { month: "2026-11", branch: "Central", visits: 8210 },
+        { month: "2026-11", branch: "Riverside", visits: 3120 },
+        { month: "2026-12", branch: "Central", visits: 7940 },
+        { month: "2026-12", branch: "Riverside", visits: 3485 },
+      ],
+    },
+    views: [
+      { kind: "trend", title: "Visits over time", value: "visits", by: "branch" },
+      { kind: "bars", title: "Visits by branch", value: "visits", by: "branch" },
+    ],
+  });
+</script>
+</html>

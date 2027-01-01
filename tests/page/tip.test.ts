@@ -1,13 +1,11 @@
 // Pointing at a chart, by mouse, touch and keyboard. And bars that stand up.
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
-import { axe, failed, pick, SCREENS, start, TAB } from "./open.ts";
+import { axe, failed, pick, SCREENS, startOnce, TAB } from "./open.ts";
 
-let browser: Awaited<ReturnType<typeof start>>;
-before(async () => { browser = await start(); });
-after(() => browser.stop());
+const browser = startOnce();
 
 type View = Record<string, unknown>;
 const NAMES = ["North", "South", "East"];
@@ -273,7 +271,7 @@ test("a tooltip is wide enough for its words, and only wraps them when the chart
   const { page } = await browser.open("/playground/", { viewport: { width: 1280, height: 900 } });
   /** What's on more than one line in the open tooltip. */
   const wrapped = () => page.evaluate(() => [...document.querySelector("#charts")!.shadowRoot!.querySelectorAll(".tip:not([hidden]) :is(.tip-title, .tip-name, strong, dt, dd)")].filter(e => { const words = document.createRange(); words.selectNodeContents(e); return new Set([...words.getClientRects()].map(r => Math.round(r.top))).size > 1; }).map(e => e.textContent));
-  for (const [sample, part, words] of [["Tree planting", '.place[aria-label^="Phoenix"] circle', "Share still alive"], ["Bus service", ".bar", "Minimum"], ["City jobs", '[data-view=level] [data-mark=before]', "Prior Year"]] as const) {
+  for (const [sample, part, words] of [["Tree planting", '.place[aria-label^="Phoenix"] circle', "Share still alive"], ["Bus service", ".bar", "Minimum"], ["City jobs", '[data-view=level] [data-mark=before]', "Prior year"]] as const) {
     await pick(page, sample); await page.locator("#charts h2", { hasText: { "Tree planting": "Trees", "Bus service": "buses", "City jobs": "city" }[sample] }).waitFor();
     await page.locator(`#charts ${part}`).first().hover();
     assert.match((await page.locator("#charts .tip:not([hidden])").textContent())!, new RegExp(words)); assert.deepEqual(await wrapped(), [], sample);

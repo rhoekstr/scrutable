@@ -1,5 +1,5 @@
 // A builder's level. The bubble sits between the lines when the number is where it should be, and drifts away as it misses.
-import type { Format } from "../data/format.ts";
+import { plain, type Format } from "../data/format.ts";
 import { circleAt, endLabels, keyList, limit, marked, markIcon, marksOf, pointer, px, roundUp, sayMark } from "./dial.ts";
 import { html, measure, remOf, svg, widthOf } from "./dom.ts";
 import { distance, judge, showChange } from "./extras.ts";
@@ -71,7 +71,7 @@ export function level({ reach }: { reach?: number }): Chart {
       const bubble = svg("g", { "data-grow": "slide", "data-by": px(start - x) }, ...inInk(shown.ink(answer.items[0]!), dot));
       // With only a minimum, everything to its right is fine, so there's no line on that side.
       const low = min || !max ? place(least) - gap : undefined, high = max || !min ? place(most) + gap : undefined, sides = ([[low, min ? "min" : "compare"], [high, max ? "max" : "compare"]] as const).filter(([side]) => side !== undefined);
-      const { labels, more } = endLabels([format.gap(-past), format.gap(past)], 0, wide, tall + 1.1 * rem, rem, measure(element));
+      const { labels, more } = endLabels([-past, past].map(n => plain(format, [past]).gap(n)) as [string, string], 0, wide, tall + 1.1 * rem, rem, measure(element));
       picture.setAttribute("viewBox", `0 ${px(-ABOVE * rem)} ${px(wide)} ${px((ABOVE + BELOW) * rem + tall + more)}`);
       picture.style.width = `${px(wide)}px`; words.style.setProperty("--big", String(big));
       picture.replaceChildren(svg("path", { class: "inside", d: tube(), "data-decoration": true }), ...(min || max ? [svg("path", { class: "good", d: tube(low, high), "data-decoration": true })] : []), svg("path", { class: "tube", d: tube() }), ...sides.map(([side, from]) => marked(from, limit(side!, 0, side!, tall))), bubble,

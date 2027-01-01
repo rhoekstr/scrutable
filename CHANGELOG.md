@@ -2,6 +2,34 @@
 
 A change that breaks code already using Scrutable raises the first number, something new raises the middle one, and a fix raises the last.
 
+## 2.9.0, December 31, 2026
+
+**Data is easier to send, mistakes are easier to fix, and there are complete examples to copy.**
+
+- **`table()` takes an object for each row,** as an API sends them, or a list for each column as before.
+- **A whole dashboard can be JSON.** Its `table` can be `{ source, asOf, date, columns, rates, data }`, without calling `table()`.
+- **`across` can be left out.** It's "sum" then, and a percent without it is refused, because percents don't add up.
+- **`phasesFrom()` takes a log as rows:** `phasesFrom(rows, { item: "request", phase: "step", time: "at", asOf })`. What it gives back can go straight into a dashboard's `table`.
+- **A heat table takes `each: "day"`.**
+- **Messages suggest the closest name** when a setting, a column or a kind of chart looks misspelled, and say which chart has the mistake.
+- **With numbers below zero, "Others" joins the ones closest to zero,** so the largest rises and falls both show.
+- **A flow map's filter says what it keeps,** such as "State, from or to: Texas". Two flow maps of the same states share one filter, even when one of them works the states out from counties.
+- **Twenty examples come with the package,** in `examples`. Each is a complete file to copy, and every kind of chart is in one.
+- **Editors show what more of the settings mean** as you type.
+- **The main import is 105 KB zipped,** up from 103.
+- **Bars leave out "Others" when it would be the longest one,** so it doesn't squeeze the rest. A note has its number.
+- **A chart compared with a plan says "+10.3",** with a sign. Triangles are only for a change over time.
+- **"Prior Year" is now "Prior year".**
+- **Scales have no empty decimals,** so "100.0%" is "100%" and "$0.0M" is "$0M".
+- **Names and sentences get more room:** in bar charts, in tables and in the Dates menu.
+- **Notes stay at the lower left** when a card has a play button, and dates with a part of a year are written in full everywhere.
+- **A dashboard with a distribution of each item loads and filters faster with millions of rows,** because that chart no longer keeps the others from adding theirs up.
+- **Charts off the screen don't move,** so there's less work for each filter.
+- **Fixed:** a place chosen on a flow map looked filtered out.
+- **Fixed:** two process maps on one page could have different layouts on a phone.
+- **Fixed:** a Before/After chart with nothing to compare had no summary.
+- **Fixed:** a large or damaged shapefile, a very long word, or weeks that start in year 0 could freeze the page.
+
 ## 2.8.0, December 31, 2026
 
 **A process map that plays adds up each item's visits to a phase again.** In 2.7.0, one that went back to review had two separate times there, which made the average too low.

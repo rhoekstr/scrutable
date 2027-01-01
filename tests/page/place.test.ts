@@ -1,13 +1,11 @@
 // Where pop-ups open: right beside what's pointed at, on the screen, and never over it. On every kind of chart.
-import { after, before, describe, test } from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
-import { start } from "./open.ts";
+import { startOnce } from "./open.ts";
 import { cornersOf, placeBeside } from "../../src/draw/place.ts";
 
-let browser: Awaited<ReturnType<typeof start>>;
-before(async () => { browser = await start(); });
-after(() => browser.stop());
+const browser = startOnce();
 
 /** Everything that can be pointed at, apart from places along a chart's dates or ranges. */
 const PARTS = ".bar, .phase .box, .goal, .line-name, .piece, [data-link], [data-name], [data-mark]";

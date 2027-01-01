@@ -1,0 +1,28 @@
+name: Something is wrong
+description: A chart draws the wrong thing, can't be used, or gives an error.
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: The settings of the chart help, and so does made-up data that shows it. Please leave out private data.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Scrutable's version
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      placeholder: Firefox 150 on Windows
+    validations:
+      required: true
+  - type: input
+    id: tools
+    attributes:
+      label: Screen reader or other assistive tool, if you used one
+      placeholder: NVDA 2026.3

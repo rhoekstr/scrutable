@@ -1,14 +1,12 @@
 // Yes or no answers in a pill, on their own and in a table.
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
 import type { DashboardSpec } from "../../src/index.ts";
-import { axe, failed, pickIn, said, SCREENS, start, view } from "./open.ts";
+import { axe, failed, pickIn, said, SCREENS, startOnce, view } from "./open.ts";
 
-let browser: Awaited<ReturnType<typeof start>>;
-before(async () => { browser = await start(); });
-after(() => browser.stop());
+const browser = startOnce();
 
 const ALL = { kind: "pill", title: "All rules", value: "passed" };
 const EACH = { kind: "table", title: "Each rule", by: "rule", columns: [{ kind: "pill", title: "Result", value: "passed" }, { kind: "bars", title: "Share", value: "passed" }] };

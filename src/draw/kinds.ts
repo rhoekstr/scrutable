@@ -61,6 +61,6 @@ export const SETTINGS = Object.keys(WORDS) as Setting[];
 export const listOf = (names: string[]) => names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`;
 /** Such as: is an Overlap, which can't have a target. Use trend, bars, number, gauge or level. */
 export const refuse = (kind: ViewSpec["kind"], setting: Setting) =>
-  `is ${KINDS[kind].name}, which can't have ${WORDS[setting]}. Use ${kindsThat(kind => kind.takes.includes(setting))}.`;
+  setting === "each" ? `is ${KINDS[kind].name}, which uses the dashboard's each. Put each there, beside views.` : `is ${KINDS[kind].name}, which can't have ${WORDS[setting]}. Use ${kindsThat(kind => kind.takes.includes(setting))}.`;
 /** Whether a map is colored by category. */
 export const hasLeaders = ({ kind, across }: Pick<AnyView, "kind" | "across">) => kind === "map" && across !== undefined;

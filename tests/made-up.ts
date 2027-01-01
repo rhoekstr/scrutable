@@ -1,5 +1,5 @@
 // A made-up city government, the same every time for the same seed.
-import type { Input, TableSpec } from "../src/data/table.ts";
+import { table, type Input, type TableSpec } from "../src/data/table.ts";
 
 export const DEPARTMENTS = ["Fire", "Health", "Housing", "Libraries", "Parks", "Police", "Public works", "Schools", "Transit", "Water"];
 const JOBS = ["Clerical", "Field", "Management", "Professional", "Technical"];
@@ -22,6 +22,9 @@ export const spec: TableSpec = {
   },
   rates: { averagePay: { label: "Average pay", format: "$,.0f", divide: ["pay", "employees"] } },
 };
+
+/** A table from a list of rows. */
+export const tableOf = <Row extends object>(spec: TableSpec, list: Row[], hide?: TableSpec["hide"]) => table({ ...spec, ...(hide && { hide }) }, Object.fromEntries(Object.keys(spec.columns).map(name => [name, list.map(r => r[name as keyof Row])])) as Input);
 
 export function random(seed: number) {
   let state = seed >>> 0;

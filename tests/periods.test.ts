@@ -26,6 +26,11 @@ test("a day is in one week, month, quarter and year, and each knows its first an
   for (const day of days("2019-12-20", 1500)) for (const each of JOINED) { const p = periodOf(day, each); assert.ok(startOf(p) <= day && day <= endOf(p) && lengthOf(p) === each); assert.equal(periodOf(startOf(p), each), p); assert.equal(periodOf(endOf(p), each), p); }
 });
 
+test("weeks that start in year 0 have nothing earlier to compare with, and don't look forever", () => {
+  const [answer] = new Answers(make([{ day: "0000-01-01", team: "A", made: 1 }, { day: "2026-06-01", team: "A", made: 2 }]), [{ value: "made", earlier: true }], [], "week").all();
+  assert.equal(answer!.earlier, null);
+});
+
 test("numbers over time match ones added up by hand, for sums, the last date, and rates", () => {
   const next = random(5);
   for (let round = 0; round < 60; round++) {
@@ -94,7 +99,7 @@ test("one that isn't over says which days it has, and is compared with the same 
   const rows = days("2024-01-01", 366 + 365 + 135).map(day => ({ day, team: "A", made: 1, staff: Number(day.slice(8)) })), ask = (each: Joined, value = "made") => new Answers(make(rows), [{ value, eachDate: true, earlier: true }, { value, earlier: true }], [], each);
   const answers = ask("year"), [line, one] = answers.all(), last = "2026-05-15";
   assert.deepEqual(line!.cut, [{ name: "2026", from: "2026-01-01", to: last }]); assert.equal(line!.until, last);
-  assert.deepEqual(line!.covers.map(c => [c.from, c.to]), [["2024", last]]); assert.deepEqual(one!.covers.map(c => [c.from, c.to]), [["2024", last]]);
+  assert.deepEqual(line!.covers.map(c => [c.from, c.to]), [["2024-01-01", last]]); assert.deepEqual(one!.covers.map(c => [c.from, c.to]), [["2024-01-01", last]]);
   assert.equal(one!.earlier, null);
   const [now, only] = answers.filter({ kind: "dates", from: "2026", to: "2026" });
   assert.deepEqual([now!.values[0], now!.earlier!.values[0], now!.earlier!.from, now!.earlier!.to], [135, 135, "2025-01-01", "2025-05-15"], "part of a year is compared with the same part");

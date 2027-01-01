@@ -12,6 +12,8 @@ export type Actions = {
   /** When it arrived, such as "2026-03-14" or "2026-03-14T09:30". A time without a zone is read as UTC. */
   time: ArrayLike<string>;
 };
+/** For actions that come as rows: the name in each row for what moves, the phase and the time. */
+export type RowNames = { item: string; phase: string; time: string };
 export type PhaseSpec = {
   /** The day the data describes. Anything that hasn't left a phase by then is still in it. */
   asOf: string;
@@ -21,8 +23,8 @@ export type PhaseSpec = {
   unit?: "days" | "hours";
   /** What people read for each column. Without them, they're "Item" and "Phase". */
   labels?: { item?: string; phase?: string };
-  /** More about each item, such as its office, to filter by. There's one for each action, and an item's first action decides. */
-  also?: Record<string, { label: string; names: ArrayLike<string> }>;
+  /** More about each item, such as its office, to filter by. There's one for each action, and an item's first action decides. With rows, leave out `names`, and it's what each row has under that name. */
+  also?: Record<string, { label: string; names?: ArrayLike<string> }>;
   /** What the dates are. "started" is the day each item started, and "moved" is each day something arrived in a phase or left one. A process map needs "moved" to play. Without this, it's "started". */
   dates?: "started" | "moved";
 };
@@ -33,7 +35,11 @@ export type Phases = { date: "started" | "day"; columns: Record<string, ColumnSp
 const OWN = { started: ["started"], moved: ["day", NEXT, ARRIVED] }, BOTH = ["item", "phase", "time", HERE, "finished", LEFT, AVERAGE], LONG = { days: 864e5, hours: 36e5 };
 
 /** An item leaves a phase when it arrives in the next one. Times in the same phase are added up. With `moved`, each visit has a row of its own, and the average adds them up. While it's still in a phase, how long it takes there isn't known yet. */
-export function phasesFrom({ item, phase, time }: Actions, spec: PhaseSpec): Phases {
+export function phasesFrom(actions: Actions, spec: PhaseSpec): Phases;
+/** The same, for a log with an object for each action: `phasesFrom(log, { item: "request", phase: "step", time: "at", asOf: "2026-03-31" })`. */
+export function phasesFrom(rows: readonly object[], spec: PhaseSpec & RowNames): Phases;
+export function phasesFrom(actions: Actions | readonly object[], asked: PhaseSpec & Partial<RowNames>): Phases {
+  const { item, phase, time, spec } = Array.isArray(actions) ? readRows(actions, asked) : { ...actions as Actions, spec: asked };
   onlyThese(spec, ["asOf", "done", "unit", "labels", "also", "dates"], "What describes the phases");
   const { asOf, done = [], unit = "days", labels = {}, also = {}, dates = "started" } = spec;
   onlyThese(labels, ["item", "phase"], "The labels of the phases");
@@ -53,13 +59,13 @@ export function phasesFrom({ item, phase, time }: Actions, spec: PhaseSpec): Pha
   if (late >= 0) fail(`"${item[late]}" arrived in "${phase[late]}" at ${time[late]}, which is after ${asOf}, the day the data describes. Check asOf.`);
   const places = new Map<string, number[]>();
   for (let i = 0; i < many; i++) {
-    for (const [what, value] of [["item", item[i]], ["phase", phase[i]]] as const) if (typeof value !== "string" || !value.trim()) fail(`Action ${i + 1} has no ${what}.`);
+    for (const [what, value] of [["item", item[i]], ["phase", phase[i]]] as const) if (typeof value !== "string" || !value.trim()) fail(typeof value === "number" ? `Action ${i + 1} has the number ${value} for its ${what}. Send text, such as "${value}".` : `Action ${i + 1} has no ${what}.`);
     const own = places.get(item[i]!);
     if (own) own.push(i); else places.set(item[i]!, [i]);
   }
   for (const own of places.values()) own.sort((a, b) => when[a]! - when[b]! || a - b); // At the same moment, the list's own order decides.
   const { item: what = "Item", phase: where = "Phase" } = labels, number = (label: string, format = ",.0f"): ColumnSpec => ({ type: "number", label, format, across: "sum", overTime: "sum" }), Unit = unit[0]!.toUpperCase() + unit.slice(1);
-  const more = { columns: Object.fromEntries(others.map(([name, { label }]): [string, ColumnSpec] => [name, { type: "category", label }])), data: (first: number[]) => Object.fromEntries(others.map(([name, { names }]) => [name, first.map(i => names[i]!)])) };
+  const more = { columns: Object.fromEntries(others.map(([name, { label }]): [string, ColumnSpec] => [name, { type: "category", label }])), data: (first: number[]) => Object.fromEntries(others.map(([name, { names }]) => [name, first.map(i => names![i]!)])) };
   const rates = { [AVERAGE]: { label: `Average ${unit}`, format: ",.1f", divide: ["finished", LEFT] as [string, string], ...(dates === "moved" && { once: ["item", "phase"] }) } }, none = () => fail(`Every action is in ${list(done)}, so there are no phases to show.`);
   if (dates === "moved") {
     // A row for each arrival, and one for each time something left. Those have where it went next, and how long it was there.
@@ -106,6 +112,16 @@ export function phasesFrom({ item, phase, time }: Actions, spec: PhaseSpec): Pha
       ...more.data(first),
     },
   };
+}
+
+/** Turns a log with an object for each action into lists. */
+function readRows(rows: readonly object[], { item, phase, time, ...spec }: PhaseSpec & Partial<RowNames>) {
+  const read = (name: unknown, what: string) => {
+    if (typeof name !== "string" || rows.length && !rows.some(row => name in row)) fail(`Say which name in each row has the ${what}, such as ${what}: "${what}". It's "${name}", and the first row has: ${list(Object.keys(rows[0] ?? {}))}.`);
+    return rows.map(row => (row as Record<string, string>)[name as string]!);
+  };
+  const also = spec.also && Object.fromEntries(Object.entries(spec.also).map(([name, column]) => [name, { names: read(name, name), ...column }]));
+  return { item: read(item, "item"), phase: read(phase, "phase"), time: read(time, "time"), spec: { ...spec, ...(also && { also }) } };
 }
 
 const WHEN = /^(\d{4}-\d\d-\d\d)(T\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:\d\d)?)?$/;

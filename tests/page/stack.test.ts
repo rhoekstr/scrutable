@@ -1,12 +1,10 @@
 // Map stacks: from states to counties to a dot for each location, and back up again.
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
-import { axe, failed, pickIn, said, SCREENS, start, view } from "./open.ts";
+import { axe, failed, pickIn, said, SCREENS, startOnce, view } from "./open.ts";
 
-let browser: Awaited<ReturnType<typeof start>>;
-before(async () => { browser = await start(); });
-after(() => browser.stop());
+const browser = startOnce();
 
 type Site = [name: string, lat: number, lon: number, n: number, kind: string];
 const SITES: Site[] = [["Capital", 35.78, -78.64, 50, "Clinic"], ["Garner", 35.7, -78.6, 20, "Hospital"], ["Asheville", 35.6, -82.55, 30, "Clinic"], ["Dallas", 32.78, -96.8, 40, "Clinic"], ["Austin", 30.27, -97.74, 10, "Hospital"], ["Anchorage", 61.22, -149.9, 5, "Clinic"], ["Boise", 43.6, -116.2, 7, "Office"]], PARIS: Site = ["Paris", 48.86, 2.35, 3, "Clinic"];
@@ -261,7 +259,7 @@ test("messages leave out the columns that Scrutable adds", async () => {
   const { page } = await browser.open("/try");
   await show(page);
   assert.match(await page.evaluate(() => window.board.filter("state", ["Texas"]).catch(e => e.message)) as unknown as string, /These can: kind, site\.$/);
-  assert.equal(await show(page, { spec: { by: "zip" } }), '"zip" isn\'t a category or groups column, so views can\'t split or filter by it. These are: site, kind.');
+  assert.equal(await show(page, { spec: { by: "zip" } }), '"Visits": "zip" isn\'t a category or groups column, so views can\'t split or filter by it. These are: site, kind.');
   await page.close();
 });
 

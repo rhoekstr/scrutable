@@ -2,8 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Answers, isOthers, STATUS, type Answer, type Question } from "../src/data/answer.ts";
-import { table, type TableSpec } from "../src/data/table.ts";
-import { random } from "./made-up.ts";
+import type { TableSpec } from "../src/data/table.ts";
+import { random, tableOf } from "./made-up.ts";
 
 type Row = { month: string; from: string; step: string; tags: string[]; people: number | null; hires: number | null };
 const next = random(8), pick = (n: number, tilt = 1) => Math.floor(next() ** tilt * n);
@@ -11,7 +11,7 @@ const rows: Row[] = Array.from({ length: 3000 }, () => ({ month: `2026-${String(
 const spec: TableSpec = { source: "Test", asOf: "2026-12-31", date: "month", columns: {
   month: { type: "date", label: "Month" }, from: { type: "category", label: "From" }, step: { type: "category", label: "Step" }, tags: { type: "groups", label: "Tags" },
   people: { type: "number", label: "People", format: ",.0f", across: "sum", overTime: "last" }, hires: { type: "number", label: "Hires", format: ",.0f", across: "sum", overTime: "sum" } } };
-const make = (list: Row[], hide?: TableSpec["hide"]) => table({ ...spec, ...(hide && { hide }) }, Object.fromEntries(Object.keys(spec.columns).map(name => [name, list.map(r => r[name as keyof Row])])));
+const make = (list: Row[], hide?: TableSpec["hide"]) => tableOf(spec, list, hide);
 const nameOf = (tags: string[]) => tags.length > 1 ? tags.join(" + ") : tags.length ? `${tags[0]} only` : "None of these";
 const read = (r: Row, column: string) => column === "tags" ? nameOf(r.tags) : r[column as "from"];
 const about = (a: number, b: number) => Math.abs(a - b) < 1e-6;

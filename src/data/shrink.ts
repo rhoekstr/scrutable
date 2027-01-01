@@ -70,11 +70,13 @@ function match({ codes: days, names }: CodedColumn, columns: CodedColumn[]) {
 
 function addUp(values: Float32Array | Float64Array, into: Uint32Array, rows: number) {
   const sums = new Float64Array(rows);
-  let i = 0;
-  while (i < values.length && values[i] === values[i]) i++; // Only a missing number isn't equal to itself.
-  if (i === values.length) { for (let r = 0; r < values.length; r++) sums[into[r]!]! += values[r]!; return { values: sums }; }
+  let start = 0;
+  for (let value: number; start < values.length && (value = values[start]!) === value; start++) sums[into[start]!]! += value; // Only a missing number isn't equal to itself.
+  if (start === values.length) return { values: sums };
+  // Marks are only made once something is missing. Every row before that had a number.
   const marks = new Uint8Array(rows);
-  for (let r = 0; r < values.length; r++) {
+  for (let r = 0; r < start; r++) marks[into[r]!] = HAS_NUMBER;
+  for (let r = start; r < values.length; r++) {
     const value = values[r]!, row = into[r]!;
     if (value !== value) marks[row]! |= HAS_GAP; else { sums[row]! += value; marks[row]! |= HAS_NUMBER; }
   }

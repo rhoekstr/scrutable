@@ -1,4 +1,5 @@
 // Opens a proof page in a real browser, and notes anything the page complains about.
+import { after, before } from "node:test";
 import { readFile } from "node:fs/promises";
 import playwright, { type Locator, type Page } from "playwright";
 import { serve } from "../../proof/serve.ts";
@@ -52,6 +53,13 @@ export async function start(rules?: string) {
       if (broken) throw new Error(`The security rules were broken: ${broken}`);
     },
   };
+}
+/** One browser for all the tests in a file. */
+export function startOnce() {
+  const browser = {} as Awaited<ReturnType<typeof start>>;
+  before(async () => { Object.assign(browser, await start()); });
+  after(() => browser.stop());
+  return browser;
 }
 /** A button over the charts that opens a list or the dates. Its name is its label and what's chosen. */
 export const opener = (page: Page, label: string) => page.locator("#charts .field", { has: page.getByText(label, { exact: true }) }).locator(".opener");

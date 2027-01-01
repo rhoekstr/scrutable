@@ -1,15 +1,15 @@
-# Tests every push to main. If everything passes, publishes the playground at scrutable.awrylabs.com.
-# Only the built files in dist/playground are published. The repository itself stays private.
+# Tests every pull request and every push to main. When a push passes, it publishes the playground at scrutable.awrylabs.com, from the built files in dist/playground.
 name: Playground
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: playground
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && github.ref || 'playground' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -54,6 +54,7 @@ jobs:
       - run: npm run build
       - run: node --test --test-shard=${{ matrix.part }}/3 tests/page/*.test.ts
   publish:
+    if: github.ref == 'refs/heads/main'
     needs: [build, pages]
     runs-on: ubuntu-latest
     permissions:

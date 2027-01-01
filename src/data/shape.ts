@@ -2,7 +2,14 @@
 import type { Format } from "./format.ts";
 
 /** Where a chart starts and ends, and whether it's logarithmic. */
-export type Scale = { from?: number; to?: number; log?: boolean };
+export type Scale = {
+  /** Where it starts. */
+  from?: number;
+  /** Where it ends. */
+  to?: number;
+  /** `true` makes each step multiply. It can't show zero or below. */
+  log?: boolean;
+};
 /** The same, and whether it always reaches zero. */
 export type AskedScale = Scale & { zero?: boolean };
 /** A scale made of ranges with round ends. Each range is cut into small steps, for the curve. */

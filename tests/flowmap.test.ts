@@ -84,3 +84,12 @@ test("a place named like a pair is only itself", () => {
   assert.deepEqual(keeps(pairs, new Set(["A → B"])), [true, false]);
   assert.doesNotThrow(() => check("A → B")); assert.throws(() => check("A → B → C"), /has no "A → B → C"/);
 });
+
+test("a map that works out the states and one whose data names them share one filter", () => {
+  const trips = [["Wake County, North Carolina", "Dallas County, Texas"], ["Dallas County, Texas", "Harris County, Texas"], ["Wake County, North Carolina", "Harris County, Texas"]], state = (county: string) => county.slice(county.lastIndexOf(", ") + 2), category = (label: string) => ({ type: "category", label }) as const;
+  const both = (last: string) => table({ source: "Test", asOf: "2026-12-31", date: "day", columns: { day: { type: "date", label: "Day" }, from: category("From"), to: category("To"), left: category("Left"), arrived: category("Arrived") } },
+    { day: trips.map(() => "2026-12-01"), from: trips.map(t => t[0]!), to: trips.map(t => t[1]!), left: trips.map(t => state(t[0]!)), arrived: [...trips.slice(1).map(t => state(t[1]!)), last] });
+  const columnIn = (all: ReturnType<typeof both>) => [flowsFor("One", all, { by: "from", to: "to" }, [usStates, usCounties]), flowsFor("Two", all, { by: "left", to: "arrived" }, [usStates])].map(f => f.layers[0]!.column);
+  const [one, two] = columnIn(both("Texas")), [three, four] = columnIn(both("Ohio"));
+  assert.equal(one, two); assert.notEqual(three, four);
+});

@@ -60,7 +60,11 @@ export function flowsFor(title: string, table: Table, ends: Ends, all: Places[])
   looks.left = MOST_LOOKS;
   /** Each column is made once for the places it's from. What a layer has can depend on the ones over it. */
   const once = (places: Places, over: string, make: () => Layer) => { let own = made.get(places); if (!own) made.set(places, own = new Map()); let layer = own.get(over); if (!layer) own.set(over, layer = make()); return layer; };
-  const layerOf = (places: Places, homes: Map<string, Place>, nameOf: (name: string) => string): Layer => ({ places, homes, column: `\0flow${many++} ${places.what}`, coded: pairUp(title, base, nameOf) });
+  const layerOf = (places: Places, homes: Map<string, Place>, nameOf: (name: string) => string): Layer => {
+    // Another map can have the same pairs already, such as one whose data names the states that this one works out. Then choosing a place in either is one filter.
+    const coded = pairUp(title, base, nameOf), same = [...cache.values()].flatMap(b => [...b.made.values()].flatMap(l => [...l.values()])).find(({ coded: { names, codes } }) => names.length === coded.names.length && names.every((name, i) => name === coded.names[i]) && codes.every((code, row) => code === coded.codes[row]));
+    return { places, homes, column: same?.column ?? `\0flow${many++} ${places.what}`, coded: same?.coded ?? coded };
+  };
   // Without a latitude and longitude, the names in the data are the last layer's places.
   const last = at ? undefined : all.at(-1)!, named = last && new Map(names.flatMap(name => { const place = atlasOf(last).find(name); return place ? [[name, place], [place.name, place]] as const : []; }));
   for (const [i, places] of (last ? all.slice(0, -1) : all).entries()) layers.push(once(places, `${idOf(last)} ${layers.map(l => l.column).join()}`, () => {

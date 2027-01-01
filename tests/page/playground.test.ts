@@ -1,13 +1,11 @@
 // The playground: every sample works, and the page around the charts holds up too.
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { SAMPLES } from "../../playground/samples.ts";
-import { axe, BROWSER, failed, pick, said, start, TAB, view } from "./open.ts";
+import { axe, BROWSER, failed, pick, said, start, startOnce, TAB, view } from "./open.ts";
 
-let browser: Awaited<ReturnType<typeof start>>;
-before(async () => { browser = await start(); });
-after(() => browser.stop());
+const browser = startOnce();
 
 for (const colorScheme of ["light", "dark"] as const) test(`every sample passes both checkers, on a phone and a computer, ${colorScheme}`, async () => {
   const { page, complaints } = await browser.open("/playground/", { colorScheme });
@@ -375,7 +373,7 @@ test("the technical tab draws its measurements, and times this device", async ()
 test("going back from a tab with a full-size chart leaves the page usable", async () => {
   const { page, complaints } = await browser.open("/playground/#508"), tabs = page.getByRole("navigation", { name: "Playground" }).getByRole("link");
   await tabs.nth(2).click(); await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot?.querySelectorAll(".view").length === 14);
-  await page.getByRole("button", { name: "Full size: Applications waiting now" }).click();
+  await page.getByRole("button", { name: "Full size: Applications there now", exact: true }).click();
   await page.goBack(); await tabs.nth(0).click();
   assert.equal(await page.locator(".tabs [aria-current=page]").innerText(), "General data");
   assert.deepEqual(complaints, []);

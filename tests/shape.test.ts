@@ -68,6 +68,9 @@ test("words split into lines that fit, and none is lost", () => {
   assert.deepEqual(linesOf("Total pay with overtime", 14, width), ["Total pay with", "overtime"]);
   assert.deepEqual(linesOf("Pay", 12, width), ["Pay"]);
   assert.deepEqual(linesOf("Abcdefghij kl", 4, width), ["Abcd", "efgh", "ij", "kl"]);
+  let measured = 0;
+  assert.equal(linesOf("w".repeat(4000), 20, text => { measured += text.length; return width(text); }).length, 200);
+  assert.ok(measured < 200_000, "a very long word isn't measured whole for every letter");
 });
 
 test("a few far-off numbers don't squeeze the rest, unless every number has to be on the scale", () => {
@@ -306,4 +309,23 @@ test("a scale zooms to whole ranges, never fewer than three, and not when most o
   assert.deepEqual(partFor(starts, 44, 44), { from: 30, to: 60 }); assert.deepEqual(partFor(starts, 0, 1), { from: 0, to: 30 }); assert.deepEqual(partFor(starts, 100, 100), { from: 70, to: 100 });
   assert.deepEqual(partFor(starts, 5, 78), { from: 0, to: 80 }); assert.deepEqual(partFor(starts, 5, 85), { from: 0, to: 100 });
   assert.deepEqual(partFor(starts, Infinity, -Infinity), { from: 0, to: 100 }, "nothing is left"); assert.deepEqual(partFor([0, 50, 100], 60, 70), { from: 0, to: 100 });
+});
+
+test("adding up each item keeps its rows apart, so the rest of the table is still added up", () => {
+  const rows = 4000, days = 20, whole = (most: number) => Array.from({ length: rows }, () => Math.floor(next() * most)), day = whole(days), item = whole(900), team = whole(3), left = whole(2), long = left.map((n, r) => n && r % 50 ? Math.floor(next() * 40) : n ? NaN : 0);
+  const made = table({ source: "Made up", asOf: "2026-01-31", date: "day", columns: { day: { type: "date", label: "Day" }, item: { type: "category", label: "Item" }, team: { type: "category", label: "Team" }, long: { type: "number", label: "Days", format: ",.0f", overTime: "sum" }, left: { type: "number", label: "Left", format: ",.0f", overTime: "sum" } } },
+    { day: day.map(d => `2026-01-${String(d + 1).padStart(2, "0")}`), item: item.map(i => `i${i}`), team: team.map(t => `t${t}`), long, left });
+  const bars: Question = { value: "left", by: "team" }, answers = new Answers(made, [bars, { value: "long", by: "team", shape: { per: "item", only: "left" } }], ["team"]);
+  assert.equal(answers.small.rows, new Answers(made, [bars], ["team"]).small.rows);
+  answers.all();
+  const check = (all: (Answer | null)[], isIn: (r: number) => boolean) => {
+    const totals = new Map<string, { long: number; left: number }>();
+    for (let r = 0; r < rows; r++) if (isIn(r)) { const key = `t${team[r]} ${item[r]}`, t = totals.get(key) ?? { long: 0, left: 0 }; t.long += long[r]!; t.left += left[r]!; totals.set(key, t); }
+    const { items, values, spread } = all[1]!, known = [...totals].filter(([, t]) => t.left && !Number.isNaN(t.long));
+    items.forEach((item, k) => assert.equal(values[k], known.filter(([key]) => key.startsWith(`${(item as { name: string }).name} `)).length));
+    assert.equal(spread!.missing, [...totals.values()].filter(t => Number.isNaN(t.long)).length);
+  };
+  check(answers.filter({ kind: "keep", column: "team", names: ["t0", "t2"] }), r => team[r] !== 1);
+  check(answers.filter({ kind: "dates", from: "2026-01-04", to: "2026-01-11" }), r => team[r] !== 1 && day[r]! >= 3 && day[r]! <= 10);
+  check(answers.filter({ kind: "moment", at: "2026-01-06" }), r => team[r] !== 1 && day[r] === 5);
 });

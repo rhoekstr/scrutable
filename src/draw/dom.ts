@@ -18,11 +18,15 @@ export function button(act: (event: MouseEvent) => void, props: Props, ...childr
   return made;
 }
 /** What goes in a table. The first row holds the column names, and the first cell of the others names the row. */
-export const tableParts = (caption: string, [head, ...body]: string[][]) => [
-  html("caption", {}, caption),
-  html("thead", {}, html("tr", {}, ...head!.map(cell => html("th", { scope: "col" }, cell)))),
-  html("tbody", {}, ...body.map(([first, ...rest]) => html("tr", {}, html("th", { scope: "row" }, first), ...rest.map(cell => html("td", {}, cell))))),
-];
+export const tableParts = (caption: string, [head, ...body]: string[][]) => {
+  /** A column of sentences, which needs more room than numbers and reads from the left. */
+  const isWords = head!.map((_, i) => i > 0 && body.some(row => row[i]!.length > 24)), look = (i: number) => isWords[i] ? { class: "words" } : {};
+  return [
+    html("caption", {}, caption),
+    html("thead", {}, html("tr", {}, ...head!.map((cell, i) => html("th", { scope: "col", ...look(i) }, cell)))),
+    html("tbody", {}, ...body.map(([first, ...rest]) => html("tr", {}, html("th", { scope: "row" }, first), ...rest.map((cell, i) => html("td", look(i + 1), cell))))),
+  ];
+};
 /** A button when there's something to choose, and plain text when there isn't. */
 export const choice = (name: string, act: (() => void) | undefined, ...children: Child[]) =>
   act ? button(act, { class: name, "aria-pressed": "false" }, ...children) : html("div", { class: name }, ...children);
@@ -45,9 +49,11 @@ export function linesOf(text: string, room: number, width: (text: string) => num
   for (let word of text.split(/\s+/)) {
     const last = lines.at(-1);
     if (last && width(`${last} ${word}`) <= room) { lines[lines.length - 1] = `${last} ${word}`; continue; }
-    while (width(word) > room && word.length > 1) {
-      let end = word.length - 1;
-      while (end > 1 && width(word.slice(0, end)) > room) end--;
+    // From the start of the word, because measuring all that's left of a very long one for each letter freezes the page.
+    if (width(word) > room) while (word.length > 1) {
+      let end = 1;
+      while (end < word.length && width(word.slice(0, end + 1)) <= room) end++;
+      if (end === word.length) break;
       lines.push(word.slice(0, end)); word = word.slice(end);
     }
     lines.push(word);
@@ -107,6 +113,13 @@ export function arrange(parent: Element, items: Element[]) {
   const nearest = () => [...items.slice(0, place + 1).reverse(), ...items.slice(place + 1)].map(item => item.matches("[tabindex], button") ? item as SVGElement : item.querySelector("button")).find(Boolean);
   const next = parent.contains(focused) ? focused : nearest() ?? parent.closest(".view")?.querySelector<HTMLElement>(".tools button:not(.filtered)");
   next?.focus({ preventScroll: true });
+}
+
+/** A row for each of these names. One that's there already stays, so it keeps focus and its parts can move from where they were. The rows of names that aren't in `all` go. */
+export function reuse<Row>(rows: Map<string, Row>, names: string[], build: (name: string, i: number) => Row, all = names): Row[] {
+  const stays = new Set(all);
+  for (const name of rows.keys()) if (!stays.has(name)) rows.delete(name);
+  return names.map((name, i) => { const row = rows.get(name) ?? build(name, i); rows.set(name, row); return row; });
 }
 
 /** The longest start of a name that fits, or nothing when only a few letters would. */

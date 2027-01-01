@@ -1,12 +1,10 @@
 // Using the dashboard the way people do, mostly without a mouse.
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
-import { BROWSER, said, start, TAB, typeDate } from "./open.ts";
+import { BROWSER, said, startOnce, TAB, typeDate } from "./open.ts";
 
-let browser: Awaited<ReturnType<typeof start>>;
-before(async () => { browser = await start(); });
-after(() => browser.stop());
+const browser = startOnce();
 
 /** The control that has focus, inside the charts or out. */
 const focused = (page: Page) => page.evaluate(() => {

@@ -397,3 +397,9 @@ test("long numbers are shortened as little as it takes, and one chart writes the
     if (!text.startsWith("less")) assert.ok(Math.abs(read / value - 1) < 0.06 || Math.abs(read - value) <= usual.step, `${value} became ${text}`);
   }
 });
+
+test("with numbers below zero, both ends show, and the ones closest to zero are joined", () => {
+  const change = { A: 19, B: 11, C: 3, D: 1, E: -2, F: -14, G: -27 }, columns = { month: small.columns.month!, team: small.columns.team!, people: { ...people, label: "Change" } };
+  const [answer] = new Answers(table({ ...small, columns }, { month: Object.keys(change).map(() => "2026-10"), team: Object.keys(change), people: Object.values(change) }), [{ value: "people", by: "team", most: 5 }]).all();
+  assert.deepEqual([answer!.items.map(item => "name" in item ? item.name : item.others), [...answer!.values], answer!.largerInOthers], [["A", "B", "F", "G", 3], [19, 11, -14, -27, 2], false]);
+});

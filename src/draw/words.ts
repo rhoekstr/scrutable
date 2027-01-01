@@ -35,15 +35,21 @@ export function sayEnds(numbers: Numbers, format: Format, name: (at: number) => 
   return least === most ? `Every number${shown} is ${readValue(numbers, places[0]!, format)}.` : `Highest${shown}: ${say(most)}. Lowest${shown}: ${say(least)}.`;
 }
 
+/** What "Others" adds up to, when a chart doesn't draw it. */
+export function sayOthers(answer: Answer, format: Format) {
+  const at = answer.items.findIndex(isOthers);
+  return at < 0 || answer.status[at] === STATUS.noRows ? "" : `${nameItem(answer.items[at]!)}, not drawn: ${readValue(answer, at, format)}.`;
+}
 /** A number for a file, without the noise from adding up decimals. */
 export const full = (value: number) => Number.isNaN(value) ? "" : Number(value.toPrecision(15));
-/** Such as "Riders, trips and hours", with only the first one's capital. */
-/** Joins labels, or with `isNames`, names of their own such as "North", which keep their capitals. */
+/** A number for a file, in full, or for a table. A hidden one is a word in both. */
+export const cellOf = (numbers: Numbers, at: number, format: Format, isFile: boolean) => isFile && numbers.status[at] !== STATUS.hidden ? full(numbers.values[at]!) : readWhole(numbers, at, format);
+/** Joins labels, such as "Riders, trips and hours", or with `isNames`, names of their own such as "North", which keep their capitals. */
 export const listAll = (names: string[], isNames = false) => { const all = names.map((n, i) => i && !isNames ? lower(n) : n); return all.length < 2 ? all.join() : `${all.slice(0, -1).join(", ")} and ${all.at(-1)}`; };
 /** More than one of something, such as "counties". */
 export const several = (what: string) => /[^aeiou]y$/.test(what) ? `${what.slice(0, -1)}ies` : /(s|x|z|ch|sh)$/.test(what) ? `${what}es` : `${what}s`;
 export const upper = (text: string) => text.slice(0, 1).toUpperCase() + text.slice(1);
-/** A label in the middle of a sentence. One like "FTE plan" or "Prior Year" keeps its capitals. */
+/** A label in the middle of a sentence. One like "FTE plan" or "New York" keeps its capitals. */
 export const lower = (text: string) => /^\p{Lu}\p{Ll}/u.test(text) && !/^\S+ \p{Lu}\p{Ll}|^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d/u.test(text) ? text[0]!.toLowerCase() + text.slice(1) : text;
 
 /** Why a chart has nothing to show, or nothing at all when it does. */

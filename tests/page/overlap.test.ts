@@ -1,12 +1,10 @@
 // The overlap donut on a page: what it draws, how it filters, and what it says.
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
-import { axe, SCREENS, start, TAB } from "./open.ts";
+import { axe, SCREENS, startOnce, TAB } from "./open.ts";
 
-let browser: Awaited<ReturnType<typeof start>>;
-before(async () => { browser = await start(); });
-after(() => browser.stop());
+const browser = startOnce();
 
 const THREE = [["Safety"], ["Training"], ["Wages"], ["Safety", "Training"], ["Training", "Wages"], ["Safety", "Wages"], ["Safety", "Training", "Wages"]];
 const TWO = [["Safety"], ["Training"], ["Safety", "Training"]];

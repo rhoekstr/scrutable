@@ -1,9 +1,9 @@
 // The results of the 508 check, as a table. A bar shows how close each number is to what it needs, and a pill says whether it passed.
 import type { Result } from "../check/check508.ts";
 import { html } from "./dom.ts";
-import { pillOf, type Look } from "./pill.ts";
+import { pillOf, type Sign } from "./pill.ts";
 
-const WORDS: Record<Result["result"], [look: Look, word: string, heading: string]> = {
+const WORDS: Record<Result["result"], [look: Sign, word: string, heading: string]> = {
   failed: ["no", "Fail", "failed"], unknown: ["unknown", "Not known", "not known"], fixed: ["yes", "Fixed", "fixed"], included: ["yes", "Included", "included"], passed: ["yes", "Pass", "passed"],
 };
 const KINDS = Object.keys(WORDS) as Result["result"][];

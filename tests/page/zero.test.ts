@@ -1,13 +1,11 @@
 // Whether a chart's scale includes zero, on a page.
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
 import type { DashboardSpec } from "../../src/index.ts";
-import { axe, failed, SCREENS, start, view } from "./open.ts";
+import { axe, failed, SCREENS, startOnce, view } from "./open.ts";
 
-let browser: Awaited<ReturnType<typeof start>>;
-before(async () => { browser = await start(); });
-after(() => browser.stop());
+const browser = startOnce();
 
 const OFF = "The scale doesn't start at zero.", BOTH = "The scales don't start at zero.";
 /** Two towns over 24 months. `near` is always close to 1,000, `far` goes from 50 to 1,200, `loss` is on both sides of zero, `same` never changes, and `huge` goes from 316,200,000 to 316,384,000. */

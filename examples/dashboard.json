@@ -1,0 +1,24 @@
+{
+  "title": "City payroll",
+  "filters": ["department"],
+  "table": {
+    "source": "City payroll", "asOf": "2026-12-31", "date": "month",
+    "columns": {
+      "month": { "type": "date", "label": "Month" },
+      "department": { "type": "category", "label": "Department" },
+      "employees": { "type": "number", "label": "Employees", "format": ",.0f", "overTime": "last" },
+      "overtime": { "type": "number", "label": "Overtime", "format": "$,.0f", "overTime": "sum" }
+    },
+    "data": [
+      { "month": "2026-11", "department": "Parks", "employees": 42, "overtime": 5150 },
+      { "month": "2026-11", "department": "Water", "employees": 67, "overtime": 9320 },
+      { "month": "2026-12", "department": "Parks", "employees": 44, "overtime": 4480 },
+      { "month": "2026-12", "department": "Water", "employees": 65, "overtime": 11900 }
+    ]
+  },
+  "views": [
+    { "kind": "number", "title": "Employees", "value": "employees" },
+    { "kind": "trend", "title": "Overtime over time", "value": "overtime", "by": "department" },
+    { "kind": "bars", "title": "Employees by department", "value": "employees", "by": "department", "width": "full" }
+  ]
+}

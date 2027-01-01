@@ -1,16 +1,14 @@
 // Maps of tiles: hexagons, circles and squares, for places and for other names.
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
 import type { DashboardSpec } from "../../src/index.ts";
 import { placesFrom } from "../../src/data/places.ts";
 import { usStates } from "../../src/places/us-states.ts";
-import { axe, failed, SCREENS, start, view } from "./open.ts";
+import { axe, failed, SCREENS, startOnce, view } from "./open.ts";
 
-let browser: Awaited<ReturnType<typeof start>>;
-before(async () => { browser = await start(); });
-after(() => browser.stop());
+const browser = startOnce();
 
 const HEX = { kind: "map", title: "Tiles", value: "n", by: "state", tiles: "hexagons", places: true }, NAMES = { kind: "map", title: "Teams", value: "n", by: "team", tiles: "circles" }, BARS = { kind: "bars", title: "Bars", value: "n", by: "team" };
 const STATES = usStates.places.slice(0, 51).map(p => p.name), TEAMS = ["Research and policy", "Field", "Data", "Legal", "People", "Grants", "Team 10", "Team 9"];

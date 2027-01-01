@@ -1,12 +1,10 @@
 // Dates joined into weeks, quarters or years: the Dates filter, the play button and every chart use the same ones.
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
-import { axe, failed, opener, said, SCREENS, start, typeDate, view } from "./open.ts";
+import { axe, failed, opener, said, SCREENS, startOnce, typeDate, view } from "./open.ts";
 
-let browser: Awaited<ReturnType<typeof start>>;
-before(async () => { browser = await start(); });
-after(() => browser.stop());
+const browser = startOnce();
 
 const VIEWS = [{ kind: "trend", title: "Made over time", value: "made" }, { kind: "number", title: "Made", value: "made", earlier: true }, { kind: "number", title: "Staff", value: "staff" }, { kind: "bars", title: "By team", value: "made", by: "team" }, { kind: "heat", title: "Every team", value: "made", by: "team" }];
 /** One made and the day of the month as staff, for each of two teams, every day from January 2024 to November 15, 2026. */
@@ -27,12 +25,12 @@ for (const worker of [false, true]) test(`quarters in the filter, the charts and
   assert.equal(await show(page, "quarter", worker), "");
   assert.equal(await dates(page), "Q1 2024 to Q4 2026");
   assert.match(await text(page, "Made over time"), /Q4 2026 has only Oct 1, 2026 to Nov 15, 2026\./);
-  assert.match(await text(page, "Made"), /Q1 2024 to Nov 15, 2026/); assert.match(await text(page, "Staff"), /As of Nov 15, 2026/);
+  assert.match(await text(page, "Made"), /Jan 1, 2024 to Nov 15, 2026/); assert.match(await text(page, "Staff"), /As of Nov 15, 2026/);
   await typeDate(page, "From", "Feb 2026");
   assert.equal(await dates(page), "Q1 2026 to Q4 2026", "a month moves to its quarter");
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.textContent!.includes("638"));
-  assert.match(await text(page, "Made"), /638/); assert.match(await text(page, "Made"), /Prior Year: 638/, "part of a quarter isn't compared with a whole one");
+  assert.match(await text(page, "Made"), /638/); assert.match(await text(page, "Made"), /Prior year: 638/, "part of a quarter isn't compared with a whole one");
 
   const play = view(page, "Made over time").locator(".player");
   for (const [step, made, staff] of [["Q1 2026", "180", "62"], ["Q2 2026", "182", "60"], ["Q3 2026", "184", "60"], ["Q4 2026", "92", "30"]] as const) {

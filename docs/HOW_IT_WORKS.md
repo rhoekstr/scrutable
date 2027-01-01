@@ -1,14 +1,51 @@
 # How it works
 
+## Start here
+
+This is a whole dashboard, in an app that uses npm:
+
+```js
+import { dashboard } from "@awrylabs/scrutable";
+
+const board = await dashboard(document.querySelector("#charts"), {
+  title: "Sales",
+  filters: ["region"],
+  table: {
+    source: "Order system", asOf: "2026-12-31", date: "month",
+    columns: {
+      month: { type: "date", label: "Month" },
+      region: { type: "category", label: "Region" },
+      sales: { type: "number", label: "Sales", format: "$,.0f", overTime: "sum" },
+      orders: { type: "number", label: "Orders", format: ",.0f", overTime: "sum" },
+    },
+    rates: { average: { label: "Average order", format: "$,.2f", divide: ["sales", "orders"] } },
+    data: [
+      { month: "2026-11", region: "North", sales: 41200, orders: 610 },
+      { month: "2026-11", region: "South", sales: 28750, orders: 395 },
+      { month: "2026-12", region: "North", sales: 47900, orders: 688 },
+      { month: "2026-12", region: "South", sales: null, orders: null },
+    ],
+  },
+  views: [
+    { kind: "trend", title: "Sales over time", value: "sales", by: "region" },
+    { kind: "bars", title: "Average order", value: "average", by: "region" },
+  ],
+});
+```
+
+- **The `examples` folder has a complete file for each common need,** and every kind of chart is in one. It comes with the package.
+- **Most mistakes stop with a message that says what to write.** A few only change a number, and those are about percents, dates and missing numbers. See "The table".
+- **To check the result,** compare a total with your own, and run `board.check()`.
+
 ## The path from table to charts
 
-1. **`table(spec, columns)`** checks the table and turns names into numbers. A problem stops it with a message that says how to fix it.
+1. **`table(spec, data)`** checks the table and turns names into numbers. A problem stops it with a message that says how to fix it.
 2. **Scrutable reads the views** and keeps only the columns they use. It sorts the rows by date and adds up the ones that match on everything that's left.
 3. **Each view asks a question,** such as "employees, by department, for each date". A worker, which is a script that runs in the background, does the counting so the page doesn't freeze. Without one, the page counts.
 4. **The charts are drawn** as real HTML and SVG.
 5. **The 508 checker** measures the finished page, and fixes contrast and small controls.
 
-A filter goes back to step 3. A mistake in the settings stops with a `SpecError` that says how to fix it, and leaves the page as it was.
+A filter goes back to step 3. A mistake in the settings stops with a `SpecError`, and leaves the page as it was. Its message says what to write, with the closest name when one looks misspelled, such as `Did you mean "region"?`. So an app can send the message back to whoever wrote the settings, a person or an AI model.
 
 ## Add the charts you need
 
@@ -25,12 +62,12 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 
 | Import | Adds | Zipped |
 | --- | --- | --- |
-| `@awrylabs/scrutable` | Trend, Multi-Line, Dual Axis, Horizontal Bar, Vertical Bar, Card, Pill, filters, tables, exports and the 508 check | 103 KB |
+| `@awrylabs/scrutable` | Trend, Multi-Line, Dual Axis, Horizontal Bar, Vertical Bar, Card, Pill, filters, tables, exports and the 508 check | 105 KB |
 | `/gauge` | Gauge | 3 KB |
 | `/level` | Level | 3 KB |
 | `/change` | Before/After | 5 KB |
 | `/heat` | Heat Table | 5 KB |
-| `/process` | Process Map, and `phasesFrom()` | 9 KB |
+| `/process` | Process Map, and `phasesFrom()` | 10 KB |
 | `/overlap` | Overlap | 6 KB |
 | `/sankey` | Sankey | 6 KB |
 | `/table` | Chart Table | 7 KB |
@@ -41,12 +78,17 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 | `/map` | Every type of map, and map stacks, with `placesFrom()` and `readShapefile()` | 34 KB |
 | `/inter` | The Inter font | 51 KB |
 | `/us-states` | The shapes of US states | 20 KB |
-| `/us-congress` | Congressional districts | 47 KB |
+| `/us-congress` | Congressional districts | 46 KB |
 | `/us-metro-areas` | Metro areas | 75 KB |
 | `/us-counties` | Counties | 291 KB |
-| `/all` | Every chart and the font, without the shapes | 246 KB in all |
+| `/all` | Every chart and the font, without the shapes | 249 KB in all |
 
-**One file with everything** is `scrutable.js`, for a page without a build step. The examples in this guide import from it. In an app that uses npm, import `placesFrom` and `readShapefile` from `@awrylabs/scrutable/map`, `phasesFrom` from `@awrylabs/scrutable/process`, and everything else from `@awrylabs/scrutable`.
+**What comes from where:** `dashboard`, `table`, `SpecError` and `PALETTES` are in `@awrylabs/scrutable`, `placesFrom` and `readShapefile` are in `/map`, and `phasesFrom` is in `/process`.
+
+**Without a build step,** copy files from the package to your site, and load them from a module script:
+
+- **One file with everything** is `scrutable.js`. Everything above comes from `"./scrutable.js"`, apart from the shapes of places, such as `"./us-states.js"`.
+- **Or only the pieces you use.** With `index.js`, `map.js`, `us-counties.js` and the `shared` folder beside them, a page can draw a county map, and it downloads only what it uses. `examples/county-map-without-a-build-step.html` is a whole page.
 
 Two charts can share some code, and an app loads that once, so together they add less than this. The order of the lines makes no difference. A dashboard can use what was loaded before it was made.
 
@@ -63,24 +105,35 @@ Two charts can share some code, and an app loads that once, so together they add
 | `rates` | One total divided by another: `{ averagePay: { label: "Average pay", format: "$,.0f", divide: ["pay", "employees"] } }`. Use the name as a view's `value`. With `once: ["item", "phase"]`, the bottom number counts each item once in each phase, however many rows it has |
 | `hide` | Hides numbers that come from too few: `{ below: 5, count: "employees" }`. See "Hide small counts" |
 
-Every column needs the same number of rows.
+**The data is an object for each row, or a list for each column.** Rows can have more in them than the columns you describe:
+
+```js
+table(spec, [{ month: "2026-12", region: "North", sales: 47900 }, { month: "2026-12", region: "South", sales: null }])
+table(spec, { month: ["2026-12", "2026-12"], region: ["North", "South"], sales: [47900, null] })
+```
+
+With lists, every column needs the same number of rows.
+
+**A whole dashboard can be JSON.** In place of what `table()` makes, a dashboard's `table` can have the same settings with `data` beside them: `{ source, asOf, date, columns, rates, data }`. `table()` saves work when two dashboards share one table. JSON can't hold the shapes of a map, so add `places` in code.
 
 | Column type | Values |
 | --- | --- |
-| `date` | `2026-10` or `2026-10-31`, the same kind throughout |
-| `category` | Text, one for each row. It can't be empty, so send something like "Not stated" |
-| `groups` | A list of names for each row, such as `["Safety", "Training"]`. This is how overlapping categories work: each row is one intersection |
+| `date` | Text without a time: `2026-10` or `2026-10-31`, the same kind throughout. Every row needs one. For years, send `2026-12`, with `each: "year"` on the dashboard |
+| `category` | Text, one for each row. It can't be empty, so send something like "Not stated". Send an ID as text too, such as `"01001"` |
+| `groups` | A list of names for each row, such as `["Safety", "Training"]`. This is how overlapping categories work: each row is one intersection. Bars have one for each combination, such as "Safety only" and "Safety + Training", and not one for each group |
 | `yesno` | `true`, `false`, or `null` for not known, such as whether an inspection passed. `yes` and `no` are the words for them, such as "Pass" and "Fail". `overTime` is `"last"` unless you say `"sum"`. See "Pills: pass or fail, yes or no" |
 | `text` | Words to show with a number, such as why a month looks odd. `null` or empty text means there are none. Nothing can be split or filtered by it. See "Add tooltips and descriptions" |
-| `number` | Numbers, with `null` for missing. Needs `format`, `across` and `overTime` |
+| `number` | Numbers, with `null` for missing. Needs `format` and `overTime` |
 
-**`overTime`** says what several dates come to. `"sum"` adds them all up, such as hires. `"last"` uses the latest date, such as employees. `"running"` adds up everything until the latest date showing, whatever the first one is. It's for a table of changes, with 1 for each thing that arrived and -1 for each that left, so it says how many are there.
+**`overTime`** says what several dates come to. `"sum"` adds them all up, such as hires. `"last"` uses the latest date, such as employees, so a name with no row on that date isn't in bars. `"running"` adds up everything until the latest date showing, whatever the first one is. It's for a table of changes, with 1 for each thing that arrived and -1 for each that left, so it says how many are there.
 
-**`across: "sum"`** adds rows up. **`across: "none"`** is for numbers that mean nothing added up, such as ages. Their `overTime` is `"last"`, or `"all"` to count every row. Only a distribution or a density field can show them. A map can also use two of them, a latitude and a longitude, to say where its dots go.
+**`across`** says how the rows on one date combine. It's `"sum"` when it's left out, which adds them up. A percent without it is refused, because percents don't add up. Send its two halves, and divide them in `rates`. **An average that isn't a percent can't be caught,** so send those as two totals too. **`across: "none"`** is for numbers that mean nothing added up, such as ages. Their `overTime` is `"last"`, or `"all"` to count every row. Only a distribution or a density field can show them. A map can also use two of them, a latitude and a longitude, to say where its dots go.
 
 **For a large table,** send a column as `{ codes, names }`, where each code points into the list of names, and send numbers as a `Float64Array`. In a `Float64Array`, write a missing number as `NaN`. JavaScript turns `null` into 0 there, and Scrutable can't tell that it was missing.
 
-**Missing is never zero.** It shows as "No data", and a line breaks there. Send a missing number as `null`, and don't leave its row out. Scrutable can say that a line has no rows for a date, but a total can't tell that a row was left out. When some of the numbers behind a value are missing, the chart and the table say so. A rate with missing parts is only approximate, because its two halves may be missing different rows.
+**For a number such as "per 1,000 people",** send the people in thousands, because a rate only divides.
+
+**Missing is never zero.** It shows as "No data", and a line breaks there. Send a missing number as `null`, and don't leave its row out. In JavaScript, `Number("")` is 0, so look for empty cells first when you read a CSV. Scrutable can say that a line has no rows for a date, but a total can't tell that a row was left out. When some of the numbers behind a value are missing, the chart and the table say so. A rate with missing parts is only approximate, because its two halves may be missing different rows. **When you know only one half of a rate for a row, send `null` for both.** Otherwise the other half still counts, and the rate is wrong.
 
 **A chart with nothing to show says why:** the filters match nothing, the numbers are missing or hidden, everything counts as zero, or it would divide by zero.
 
@@ -116,7 +169,7 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 
 | Setting | What it is |
 | --- | --- |
-| `title`, `table`, `views` | Required. A title can follow the filters, and a heading can go among the charts. See "Dynamic titles: name what's chosen" |
+| `title`, `table`, `views` | Required. `table` is what `table()` made, or the same settings with `data` beside them. A title can follow the filters, and a heading can go among the charts. See "Dynamic titles: name what's chosen" |
 | `filters` | Category or groups columns that get their own menu. Dates are there whenever the data has more than one |
 | `each` | What each date is: `day`, `week`, `month`, `quarter` or `year`. The same as in the table unless you say otherwise. See "Date increment: days, weeks, months, quarters or years" |
 | `find` | A search through every name that charts can be filtered to. It shows when there are more than 20, unless you say `true` or `false` |
@@ -132,7 +185,7 @@ Each kind of chart has a short name, for people, and a word in code, for `kind`:
 | **Trend** | `trend` | `title`, `value`, and `by` for a line for each name | Up to 5 lines. With more names than that, the 4 largest and "Others" |
 | **Multi-Line** | `lines` | `title`, and `values`, two to five numbers in the same unit. See "Show different numbers together" | A line for each number, on one scale |
 | **Dual Axis** | `dual` | `title`, and `values`, two numbers | Two lines. The first has its scale on the left, and the second on the right |
-| **Horizontal Bar, Vertical Bar** | `bars` | `title`, `value`, `by`. `upright: true` stands them up. Without a `width`, they take the whole row when their names need it. With one, they stay that wide. They lie down when there isn't enough room | Up to 12 bars. With more names than that, the 11 largest and "Others" |
+| **Horizontal Bar, Vertical Bar** | `bars` | `title`, `value`, `by`. `upright: true` stands them up. Without a `width`, they take the whole row when their names need it. With one, they stay that wide. They lie down when there isn't enough room | Up to 12 bars. With more names than that, the 11 largest and "Others". When "Others" would be the longest bar, a note has its number instead |
 | **Before/After** | `change` | `title`, `value`, `by`, and `compare` to use another column or rate instead of the prior year. See "Dumbbell charts: show before and after" | Two dots for each name, with a line between them. Up to 12 names. With more than that, the 11 largest, and a note with the number for all of the others together |
 | **Overlap** | `overlap` | `title`, `value`, and `by`, a groups column with 2 or 3 groups. `value` can't be a rate, because the pieces of a rate don't add up. `list: true` adds a list beside it, with every combination in words | A donut with a piece for each group alone and each overlap. Every number is just outside its piece, apart from the middle's. The pieces are buttons. Rows in no group aren't drawn, and a line under the donut says how many there are. If any number is below zero, there's no donut, only a line that says so, the table, and the list if you asked for one |
 | **Distribution** | `distribution` | `title`, `value`, and `by` for a curve for each name. See "Show how numbers are spread out" | A smooth curve, highest where most of the numbers are, with a line at the middle. Up to 5 curves. With more names than that, the 4 largest and "Others" |
@@ -257,7 +310,7 @@ A Heat Table, or highlight table, is a real table with its cells shaded by value
 ```
 
 - **Choose it** to look up numbers and see where the high ones are, over time or for two categories at once. For the shape of a few lines, use a `trend`.
-- **Without `across`, each date is a column.** With more than 13 dates, they're joined into months, quarters or years, whichever is the shortest that makes 13 columns or fewer. Weeks show only when you ask for them. `each: "quarter"` chooses one, and can make up to 26 columns. With more than that, it uses the next one up. Years are never joined, so 30 years are 30 columns. Filtering to fewer dates can bring the shorter ones back.
+- **Without `across`, each date is a column.** With more than 13 dates, they're joined into months, quarters or years, whichever is the shortest that makes 13 columns or fewer. Weeks show only when you ask for them. `each` chooses one: `"day"`, `"week"`, `"month"`, `"quarter"` or `"year"`. It can make up to 26 columns. With more than that, it uses the next one up. Years are never joined, so 30 years are 30 columns. Filtering to fewer dates can bring the shorter ones back.
 - **A joined column adds up its dates,** or uses the last one for something counted at a moment, such as employees. When a month, a quarter or a year starts late or ends early, a line at the bottom says which dates it has. It doesn't notice one missing from the middle.
 - **With `across`, names go in order by name.** `order: ["North", "South"]` picks which ones show, and puts them in that order. A line says how many aren't there. More than 13 is refused, because nobody could read them.
 - **Rows are in order of their totals,** largest first. For something counted at a moment, that's the latest number. A name with no rows in the dates and filters showing isn't there. The first 10 show, and a button shows 50 more at a time.
@@ -289,8 +342,8 @@ Any of them can also be a **Flow Map**, with arrows for what goes from place to 
 A map stack starts with its first layer. Choose a state there, and it goes in and shows that state's counties. Choose a county, and there's a dot for each location in it. It's also called a drill-down map or a zoom map.
 
 ```js
-import { usCounties } from "./us-counties.js";
-import { usStates } from "./us-states.js";
+import { usCounties } from "@awrylabs/scrutable/us-counties";
+import { usStates } from "@awrylabs/scrutable/us-states";
 
 { kind: "map", title: "Volunteer hours", value: "hours", by: "garden", at: { latitude: "lat", longitude: "lon" },
   layers: [{ places: usStates }, { places: usCounties, tiles: "hexagons" }, { dots: true }] }
@@ -316,22 +369,22 @@ import { usStates } from "./us-states.js";
 A filled map, or choropleth map, shades each place by its number, and a larger number gets a stronger shade. A map of the US by state comes with Scrutable, and your own shapes can come from GeoJSON. The shapes are in files of their own, so a page loads only the ones it uses:
 
 ```js
-import { usStates } from "./us-states.js";
+import { usStates } from "@awrylabs/scrutable/us-states";
 
 { kind: "map", title: "Trees planted in each state", value: "planted", by: "state", places: usStates, width: "full" }
 ```
 
-| File | Shapes | A name can be | Compressed |
+| Import | Shapes | A name can be | Zipped |
 | --- | --- | --- | --- |
-| `us-states.js` | `usStates`: 50 states, the District of Columbia and 5 territories | "North Carolina", "NC" or "37" | 20 KB |
-| `us-counties.js` | `usCounties`: 3,235 counties, and what each state has in their place | "Wake County, North Carolina", "Wake County, NC" or "37183" | 291 KB |
-| `us-metro-areas.js` | `usMetroAreas`: 935 metro and micro areas | "Asheville, NC" or "11700" | 75 KB |
-| `us-congress.js` | `usCongress`: 441 districts of the 119th Congress | "North Carolina, district 11", "NC-11" or "3711" | 46 KB |
+| `/us-states` | `usStates`: 50 states, the District of Columbia and 5 territories | "North Carolina", "NC" or "37" | 20 KB |
+| `/us-counties` | `usCounties`: 3,235 counties, and what each state has in their place | "Wake County, North Carolina", "Wake County, NC" or "37183" | 291 KB |
+| `/us-metro-areas` | `usMetroAreas`: 935 metro and micro areas | "Asheville, NC" or "11700" | 75 KB |
+| `/us-congress` | `usCongress`: 441 districts of the 119th Congress | "North Carolina, district 11", "NC-11" or "3711" | 46 KB |
 
-All four are from the US Census Bureau, 2025, with simpler outlines. The numbers are the Census Bureau's own. All the counties at once load in under half a second, based on testing on our own system. Connecticut has its 9 planning regions, and not its 8 old counties. A district below 10 has two digits in its code, such as "NC-01", and a state with one district has "AK-AL".
+All four are from the US Census Bureau, 2025, with simpler outlines. The numbers are the Census Bureau's own. All the counties at once load in under half a second, based on testing on our own system. **Older county codes need shapes from the same years.** Connecticut had 8 counties until 2022, and has 9 planning regions here. Codes such as 02261, 02270, 46113 and 51515 aren't here either. For those, use the Census Bureau's file for your data's year with `placesFrom()`, as under "Your own places". A district below 10 has two digits in its code, such as "NC-01", and a state with one district has "AK-AL".
 
 - **Choose it** when where things are matters. To compare numbers, bars are easier to read, because a large place looks like more even when its number is small. A tile map gives every place the same size.
-- **`by` is a category column with places.** The table above has the ways to write one. Capitals don't matter, and a Census number needs all of its digits, such as "01" for Alabama. Two ways to write the same place in one column are refused, because one place can't have two numbers.
+- **`by` is a category column with places.** The table above has the ways to write one. Capitals don't matter, and a Census number needs all of its digits, such as "01" for Alabama. Two ways to write the same place in one column are refused, because one place can't have two numbers. The table, the tooltip and the summary have the one you send, so "Wake County, NC" reads better than "37183".
 - **A name that isn't on the map is never lost.** A line at the bottom has up to three of them with their numbers, and says how many more there are. All of them are in the table.
 - **It's what you'd see from above a globe,** and not a flat map. The view is centered on the places in the data, with 10% to spare around them. So a map of three states shows those three, with their neighbors in outline. When the data covers most of the land, all of it shows.
 - **Far places get a small map of their own:** Alaska, Hawaii and the territories. A line says they aren't to scale. `apart: ["Alaska"]` chooses which ones. With counties, metro areas or districts, that's everything in Alaska. And `apart: []` puts them all on one map. A map refuses places that are farther apart than one side of the globe.
@@ -350,7 +403,7 @@ All four are from the US Census Bureau, 2025, with simpler outlines. The numbers
 **Your own places,** such as districts, come from GeoJSON:
 
 ```js
-import { placesFrom } from "./scrutable.js";
+import { placesFrom } from "@awrylabs/scrutable/map";
 
 const districts = placesFrom({ data: await (await fetch("districts.json")).json(), name: "DISTRICT", code: "CODE", source: "City of Example, 2026", what: "district" });
 ```
@@ -371,7 +424,7 @@ Then use `places: districts` in the view.
 **A shapefile works too.** Most governments publish boundaries as one, in a zip. `readShapefile()` turns it into GeoJSON:
 
 ```js
-import { placesFrom, readShapefile } from "./scrutable.js";
+import { placesFrom, readShapefile } from "@awrylabs/scrutable/map";
 
 const zip = await (await fetch("wards.zip")).arrayBuffer();
 const wards = placesFrom({ data: await readShapefile(zip), name: "WARD", source: "City of Example, 2026", what: "ward" });
@@ -384,7 +437,7 @@ The zip needs one shapefile, with its .shp and .dbf files, and its shapes have t
 On an ordinary map, Texas is easy to see and Rhode Island isn't. A tile map draws every place as a hexagon, a circle or a square of the same size, about where the place is. It's also called a hex map, a hexbin map of states, or a tile grid map.
 
 ```js
-import { usStates } from "./us-states.js";
+import { usStates } from "@awrylabs/scrutable/us-states";
 
 // Places on a map. Each tile is about where its place is.
 { kind: "map", title: "Share still alive", value: "share", by: "state", places: usStates, tiles: "hexagons" }
@@ -469,7 +522,7 @@ A flow map has an arrow for each of the largest flows, such as people moving, go
 - **The 12 largest flows are arrows,** wider for larger numbers. The key says how many there are in all, and the table has every one.
 - **Each place is shaded by its net:** what came in, minus what went out. For people moving, that's net migration. Places that gained have one color, and places that lost have the other. What stayed in a place isn't in its net.
 - **Point at a place** for its net, what came in, what went out, what stayed, and its three largest flows. A keyboard gets the same. Point at an arrow for its own number.
-- **Choosing a place keeps everything that starts or ends there,** in every chart. The arrows are then its own largest flows, and the other places are shaded by what they gained from it or lost to it. A flow map with one layer stays whole, because the other end of an arrow can be anywhere.
+- **Choosing a place keeps everything that starts or ends there,** in every chart. The filter then reads "State, from or to: Texas". The arrows are then its own largest flows, and the other places are shaded by what they gained from it or lost to it. A flow map with one layer stays whole, because the other end of an arrow can be anywhere.
 - **It can be a map stack:** `layers: [{ places: usStates }, { places: usCounties }]`, with counties in `by` and `to`. Choose a state to see the flows between its counties. A line under the map has what came from outside the state, and what left.
 - **With locations instead of names,** `at` has the latitude and longitude where each row starts, and `toAt` where it ends. Then a layer can be dots, sized by everything that came in or went out.
 
@@ -549,18 +602,20 @@ A process map has a box for each phase, in order, with an arrow from each one to
 It can start from a plain list of actions, one for each time an item arrived in a phase:
 
 ```js
-import { dashboard, phasesFrom, table } from "./scrutable.js";
+import "@awrylabs/scrutable/distribution";
+import { phasesFrom } from "@awrylabs/scrutable/process";
+import { dashboard } from "@awrylabs/scrutable";
 
 const actions = {
   item: ["P-1001", "P-1001", "P-1001", "P-1002"],
   phase: ["Intake", "Review", "Issued", "Intake"],
   time: ["2026-03-02", "2026-03-04", "2026-03-20", "2026-03-18T09:30"],
 };
-const { data, ...spec } = phasesFrom(actions, { asOf: "2026-03-31", done: ["Issued"], labels: { item: "Application" } });
+const phases = phasesFrom(actions, { asOf: "2026-03-31", done: ["Issued"], labels: { item: "Application" } });
 
 await dashboard(document.querySelector("#charts"), {
   title: "Permits", filters: ["phase"],
-  table: table({ source: "Permit office", asOf: "2026-03-31", ...spec }, data),
+  table: { source: "Permit office", asOf: "2026-03-31", ...phases },
   views: [
     { kind: "process", title: "Where applications are", by: "phase", order: ["Intake", "Review"], width: "full" },
     { kind: "distribution", title: "Days for each application", value: "time", per: "item" },
@@ -568,10 +623,21 @@ await dashboard(document.querySelector("#charts"), {
 });
 ```
 
+**The actions can be rows too.** Then say which name in each row has the item, the phase and the time:
+
+```js
+const log = [{ request: "R-201", step: "Reported", at: "2026-11-02" }, { request: "R-201", step: "Repaired", at: "2026-11-10" }];
+const phases = phasesFrom(log, { item: "request", phase: "step", time: "at", asOf: "2026-11-30" });
+```
+
+If your data has a row for each item and a column for each step's date, turn it into a log first. `examples/process-bottleneck.ts` has the line that does it.
+
+- **`phasesFrom()` gives back `date`, `columns`, `rates` and `data`,** for a dashboard's `table`.
+- **An item is text,** so send `"1001"` and not `1001`.
 - **An item leaves a phase when it arrives in the next one.** When it goes back to a phase, those times are added up. While it's still in a phase, its time there isn't known, so the averages leave it out.
 - **`done` lists the phases that end the process,** such as "Issued". They have no box, because nothing waits in them.
 - **`asOf`** is the last day the actions cover. **`unit`** is `"days"`, or `"hours"`. A time without a zone is read as UTC.
-- **`also`** adds more to filter by, such as `{ office: { label: "Office", names: [...] } }`, with one name for each action. An item's first action decides.
+- **`also`** adds more to filter by, such as `{ office: { label: "Office", names: [...] } }`, with one name for each action. With rows, leave out `names`, and it's what each row has under `office`. An item's first action decides.
 - **`dates: "moved"`** gives a row for each move, so the map can play. See "Watch a process move", next.
 - **Without it, what comes back** has a row for each item and phase. Its columns are `started`, `item`, `phase`, `time`, `here`, `finished` and `left`, and its rate is `average`. `started` is the item's first day, so date filters choose items by when they started.
 - **Other numbers can set the size.** `value` is the height, and `wide` is the width. Each is a number column that adds up, or a rate. With both, any table works, and not only one from `phasesFrom()`. A very small number still gets a thin box, and a missing or hidden one gets a dashed outline.
@@ -583,11 +649,11 @@ await dashboard(document.querySelector("#charts"), {
 **Watch a process move.** Add `dates: "moved"`, and the map gets a play button:
 
 ```js
-const { data, ...spec } = phasesFrom(actions, { asOf: "2026-03-31", dates: "moved", done: ["Issued"] });
+const phases = phasesFrom(actions, { asOf: "2026-03-31", dates: "moved", done: ["Issued"] });
 
 await dashboard(document.querySelector("#charts"), {
   title: "Permits", filters: ["phase"], each: "week",
-  table: table({ source: "Permit office", asOf: "2026-03-31", ...spec }, data),
+  table: { source: "Permit office", asOf: "2026-03-31", ...phases },
   views: [
     { kind: "process", title: "Where applications are", by: "phase", order: ["Intake", "Review"], width: "full" },
     { kind: "distribution", title: "Days for each application", value: "time", per: "item", count: "left" },
@@ -845,9 +911,11 @@ These go on a view. A view can have one of `target`, `compare` or `earlier`. The
 - **Ranges can't be added up.** The 95% range for two departments isn't the sum of their ranges. Where several rows are combined, the range is hidden and the chart says why.
 - **Missing numbers behind a target or a plan** are left out, like any others. The chart and the table say when that happens, because the comparison is only approximate.
 - **Being above a plan or the prior year isn't called good or bad,** because that depends on what's counted.
-- **The key gives the prior year's dates in full,** as in "Prior Year (Jan 2025 – Dec 2025)". A `"last"` column uses only the final date, so there it says "as of Dec 2025", because a range would look like a total for the year. Going back several years, it says "2 Years Prior".
+- **The key gives the prior year's dates in full,** as in "Prior year (Jan 2025 – Dec 2025)". A `"last"` column uses only the final date, so there it says "as of Dec 2025", because a range would look like a total for the year. Going back several years, it says "2 Years Prior".
 
 The table and the CSV have all the numbers, and the summary has the main ones in words. The summary is in Info, and screen readers find it on the chart too. A chart shows a sentence only when something would mislead without it, such as hidden or missing numbers. Unless you write your own, the summary gives the wider one. On a trend with a line for each name, the table has the target, and the summary says how many lines meet it.
+
+### Which dates, names and digits a chart shows
 
 **Dates:** `trend`, `lines` and `dual` show every date. So does a `heat` table without `across`, though it may join them. Everything else uses the latest date for `"last"` columns, and adds up every date showing for `"sum"` columns. A rate can have one of each. The line under the title says which dates.
 
@@ -855,9 +923,18 @@ The table and the CSV have all the numbers, and the summary has the main ones in
 
 **Marks say what they are.** What a chart's marks mean is always in the same place, at the bottom left of its card. A target, a plan or an earlier period is named there, or beside a trend. So is how many are in none of a donut's groups, as "None: 12,538". They have no piece, so choosing those words filters to them. On bars, `change`, a gauge or a level, pointing at a mark gives its name and number, and the dates of an earlier period. On `change`, the mark is the hollow dot.
 
+**"Others":** when there are more names than a chart can show, the smallest are added up. With numbers below zero, "Others" has the ones closest to zero, so the largest rises and falls both show.
+
 **Order:** largest first, by the latest number. The names across a heat table and the phases of a process map are in order by name, unless you list them. While the play button shows one date, names keep the order they had for all of the dates. The numbers in `lines` and `dual` stay in the order you list them. Rates are ordered by the rate itself, so a very small group can come first.
 
-| `dashboard()` gives back | What it does |
+### What `dashboard()` gives back
+
+```js
+await board.filter("region", ["North"]);
+await board.dates("2026-01", "2026-12");
+```
+
+| In `board` | What it does |
 | --- | --- |
 | `filter(column, names)` | Keeps only these names. An empty list turns the filter off. It refuses a column or name that isn't there |
 | `dates(from, to)` | Moves each end to the nearest date inside the range you ask for. When `each` joins the dates, one that's partly inside counts. It refuses a range with no data |
@@ -1065,6 +1142,7 @@ The browser tests run in Chromium, Firefox and WebKit, the engine behind Safari.
 | `src/places` | The shapes of US states, counties, metro areas and congressional districts, each for a file of its own. `proof/make-places.mjs` makes them from the Census Bureau's files | The page |
 | `src/draw` | Charts, controls, Info and Menu, exports and announcements | The math |
 | `proof` | Pages that show it working | |
+| `examples` | Complete dashboards to copy, which go in the npm package. A test draws each one | |
 | `npm` | What goes in the npm package, and its README | |
 | `playground` | A page for the public to try it on, with made-up data. Each kind of data has a tab, and a file in `playground/samples`. `npm run build` puts it in `dist/playground`. Each push to `main` runs the tests, then publishes that folder at https://scrutable.awrylabs.com | The inside of Scrutable, apart from the shapes of the states and `phasesFrom()`. It uses the built file |
 
@@ -1073,7 +1151,7 @@ To add a kind of chart:
 1. Give it a type in `ViewSpec` in `src/draw/view.ts`, and say what it can do in `KINDS` in `src/draw/kinds.ts`.
 2. Draw it in a file of its own in `src/draw`. Ask how wide it is with `widthOf()`, so the page is laid out once for all the charts. When a list beside the picture changes how wide it is, write the list in `names()`.
 3. Add it in `src/parts/<kind>.ts` with `addPart()`, along with its styles, its checks and its small version. `Part` in `src/draw/parts.ts` says what each piece is for.
-4. List it in `src/parts/all.ts` and `npm/parts.ts`, in the table of imports here and in `npm/README.md`, and with an example in `tests/page/parts.test.ts`. The tests say if one is missing.
+4. List it in `src/parts/all.ts` and `npm/parts.ts`, in the table of imports here and in `npm/README.md`, and with an example in `tests/page/parts.test.ts`. Put it in a file in `examples` too, and in the tables of charts in both READMEs. The tests say if one is missing from the imports, the sizes or the examples.
 
 The page, speed and notebook commands need a browser. Get it once with `npx playwright install chromium`. To test in the others too, add `firefox webkit`.
 
@@ -1081,7 +1159,7 @@ The page, speed and notebook commands need a browser. Get it once with `npx play
 | --- | --- |
 | `npm run build` | Makes the files in `dist` |
 | `npm run package` | Makes the npm package in `dist/npm`. `npm/package.mjs` says what goes in, and stops if there's anything else |
-| `npm run proof` | Builds, then serves the example at http://127.0.0.1:8010, the playground at `/playground/`, and the speed page at `/speed`. Open the address yourself |
+| `npm run proof` | Builds, then serves a sample dashboard at http://127.0.0.1:8010, the playground at `/playground/`, and the speed page at `/speed`. Open the address yourself |
 | `npm test` | Tests the data and colors, and compares 12 questions with DuckDB after each of 100 random filters |
 | `npm run test:page` | Tests real pages in Chromium, by keyboard and with axe. `BROWSER=firefox npm run test:page` or `BROWSER=webkit` runs them there. GitHub runs them in Chromium only |
 | `npm run share-picture` | Makes `playground/share.png` again, for links to the playground. Run it when the look changes |

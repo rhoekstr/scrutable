@@ -1,14 +1,12 @@
 // How large charts are and where things go in a card: widths, heights, full size, borders, and dates along a trend.
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
 import type { DashboardSpec } from "../../src/index.ts";
-import { axe, failed, said, SCREENS, start, view } from "./open.ts";
+import { axe, failed, said, SCREENS, startOnce, view } from "./open.ts";
 
-let browser: Awaited<ReturnType<typeof start>>;
-before(async () => { browser = await start(); });
-after(() => browser.stop());
+const browser = startOnce();
 
 const BARS = { kind: "bars", title: "Bars", value: "n", by: "area" }, TREND = { kind: "trend", title: "Trend", value: "n", by: "area" }, ONE = { kind: "number", title: "One", value: "n" };
 const EVERY = [BARS, TREND, ONE, { kind: "bars", title: "Upright", value: "n", by: "area", upright: true }, { kind: "gauge", title: "Gauge", value: "rate" }, { kind: "level", title: "Level", value: "n", target: { min: 500 } },

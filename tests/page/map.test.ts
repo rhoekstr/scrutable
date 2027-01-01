@@ -1,15 +1,13 @@
 // Maps: their places, their shades, what they say, and how a keyboard moves through them.
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
 import type { DashboardSpec } from "../../src/index.ts";
 import { usStates } from "../../src/places/us-states.ts";
-import { axe, failed, SCREENS, start, TAB, view } from "./open.ts";
+import { axe, failed, SCREENS, startOnce, TAB, view } from "./open.ts";
 
-let browser: Awaited<ReturnType<typeof start>>;
-before(async () => { browser = await start(); });
-after(() => browser.stop());
+const browser = startOnce();
 
 const MAP = { kind: "map", title: "Grants", value: "n", by: "state" }, SOME = { Maryland: 10, "District of Columbia": 20, Virginia: 30, Delaware: 40, "North Carolina": 70, Alaska: 50, Hawaii: 60 };
 type Options = { cells?: Record<string, number | null>; hide?: number; look?: object; own?: object };

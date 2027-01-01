@@ -8,7 +8,9 @@ type Polygons = { type: "FeatureCollection"; features: { type: "Feature"; proper
 /** A zip can say it holds far more than it does, and unpacking that would freeze the page. */
 const MOST_BYTES = 300_000_000;
 /** A shape can be only 12 bytes and a cell in its table only one, so a small zip can hold enough of them to run out of memory. */
-const MOST_SHAPES = 1_000_000, MOST_CELLS = 20_000_000;
+const MOST_SHAPES = 1_000_000, MOST_CELLS = 4_000_000;
+/** The most points to look at while finding which outside each hole is in, which takes about three seconds. */
+const MOST_LOOKS = 5e8;
 const tooLarge = () => fail("That shapefile is too large for a page. Use one with less detail.");
 
 /** Turns a zipped shapefile into GeoJSON, for `placesFrom()`. It needs degrees, which is what the US Census Bureau uses. */
@@ -59,7 +61,7 @@ async function inflate(data: Uint8Array<ArrayBuffer>, size: number) {
 
 /** Each record's polygons, and none for a record without a shape. Every number in it is checked before it's used, because a few bytes could ask for the same points thousands of times. */
 function readPolygons(bytes: Uint8Array): Ring[][][] {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), all: Ring[][][] = [];
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), all: Ring[][][] = [], looks = { left: MOST_LOOKS };
   if (view.getInt32(0) !== 9994) fail("The .shp file in that zip isn't one.");
   for (let at = 100; at + 8 < bytes.length;) {
     if (all.length === MOST_SHAPES) tooLarge();
@@ -77,20 +79,22 @@ function readPolygons(bytes: Uint8Array): Ring[][][] {
         rings.push(ring);
       }
     }
-    all.push(polygonsOf(rings));
+    all.push(polygonsOf(rings, looks));
     if (next <= at) throw new RangeError();
     at = next;
   }
   return all;
 }
 /** An outside goes clockwise and a hole goes the other way. Each hole goes with the outside it's in. */
-function polygonsOf(rings: Ring[]): Ring[][] {
+function polygonsOf(rings: Ring[], looks: { left: number }): Ring[][] {
   const turn = (ring: Ring) => ring.reduce((sum, [x, y], i) => { const [u, v] = ring[(i + 1) % ring.length]!; return sum + (u - x) * (v + y); }, 0), made = rings.filter(r => turn(r) >= 0).map(r => [r]);
   if (!made.length) return rings.map(r => [r]);
+  if (made.length === 1) return [[...made[0]!, ...rings.filter(r => turn(r) < 0)]];
   const boxes = made.map(([outside]) => boxOf(outside!)); // Most holes are far from most outsides, and a box is quick to rule out.
   for (const hole of rings.filter(r => turn(r) < 0)) {
     const [x, y] = hole[0]!;
-    (made.find(([outside], i) => { const { left, right, top, bottom } = boxes[i]!; return x >= left && x <= right && y >= top && y <= bottom && isInside(outside!, x, y); }) ?? made[0]!).push(hole);
+    (made.find(([outside], i) => { const { left, right, top, bottom } = boxes[i]!; if (!(x >= left && x <= right && y >= top && y <= bottom)) { looks.left--; return false; } looks.left -= outside!.length; return isInside(outside!, x, y); }) ?? made[0]!).push(hole);
+    if (looks.left < 0) tooLarge();
   }
   return made;
 }
@@ -111,7 +115,7 @@ function readColumns(bytes: Uint8Array, letters: string, shapes: number) {
 }
 /** Reads the letters that a .cpg file names, such as "1250" or "ISO-8859-2". Without one that a browser knows, it's the usual Windows ones. */
 function decoderFor(letters: string) {
-  for (const name of [letters, `windows-${/\d+$/.exec(letters)?.[0]}`]) try { return new TextDecoder(name); } catch { /* The next one can be right. */ }
+  for (const name of [letters, `windows-${/\d+$/.exec(letters.slice(0, 40))?.[0]}`]) try { return new TextDecoder(name); } catch { /* The next one can be right. */ }
   return new TextDecoder("windows-1252");
 }
 function isValid(bytes: Uint8Array) { try { new TextDecoder("utf-8", { fatal: true }).decode(bytes); return true; } catch { return false; } }

@@ -19,7 +19,11 @@ export type Places = {
   /** Every line, with a "|" between them. Each is steps east and north, and the first ones start from zero. */
   lines: string;
   /** `shapes` has polygons, each with an outside and maybe holes, made of the places of lines. A line that's turned around is `~at`, as in TopoJSON. */
-  places: { name: string; /** A short code, such as "NC". It's the label on a map, and data can use it in place of the name. */ code?: string; /** Other ways to write it, such as "37". */ also?: string[]; shapes: number[][][] }[];
+  places: { name: string;
+      /** A short code, such as "NC". It's the label on a map, and data can use it in place of the name. */
+      code?: string;
+      /** Other ways to write it, such as "37". */
+      also?: string[]; shapes: number[][][] }[];
 };
 
 const RADIANS = Math.PI / 180;

@@ -6,9 +6,137 @@ An app hands over one plain table. Scrutable draws the charts and links their fi
 
 Every chart can say where its numbers came from, and can be saved as a picture or a spreadsheet file.
 
-**Version 2.8.0.** [What changed in each version](CHANGELOG.md). The code is private for now, and the playground is public. The goal is a chart you can read in five seconds. The charts are tested in Chromium (the browser behind Chrome and Edge), Firefox and WebKit (the engine behind Safari), and version 2.1.0 was checked in Safari on a simulated iPhone. Testing with people, including those who use a screen reader every day, is still to come. [The plan](docs/PLAN.md) says what comes next.
-
 ![Two linked charts about made-up city jobs: a gauge that shows 94.2% of jobs filled, past a target of 90%, and a line chart of employees over time by department.](playground/share.png)
+
+## Get it
+
+**Scrutable isn't on npm yet.** Until then, build it from this repository. You need Node 22.18 or later:
+
+```bash
+npm install
+```
+
+```bash
+npm run package
+```
+
+- **For an app with a build tool,** such as Vite, run `npm install path/to/scrutable/dist/npm` in the app. Then import from `@awrylabs/scrutable`, as the examples do.
+- **For a page without one,** copy `dist/scrutable.js`, which has every chart, `dist/scrutable-worker.js`, `dist/inter-license.txt` and `LICENSE` into your site. The last two are the licenses for the font and for Scrutable. For a map, copy the shapes it uses too, such as `dist/us-states.js`.
+
+Or [try it in the playground](https://scrutable.awrylabs.com), with made-up data. There's more [about Scrutable](https://awrylabs.com/scrutable.html) on Awry Labs' site.
+
+## Your first dashboard
+
+**Send only data you're willing to show.** Anyone who can open the page can get all of it.
+
+The page needs an empty `<div id="charts"></div>`, and this in a module script:
+
+```js
+import { dashboard, table } from "./scrutable.js";
+
+const board = await dashboard(document.getElementById("charts"), {
+  title: "Who works for the city",
+  table: table({
+    source: "City payroll",
+    asOf: "2026-12-31",
+    date: "month",
+    columns: {
+      month: { type: "date", label: "Month" },
+      department: { type: "category", label: "Department" },
+      employees: { type: "number", label: "Employees", format: ",.0f", across: "sum", overTime: "last" },
+    },
+  }, {
+    month: ["2026-11", "2026-11", "2026-12", "2026-12"],
+    department: ["Parks", "Water", "Parks", "Water"],
+    employees: [40, 25, 42, null],
+  }),
+  worker: "scrutable-worker.js", // Counts in the background. The address is relative to the page.
+  views: [
+    { kind: "trend", title: "Employees over time", value: "employees", by: "department" },
+    { kind: "bars", title: "Largest departments", value: "employees", by: "department" },
+  ],
+});
+
+const results = board.check(); // What passed, what was fixed, what failed, and how close each one came.
+board.showCheck(); // The same results, as a table on the page.
+```
+
+The data can also be an object for each row, such as `[{ month: "2026-11", department: "Parks", employees: 40 }]`. Most of the examples send it that way.
+
+**What to get right.** The first four change a number, or leave one out, without an error:
+
+- **A percent or an average goes in `rates`,** as two totals to divide: `divide: ["answered", "calls"]`. A column of averages would be added up.
+- **`overTime: "sum"` is for what happens,** such as sales. **`"last"` is for what you count at a moment,** such as employees. It uses only the latest date, so a name with no row there isn't shown.
+- **A missing number is `null`.** In JavaScript, `Number("")` is 0. When one half of a rate is missing, send `null` for both.
+- **For "per 1,000 people",** send the people in thousands.
+- **Every row needs a date,** as text without a time: `2026-10` or `2026-10-31`.
+- **An ID or a code is text,** such as `"01001"`.
+- **`earlier: true` needs dates.** Every date shows at first, so nothing is earlier. Call `board.dates("2026-01", "2026-12")` after it loads.
+- **Each chart outside the main import needs its own line,** such as `import "@awrylabs/scrutable/gauge"`.
+
+**To check the result,** compare a total with your own, and look for `failed` in `board.check()`. A mistake in the settings stops with a `SpecError`, and its message says what to write.
+
+## Examples
+
+Each one is complete and uses made-up data. Copy the closest one, and change the data and the columns. They're tested with each version.
+
+| To show | Start with |
+| --- | --- |
+| Sales by region, with a target for each | [sales-by-region-with-targets.ts](examples/sales-by-region-with-targets.ts) |
+| Orders from an API | [orders-from-an-api.ts](examples/orders-from-an-api.ts) |
+| A CSV file | [csv-to-dashboard.ts](examples/csv-to-dashboard.ts) |
+| One percent and its target | [kpi-against-target.ts](examples/kpi-against-target.ts) |
+| This year against last year, and a forecast | [year-over-year-and-forecast.ts](examples/year-over-year-and-forecast.ts) |
+| Averages before and after a change | [before-and-after-dumbbell.ts](examples/before-and-after-dumbbell.ts) |
+| A process, and where it gets stuck | [process-bottleneck.ts](examples/process-bottleneck.ts) |
+| Answers to a survey | [likert-survey-chart.ts](examples/likert-survey-chart.ts) |
+| A path through several steps | [sankey-diagram.ts](examples/sankey-diagram.ts) |
+| People in several groups at once | [venn-diagram-of-overlapping-groups.ts](examples/venn-diagram-of-overlapping-groups.ts) |
+| How numbers are spread out, and how two go together | [distribution-box-plot-and-density.ts](examples/distribution-box-plot-and-density.ts) |
+| A map that goes from states to locations | [choropleth-map.ts](examples/choropleth-map.ts) |
+| A hex map, and a map colored by category | [hex-map-of-states.ts](examples/hex-map-of-states.ts) |
+| Moves from state to state | [migration-flow-map.ts](examples/migration-flow-map.ts) |
+| A map of your own districts | [custom-map-from-geojson.ts](examples/custom-map-from-geojson.ts) |
+| Your colors, your font and your own buttons | [brand-colors-and-own-buttons.ts](examples/brand-colors-and-own-buttons.ts) |
+| A dashboard written as JSON | [dashboard-from-json.ts](examples/dashboard-from-json.ts) with [dashboard.json](examples/dashboard.json) |
+| React, Vue or Svelte | [dashboard-in-react-vue-or-svelte.ts](examples/dashboard-in-react-vue-or-svelte.ts) |
+| A page without a build step | [without-a-build-step.html](examples/without-a-build-step.html) |
+| A county map without a build step | [county-map-without-a-build-step.html](examples/county-map-without-a-build-step.html) |
+
+[How to run one](examples/README.md).
+
+## Which chart answers which question
+
+| Question | Chart | `kind` | Import |
+| --- | --- | --- | --- |
+| How much is it in all? | Card | `number` | Main |
+| Did it pass? Yes or no? | Pill | `pill` | Main |
+| Which is largest? | Horizontal Bar, Vertical Bar | `bars` | Main |
+| How did it change over time? | Trend | `trend` | Main |
+| How did several numbers change, in the same unit? | Multi-Line | `lines` | Main |
+| How did two numbers in different units change? | Dual Axis | `dual` | Main |
+| Is a percent at its target? | Gauge | `gauge` | `/gauge` |
+| How far over or under is it? | Level | `level` | `/level` |
+| What changed, before and after? | Before/After | `change` | `/change` |
+| How are the numbers spread out? | Distribution | `distribution` | `/distribution` |
+| How do two numbers go together? | Density | `density` | `/density` |
+| How does a total split from step to step? | Sankey | `sankey` | `/sankey` |
+| Where does a process get stuck? | Process Map | `process` | `/process` |
+| How much do 2 or 3 groups share? | Overlap | `overlap` | `/overlap` |
+| What did people answer, from disagree to agree? | Survey | `survey` | `/survey` |
+| What's the number for each name, by date or by a second category? | Heat Table | `heat` | `/heat` |
+| How is each name doing, on several things? | Chart Table | `table` | `/table` |
+| How does one chart look for each name? | Small Multiples | `multiples` | `/multiples` |
+| Where is it? | Filled Map: `places` | `map` | `/map` |
+| Where is it, when small places matter too? | Tile Map: add `tiles` | `map` | `/map` |
+| Which category leads in each place? | Filled Map: add `across` | `map` | `/map` |
+| Where is each location? | Point Map: add `at` | `map` | `/map` |
+| What goes from place to place? | Flow Map: add `to` | `map` | `/map` |
+| What's inside each place? | Map Stack: `layers` | `map` | `/map` |
+
+"Main" is `@awrylabs/scrutable`, and `/gauge` is `@awrylabs/scrutable/gauge`. A map also needs its shapes, such as `import { usStates } from "@awrylabs/scrutable/us-states"`. A target, a plan or last year can go on many of these: `target`, `compare` or `earlier: true`.
+
+How it works, and every setting: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 
 ## Accessible charts by default
 
@@ -74,55 +202,7 @@ Give Scrutable a table and say which charts you want. You don't have to decide a
 
 **When not to:** you need a map with streets, or a scatter plot with every dot.
 
-## Try it
-
-Try it online at https://scrutable.awrylabs.com, with made-up data. There's more [about Scrutable](https://awrylabs.com/scrutable.html) on Awry Labs' site. To run it yourself, you need Node 22.18 or later.
-
-```bash
-npm install
-```
-
-```bash
-npm run proof
-```
-
-Then open http://127.0.0.1:8010 for an example, or http://127.0.0.1:8010/playground/ for the playground.
-
-## Use it
-
-**Send only data you're willing to show.** Anyone who can open the page can get all of it.
-
-Scrutable isn't on npm yet. Run `npm run build`, then copy `dist/scrutable.js`, which has every chart, `dist/scrutable-worker.js`, `dist/inter-license.txt` and `LICENSE` into your site. The last two are the licenses for the font and for Scrutable. For a map, copy the shapes it uses too, such as `dist/us-states.js`. The page needs an empty `<div id="charts"></div>`, and this in a module script:
-
-```js
-import { dashboard, table } from "./scrutable.js";
-
-const board = await dashboard(document.getElementById("charts"), {
-  title: "Who works for the city",
-  table: table({
-    source: "City payroll",
-    asOf: "2026-12-31",
-    date: "month",
-    columns: {
-      month: { type: "date", label: "Month" },
-      department: { type: "category", label: "Department" },
-      employees: { type: "number", label: "Employees", format: ",.0f", across: "sum", overTime: "last" },
-    },
-  }, {
-    month: ["2026-11", "2026-11", "2026-12", "2026-12"],
-    department: ["Parks", "Water", "Parks", "Water"],
-    employees: [40, 25, 42, null],
-  }),
-  worker: "scrutable-worker.js", // Counts in the background. The address is relative to the page.
-  views: [
-    { kind: "trend", title: "Employees over time", value: "employees", by: "department" },
-    { kind: "bars", title: "Largest departments", value: "employees", by: "department" },
-  ],
-});
-
-const results = board.check(); // What passed, what was fixed, what failed, and how close each one came.
-board.showCheck(); // The same results, as a table on the page.
-```
+## What the 508 check gives back
 
 `check()` gives back a list with one entry for each rule, such as:
 
@@ -130,18 +210,28 @@ board.showCheck(); // The same results, as a table on the page.
 [
   { result: "passed", rule: "Text contrast", standard: "1.4.3 Contrast (minimum)", in508: true, detail: "29 pieces of text pass.",
     measure: { value: 5.39, target: 4.5, said: "5.38 to 1", needs: "needs 4.5" } }, // Its value has more decimals than this.
-  { result: "passed", rule: "Keyboard reach", standard: "2.1.1 Keyboard", in508: true, detail: "16 controls took focus.",
-    measure: { value: 16, target: 16, said: "16 of 16", needs: "needs all" } },
+  { result: "passed", rule: "Keyboard reach", standard: "2.1.1 Keyboard", in508: true, detail: "15 controls took focus.",
+    measure: { value: 15, target: 15, said: "15 of 15", needs: "needs all" } },
   { result: "passed", rule: "Heading order", standard: "1.3.1 Info and relationships", in508: true, detail: "3 headings, with no level skipped." },
   // and 18 more
 ]
 ```
 
-How it works, and every setting: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
+## Load only the charts you use
 
-### Load only the charts you need
+The npm package comes in pieces. The main import is 105 KB zipped, and has bars, line charts, single numbers, pills, filters, tables, exports and the 508 check. Each other chart is one more line, such as `import "@awrylabs/scrutable/map"`, and most add 3 to 10 KB. Everything together is 249 KB. [Every import and its size](docs/HOW_IT_WORKS.md#add-the-charts-you-need).
 
-The npm package comes in pieces. The main import is 103 KB zipped, and has bars, line charts, single numbers, pills, filters, tables, exports and the 508 check. Each other chart is one more line, such as `import "@awrylabs/scrutable/map"`, and most add 3 to 10 KB. Everything together is 245 KB. [Every import and its size](docs/HOW_IT_WORKS.md#add-the-charts-you-need).
+## Run the sample page and the playground
+
+```bash
+npm run proof
+```
+
+Then open http://127.0.0.1:8010 for a sample dashboard, or http://127.0.0.1:8010/playground/ for the playground. To work on Scrutable itself, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Version and testing
+
+**Version 2.9.0.** [What changed in each version](CHANGELOG.md). [Vision and plan](docs/VISION.md). The goal is a chart you can read in five seconds. The charts are tested in Chromium (the browser behind Chrome and Edge), Firefox and WebKit (the engine behind Safari), and version 2.1.0 was checked in Safari on a simulated iPhone. Testing with people, including those who use a screen reader every day, is still to come.
 
 ## License
 

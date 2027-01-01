@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A county map without a build step</title>
+<h1>Clinics in western North Carolina</h1>
+<div id="charts"></div>
+<!-- A county map on a plain page, from a number for each county. It loads only the charts it uses.
+     Copy index.js, map.js, us-counties.js and the whole shared folder from the npm package, and put them beside this file.
+     Open the page from a web server, because browsers don't load modules from a file. -->
+<script type="module">
+  import { dashboard } from "./index.js";
+  import "./map.js";
+  import { usCounties } from "./us-counties.js";
+
+  await dashboard(document.getElementById("charts"), {
+    title: "Visits to clinics",
+    table: {
+      source: "Clinic network", asOf: "2026-12-31", date: "month",
+      columns: {
+        month: { type: "date", label: "Month" },
+        county: { type: "category", label: "County" },
+        visits: { type: "number", label: "Visits", format: ",.0f", overTime: "sum" },
+      },
+      data: [ // A Census code works too, as text with all five digits, such as "37099". Then people read the code in the table.
+        { month: "2026-12", county: "Jackson County, NC", visits: 1310 },
+        { month: "2026-12", county: "Haywood County, NC", visits: 2240 },
+        { month: "2026-12", county: "Buncombe County, NC", visits: 5120 },
+        { month: "2026-12", county: "Macon County, NC", visits: 890 },
+      ],
+    },
+    views: [
+      { kind: "map", title: "Visits in each county", value: "visits", by: "county", places: usCounties, width: "full" },
+    ],
+  });
+</script>
+</html>

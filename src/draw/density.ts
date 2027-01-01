@@ -164,7 +164,7 @@ export function density({ title, outline, middle, scale, alongScale, zero }: { t
       first: (shown, isFile) => ({ name: "Outlines", rows: crowdRows(shown, isFile) }),
       many: ({ answer }) => answer.field!.starts.length - 1 + answer.field!.far.length,
       rows(shown, isFile, most) {
-        const { answer, counted, along, format } = shown, { items, status } = answer, { counts, far, isEven } = answer.field!, isAlone = items.length === 1 && !nameItem(items[0]!), ranges = answer.field!.starts.length - 1;
+        const { answer, counted, along, format } = shown, { items, status } = answer, { counts, far, isEven } = answer.field!, isAlone = isOnly(answer), ranges = answer.field!.starts.length - 1;
         const number = (n: number, f: Format): Cell => isFile ? Number(n.toPrecision(12)) : f.short(n), named = (k: number, what: string) => isAlone ? what : `${nameItem(items[k]!)}: ${lower(what)}`;
         const hidden = (k: number) => status[k] === STATUS.hidden, parts = ([["Middle", 1], ["Middle half, from", 0], ["Middle half, to", 2]] as const).slice(0, isEven ? 1 : 3);
         const middle = (at: number, part: number): Cell => { const { y, middles } = answer.field!, step = middles[at * 3 + part]!; return Number.isNaN(step) ? "" : isFile && !isEven ? roundStep(y, step, format) : sayMiddle(answer.field!, at, format, false, part); };

@@ -43,9 +43,9 @@ test("mistakes in a list of actions say which action, and what to do", () => {
   assert.throws(() => read([]), /no actions/);
   assert.throws(() => read(ACTIONS, { also: { time: { label: "Time", names: ACTIONS.map(() => "") } } }), /names are taken/);
   assert.throws(() => read(ACTIONS, { also: { office: { label: "Office", names: ["North"] } } }), /must match/);
-  assert.throws(() => read(ACTIONS, { dones: ["Closed"] } as never), /"dones", which isn't a setting\. It can have: asOf, done, /);
+  assert.throws(() => read(ACTIONS, { dones: ["Closed"] } as never), /"dones", which isn't a setting\. Did you mean "done"\? It can have: asOf, done, /);
   assert.throws(() => read(ACTIONS, { done: "Closed" } as never), /Use a list, such as done: \["Closed"\]/);
-  assert.throws(() => read(ACTIONS, { labels: { items: "Permit" } } as never), /"items", which isn't a setting\. It can have: item, phase/);
+  assert.throws(() => read(ACTIONS, { labels: { items: "Permit" } } as never), /"items", which isn't a setting\. Did you mean "item"\? It can have: item, phase/);
   assert.throws(() => read(ACTIONS, { also: { office: { label: "Office" } } } as never), /11 items and 0 of "office"/);
   assert.throws(() => phasesFrom({ item: ["A"], phase: ["Intake"] } as never, { asOf: "2026-01-31" }), /1 items and 0 of "time"/);
   assert.throws(() => read(ACTIONS, { unit: "weeks" } as never), /Use days or hours/);

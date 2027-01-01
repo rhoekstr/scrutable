@@ -12,7 +12,7 @@ import { WHOLE, type MarkName, type Spot, type Words } from "./tip.ts";
 import { readPill } from "./pill.ts";
 import { sayLine } from "./trend.ts";
 import type { AnyView, Chart, Settled, Shown } from "./view.ts";
-import { full, sayDate, isHidden, keyOf, listAll, lower, nameBefore, nameItem, readPeriod, readRange, readSource, readValue, readWhole, sayHidden, someEmpty, someHidden, someMissing, upper, whyEmpty } from "./words.ts";
+import { cellOf, full, sayDate, isHidden, keyOf, listAll, lower, nameBefore, nameItem, readPeriod, readRange, readSource, readValue, sayHidden, someEmpty, someHidden, someMissing, upper, whyEmpty } from "./words.ts";
 import { lowHigh } from "./zero.ts";
 
 const LAST_IN = " Things counted at a moment use only the last date in it.";
@@ -144,8 +144,8 @@ export class Reading {
     const { answer } = this.shown, { items, dates, status } = answer, width = items.length;
     return status[at] === STATUS.hidden ? "" : this.noted?.at(keyOf(items[at % width]!), dates[Math.floor(at / width)]!) ?? "";
   }
-  cell(at: number, isFile: boolean): Cell { const { values, status } = this.shown.answer; return isFile && status[at] !== STATUS.hidden ? full(values[at]!) : this.readCell(at); }
-  readCell(at: number) { const { answer, format, formats } = this.shown; return readWhole(answer, at, formats?.[at % formats.length] ?? format); }
+  cell(at: number, isFile: boolean): Cell { const { answer, format, formats } = this.shown; return cellOf(answer, at, formats?.[at % formats.length] ?? format, isFile); }
+  readCell(at: number) { return String(this.cell(at, false)); }
   /** What goes beside each number. With many lines, there's no room for whether each one meets the target. */
   columns(isShared: boolean): Column[] {
     const { answer: { values, items, projected, also }, extras, format, isRate, shade } = this.shown;
@@ -154,7 +154,7 @@ export class Reading {
     return extraColumns(at => values[at]!, extras, format, at => at >= projected * items.length, isRate).filter(c => !isShared || c.label !== "Target");
   }
   readColumn({ cell, from, own, write = this.shown.format.short }: Column, at: number, isFile: boolean): Cell {
-    if (own) return isFile && own.numbers.status[at] !== STATUS.hidden ? full(own.numbers.values[at]!) : readWhole(own.numbers, at, own.format);
+    if (own) return cellOf(own.numbers, at, own.format, isFile);
     const { answer, extras } = this.shown, value = cell(at);
     return typeof value === "string" ? value : Number.isNaN(value) && isHidden(answer, at) ? "Hidden" : isFile ? full(value) : write(value) + (from && extras.isPartial(from, at) ? " (some missing)" : "");
   }
@@ -231,21 +231,21 @@ export class Reading {
     const made = all.length > 1 ? all.map(v => partsOf(source, v)!.length > 1 ? `${this.labelOf(v)} is ${lower(making(v))}` : making(v)).join(" ") : making(spec.value);
     const each = answer.grid?.each, when = each ? ` There's one for each ${each}.${isLast && each !== "date" ? LAST_IN : ""}` : KINDS[spec.kind].eachDate ? ` There's one for each ${answer.until === undefined ? "date" : lengthOf(answer.dates[0]!)}.${isLast && answer.until !== undefined ? LAST_IN : ""}` : isLast ? " Things counted at a moment use only the latest date." : counted.every(isRunning) ? "" : " Every date showing is included.";
     const { regions = [] } = this.chart, { points } = this, about = this.chart.own ? this.chart.own.about(this.shown) : this.chart.about?.(this.shown);
-    return [
-      ...(points ? [["In short", points] as [string, string]] : []),
-      ...(about ? [["How to read it", about] as [string, string]] : []),
+    return ([
+      ["In short", points],
+      ["How to read it", about],
       ["Source", readSource(source)],
-      ...(spec.places?.source ? [["Map shapes", `${spec.places.source}.${regions.length ? ` Its regions are pulled apart: ${listAll(regions, true)}. Each one keeps its shape, and they all have one scale.` : ""}`] as [string, string]] : []),
+      ["Map shapes", spec.places?.source && `${spec.places.source}.${regions.length ? ` Its regions are pulled apart: ${listAll(regions, true)}. Each one keeps its shape, and they all have one scale.` : ""}`],
       ["How it's made", (this.chart.own?.made?.(this.shown) ?? made) + when],
-      ...(this.shorts?.some((s, k) => s !== this.meaning.formats![k]) ? [["Rounding", "The chart shortens its numbers so they fit. The table has them in full."] as [string, string]] : !this.shorts && this.short !== this.meaning.format ? [["Rounding", `The chart ${this.short.unit === this.meaning.format.unit ? "leaves out some decimals" : `counts in ${this.short.unit}`}, so its numbers fit. The table has them in full.`] as [string, string]] : []),
+      ["Rounding", this.shorts?.some((s, k) => s !== this.meaning.formats![k]) ? "The chart shortens its numbers so they fit. The table has them in full." : !this.shorts && this.short !== this.meaning.format && `The chart ${this.short.unit === this.meaning.format.unit ? "leaves out some decimals" : `counts in ${this.short.unit}`}, so its numbers fit. The table has them in full.`],
       ["Dates", `${this.period}.`],
-      ...(spec.projection ? [["Projections", `Dates after ${readDate(this.lastReal)} are projected. They come with the data, from "${this.labelOf(spec.projection.value)}". Scrutable doesn't work them out.`] as [string, string]] : []),
-      ...(this.shown.extras.before ? [["Compared with", `The same dates ${answer.earlier!.years === 1 ? "a year" : `${answer.earlier!.years} years`} earlier: ${readRange(answer.earlier!.from, answer.earlier!.to)}.`] as [string, string]] : []),
+      ["Projections", spec.projection && `Dates after ${readDate(this.lastReal)} are projected. They come with the data, from "${this.labelOf(spec.projection.value)}". Scrutable doesn't work them out.`],
+      ["Compared with", this.shown.extras.before && `The same dates ${answer.earlier!.years === 1 ? "a year" : `${answer.earlier!.years} years`} earlier: ${readRange(answer.earlier!.from, answer.earlier!.to)}.`],
       ["Filters in use", `${this.filters.join("; ") || "None"}.${isShare ? " The shares are still of everything, so a choice doesn't make its own share 100%." : isCompared ? ` The other ${spec.kind === "bars" ? "bars" : "phases"} stay, to compare with.` : ""}`],
-      ...(others ? [["Not shown", `${isCompared ? `Your choices and the next largest are shown, ${shown} in all` : `The ${shown} largest are shown`}. The other ${others.others} are added up as "Others".`] as [string, string]] : []),
-      ...(source.hide ? [["Small counts", `${sayHidden(source, spec.per)} When only one is small, the next smallest is hidden too. This is for presentation, and it doesn't protect the data.`] as [string, string]] : []),
+      ["Not shown", others && `${isCompared ? `Your choices and the next largest are shown, ${shown} in all` : `The ${shown} largest are shown`}. The other ${others.others} are added up as "Others".`],
+      ["Small counts", source.hide && `${sayHidden(source, spec.per)} When only one is small, the next smallest is hidden too. This is for presentation, and it doesn't protect the data.`],
       ["Missing numbers", [(this.hasMissing || (this.shown.answer.spread ?? this.shown.answer.field)?.hasMissing) && "Some are missing. They're left out, and never counted as zero.", this.hasBreaks && "Some dates have no rows in the data, so the line breaks there."].filter(Boolean).join(" ") || "None."],
-    ];
+    ] as [string, string | false | undefined][]).filter((row): row is [string, string] => !!row[1]);
   }
 
   first(isFile: boolean) { const first = this.chart.own?.first?.(this.shown, isFile); return first && { ...first, rows: this.withRegions(first.rows) }; }

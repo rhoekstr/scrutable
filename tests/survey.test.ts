@@ -2,15 +2,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Answers, STATUS, type Answer, type Question } from "../src/data/answer.ts";
-import { table, type TableSpec } from "../src/data/table.ts";
-import { random, solved } from "./made-up.ts";
+import type { TableSpec } from "../src/data/table.ts";
+import { random, solved, tableOf } from "./made-up.ts";
 
 type Row = { month: string; asked: string; said: string; office: string; n: number | null };
 const next = random(31), pick = (n: number) => Math.floor(next() * n), ORDER = ["No", "Maybe", "Yes"], NONE = ["Blank"], SAID = [...ORDER, ...NONE];
 const spec: TableSpec = { source: "Test", asOf: "2026-12-31", date: "month", columns: {
   month: { type: "date", label: "Month" }, asked: { type: "category", label: "Question" }, said: { type: "category", label: "Answer" }, office: { type: "category", label: "Office" },
   n: { type: "number", label: "People", format: ",.0f", across: "sum", overTime: "sum" } } };
-const make = (list: Row[], hide?: TableSpec["hide"]) => table({ ...spec, ...(hide && { hide }) }, Object.fromEntries(Object.keys(spec.columns).map(name => [name, list.map(r => r[name as keyof Row])])));
+const make = (list: Row[], hide?: TableSpec["hide"]) => tableOf(spec, list, hide);
 const asks = (more: object = {}): Question => ({ value: "n", by: "asked", answers: { column: "said", order: ORDER, none: NONE, ...more } });
 const row = (asked: string, said: string, n: number | null, month = "2026-12"): Row => ({ month, asked, said, office: "A", n });
 const namesOf = ({ items }: Answer) => items.map(i => (i as { name: string }).name);

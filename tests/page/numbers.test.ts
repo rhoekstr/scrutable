@@ -1,14 +1,12 @@
 // Trends of different numbers on a page: several on one scale, or two that each have their own.
 import { readFile } from "node:fs/promises";
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
 import type { DashboardSpec } from "../../src/index.ts";
-import { axe, failed, letters, SCREENS, start, view } from "./open.ts";
+import { axe, failed, letters, SCREENS, startOnce, view } from "./open.ts";
 
-let browser: Awaited<ReturnType<typeof start>>;
-before(async () => { browser = await start(); });
-after(() => browser.stop());
+const browser = startOnce();
 
 const DUAL = { kind: "dual", title: "People and money", values: ["people", "money"] }, LINES = { kind: "lines", title: "Riders", values: ["bus", "train", "ferry"] };
 type More = { hide?: object; loss?: boolean; motion?: "auto" | "reduced" };

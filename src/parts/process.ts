@@ -9,7 +9,7 @@ import { RIM } from "../draw/texture.ts";
 import { namesIn, type AnyView } from "../draw/view.ts";
 import { checkOrder } from "./checks.ts";
 
-export { phasesFrom, type Actions, type Phases, type PhaseSpec } from "../data/phases.ts";
+export { phasesFrom, type Actions, type Phases, type PhaseSpec, type RowNames } from "../data/phases.ts";
 
 const STYLE = `
 /* Each phase has a row of its own for its name, its box and its numbers, and they all line up. In one column, those go side by side. */

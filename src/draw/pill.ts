@@ -8,11 +8,11 @@ import { full, nameItem } from "./words.ts";
 
 /** What true and false are called. */
 export type Names = { yes: string; no: string };
-export type Look = "yes" | "no" | "some" | "unknown";
-type Pill = { look: Look; words: string };
+export type Sign = "yes" | "no" | "some" | "unknown";
+type Pill = { look: Sign; words: string };
 
 const NONE = "Not known", { short } = format(",.0f");
-const ICONS: Record<Look, string> = { yes: "M3 8.5l3.25 3.25L13 5", no: "M4 4l8 8M12 4l-8 8", some: "M3 8h10", unknown: "M5.75 6a2.25 2.25 0 1 1 3.4 1.95C8.4 8.4 8 8.8 8 9.75M7 13h2" };
+const ICONS: Record<Sign, string> = { yes: "M3 8.5l3.25 3.25L13 5", no: "M4 4l8 8M12 4l-8 8", some: "M3 8h10", unknown: "M5.75 6a2.25 2.25 0 1 1 3.4 1.95C8.4 8.4 8 8.8 8 9.75M7 13h2" };
 
 type Count = number | undefined;
 /** How many are yes, no and not known. Undefined for one that's hidden. */

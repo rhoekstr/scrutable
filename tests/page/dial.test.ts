@@ -1,13 +1,11 @@
 // The gauge and the level: where they put things, what they say, and how they move.
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
 import type { DashboardSpec } from "../../src/index.ts";
-import { axe, said, SCREENS, start } from "./open.ts";
+import { axe, said, SCREENS, startOnce } from "./open.ts";
 
-let browser: Awaited<ReturnType<typeof start>>;
-before(async () => { browser = await start(); });
-after(() => browser.stop());
+const browser = startOnce();
 
 type Data = Record<string, (number | null)[]>;
 /** Two areas, a year apart. Everything in South is ten times what's in North, except the rate. */
@@ -41,11 +39,11 @@ const near = (a: number, b: number, by = 0.01) => assert.ok(Math.abs(a - b) < by
 test("a gauge starts at zero, and is always long enough for every number on it", async () => {
   const { page } = await browser.open("/try");
   for (const [view, from, to, ends] of [
-    [{ value: "low" }, 0, 0.4, ["0.0%", "100.0%"]],
-    [{ value: "rate" }, 0, 0.88, ["0.0%", "100.0%"]], [{ value: "rate", scale: { from: 0.5 } }, 0, 0.76, ["50.0%", "100.0%"]],
+    [{ value: "low" }, 0, 0.4, ["0%", "100%"]],
+    [{ value: "rate" }, 0, 0.88, ["0%", "100%"]], [{ value: "rate", scale: { from: 0.5 } }, 0, 0.76, ["50%", "100%"]],
     [{ value: "net" }, 0.23, 1, ["−500", "0"]], // Starts from zero, and fills to the left.
     [{ value: "net", earlier: true }, 115 / 650, 500 / 650, ["−500", "150"]],
-    [{ value: "money", scale: { to: 1e6 } }, 0, 46.2 / 60, ["$0.0M", "$60.0M"]], [{ value: "money", scale: { from: 5e7, to: 6e7 } }, 0, 46.2 / 60, ["$0.0M", "$60.0M"]],
+    [{ value: "money", scale: { to: 1e6 } }, 0, 46.2 / 60, ["$0M", "$60M"]], [{ value: "money", scale: { from: 5e7, to: 6e7 } }, 0, 46.2 / 60, ["$0M", "$60M"]],
   ] as const) {
     assert.equal(await show(page, [{ ...gauge, ...view }]), "");
     const found = await ring(page);
@@ -87,9 +85,9 @@ test("a level says how far off the number is, in the units of the number", async
     assert.equal(await says(page), words);
   }
   // The ends stay put for small changes, and an app can choose them.
-  assert.deepEqual((await bubble(page)).ends, ["−10.0 points", "+10.0 points"]);
+  assert.deepEqual((await bubble(page)).ends, ["−10 points", "+10 points"]);
   await show(page, [{ ...level, value: "rate", target: { min: 0.9 }, reach: 0.05 }]);
-  assert.deepEqual((await bubble(page)).ends, ["−5.0 points", "+5.0 points"]);
+  assert.deepEqual((await bubble(page)).ends, ["−5 points", "+5 points"]);
   await page.close();
 });
 
@@ -127,7 +125,7 @@ test("without the numbers it needs, each one says why and draws only what's true
   await show(page, both, { ...NORTH, n: [0, 0] }, { hide: { below: 5, count: "n" } });
   assert.deepEqual(await page.locator("#charts .number").allTextContents(), ["Hidden", "Hidden"]);
   assert.equal(await shapes("gauge") + await shapes("level"), 0);
-  assert.doesNotMatch((await page.locator("#charts .marks").first().textContent())!, /Prior Year/);
+  assert.doesNotMatch((await page.locator("#charts .marks").first().textContent())!, /Prior year/);
   await page.close();
 });
 

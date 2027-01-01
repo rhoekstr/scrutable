@@ -1,5 +1,5 @@
 // What a scale of ranges says and shows: its numbers, its ranges in words, and how far it's zoomed in. Distributions and density fields share it.
-import { exactly, type Format } from "../data/format.ts";
+import { exactly, plain, type Format } from "../data/format.ts";
 import { endsIn, partFor, placeOf, stepsIn, valueAt, type Axis, type Part, type Scale } from "../data/shape.ts";
 import type { Shown } from "./view.ts";
 
@@ -38,7 +38,7 @@ export const readStep = (axis: Axis, step: number, format: Format, isSpoken = fa
 /** As many of the axis's round numbers as there's room for. Long ones are shortened when that loses nothing. On a logarithmic scale, each one is on its own, because they're so far apart in size. */
 export function ticksFor(axis: Axis, format: Format, room: (text: string) => number, wide: number, part: Part = { from: 0, to: stepsIn(axis) }) {
   const { edges, isLog } = axis, places = endsIn(axis), many = part.to - part.from, size = (edges.at(-2) ?? 1) - (edges[1] ?? 0), unit = edges.length > 3 ? size / (edges.length - 3) : edges.at(-1)! - edges[0]!;
-  const shared = isLog ? format : exactly(format, edges), all = edges.map((edge, i) => ({ edge, step: places[i]!, text: (isLog ? exactly(format, [edge]) : shared).short(edge) })).filter(({ step }) => step >= part.from && step <= part.to);
+  const shared = isLog ? format : plain(exactly(format, edges), edges), all = edges.map((edge, i) => ({ edge, step: places[i]!, text: (isLog ? plain(exactly(format, [edge]), [edge]) : shared).short(edge) })).filter(({ step }) => step >= part.from && step <= part.to);
   const digit = (edge: number) => Number(edge.toExponential()[0]);
   const rules = isLog ? [() => true, (e: number) => digit(e) !== 2, (e: number) => digit(e) === 1, (e: number) => digit(e) === 1 && Math.round(Math.log10(e)) % 2 === 0, (e: number) => digit(e) === 1 && Math.round(Math.log10(e)) % 3 === 0]
     : [1, 2, 4, 5, 10].map(n => (e: number) => Math.abs(e / unit / n - Math.round(e / unit / n)) < 1e-6);

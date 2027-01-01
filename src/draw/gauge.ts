@@ -1,5 +1,5 @@
 // Half a ring that fills up to the number, with its target and the earlier period marked on it.
-import type { Format } from "../data/format.ts";
+import { plain, type Format } from "../data/format.ts";
 import { endLabels, keyList, limit, marked, markIcon, marksOf, pointer, px, roundUp, sayMark } from "./dial.ts";
 import { html, measure, remOf, svg, widthOf } from "./dom.ts";
 import { GROW, moveFrom, SHIFT } from "./motion.ts";
@@ -21,6 +21,8 @@ export function endsOf(numbers: number[], { from = 0, to }: Scale, format: Forma
   return { first, last: last > first ? last : first + roundUp(Math.abs(first) / 10, format) };
 }
 
+/** The angle of each number on a ring from `first` to `last`. One past an end stays at it. */
+export const turnFor = (first: number, last: number) => (v: number) => Math.PI * (Math.min(Math.max((v - first) / (last - first), 0), 1) - 1);
 const pointOn = (x = 0, y = 0) => (r: number, angle: number) => `${px(x + r * Math.cos(angle))} ${px(y + r * Math.sin(angle))}`;
 /** Draws part of a ring from one angle to another, around this place. */
 export function ringPart(outer: number, hole: number, corner: number, x?: number, y?: number) {
@@ -50,12 +52,12 @@ export function gauge({ scale = {} }: { scale?: Scale }): Chart {
 
       const rem = remOf(), wide = Math.min(Math.max(widthOf(element), 160), WIDEST * shown.tall * rem), big = Math.max(Math.min(1, shown.tall), wide / WIDEST / rem), outer = wide / 2 - EDGE * rem, hole = outer - THICK * big * rem;
       words.style.setProperty("--big", String(big));
-      const { first, last } = endsOf(numbers, scale, format), turn = (v: number) => Math.PI * (Math.min(Math.max((v - first) / (last - first), 0), 1) - 1), zero = Math.min(Math.max(0, first), last);
+      const { first, last } = endsOf(numbers, scale, format), turn = turnFor(first, last), zero = Math.min(Math.max(0, first), last);
       const at = pointOn(), ring = ringPart(outer, hole, CORNER * big * rem);
       /** Part of the ring. An end is flat only where a target's line runs along it. */
       const band = (a: number, b: number, isFlat?: (end: number) => boolean) => ring(turn(Math.min(a, b)), turn(Math.max(a, b)), isFlat);
       const { min, max } = shown.extras, from = min?.(0) ?? first, to = max?.(0) ?? last, good = (min || max) && from <= to ? band(from, to, end => end !== turn(first) && end !== turn(last)) : "", drawn = Number.isNaN(value) ? "" : band(zero, value), ink = shown.ink(answer.items[0]!);
-      const fill = drawn ? inInk(ink, drawn) : [], pen = measure(element), { labels, more } = endLabels([format.short(first), format.short(last)], -outer, outer, 1.1 * rem, rem, pen);
+      const fill = drawn ? inInk(ink, drawn) : [], pen = measure(element), { labels, more } = endLabels([first, last].map(plain(format, [first, last]).short) as [string, string], -outer, outer, 1.1 * rem, rem, pen);
       picture.setAttribute("viewBox", `${px(-wide / 2)} ${px(-wide / 2)} ${px(wide)} ${px(wide / 2 + ENDS * rem + more)}`);
       picture.style.width = `${px(wide)}px`;
       picture.replaceChildren(svg("path", { class: "rail", d: band(first, last), "data-decoration": true }), ...good ? [svg("path", { class: "good", d: good, "data-decoration": true })] : [],

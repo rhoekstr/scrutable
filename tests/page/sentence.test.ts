@@ -1,13 +1,11 @@
 // An app's own sentences, filled in from what's on screen.
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
 import type { DashboardSpec } from "../../src/index.ts";
-import { axe, failed, start, view } from "./open.ts";
+import { axe, failed, startOnce, view } from "./open.ts";
 
-let browser: Awaited<ReturnType<typeof start>>;
-before(async () => { browser = await start(); });
-after(() => browser.stop());
+const browser = startOnce();
 
 /** Four months. North goes 100, 130, 90, 120, and each name after it is half of the one before. Gives back why, when the views are refused. */
 const show = (page: Page, views: object[], { names = ["North", "South"], hide }: { names?: string[]; hide?: number } = {}) => page.evaluate(async ({ views, names, hide }) => {

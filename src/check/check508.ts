@@ -227,10 +227,9 @@ export class Checker {
       quiet.isWalking = false;
       if (!control.matches(":focus-visible")) continue;
       tested++;
-      const { outlineStyle, outlineWidth, outlineColor } = getComputedStyle(control), drawn = control.closest("svg")?.querySelector(".focus"); // A shape's ring is drawn beside it.
-      if (drawn && isShown(drawn)) { if (contrast(readColor(getComputedStyle(drawn).stroke)!.rgb, measurer()({ item: parentOf(control)!, property: "color", least: SHAPE }).behind) < SHAPE) faded.push(control); continue; }
+      const { outlineStyle, outlineWidth, outlineColor } = getComputedStyle(control), drawn = control.closest("svg")?.querySelector(".focus"), around = measurer()({ item: parentOf(control)!, property: "color", least: SHAPE }).behind; // A shape's ring is drawn beside it.
+      if (drawn && isShown(drawn)) { if (contrast(readColor(getComputedStyle(drawn).stroke)!.rgb, around) < SHAPE) faded.push(control); continue; }
       const ring = readColor(outlineColor);
-      const around = measurer()({ item: parentOf(control)!, property: "color", least: SHAPE }).behind;
       if (outlineStyle === "none" || parseFloat(outlineWidth) < 1 || ring && contrast(ring.rgb, around) < SHAPE) faded.push(control);
     }
     quiet.isOn = false;

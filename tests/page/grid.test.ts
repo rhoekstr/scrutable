@@ -1,14 +1,12 @@
 // Small charts: in the cells of a table, and one for each name. Each opens as a whole chart.
-import { after, before, describe, test } from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
 import type { DashboardSpec } from "../../src/index.ts";
-import { axe, failed, said, SCREENS, start, view } from "./open.ts";
+import { axe, failed, said, SCREENS, startOnce, view } from "./open.ts";
 
-let browser: Awaited<ReturnType<typeof start>>;
-before(async () => { browser = await start(); });
-after(() => browser.stop());
+const browser = startOnce();
 
 const ALL = { kind: "table", title: "All", by: "area", columns: [
   { kind: "trend", title: "Over time", value: "n" }, { kind: "bars", title: "Now", value: "n", compare: "plan" }, { kind: "gauge", value: "rate", target: { min: 0.5 } },

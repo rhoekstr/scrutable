@@ -1,13 +1,11 @@
 // High contrast, less movement, and patterns on colors. The app, the page and the device can each ask for them.
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
-import { axe, failed, pick, SCREENS, start } from "./open.ts";
+import { axe, failed, pick, SCREENS, start, startOnce } from "./open.ts";
 
-let browser: Awaited<ReturnType<typeof start>>;
-before(async () => { browser = await start(); });
-after(() => browser.stop());
+const browser = startOnce();
 
 const board = (page: Page) => page.locator("#charts .board");
 const isOn = async (page: Page, name: "high" | "still" | "textures") => { await page.evaluate(() => new Promise(requestAnimationFrame)); return board(page).evaluate((b, name) => b.hasAttribute(`data-${name}`), name); };

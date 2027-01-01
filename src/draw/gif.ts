@@ -29,11 +29,12 @@ function changed(a: Uint8Array, b: Uint8Array, width: number, height: number) {
   return right ? { left, top, right, bottom } : { left: 0, top: 0, right: 1, bottom: 1 };
 }
 
+const colorAt = (pixels: Uint8ClampedArray, i: number) => pixels[i]! << 16 | pixels[i + 1]! << 8 | pixels[i + 2]!;
 /** The 256 most common kinds of color, each as the exact color that's used most. The soft edges of letters use the closest one. */
 function palette(pixels: Uint8ClampedArray) {
   const exact = new Map<number, number>(), kinds = new Map<number, { count: number; most: number; color: number }>();
   const kindOf = (color: number) => (color >> 19 & 31) << 10 | (color >> 11 & 31) << 5 | color >> 3 & 31;
-  for (let i = 0; i < pixels.length; i += 4) { const color = pixels[i]! << 16 | pixels[i + 1]! << 8 | pixels[i + 2]!; exact.set(color, (exact.get(color) ?? 0) + 1); }
+  for (let i = 0; i < pixels.length; i += 4) { const color = colorAt(pixels, i); exact.set(color, (exact.get(color) ?? 0) + 1); }
   for (const [color, count] of exact) {
     const kind = kinds.get(kindOf(color)) ?? { count: 0, most: 0, color };
     kind.count += count;
@@ -50,7 +51,7 @@ function palette(pixels: Uint8ClampedArray) {
   const match = (pixels: Uint8ClampedArray) => {
     const out = new Uint8Array(pixels.length / 4);
     for (let i = 0, at = 0; at < out.length; i += 4, at++) {
-      const color = pixels[i]! << 16 | pixels[i + 1]! << 8 | pixels[i + 2]!, kind = kindOf(color);
+      const color = colorAt(pixels, i), kind = kindOf(color);
       out[at] = known[kind]! < 0 ? known[kind] = closest(color) : known[kind]!;
     }
     return out;

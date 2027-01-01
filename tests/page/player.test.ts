@@ -1,13 +1,11 @@
 // Going through the dates: one bar on every chart over time, and one date in all the others.
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
-import { axe, failed, said, SCREENS, start, view } from "./open.ts";
+import { axe, failed, said, SCREENS, startOnce, view } from "./open.ts";
 
-let browser: Awaited<ReturnType<typeof start>>;
-before(async () => { browser = await start(); });
-after(() => browser.stop());
+const browser = startOnce();
 
 const MOVING = { reducedMotion: "no-preference" } as const, TREND = "Employees over time";
 const button = (page: Page, word: string, title = TREND) => page.getByRole("button", { name: `${word}: ${title}`, exact: true });

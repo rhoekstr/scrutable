@@ -2,7 +2,7 @@
 import type { GridColumn } from "../data/answer.ts";
 import { readDate } from "../data/format.ts";
 import { keyList } from "./dial.ts";
-import { arrange, choice, html, remOf, tick, write } from "./dom.ts";
+import { arrange, choice, html, remOf, reuse, tick, write } from "./dom.ts";
 import type { Cell } from "./export.ts";
 import { MOST_MOVING, moveFrom, SHIFT } from "./motion.ts";
 import { cornersOf } from "./place.ts";
@@ -10,7 +10,7 @@ import { ROOM, roomFor, sum, widthsFor, type Piece } from "./rows.ts";
 import { ramp, rowOf, sayShades, shadeOf, shader, type Shading } from "./shades.ts";
 import { spotFor, WHOLE, type Words } from "./tip.ts";
 import type { AnyView, Chart, Settled } from "./view.ts";
-import { full, keyOf, lower, nameItem, readRange, sayEnds } from "./words.ts";
+import { keyOf, lower, nameItem, readRange, sayEnds } from "./words.ts";
 
 /** What a column is called. */
 const nameOf = ({ name, from }: GridColumn) => from ? readDate(name) : name;
@@ -76,15 +76,14 @@ export function heat({ title, scale: asked, across }: AnyView): Chart {
       const isTight = Math.max(...least) + ROOM.gap * rem > (wide - nameWide) / names.length;
       [...heads.children].slice(1).forEach((head, a) => { (head as HTMLElement).style.width = isTight ? `${least[a]! + ROOM.gap * rem}px` : ""; });
       const isMoving = moves && items.length * names.length <= MOST_MOVING;
-      for (const key of rows.keys()) if (!all.some(item => keyOf(item) === key)) rows.delete(key);
       // All the asking comes before any change, or the browser would work out the styles again for each cell.
       const shades = read.map(row => names.map((_, a) => shadeOf(row.value(a), shading)));
       const befores = isMoving ? items.map((item, k) => rows.get(keyOf(item))?.cells.map(({ element }, a) => a < names.length && element.dataset.shade !== shades[k]![a] ? getComputedStyle(element).backgroundColor : undefined)) : [];
+      const made = reuse(rows, items.map(keyOf), key => build(pick && (() => pick(key))), all.map(keyOf));
       arrange(body, items.map((item, k) => {
-        const key = keyOf(item), row = rows.get(key) ?? build(pick && (() => pick(key)));
-        rows.set(key, row);
+        const row = made[k]!;
         write(row.text, nameItem(item));
-        if (pick) row.name.setAttribute("aria-pressed", String(kept.has(key)));
+        if (pick) row.name.setAttribute("aria-pressed", String(kept.has(keyOf(item))));
         row.cells = names.map((_, a) => row.cells[a] ?? cell());
         row.cells.forEach(({ element, what, amount }, a) => {
           const shade = shades[k]![a]!, before = befores[k]?.[a];
@@ -118,7 +117,7 @@ export function heat({ title, scale: asked, across }: AnyView): Chart {
       many: ({ answer: { items } }) => items.length,
       rows(now, isFile, most) {
         const { answer: { items, grid }, splits } = now, { columns } = grid!;
-        return [[splits[0]!.label, ...columns.map(c => isFile ? c.name : nameOf(c))], ...items.slice(0, most).map((item, k): Cell[] => { const row = rowOf(now, k); return [nameItem(item), ...columns.map((_, a): Cell => isFile && !row.isGone(a) ? full(row.value(a)) : row.read(a))]; })];
+        return [[splits[0]!.label, ...columns.map(c => isFile ? c.name : nameOf(c))], ...items.slice(0, most).map((item, k): Cell[] => { const row = rowOf(now, k); return [nameItem(item), ...columns.map((_, a) => row.cell(a, isFile))]; })];
       },
       read(now, { d, k }): Words {
         const { answer: { items, grid }, label } = now, { columns } = grid!, row = rowOf(now, k!), title = nameItem(items[k!]!);

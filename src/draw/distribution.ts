@@ -198,7 +198,7 @@ export function distribution({ title, boxplot, scale: asked, zero }: { title: st
       made: ({ counted, label }) => counted!.per ? `${label} is added up for each ${lower(counted!.per)}, over the rows that match, and each total is put in its place on the scale. One with a missing number has no total${counted!.only ? `, and one with 0 for ${lower(counted!.only)} is left out` : ""}. The curve is smoothed. The table has the counts.` : `Each row's ${lower(label)} is put in its place on the scale${counted!.isNamed ? `, and counts once for each of its ${lower(counted!.label)}` : ""}. The curve is smoothed. The table has the counts.`,
       many: ({ answer, format }) => rangesOf(answer, format).length,
       rows(shown, isFile, most) {
-        const { answer, label, counted, format } = shown, { items, status } = answer, isAlone = items.length === 1 && !nameItem(items[0]!), cell = (n: number, k: number): Cell => status[k] === STATUS.hidden ? "Hidden" : isFile ? Number(n.toPrecision(15)) : counted!.format.short(n);
+        const { answer, label, counted, format } = shown, { items, status } = answer, isAlone = isOnly(answer), cell = (n: number, k: number): Cell => status[k] === STATUS.hidden ? "Hidden" : isFile ? Number(n.toPrecision(15)) : counted!.format.short(n);
         const share = (n: number, k: number): Cell => status[k] === STATUS.hidden ? "Hidden" : isFile ? answer.values[k]! > 0 ? Number((n / answer.values[k]!).toPrecision(6)) : "" : readShare(n / answer.values[k]!), names = items.map(nameItem);
         return [[label, ...isAlone ? [counted!.label, "Share"] : [...names, ...isFile ? names.map(n => `${n}: share`) : []]],
           ...rangesOf(answer, format).slice(0, most).map(({ text, counts }) => [text, ...counts.map(cell), ...isAlone || isFile ? counts.map(share) : []])];
@@ -261,7 +261,7 @@ function sharesOf({ status, spread }: Answer, k: number, format: Format, isSpoke
   return { first: find(0.05), low: find(0.25), middle: find(0.5), high: find(0.75), last: find(0.95) };
 }
 
-/** The step a name's middle is at, or NaN. One off the scale is below zero. */
 /** The middle as a number, for a file. */
 export function middleOf(answer: Answer, k: number, format: Format) { const { step } = sharesOf(answer, k, format).middle; return step < 0 ? NaN : roundStep(answer.spread!.axis, step, format); }
+/** The step a name's middle is at, or NaN. One off the scale is below zero. */
 export function middleStep(answer: Answer, k: number, format: Format) { const { step, isOff } = sharesOf(answer, k, format).middle; return isOff ? -1 : step; }

@@ -1,7 +1,8 @@
 // Before and after: two dots for each name, with a line from where it was to where it is now.
-import { isOthers, STATUS } from "../data/answer.ts";
+import { isOthers } from "../data/answer.ts";
+import { plain } from "../data/format.ts";
 import { keyList } from "./dial.ts";
-import { arrange, choice, html, measure, remOf, svg, tick, write, writePair } from "./dom.ts";
+import { arrange, choice, html, measure, remOf, reuse, svg, tick, write, writePair } from "./dom.ts";
 import { nameIn, PRIOR, showGap } from "./extras.ts";
 import { MAIN, OTHERS, type Ink } from "./inks.ts";
 import { extremes, pairOf, placesWithRow } from "./pairs.ts";
@@ -10,7 +11,7 @@ import { columnsBeside, headBeside, mover, piece, ROOM, steadier, trader, type P
 import { spotFor } from "./tip.ts";
 import { scale } from "./trend.ts";
 import type { Chart, Settled } from "./view.ts";
-import { isHidden, keyOf, listAll, nameBefore, nameItem, readValue } from "./words.ts";
+import { isHidden, keyOf, listAll, nameBefore, nameItem, readValue, sayOthers } from "./words.ts";
 import { decider, isOff, sayOff, usedOf, whyOff } from "./zero.ts";
 
 /** When names don't have colors of their own, up and down each have one. Anything else is gray. */
@@ -67,7 +68,7 @@ export function change({ zero, isEach }: { zero?: boolean; isEach: boolean }): C
     draw(shown, moves) {
       const { answer, extras: { compare, before }, format, kept, pick, ink, label, isRate } = shown, { items, covers } = answer, places = placesWithRow(shown), pairs = places.map(k => pairOf(shown, k)), isEarlier = compare === before, isAmount = isRate || !isEarlier;
       const titles = [compare?.label ?? PRIOR, label, isAmount ? "Difference" : "Change"], isGone = places.map(k => isHidden(answer, k)), say = (n: number, i: number) => Number.isNaN(n) && isGone[i] ? "Hidden" : format.short(n);
-      const amounts = pairs.map(({ now, was, difference }, i) => [say(was, i), readValue(answer, places[i]!, format), Number.isNaN(difference) ? say(NaN, i) : showGap(now, was, format, isAmount)]);
+      const amounts = pairs.map(({ now, was, difference }, i) => [say(was, i), readValue(answer, places[i]!, format), Number.isNaN(difference) ? say(NaN, i) : isEarlier ? showGap(now, was, format, isAmount) : format.gap(difference)]);
       // All the asking comes before any change, or the browser would lay out the page twice for each chart.
       const rem = remOf(), pen = measure(element), { isStacked, columns, marks } = columnsBeside(element, places.map(k => nameItem(items[k]!)), titles, amounts, LEAST);
       element.classList.toggle("stacked", isStacked); element.style.setProperty("--columns", columns);
@@ -76,10 +77,9 @@ export function change({ zero, isEach }: { zero?: boolean; isEach: boolean }): C
       const ticks = scaleFor(shown), first = ticks[0]!, last = ticks.at(-1)!;
       const part = (v: number) => `${((v - first) / (last - first) * 100).toFixed(2)}%`;
       const lines = ticks.map(part).join();
-      for (const key of rows.keys()) if (!places.some(k => keyOf(items[k]!) === key)) rows.delete(key);
+      const made = reuse(rows, places.map(k => keyOf(items[k]!)), key => build(pick && (() => pick(key))));
       const drawn = places.map((k, i) => {
-        const key = keyOf(items[k]!), row = rows.get(key) ?? build(pick && (() => pick(key))), { now, was } = pairs[i]!, { color } = lookOf(shown, k, ink(items[k]!)), hasBoth = !Number.isNaN(now + was);
-        rows.set(key, row);
+        const key = keyOf(items[k]!), row = made[i]!, { now, was } = pairs[i]!, { color } = lookOf(shown, k, ink(items[k]!)), hasBoth = !Number.isNaN(now + was);
         write(row.text, nameItem(items[k]!));
         if (pick) row.name.setAttribute("aria-pressed", String(kept.has(key)));
         row.pieces.forEach(({ what, amount }, n) => writePair(what, amount, titles[n]!, amounts[i]![n]!));
@@ -100,12 +100,12 @@ export function change({ zero, isEach }: { zero?: boolean; isEach: boolean }): C
       arrange(list, drawn);
 
       // Its labels stay apart, whatever the width. When some are left out, zero stays.
-      const track = axis.firstElementChild!, wide = marks - (isStacked ? 2 : 1) * rem, longest = Math.max(...ticks.map(t => pen(format.short(t), ROOM.small * rem))) + 0.5 * rem, every = Math.max(1, Math.ceil(longest * (ticks.length - 1) / (wide || longest)));
-      track.replaceChildren(...ticks.filter((_, i) => (i - Math.max(0, ticks.indexOf(0))) % every === 0).map(t => { const text = html("span", {}, format.short(t)); text.style.insetInlineStart = part(t); return text; }));
+      const track = axis.firstElementChild!, even = plain(format, ticks), wide = marks - (isStacked ? 2 : 1) * rem, longest = Math.max(...ticks.map(t => pen(even.short(t), ROOM.small * rem))) + 0.5 * rem, every = Math.max(1, Math.ceil(longest * (ticks.length - 1) / (wide || longest)));
+      track.replaceChildren(...ticks.filter((_, i) => (i - Math.max(0, ticks.indexOf(0))) % every === 0).map(t => { const text = html("span", {}, even.short(t)); text.style.insetInlineStart = part(t); return text; }));
       axis.hidden = !known.length;
       // For moving pictures: the line grows from the old number, and the dot goes along with it.
       pairs.forEach(({ now, was, difference }, i) => {
-        const { link, now: dot } = rows.get(keyOf(items[places[i]!]!))!;
+        const { link, now: dot } = made[i]!;
         if (!difference) { delete link.dataset.grow; delete dot.dataset.grow; return; }
         link.dataset.grow = now < was ? "back" : "across"; dot.dataset.grow = "slide"; dot.dataset.by = ((was - now) / (last - first) * wide).toFixed(1);
       });
@@ -116,7 +116,7 @@ export function change({ zero, isEach }: { zero?: boolean; isEach: boolean }): C
     },
     summary(shown) {
       const { extras: { compare, before }, answer: { items }, format } = shown, { known, rises, falls, isPart } = extremes(shown), isEarlier = compare === before, name = (k: number) => nameItem(items[k]!);
-      if (!known.length) return "";
+      if (!known.length) return placesWithRow(shown).some(k => !Number.isNaN(shown.answer.values[k]!)) ? "None have two numbers to compare." : "";
       const other = isEarlier ? "" : nameIn(compare!), but = isPart ? " shown" : "";
       if (!rises.length && !falls.length) return known.length > 1 ? isEarlier ? `None${but} changed.` : `All${but} are the same as ${other}.` : isEarlier ? `${name(known[0]!)} didn't change.` : `${name(known[0]!)} is the same as ${other}.`;
       const say = (most: number[], change: string, side: string, way: string) => {
@@ -128,9 +128,8 @@ export function change({ zero, isEach }: { zero?: boolean; isEach: boolean }): C
     },
     floats,
     caveat(now, drawn) {
-      const { answer, format } = now, at = answer.items.findIndex(isOthers);
       off = sayOff(!isEach && isOff(scaleFor(drawn)) ? 1 : 0);
-      return [at < 0 || answer.status[at] === STATUS.noRows ? "" : `${nameItem(answer.items[at]!)}, not drawn: ${readValue(answer, at, format)}.`, off].filter(Boolean).join(" ");
+      return [sayOthers(now.answer, now.format), off].filter(Boolean).join(" ");
     },
     about: () => whyOff(off),
   };

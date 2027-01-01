@@ -1,12 +1,10 @@
 // Choosing a name leaves only that name in the charts it helps, and bars keep the rest to compare with.
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
-import { axe, failed, pick, said, SCREENS, opener, start, view } from "./open.ts";
+import { axe, failed, pick, said, SCREENS, opener, startOnce, view } from "./open.ts";
 
-let browser: Awaited<ReturnType<typeof start>>;
-before(async () => { browser = await start(); });
-after(() => browser.stop());
+const browser = startOnce();
 
 const DEPARTMENTS = ["Fire", "Health", "Libraries", "Housing", "Parks", "Police", "Public works", "Water", "Schools", "Transit"], NAME = "Health";
 const BARS = ["Largest departments"];

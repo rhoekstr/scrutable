@@ -87,6 +87,16 @@ test("a small file can't ask for more than it holds", async () => {
   await assert.rejects(readShapefile(zip(FILES, { size: 200_000_000 })), { name: "SpecError", message: /too large/ });
 });
 
+// Without the limits, this takes many minutes.
+test("a small file can't keep the page busy", { timeout: 120_000 }, async () => {
+  const ROW = dbf([{ NAME: "A", N: "1" }]), around = [[0, 0], [0, 10], ...Array.from({ length: 20_000 }, (_, i) => [i % 2 ? 4 : 6, 10]), [10, 10], [10, 0], [0, 0]], hole = [[5, 5], [5.1, 5], [5.1, 5.1], [5, 5]];
+  await assert.rejects(readShapefile(zip({ "a.shp": shp([[around, around, ...Array(30_000).fill(hole)]]), "a.dbf": ROW })), { name: "SpecError", message: /too large/ });
+  const { features } = await readShapefile(zip({ "a.shp": shp([[around, ...Array(30_000).fill(hole)]]), "a.dbf": ROW }));
+  assert.equal(features[0]!.geometry!.coordinates[0]!.length, 30_001, "with one outside, every hole is in it");
+  const latin = dbf([{ NAME: "?", N: "1" }], "latin1"); latin[latin.indexOf("?")] = 0xe9;
+  await readShapefile(zip({ "a.shp": shp([[box(0, 0, 1, 1)]]), "a.dbf": latin, "a.cpg": Buffer.from("1".repeat(1_000_000) + "x") }));
+});
+
 test("a column can have any name, such as __proto__", async () => {
   const columns = Buffer.from(ROWS); columns.write("__proto__", 32);
   const data = await readShapefile(zip({ "a.shp": SHAPES, "a.dbf": columns }));

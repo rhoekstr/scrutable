@@ -220,7 +220,7 @@ export function map(view: AnyView & { names: string[] }, over?: Over): Placed {
         shows.add(name);
         const k = placeOf.get(name) ?? -1, isOut = k < 0 && (isLed && now.splits[1]!.kept.size > 0 || kept.size > 0 && !kept.has(name)), value = values[k] ?? NaN, leader = leaders[k], spot = labels.get(place), lines = spot ? words.get(place)! : [], label = lines.join(" "), [x, y] = spot ?? [0, 0];
         const { shape: path, text } = mark(name, `${name}${label && place.code !== undefined && !name.startsWith(place.code) ? `, ${place.code}` : ""}${regionFor(place)}: ${k < 0 ? isOut ? WHY.out : WHY.empty : leader ? sayLeader(now, leader) : `${over ? `${over.name} ` : ""}${readValue(answer, k, format)}`}`, now, !!stack), shade = shadeOf(toned[k] ?? NaN, shading), before = befores.get(name);
-        set(path, "d", made.path); set(path, "data-shade", shade); set(path, "class", isOut ? "out" : leader ? leader.why ?? "led" : status[k] === STATUS.hidden ? "gone" : Number.isNaN(value) ? "empty" : "");
+        set(path, "d", made.path); set(path, "data-shade", shade); set(path, "class", isOut ? "out" : leader ? leader.why ?? "led" : status[k] === STATUS.hidden ? "gone" : Number.isNaN(value) ? "empty" : over && kept.has(name) ? "own" : "");
         const isWon = leader && !leader.why;
         if (isWon) wins.add(leader.name);
         paint(name, made.path, isWon ? inkOf(leader) : shade ? { color: shade, ...(isDotted && { texture: shade }) } : {}, !!label);

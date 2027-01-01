@@ -11,13 +11,17 @@ import { sayDate, lower, readRange, upper } from "./words.ts";
 /** At least `min`, at most `max`, or between them. Each is a number, or a column or rate that holds one. */
 export type Target = { min?: number | string; max?: number | string };
 /** What's expected after the day the data describes. `value` is a column or a rate. `low` and `high` are columns. */
-export type Projection = { value: string; /** How sure each range is, such as 95 for 95%. */ ranges?: { level: number; low: string; high: string }[] };
+export type Projection = { value: string;
+      /** How sure each range is, such as 95 for 95%. */
+      ranges?: { level: number; low: string; high: string }[] };
 export type ExtraSpec = {
+  /** Which side of a number is good: `{ min: 20 }` for at least 20, `{ max: 20 }` for at most, or both. The name of a column or a rate works too, and a column adds up with the filters. On a total, one fixed number is put away while a filter is on. */
   target?: Target;
   /** A column or rate to measure the difference from, such as a plan. */
   compare?: string;
+  /** What's expected after the day the data describes: `{ value: "forecast" }`. */
   projection?: Projection;
-  /** Compares with the same dates a year earlier, or as many years as it takes not to overlap. */
+  /** Compares with the same dates a year earlier, or as many years as it takes not to overlap. A dashboard starts with every date, so a total or a trend has nothing earlier until someone chooses dates, or `board.dates("2026-01", "2026-12")` does. */
   earlier?: boolean;
 };
 type At = (at: number) => number;
@@ -54,6 +58,7 @@ export function askFor({ kind, title, by, target, compare, projection, earlier }
   }
   if (target && compare !== undefined) fail(`${where} can show a target or a comparison, and not both.`);
   if (target) {
+    if (typeof target === "number") fail(`The target of ${where} is ${target}. Say which side is good: target: { min: ${target} } for at least that, or { max: ${target} } for at most.`);
     onlyThese(target, ["min", "max"], `The target of ${where}`);
     const limits = [target.min, target.max].filter(l => l !== undefined);
     if (!limits.length) fail(`The target of ${where} needs a min, a max or both.`);
@@ -96,7 +101,7 @@ export function readExtras(spec: Spec, answer: Answer, labelOf: (value: string) 
     return typeof name === "string" ? numbers(name).status : from === "before" || from === "compare" && !target ? earlier?.status : undefined;
   };
   const hasGap = (from: MarkName) => !!statusOf(from)?.subarray(0, projected * items.length).some(s => s === STATUS.partial || s === STATUS.missing);
-  const before = earlier ? { label: earlier.years === 1 ? PRIOR : `${earlier.years} Years Prior`, said: earlier.years === 1 ? "the prior year" : `the same dates ${earlier.years} years earlier`, isMoment, at: (at: number) => earlier.values[at]!, from: earlier.from, to: earlier.to, newest: earlier.newest } : undefined;
+  const before = earlier ? { label: earlier.years === 1 ? PRIOR : `${earlier.years} years prior`, said: earlier.years === 1 ? "the prior year" : `the same dates ${earlier.years} years earlier`, isMoment, at: (at: number) => earlier.values[at]!, from: earlier.from, to: earlier.to, newest: earlier.newest } : undefined;
   const min = limit(target?.min), max = limit(target?.max);
   return {
     isPaused, min, max, isCrossed: !!min && !!max && answer.values.some((_, at) => min(at) > max(at)), before, isTooEarly: earlier === null,
@@ -111,9 +116,8 @@ export function readExtras(spec: Spec, answer: Answer, labelOf: (value: string) 
   };
 }
 
-/** What a number is compared with, inside a sentence. */
 /** What the earlier period is called when it's one year before. */
-export const PRIOR = "Prior Year";
+export const PRIOR = "Prior year";
 /** What it's called in the middle of a sentence. */
 export const nameIn = (other: { label: string; said?: string }) => other.said ?? lower(other.label);
 type Verdict = "met" | "below" | "above";

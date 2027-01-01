@@ -1,14 +1,12 @@
 // Sankey charts on a page: what they draw, how people read them and choose names, and what they refuse.
 import { readFile } from "node:fs/promises";
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
 import type { DashboardSpec } from "../../src/index.ts";
-import { axe, failed, SCREENS, start, view } from "./open.ts";
+import { axe, failed, SCREENS, startOnce, view } from "./open.ts";
 
-let browser: Awaited<ReturnType<typeof start>>;
-before(async () => { browser = await start(); });
-after(() => browser.stop());
+const browser = startOnce();
 
 const TWO = { kind: "sankey", title: "First steps", value: "people", stages: ["source", "step"] }, THREE = { kind: "sankey", title: "All the way", value: "people", stages: ["source", "step", "end"] };
 type More = { rows?: number; each?: number; hide?: object; motion?: "auto" | "reduced"; negative?: boolean };

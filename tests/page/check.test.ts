@@ -1,14 +1,12 @@
 // The 508 checker: what it fixes, what it catches, and whether an outside checker agrees.
 import { SAMPLES } from "../../playground/samples.ts";
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
 import type { Result } from "../../src/index.ts";
-import { axe, letters, pick, SCREENS, start } from "./open.ts";
+import { axe, letters, pick, SCREENS, start, startOnce } from "./open.ts";
 
-let browser: Awaited<ReturnType<typeof start>>;
-before(async () => { browser = await start(); });
-after(() => browser.stop());
+const browser = startOnce();
 
 const check = (page: Page) => page.evaluate(() => window.board.check());
 const only = (results: Result[], kind: Result["result"]) => results.filter(r => r.result === kind).map(r => r.rule);

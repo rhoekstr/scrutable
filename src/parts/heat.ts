@@ -19,7 +19,7 @@ const STYLE = `
 
 function checkHeat(view: AnyView, table: Table) {
   const { title, by, across, order, each } = view;
-  if (each !== undefined && (across !== undefined || !EACH.includes(each))) fail(`"${title}" has each: "${each}". ${across !== undefined ? "That's for dates, and its columns are names, so leave it out" : `Use ${listOf([...EACH])}`}.`);
+  if (each !== undefined && (across !== undefined || ![...EACH, "day"].includes(each))) fail(`"${title}" has each: "${each}". ${across !== undefined ? "That's for dates, and its columns are names, so leave it out" : `Use ${listOf(["day", ...EACH.slice(1)])}`}.`);
   if (across === undefined) { if (order !== undefined) fail(`"${title}" has an order, and its columns are dates, which are always in order. Leave it out, or name a column with across.`); return; }
   checkAcross(title, by!, across, table, ", and there's a column for each date");
   const names = namesIn(table, across);
@@ -31,5 +31,5 @@ function checkHeat(view: AnyView, table: Table) {
 
 addPart("heat", {
   styles: [RAMP, STYLE], make: heat,
-  check(view, table) { checkHeat(view, table); return { across: view.across, grid: { order: view.order, each: view.each } }; },
+  check(view, table) { checkHeat(view, table); return { across: view.across, grid: { order: view.order, each: view.each === "day" ? "date" : view.each } }; },
 });

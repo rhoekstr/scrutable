@@ -1,0 +1,10 @@
+name: An idea
+description: A chart, a setting or a change you'd like.
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: What question would it help someone answer?
+      description: Say what the data looks like, and what you do today.
+    validations:
+      required: true

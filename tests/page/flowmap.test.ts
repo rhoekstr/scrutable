@@ -1,12 +1,10 @@
 // Flow maps: arrows between places, alone and in a map stack.
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
-import { axe, failed, said, SCREENS, start, view } from "./open.ts";
+import { axe, failed, said, SCREENS, startOnce, view } from "./open.ts";
 
-let browser: Awaited<ReturnType<typeof start>>;
-before(async () => { browser = await start(); });
-after(() => browser.stop());
+const browser = startOnce();
 
 type Trip = [from: string, to: string, n: number, kind?: string];
 const SITES: Record<string, [lat: number, lon: number]> = { Capital: [35.78, -78.64], Garner: [35.7, -78.6], Asheville: [35.6, -82.55], Dallas: [32.78, -96.8], Austin: [30.27, -97.74], Boise: [43.6, -116.2] };
@@ -49,7 +47,7 @@ test("choosing a place keeps what starts or ends there, in every chart, and choo
   const { page } = await browser.open("/try");
   await show(page);
   await place(page, "Idaho").click();
-  assert.equal(await total(page), "40"); assert.match((await said(page))!, /Filtered to Idaho/);
+  assert.equal(await total(page), "40"); assert.match((await said(page))!, /Filtered to Idaho/); assert.match(await page.locator("#charts .active").innerText(), /State, from or to: Idaho/);
   assert.equal(await arrows(page), 2);
   assert.match((await label(page, "North Carolina"))!, /Net −30$/, "the others say what they exchanged with it");
   assert.equal(await place(page, "Idaho").getAttribute("aria-pressed"), "true");

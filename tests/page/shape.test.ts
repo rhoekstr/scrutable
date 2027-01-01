@@ -1,14 +1,12 @@
 // Distributions and density fields on a page: what they draw, how people read them, and what they refuse.
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
 import type { DashboardSpec } from "../../src/index.ts";
-import { axe, failed, letters, SCREENS, start, view } from "./open.ts";
+import { axe, failed, letters, SCREENS, startOnce, view } from "./open.ts";
 
-let browser: Awaited<ReturnType<typeof start>>;
-before(async () => { browser = await start(); });
-after(() => browser.stop());
+const browser = startOnce();
 
 const VIEWS = [{ kind: "distribution", title: "Years", value: "years" }, { kind: "distribution", title: "Years by branch", value: "years", by: "branch" }, { kind: "density", title: "Pay", value: "pay", along: "years" }, { kind: "density", title: "Pay by branch", value: "pay", along: "years", by: "branch" }];
 /** 1,500 people in three branches, where pay goes up with years, apart from 15 who are paid far more. Returns why, when the views are refused. */

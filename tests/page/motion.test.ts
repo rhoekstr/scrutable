@@ -1,13 +1,11 @@
 // Growing when a chart first shows, shifting when its numbers change, and holding still for people who ask.
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
-import { pick, start } from "./open.ts";
+import { pick, startOnce } from "./open.ts";
 
-let browser: Awaited<ReturnType<typeof start>>;
-before(async () => { browser = await start(); });
-after(() => browser.stop());
+const browser = startOnce();
 
 const MOVING = { reducedMotion: "no-preference" } as const;
 const TRAILS = { sample: "Trail repairs", act: `window.board.filter("reasons", ["Safety"])` }, LIBRARIES = { sample: "Library visits", act: `window.board.filter("time", ["Evening"])` };
@@ -20,6 +18,8 @@ const finish = (page: Page) => page.evaluate(() => document.querySelector("#char
 const act = (page: Page, code: string) => page.evaluate(`(async () => { await ${code}; await new Promise(done => requestAnimationFrame(() => setTimeout(done))); })()`);
 const widths = (page: Page) => page.locator("#charts .bars:not(.upright) .fill").evaluateAll(bars => bars.map(b => Math.round(b.getBoundingClientRect().width)));
 const line = (page: Page) => page.locator("#charts .trend > svg .path").last().evaluate(p => getComputedStyle(p).getPropertyValue("d").match(/[\d.]+/g)!.map(Number));
+/** Scrolls to a chart, and waits until the dashboard knows it's on the screen. */
+const scrollTo = (page: Page, chart: string) => page.locator(`#charts ${chart}`).first().evaluate(async e => { e.scrollIntoView({ block: "center" }); for (let i = 0; i < 3; i++) await new Promise(done => requestAnimationFrame(() => setTimeout(done))); });
 /** How much of the trend's lines is uncovered, from 0 to 100. */
 const uncovered = (page: Page) => page.locator("#charts .trend > svg > g[data-grow]").last().evaluate(g => 100 - Number(getComputedStyle(g).clipPath.match(/([\d.]+)%/)?.[1] ?? 0));
 
@@ -47,6 +47,7 @@ test("bars grow, lines run across, and a donut opens", async () => {
 test("when a filter changes, bars and lines shift from where they were", async () => {
   const { page } = await open(LIBRARIES.sample);
   await finish(page);
+  await scrollTo(page, ".bars:not(.upright)");
   const before = { widths: (await widths(page))[0]!, line: await line(page), top: await page.locator("#charts .bar", { hasText: "Lakeview" }).evaluate(b => b.getBoundingClientRect().top) };
   await act(page, LIBRARIES.act);
   await stopAt(page, 0);
@@ -75,6 +76,7 @@ test("before and after goes from the old number to the new one, and then shifts"
   await finish(page);
   const first = await dots();
   assert.ok(Object.values(first).every(([was, now, link]) => now > was && Math.abs(now - was - link) <= 1), "the line joins them");
+  await scrollTo(page, "[data-view=change]");
   await act(page, `window.board.filter("area", ["North"])`);
   await stopAt(page, 0);
   assert.ok(Object.entries(await dots()).every(([name, row]) => row.every((n, j) => Math.abs(n - first[name]![j]!) <= 1)), "each one starts where it was");
@@ -139,6 +141,23 @@ test("a distribution stands up from its floor, and a filter turns one curve into
   assert.ok(between.some((n, i) => Math.abs(n - before[i]!) > 2 && Math.abs(n - after[i]!) > 2));
   assert.ok(many >= 3);
   assert.deepEqual(complaints, []);
+  await page.close();
+});
+
+test("a chart that's off the screen goes right to where it belongs, and moves again when it's back", async () => {
+  const { page } = await open("City jobs"), moving = () => page.evaluate(() => [...new Set(document.querySelector("#charts")!.shadowRoot!.getAnimations().map(a => (a.effect as KeyframeEffect).target!.closest<HTMLElement>(".view")!.dataset.view))]), width = () => page.locator("#charts [data-view=change] .link").first().evaluate(link => link.getBoundingClientRect().width);
+  assert.ok((await moving()).includes("change"), "every chart grows when it loads");
+  await finish(page);
+  await page.evaluate(async () => { window.scrollTo(0, 0); for (let i = 0; i < 3; i++) await new Promise(done => requestAnimationFrame(() => setTimeout(done))); });
+  const before = await width();
+  await act(page, `window.board.filter("area", ["North"])`);
+  const now = await moving();
+  assert.ok(now.length && !now.includes("change"), now.join());
+  assert.notEqual(await width(), before, "it has its new numbers already");
+  await finish(page);
+  await scrollTo(page, "[data-view=change]");
+  await act(page, `window.board.filter("area", ["South"])`);
+  assert.ok((await moving()).includes("change"));
   await page.close();
 });
 

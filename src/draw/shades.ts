@@ -1,18 +1,17 @@
 // Shades from pale to strong, for heat tables and maps.
-import { STATUS } from "../data/answer.ts";
-import type { Format } from "../data/format.ts";
+import { plain, type Format } from "../data/format.ts";
 import { axisFor, type Scale } from "../data/shape.ts";
 import { SHADES } from "../look/theme.ts";
 import { html, svg } from "./dom.ts";
 import { steadier } from "./rows.ts";
 import { textured, type DotTexture } from "./texture.ts";
 import type { Settled } from "./view.ts";
-import { readValue, readWhole } from "./words.ts";
+import { cellOf, readValue, readWhole } from "./words.ts";
 
 /** The numbers of one name, a column at a time. */
 export function rowOf({ answer: { grid }, format }: Settled, k: number) {
-  const { columns, values, status } = grid!, at = (a: number) => k * columns.length + a, say = (a: number) => readValue(grid!, at(a), format);
-  return { say, value: (a: number) => values[at(a)]!, isGone: (a: number) => status[at(a)] === STATUS.hidden, read: (a: number) => readWhole(grid!, at(a), format) };
+  const { columns, values } = grid!, at = (a: number) => k * columns.length + a, say = (a: number) => readValue(grid!, at(a), format);
+  return { say, value: (a: number) => values[at(a)]!, read: (a: number) => readWhole(grid!, at(a), format), cell: (a: number, isFile: boolean) => cellOf(grid!, at(a), format, isFile) };
 }
 export type Shading = { low: number; high: number; isLog: boolean; isCut: [below: boolean, above: boolean] };
 /** A filter can leave one number, and then there's nothing for it to be stronger or paler than. */
@@ -51,8 +50,8 @@ export function shadeOf(value: number, shading: Shading | undefined): DotTexture
 export const sayShades = (shading: Shading | undefined) => !shading || isOne(shading) ? "" : (hasBoth(shading) ? "A stronger shade is farther from zero, with one color above it and another below." : shading.high <= 0 ? "A stronger shade is farther below zero." : "A stronger shade is a larger number.") + (shading.isLog ? " Each shade covers numbers that are several times the ones before, so small numbers can be told apart too." : "");
 /** The shades in order, with the numbers they start and end at. `isDotted` is for a chart whose shades have dots when patterns are on. */
 export function ramp(shading: Shading, format: Format, name = "", isDotted = false): HTMLLIElement {
-  const { low, high, isCut } = shading, one = (side: 1 | 2) => Array.from({ length: SHADES }, (_, i): DotTexture => `shade-${side}-${i + 1}`), wide = 10;
+  const { low, high, isCut } = shading, even = plain(format, [low, high]), one = (side: 1 | 2) => Array.from({ length: SHADES }, (_, i): DotTexture => `shade-${side}-${i + 1}`), wide = 10;
   const isAlone = isOne(shading), shades = isAlone ? [`shade-${low < 0 ? 2 : 1}-${MIDDLE}` as const] : hasBoth(shading) ? [...one(2).reverse(), ...one(1)] : high <= 0 ? one(2).reverse() : one(1), box = { y: 1, height: 12 };
   const icon = svg("svg", { class: "ramp", "aria-hidden": "true", viewBox: `0 0 ${shades.length * wide} 14` }, ...shades.map((shade, i) => { const part = svg("rect", { ...box, x: i * wide, width: wide, "data-decoration": true }); part.style.fill = `var(--${shade})`; return part; }), ...(isDotted ? shades.map((shade, i) => textured(shade, `M${i * wide} 1h${wide}v12h${-wide}Z`)) : []), svg("rect", { ...box, x: 0.5, width: shades.length * wide - 1, class: "ramp-edge" }));
-  return html("li", { class: "shades" }, html("span", { class: name ? "" : "said" }, `${name || "Shades"}: `), html("span", {}, format.short(low) + (isCut[0] ? " or less" : "")), icon, ...(isAlone ? [] : [html("span", { class: "said" }, " to "), html("span", {}, format.short(high) + (isCut[1] ? " or more" : ""))]));
+  return html("li", { class: "shades" }, html("span", { class: name ? "" : "said" }, `${name || "Shades"}: `), html("span", {}, even.short(low) + (isCut[0] ? " or less" : "")), icon, ...(isAlone ? [] : [html("span", { class: "said" }, " to "), html("span", {}, even.short(high) + (isCut[1] ? " or more" : ""))]));
 }

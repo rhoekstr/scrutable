@@ -1,7 +1,7 @@
 import { isOthers, STATUS, type Answer } from "../data/answer.ts";
-import { exactly, readDate, type Format } from "../data/format.ts";
+import { exactly, plain, readDate, type Format } from "../data/format.ts";
 import { lengthOf, startOf, timeOf } from "../data/periods.ts";
-import { arrange, choice, html, remOf, svg, tick, widthOf, writePair } from "./dom.ts";
+import { arrange, choice, html, remOf, reuse, svg, tick, widthOf, writePair } from "./dom.ts";
 import type { Extras } from "./extras.ts";
 import { moveFrom, partsThatMove, SHIFT, type Moves } from "./motion.ts";
 import { textured } from "./texture.ts";
@@ -101,7 +101,7 @@ export function trend({ title, kind, zero, isEach }: { title: string; kind: stri
       const { dates, items, values, projected } = answer, width = items.length, last = projected - 1, isAlone = isOnly(answer), look = looksOf(shown);
 
       const rem = remOf(), TOP = SPACE.top * rem, BOTTOM = SPACE.bottom * rem, HEIGHT = SPACE.height * shown.tall * rem, given = Math.max(widthOf(picture), 160), scales = scalesOf(shown), ticks = scales[0]!, high = ticks.at(-1)!, low = ticks[0]!;
-      const room = (text: string) => text.length * LETTER * rem, write = (longest?: number) => scales.map((all, i) => { const usual = formats?.[i] ?? format; return all.map((longest ? exactly(usual, all, longest) : usual).short); });
+      const room = (text: string) => text.length * LETTER * rem, write = (longest?: number) => scales.map((all, i) => { const usual = formats?.[i] ?? format; return all.map(plain(longest ? exactly(usual, all, longest) : usual, all).short); });
       const sides = (names: string[][]) => { const [left, end = 6] = names.map(all => Math.max(...all.map(room)) + 8) as [number, number?]; return { left, end }; };
       // Two scales can take most of a narrow screen, so their numbers get shorter there. If that isn't enough, the picture shrinks to fit.
       const taken = (names: string[][]) => { const { left, end } = sides(names); return left + end; }, tries = (isDual ? [undefined, 5, 4, 3] : [undefined]).map(write);
@@ -283,14 +283,12 @@ export const sampleOf = (look: LineLook) => svg("svg", { "aria-hidden": "true" }
 function namesBeside(lines: Element) {
   const labels = new Map<string, HTMLElement>();
   return ({ answer: { items }, kept, pick }: Shown, look: LineLook[], read: (k: number) => string, sample = (k: number) => sampleOf(look[k]!)) => {
-    for (const key of labels.keys()) if (!items.some(item => keyOf(item) === key)) labels.delete(key);
+    const made = reuse(labels, items.map(keyOf), (key, k) => html("li", {}, choice("line-name", pick && !isOthers(items[k]!) ? () => pick(key) : undefined, tick(), svg("svg"), html("span", { class: "text" }), html("strong"))));
     arrange(lines, items.map((item, k) => {
-      const others = isOthers(item), key = keyOf(item);
-      const label = labels.get(key) ?? html("li", {}, choice("line-name", pick && !others ? () => pick(key) : undefined, tick(), svg("svg"), html("span", { class: "text" }), html("strong")));
-      labels.set(key, label);
+      const label = made[k]!;
       label.querySelector("svg")!.replaceWith(sample(k));
       writePair(label.querySelector(".text")!, label.querySelector("strong")!, nameItem(item), read(k));
-      if (pick && !others) label.firstElementChild!.setAttribute("aria-pressed", String(kept.has(key)));
+      if (pick && !isOthers(item)) label.firstElementChild!.setAttribute("aria-pressed", String(kept.has(keyOf(item))));
       return label;
     }));
   };

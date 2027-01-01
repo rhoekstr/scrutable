@@ -19,6 +19,6 @@ for (const rows of ROWS) for (const charts of CHARTS) {
   await page.close();
 }
 const { version } = JSON.parse(await readFile("package.json", "utf8")) as { version: string };
-const made = { on: new Date().toISOString().slice(0, 10), version, computer: os.cpus()[0]!.model, browser: `Chromium ${browser.version().split(".")[0]}`, sizes: Object.fromEntries(Object.entries(await sizes()).map(([name, kb]) => [name, Math.round(kb * 10) / 10])), loads, filters };
+const made = { on: new Date().toLocaleDateString("sv"), version, computer: os.cpus()[0]!.model, browser: `Chromium ${browser.version().split(".")[0]}`, sizes: Object.fromEntries(Object.entries(await sizes()).map(([name, kb]) => [name, Math.round(kb * 10) / 10])), loads, filters };
 await writeFile("playground/measured.json", `${JSON.stringify(made).replaceAll("],[", "],\n[")}\n`);
 await browser.close(); server.close();

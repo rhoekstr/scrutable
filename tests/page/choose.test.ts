@@ -1,12 +1,10 @@
 // The filters over the charts: menus that take several names, the search, and the dates.
 import assert from "node:assert/strict";
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import type { Page } from "playwright";
-import { axe, failed, opener, SCREENS, start, TAB, typeDate } from "./open.ts";
+import { axe, failed, opener, SCREENS, startOnce, TAB, typeDate } from "./open.ts";
 
-let browser: Awaited<ReturnType<typeof start>>;
-before(async () => { browser = await start(); });
-after(() => browser.stop());
+const browser = startOnce();
 
 const PLACES = Array.from({ length: 300 }, (_, i) => `Place ${String(i + 1).padStart(3, "0")}`), AREAS = ["North", "South", "East", "West"];
 /** Every month or day has each area once, and the places take turns. */

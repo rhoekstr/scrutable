@@ -1,14 +1,12 @@
 // Survey answers, both ways: a bar for each answer, and bars on both sides of a line.
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
 import type { DashboardSpec } from "../../src/index.ts";
-import { axe, failed, SCREENS, start, view } from "./open.ts";
+import { axe, failed, SCREENS, startOnce, view } from "./open.ts";
 
-let browser: Awaited<ReturnType<typeof start>>;
-before(async () => { browser = await start(); });
-after(() => browser.stop());
+const browser = startOnce();
 
 const ORDER = ["Strongly disagree", "Disagree", "Neutral", "Agree", "Strongly agree"], answers = { column: "said", order: ORDER, none: ["No response"] };
 const EACH = { kind: "survey", title: "Each", value: "n", by: "asked", answers }, SIDES = { ...EACH, title: "Sides", sides: true }, SMALL = { kind: "table", title: "Small", by: "office", columns: [{ kind: "survey", title: "Both", value: "n", answers, sides: true }, { kind: "survey", title: "Bars", value: "n", answers }] };

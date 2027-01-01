@@ -3,7 +3,7 @@ import { STATUS, type Survey } from "../data/answer.ts";
 import { format as formatOf } from "../data/format.ts";
 import { keyList } from "./dial.ts";
 import { spotFor, WHOLE, type Words } from "./tip.ts";
-import { arrange, choice, html, remOf, svg, tick, widthOf, write, writePair } from "./dom.ts";
+import { arrange, choice, html, remOf, reuse, svg, tick, widthOf, write, writePair } from "./dom.ts";
 import type { Cell } from "./export.ts";
 import { MAIN, OTHERS, type Ink } from "./inks.ts";
 import { MOST_MOVING } from "./motion.ts";
@@ -181,12 +181,11 @@ export function survey({ title, sides }: AnyView): Chart {
       // From date to date, the scale only gets longer, so bars can be followed.
       scale = isSteady(now) && scale[1] ? [Math.max(scale[0], far[0]), Math.max(scale[1], far[1])] : [...far];
       const size = scale[0] + scale[1] || 1, part = (share: number) => `${(share * 100).toFixed(2)}%`, long = (share: number) => `max(${2 * RIM}px, ${part(share / size)})`;
-      for (const key of rows.keys()) if (!items.some(item => keyOf(item) === key)) rows.delete(key);
+      const made = reuse(rows, items.map(keyOf), key => build(names, many, titles.length, pick && (() => pick(key))));
       arrange(list, items.map((item, k) => {
-        const key = keyOf(item), row = rows.get(key) ?? build(names, many, titles.length, pick && (() => pick(key)));
-        rows.set(key, row);
+        const row = made[k]!;
         write(row.text, nameItem(item));
-        if (pick) row.name.setAttribute("aria-pressed", String(kept.has(key)));
+        if (pick) row.name.setAttribute("aria-pressed", String(kept.has(keyOf(item))));
         row.pieces.forEach(({ what, amount }, i) => writePair(what, amount, titles[i]!, amounts[k]![i]!));
         if (row.line) row.line.style.insetInlineStart = part(scale[0] / size);
         row.bars.forEach((bar, a) => {

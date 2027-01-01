@@ -5,8 +5,8 @@ import { Answers, joinDates, STATUS, type Answer, type Question } from "../src/d
 import type { Each } from "../src/data/periods.ts";
 import { format as formatter } from "../src/data/format.ts";
 import { shadeOf, shadingFor } from "../src/draw/shades.ts";
-import { table, type TableSpec } from "../src/data/table.ts";
-import { months, random, solved } from "./made-up.ts";
+import type { TableSpec } from "../src/data/table.ts";
+import { months, random, solved, tableOf } from "./made-up.ts";
 
 type Row = { month: string; team: string; job: string; office: string; n: number | null; h: number | null };
 const next = random(47), pick = (n: number) => Math.floor(next() * n), MONTHS = months(18);
@@ -14,7 +14,7 @@ const spec: TableSpec = { source: "Test", asOf: "2026-12-31", date: "month", col
   month: { type: "date", label: "Month" }, team: { type: "category", label: "Team" }, job: { type: "category", label: "Job" }, office: { type: "category", label: "Office" },
   n: { type: "number", label: "People", format: ",.0f", across: "sum", overTime: "last" }, h: { type: "number", label: "Hours", format: ",.0f", across: "sum", overTime: "sum" } },
   rates: { r: { label: "Hours for each", divide: ["h", "n"], format: ".1f" } } };
-const make = (list: Row[], hide?: TableSpec["hide"]) => table({ ...spec, ...(hide && { hide }) }, Object.fromEntries(Object.keys(spec.columns).map(name => [name, list.map(r => r[name as keyof Row])])));
+const make = (list: Row[], hide?: TableSpec["hide"]) => tableOf(spec, list, hide);
 const row = (more: Partial<Row>): Row => ({ month: MONTHS.at(-1)!, team: "A", job: "x", office: "1", n: 1, h: 1, ...more });
 const namesOf = ({ items }: Answer) => items.map(i => (i as { name: string }).name);
 const quarterOf = (month: string) => `${month.slice(0, 4)}-Q${Math.ceil(Number(month.slice(5)) / 3)}`;
@@ -129,7 +129,7 @@ test("a stronger shade always means a larger number, and the same one from date 
 test("a quarter doesn't give away a date that a chart split another way, or not at all, hides", () => {
   const months = MONTHS.slice(0, 6), counts: Record<string, number[]> = { A: [20, 21, 22, 23, 3, 24], B: [30, 31, 32, 33, 34, 35], C: [40, 41, 42, 43, 44, 45] };
   const list = Object.entries(counts).flatMap(([team, all]) => all.map((h, i) => row({ team, month: months[i]!, h })));
-  const answers = new Answers(table({ ...spec, hide: { below: 5, count: "h" } }, Object.fromEntries(Object.keys(spec.columns).map(name => [name, list.map(r => r[name as keyof Row])]))), [{ value: "h", by: "team", eachDate: true, grid: { each: "quarter" } }, { value: "h", eachDate: true }]);
+  const answers = new Answers(make(list, { below: 5, count: "h" }), [{ value: "h", by: "team", eachDate: true, grid: { each: "quarter" } }, { value: "h", eachDate: true }]);
   answers.all();
   const now = answers.filter({ kind: "keep", column: "team", names: ["A"] })[1]!, gone = [...now.status].flatMap((s, d) => s === STATUS.hidden ? [d] : []);
   assert.ok(gone.includes(4) && gone.filter(d => d > 2).length > 1, `hides ${gone}`);

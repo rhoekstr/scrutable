@@ -1,7 +1,7 @@
 // What a view can ask for, and a card with one chart in it.
 import { columnsOf, isAtMoment, partsOf, specOf, type Answer, type AnswerSpec, type Item, type Question } from "../data/answer.ts";
 import { endOf, startOf, type Each } from "../data/periods.ts";
-import { fail, onlyThese } from "../data/error.ts";
+import { fail, near, onlyThese } from "../data/error.ts";
 import { format, readDate, type Format } from "../data/format.ts";
 import type { Notes } from "../data/notes.ts";
 import type { Box, Places } from "../data/places.ts";
@@ -38,30 +38,65 @@ export type SizeSpec = {
 const WIDTHS = ["third", "half", "full"] as const;
 
 /** `value` is a number column or a rate, and `by` is the category or groups column to split it by. */
-export type ViewSpec = { /** Names in braces follow the filters. `{state} population` is "All states population", then "New Hampshire population". */ title: string } & SizeSpec & (
+export type ViewSpec = {
+      /** Names in braces follow the filters. `{state} population` is "All states population", then "New Hampshire population". */
+      title: string } & SizeSpec & (
   /** Two to five numbers over time, on one scale. They're all in the same unit, such as dollars. */
   | { kind: "lines"; values: string[] } & Pick<WordSpec, "tooltip"> & SaidSpec & ZeroSpec
   /** Two numbers over time that need different scales. The first has the scale on the left, and the second has the one on the right. */
   | { kind: "dual"; values: [left: string, right: string] } & Pick<WordSpec, "tooltip"> & SaidSpec & ZeroSpec
-  | { value: string } & (
-  | { kind: "trend"; by?: string } & ExtraSpec & WordSpec & SaidSpec & ZeroSpec
-  | { kind: "bars"; by: string; /** Bars that stand up. They lie down when there isn't room for their names. */ upright?: boolean } & Omit<ExtraSpec, "projection"> & WordSpec & SaidSpec
+  | {
+    /** The number column or the rate to show. */
+    value: string;
+  } & (
+  | {
+      kind: "trend";
+      /** The category or groups column to split it by, with a line for each name. */
+      by?: string;
+    } & ExtraSpec & WordSpec & SaidSpec & ZeroSpec
+  | { kind: "bars";
+      /** The category or groups column to split it by, with a bar for each name. */
+      by: string;
+      /** Bars that stand up. They lie down when there isn't room for their names. */
+      upright?: boolean } & Omit<ExtraSpec, "projection"> & WordSpec & SaidSpec
   /** Before and after: a dot for each name's number, a hollow one for where it was, and a line between them. It compares with the same dates a year earlier, unless `compare` names another column or rate. */
   | { kind: "change"; by: string } & Pick<ExtraSpec, "compare" | "earlier"> & WordSpec & SaidSpec & ZeroSpec
   /** `by` is a groups column with two or three groups. */
-  | { kind: "overlap"; by: string; /** A list of every piece beside the donut, with those in none of the groups. */ list?: boolean } & WordSpec
+  | { kind: "overlap"; by: string;
+      /** A list of every piece beside the donut, with those in none of the groups. */
+      list?: boolean } & WordSpec
   /** A curve that shows how a number is spread out, a row at a time. */
-  | { kind: "distribution"; by?: string; /** The column that says how many each row stands for, such as employees. Without it, each row is one. */ count?: string; /** A category column, such as an application's number. The value is added up for each name in it, over the rows the filters leave, and each name counts once. One with a missing number has no total. */ per?: string; /** Where the scale starts and ends, and whether each step multiplies. Without it, all of the data decides. */ scale?: Scale; /** A box plot over the curve, for each name. */ boxplot?: boolean } & Pick<WordSpec, "tooltip"> & ZeroSpec
+  | { kind: "distribution"; by?: string;
+      /** The column that says how many each row stands for, such as employees. Without it, each row is one. */
+      count?: string;
+      /** A category column, such as an application's number. The value is added up for each name in it, over the rows the filters leave, and each name counts once. One with a missing number has no total. */
+      per?: string;
+      /** Where the scale starts and ends, and whether each step multiplies. Without it, all of the data decides. */
+      scale?: Scale;
+      /** A box plot over the curve, for each name. */
+      boxplot?: boolean } & Pick<WordSpec, "tooltip"> & ZeroSpec
   /** How two numbers go together, a row at a time. `value` goes up, and `along` goes across. It's shaded where the crowd is, with dots for the ones farthest from it. */
-  | { kind: "density"; along: string; by?: string; count?: string; scale?: Scale; /** The same as `scale`, for `along`. */ alongScale?: Scale; /** A line around about half of each name's rows, where they're closest together. `true` always shows it, and `false` never does. Without this, it shows when there's one name. High contrast always shows it. */ outline?: boolean; /** The same, for a line through the middle. High contrast doesn't change it. */ middle?: boolean } & Pick<WordSpec, "tooltip"> & ZeroSpec
+  | { kind: "density"; along: string; by?: string; count?: string; scale?: Scale;
+      /** The same as `scale`, for `along`. */
+      alongScale?: Scale;
+      /** A line around about half of each name's rows, where they're closest together. `true` always shows it, and `false` never does. Without this, it shows when there's one name. High contrast always shows it. */
+      outline?: boolean;
+      /** The same, for a line through the middle. High contrast doesn't change it. */
+      middle?: boolean } & Pick<WordSpec, "tooltip"> & ZeroSpec
   /** How a total goes from the names in one column to the names in the next. `stages` is two to four category or groups columns, in order. */
   | { kind: "sankey"; by?: undefined; stages: string[] } & Pick<WordSpec, "tooltip">
   /** What people answered, with a row for each name in `by`, such as each question. `value` is how many people each row of the table stands for. */
-  | { kind: "survey"; by: string; /** Which names in `by` come first, in order. Without it, they're in order by name. */ questions?: string[] } & SurveySpec & Pick<WordSpec, "tooltip">
+  | { kind: "survey"; by: string;
+      /** Which names in `by` come first, in order. Without it, they're in order by name. */
+      questions?: string[] } & SurveySpec & Pick<WordSpec, "tooltip">
   /** A real table with shaded cells. It has a row for each name in `by`. */
-  | { kind: "heat"; by: string; /** Where the shades start and end, and whether each step multiplies. Without it, the numbers decide. */ scale?: Scale } & HeatSpec & Pick<WordSpec, "tooltip">
+  | { kind: "heat"; by: string;
+      /** Where the shades start and end, and whether each step multiplies. Without it, the numbers decide. */
+      scale?: Scale } & HeatSpec & Pick<WordSpec, "tooltip">
   /** Places filled with a stronger shade for a larger number, in the color of their largest category with `across`, or a dot for each name with `at`. `by` is a category column with the names or codes of the places, or the names of the dots. */
-  | { kind: "map"; by: string; /** Where the shades start and end, and whether each step multiplies. Without it, the numbers decide. A map without shades can't have one. */ scale?: Scale } & MapSpec & MapBase & MapLook & Pick<WordSpec, "tooltip">
+  | { kind: "map"; by: string;
+      /** Where the shades start and end, and whether each step multiplies. Without it, the numbers decide. A map without shades can't have one. */
+      scale?: Scale } & MapSpec & MapBase & MapLook & Pick<WordSpec, "tooltip">
   | ({ by?: undefined } & Omit<ExtraSpec, "projection"> & SaidSpec & (
     | { kind: "number" }
     /** Half a ring that fills up to the number. */
@@ -69,7 +104,11 @@ export type ViewSpec = { /** Names in braces follow the filters. `{state} popula
     /** A builder's level. Its bubble shows how far the number is from its target, or from what it's compared with. */
     | { kind: "level" } & Pick<OneSpec, "reach">)))
   /** A process, with a box for each phase in `by`, from left to right. `value` sets how tall a box is, and `wide` how wide. Without them, that's how many are in the phase now, and the average time in it, from the columns that `phasesFrom()` makes. With `dates: "moved"` there, it gets a play button, and bubbles go from phase to phase. */
-  | { kind: "process"; by: string; value?: string; /** A number column or a rate, for how wide each box is. */ wide?: string; /** The phases in order. Without it, they're in order by name. Any that are left out go last. */ order?: string[] } & ProcessSpec & WordSpec
+  | { kind: "process"; by: string; value?: string;
+      /** A number column or a rate, for how wide each box is. */
+      wide?: string;
+      /** The phases in order. Without it, they're in order by name. Any that are left out go last. */
+      order?: string[] } & ProcessSpec & WordSpec
   /** A yes or no answer, such as pass or fail, in a pill with an icon and a word. `value` is a yesno column. Over several rows, it says how many are yes. */
   | { kind: "pill"; value: string; by?: undefined }
   /** A table with a row for each name, and a small chart, a number or a pill in every column. */
@@ -88,7 +127,9 @@ export type SmallSpec = { title?: string; value: string } & (
   | { kind: "distribution"; count?: string; scale?: Scale; boxplot?: boolean } & ZeroSpec
   | { kind: "survey" } & SurveySpec);
 /** A heading of its own among the charts, for the ones after it. */
-export type TitleSpec = { kind: "title"; /** It can have tags, as a chart's title can. */ title: string };
+export type TitleSpec = { kind: "title";
+      /** It can have tags, as a chart's title can. */
+      title: string };
 type ProcessSpec = {
   /** Another way to read `value`, when that's a running number, such as how many are there. `most` is the most there were at once, on any date showing. While dates play, it's the most so far. `change` is how much it went up or down over the dates showing, so a box is taller than half when its phase is filling and shorter when it's emptying. */
   valueAs?: RunningAs;
@@ -112,8 +153,8 @@ type HeatSpec = {
   across?: string;
   /** Which names go across, in order, 13 at most. Without it, all of them do, in order by name. */
   order?: string[];
-  /** How dates are joined: `week`, `month`, `quarter` or `year`, or `date` for the same as the dashboard. It can't be shorter than the dashboard's `each`. More than 26 columns are joined further. Without it, they're joined only when there are more than 13, and never into weeks. */
-  each?: Each;
+  /** How dates are joined: `day`, `week`, `month`, `quarter` or `year`, or `date` for the same as the dashboard. It can't be shorter than the dashboard's `each`. More than 26 columns are joined further. Without it, they're joined only when there are more than 13, and never into weeks. */
+  each?: Each | "day";
 };
 type MapSpec = {
   /** The shapes to fill, or the ones behind the dots: ones that come with Scrutable, such as `usStates`, or your own from `placesFrom()`. Only `tiles` work without them. */
@@ -323,7 +364,7 @@ export const isList = (names: unknown, least = 1, most = Infinity) => Array.isAr
 export const namesIn = ({ coded }: Table, column: string) => Object.hasOwn(coded, column) ? coded[column]!.names : undefined;
 
 /** What a map asks for besides the usual, when its places are colored by category. */
-export const askLeaders = (view: AnyView) => hasLeaders(view) ? { across: view.across, grid: { order: view.order, each: view.each, isWhole: true } } : undefined;
+export const askLeaders = (view: AnyView) => hasLeaders(view) ? { across: view.across, grid: { order: view.order, isWhole: true } } : undefined;
 /** Every question a view asks. Small charts ask one for each column. */
 export function questionsFor(view: AnyView, table: Table): Question[] {
   const { columns, title, kind, by } = view, { steps, ...asked } = view, question = questionFor(kind === "multiples" ? { ...view, columns: undefined } : asked, table);
@@ -352,7 +393,7 @@ export const canPlay = (view: AnyView) => hasDates(view) || moreOf(view).length 
 /** Checks a view, and says what it needs to know. */
 export function questionFor(view: AnyView, table: Table): Question {
   const { spec } = table;
-  if (typeof view?.kind !== "string" || !Object.hasOwn(KINDS, view.kind)) fail(`"${view?.kind}" isn't a kind of chart. Use ${kindsThat(() => true)}.`);
+  if (typeof view?.kind !== "string" || !Object.hasOwn(KINDS, view.kind)) fail(`"${view?.kind}" isn't a kind of chart.${near({ card: "number", line: "trend", column: "bars", dumbbell: "change", donut: "overlap", histogram: "distribution", sparkline: "table", heatmap: "heat", scatter: "density" }[String(view?.kind).toLowerCase()] ?? view?.kind, Object.keys(KINDS))} Use ${kindsThat(() => true)}.`);
   if (typeof view.title !== "string" || !view.title.trim()) fail(`Every chart needs a title. Add one to the ${view.kind} of "${view.value}".`);
   const { eachDate, most, by, takes }: Kind = KINDS[view.kind], part = partOf(view.kind);
   if (!part && !CORE[view.kind]) fail(`"${view.title}" ${sayMissing(view.kind)}`);
@@ -365,6 +406,7 @@ export function questionFor(view: AnyView, table: Table): Question {
   // One that's there but off, such as upright: false, does no harm on any kind.
   onlyThese(view, ["kind", "title", "value", "by", "width", "height", ...SETTINGS.filter(setting => takes.includes(setting) || setting in view)], `"${view.title}"`);
   for (const [name, sizes] of [["width", WIDTHS], ["height", Object.keys(HEIGHTS)]] as const) if (view[name] !== undefined && !sizes.includes(view[name] as never)) fail(`"${view.title}" has the ${name} "${view[name]}". Use ${listOf([...sizes])}.`);
+  if (!["lines", "dual", "process", "table", "multiples"].includes(view.kind) && typeof view.value !== "string") fail(`"${view.title}" needs value: "...", the number column or rate to show.`);
   checkSettings(view);
   checkSentence(view);
   if (takes.includes("values")) checkValues(view, spec);
