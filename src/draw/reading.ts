@@ -1,5 +1,5 @@
 // What a chart's numbers say: in its tooltip, its table, its sentences, its Info panel and its files.
-import { isOthers, partsOf, specOf, STATUS, type Answer } from "../data/answer.ts";
+import { isAtMoment, isOthers, MOST, overTimeOf, partsOf, specOf, STATUS, type Answer, type Numbers } from "../data/answer.ts";
 import { fitted, format, LONGEST, readDate, type Format } from "../data/format.ts";
 import { lengthOf } from "../data/periods.ts";
 import { fill, fillAll } from "./sentence.ts";
@@ -20,7 +20,7 @@ const LAST_IN = " Things counted at a moment use only the last date in it.";
 export type Filtered = { words: string[]; names: boolean; dates: boolean; /** The one date that's showing. */ moment?: string | undefined };
 
 /** What a chart says about itself. */
-type Told = Pick<Chart, "own" | "summary" | "caveat" | "about" | "floats" | "regions" | "regionOf">;
+type Told = Pick<Chart, "own" | "columns" | "summary" | "caveat" | "about" | "floats" | "regions" | "regionOf">;
 
 export class Reading {
   readonly spec: AnyView;
@@ -50,7 +50,7 @@ export class Reading {
 
   constructor(spec: AnyView, table: TableSpec, chart: Told, notes: Notes | undefined, lastReal: string, about?: string) {
     this.spec = spec; this.source = table; this.chart = chart; this.noted = notes; this.lastReal = lastReal; this.about = about;
-    const read = (name: string) => { const { label, format: code } = specOf(table, name); return { label, format: format(code) }; }, { label, format: usual } = read(spec.value);
+    const { read } = this, { label, format: usual } = read(spec.value);
     const { answer: yesNo } = table.rates?.[spec.value] ?? {};
     this.meaning = { label, format: usual, step: usual.step, isRate: Object.hasOwn(table.rates ?? {}, spec.value), ...(yesNo && { yesNo }) };
     if (spec.values) {
@@ -58,7 +58,7 @@ export class Reading {
       this.labels = all.map(a => a.label);
       this.meaning.label = listAll(this.labels); this.meaning.formats = all.map(a => a.format);
     }
-    if (KINDS[spec.kind].takes.includes("count")) this.meaning.counted = { ...(spec.count ? read(spec.count) : { label: "How many", format: format(",.0f") }), isNamed: !!spec.count, ...(spec.per && Object.hasOwn(table.columns, spec.per) && { per: this.labelOf(spec.per) }) };
+    if (KINDS[spec.kind].takes.includes("count")) this.meaning.counted = { ...(spec.count && !spec.per ? read(spec.count) : { label: "How many", format: format(",.0f") }), isNamed: !!spec.count && !spec.per, ...(spec.per && Object.hasOwn(table.columns, spec.per) && { per: this.labelOf(spec.per), ...(spec.count && { only: this.labelOf(spec.count) }) }) };
     if (spec.along !== undefined) this.meaning.along = read(spec.along);
     const second = spec.shade ?? spec.wide;
     if (second) this.meaning.shade = read(second);
@@ -149,7 +149,8 @@ export class Reading {
   /** What goes beside each number. With many lines, there's no room for whether each one meets the target. */
   columns(isShared: boolean): Column[] {
     const { answer: { values, items, projected, also }, extras, format, isRate, shade } = this.shown;
-    if (shade) return [{ label: shade.label, own: { numbers: also[0]!, format: shade.format }, cell: at => also[0]!.values[at]! }];
+    const own = (numbers: Numbers, { label, format }: { label: string; format: Format }): Column => ({ label, own: { numbers, format }, cell: at => numbers.values[at]! });
+    if (shade) return [own(also[0]!, shade), ...(this.chart.columns?.(this.shown, name => this.read(name)) ?? [])];
     return extraColumns(at => values[at]!, extras, format, at => at >= projected * items.length, isRate).filter(c => !isShared || c.label !== "Target");
   }
   readColumn({ cell, from, own, write = this.shown.format.short }: Column, at: number, isFile: boolean): Cell {
@@ -195,9 +196,10 @@ export class Reading {
   get spoken() { return this.kind.isOne ? `${this.meaning.label}: ${this.spec.kind === "pill" ? readPill(this.shown, 0).words : readValue(this.shown.answer, 0, this.meaning.format, true)}` : ""; }
 
   private labelOf = (name: string) => specOf(this.source, name).label;
+  private read = (name: string) => { const { label, format: code } = specOf(this.source, name); return { label, format: format(code) }; };
   private get period() { const said = readPeriod(this.shown.answer, this.labelOf); return this.isMoment(this.shown.answer) ? `As of ${said}` : said; }
   /** True for a number at one moment, such as how many people there are, however many dates are chosen. */
-  private isMoment({ covers }: Answer) { return covers.every(({ from, to }) => from === to) && (this.spec.values ?? covers.map(c => c.column)).every(name => partsOf(this.source, name)!.every(p => (this.source.columns[p] as NumberSpec).overTime === "last")); }
+  private isMoment({ covers }: Answer) { return covers.every(({ from, to }) => from === to) && (this.spec.values ?? covers.map(c => c.column)).every(name => partsOf(this.source, name)!.every(p => isAtMoment(this.source, p))); }
 
   /** True when the last month showing adds up only the days so far. */
   private get isUnfinished() {
@@ -224,9 +226,10 @@ export class Reading {
     const { answer, splits } = this.shown, { spec, source } = this;
     const all = spec.values ?? [spec.value, spec.shade ?? spec.wide].filter(name => name !== undefined), counted = [...all.flatMap(name => partsOf(source, name)!), ...(spec.along ? partsOf(source, spec.along)! : []), ...(spec.count ? [spec.count] : [])], isLast = counted.some(p => (source.columns[p] as NumberSpec).overTime === "last");
     const others = answer.items.find(isOthers), shown = answer.items.length - (others ? 1 : 0), isShare = (!!answer.survey || hasLeaders(spec)) && splits.at(-1)!.kept.size > 0, isCompared = ["bars", "process"].includes(spec.kind) && splits[0]!.kept.size > 0;
-    const making = (name: string) => { const parts = partsOf(source, name)!, answer = source.rates?.[name]?.answer; return answer ? `The share of known answers that are "${answer.yes}".` : parts.length > 1 ? `${this.labelOf(parts[0]!)} divided by ${this.labelOf(parts[1]!)}. Each is added up first.` : `${this.labelOf(name)}, added up from the rows that match.`; };
+    const isRunning = (part: string) => overTimeOf(source, part) === "running";
+    const making = (name: string) => { if (name.startsWith(MOST)) return `${this.labelOf(name)} is the most on any date showing.`; const parts = partsOf(source, name)!, answer = source.rates?.[name]?.answer; return answer ? `The share of known answers that are "${answer.yes}".` : parts.length > 1 ? `${this.labelOf(parts[0]!)} divided by ${this.labelOf(parts[1]!)}. Each is added up first.` : `${this.labelOf(name)}, added up from the rows that match${isRunning(name) ? ", from the first date there is to the last one showing" : ""}.`; };
     const made = all.length > 1 ? all.map(v => partsOf(source, v)!.length > 1 ? `${this.labelOf(v)} is ${lower(making(v))}` : making(v)).join(" ") : making(spec.value);
-    const each = answer.grid?.each, when = each ? ` There's one for each ${each}.${isLast && each !== "date" ? LAST_IN : ""}` : KINDS[spec.kind].eachDate ? ` There's one for each ${answer.until === undefined ? "date" : lengthOf(answer.dates[0]!)}.${isLast && answer.until !== undefined ? LAST_IN : ""}` : isLast ? " Things counted at a moment use only the latest date." : " Every date showing is included.";
+    const each = answer.grid?.each, when = each ? ` There's one for each ${each}.${isLast && each !== "date" ? LAST_IN : ""}` : KINDS[spec.kind].eachDate ? ` There's one for each ${answer.until === undefined ? "date" : lengthOf(answer.dates[0]!)}.${isLast && answer.until !== undefined ? LAST_IN : ""}` : isLast ? " Things counted at a moment use only the latest date." : counted.every(isRunning) ? "" : " Every date showing is included.";
     const { regions = [] } = this.chart, { points } = this, about = this.chart.own ? this.chart.own.about(this.shown) : this.chart.about?.(this.shown);
     return [
       ...(points ? [["In short", points] as [string, string]] : []),

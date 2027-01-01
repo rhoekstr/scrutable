@@ -82,7 +82,7 @@ async function draw(next: typeof wanted, message: string | (() => string)) {
   if (turn === mine) said.textContent = typeof message === "string" ? message : message();
 }
 
-const STEPS = ["month", "quarter", "year"] as const, upper = (word: string) => word[0]!.toUpperCase() + word.slice(1);
+const STEPS = ["day", "week", "month", "quarter", "year"] as const, upper = (word: string) => word[0]!.toUpperCase() + word.slice(1);
 each.addEventListener("change", () => { void draw([...wanted], `Each date is a ${each.selectedOptions[0]!.text.toLowerCase()} now.`); });
 /** Fills the menus with what this sample has. */
 function showSample() {
@@ -101,7 +101,7 @@ function showSample() {
   // Dates can be joined, and not split. The choice stays for the next sample when that one can have it too.
   const { value: chosen } = each, [own, ...longer] = STEPS.slice(STEPS.indexOf(sample.dates ?? "month"));
   each.replaceChildren(make("option", { value: "" }, upper(own!)), ...longer.map(name => make("option", { value: name }, upper(name))));
-  each.value = longer.some(name => name === chosen) ? chosen : ""; each.disabled = !longer.length;
+  each.value = sample.each ?? (longer.some(name => name === chosen) ? chosen : ""); each.disabled = !longer.length;
   get("ideas").replaceChildren(...[...sample.ideas, "Choose the grid at the top of a chart to see its table, then again for the chart.", "Put the mouse away. Tab moves (Option and Tab in Safari on a Mac), Space and Enter choose, and Escape closes a menu."].map(idea => make("li", {}, idea)));
 }
 

@@ -6,8 +6,8 @@ export type NumberSpec = {
   type: "number"; label: string; format: string;
   /** How rows combine on one date. "none" is for a number about one thing, such as an age or a latitude, that means nothing when it's added up. */
   across: "sum" | "none";
-  /** How dates combine. "last" is for things you count at a moment, such as employees. With across: "none", use "all" for things that happen, so every date counts. A distribution or a density field uses only the latest date when any of its columns is "last". */
-  overTime: "sum" | "last" | "all";
+  /** How dates combine. "last" is for things you count at a moment, such as employees. With across: "none", use "all" for things that happen, so every date counts. A distribution or a density field uses only the latest date when any of its columns is "last". "running" adds up everything from the first date in the table, whatever dates are showing, so with 1 for each arrival and -1 for each departure, it's how many are there. */
+  overTime: "sum" | "last" | "all" | "running";
 };
 export type ColumnSpec =
   | { type: "date"; label: string }
@@ -152,8 +152,8 @@ function checkSpec(spec: TableSpec) {
     if (c.type !== "number") continue;
     number(where, c.format);
     if (c.across === "none" && !["all", "last"].includes(c.overTime)) fail(`"${name}" isn't added up, so say which dates count: overTime: "all" for things that happen, or "last" for things you count at a moment.`);
-    if (c.across !== "none" && (c.across !== "sum" || !["sum", "last"].includes(c.overTime)))
-      fail(`Say how "${name}" adds up: across: "sum", and overTime: "sum" for things that happen or "last" for things you count at a moment.`);
+    if (c.across !== "none" && (c.across !== "sum" || !["sum", "last", "running"].includes(c.overTime)))
+      fail(`Say how "${name}" adds up: across: "sum", and overTime: "sum" for things that happen, "last" for things you count at a moment, or "running" for arrivals and departures.`);
   }
   for (const [name, rate] of Object.entries(rates)) {
     const where = `Rate "${name}"`;

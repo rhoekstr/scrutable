@@ -29,7 +29,7 @@ import type { Filtered } from "./reading.ts";
 import type { Where } from "./stack.ts";
 import { patterns } from "./texture.ts";
 import { checkTitle, fillTitle, hasTags, tagsFor, type Tags } from "./titles.ts";
-import { hasDates, questionsFor, readView, View, type AnyView, type TitleSpec, type ViewSpec } from "./view.ts";
+import { canPlay, countQuestions, hasDates, questionsFor, readView, View, type AnyView, type TitleSpec, type ViewSpec } from "./view.ts";
 import { lower, readRange, readSource } from "./words.ts";
 
 export type DashboardSpec = {
@@ -100,6 +100,7 @@ export async function dashboard(element: HTMLElement, asked: DashboardSpec): Pro
   const each = checkEach(spec);
   checkLook(spec.look, spec.table); // Finds mistakes before anything is drawn.
   if (spec.views.some(v => v?.layers)) spec = { ...spec, ...partOf("map")?.map!.withLayers(spec.views, spec.table) };
+  spec = spec.views.reduce((spec, v, i) => { const made = partOf(v.kind)?.derive?.(v, spec.table); return made ? { ...spec, table: made.table, views: spec.views.with(i, made.view) } : spec; }, spec);
   const call = ++calls, menus = spec.filters ?? [], questions = spec.views.flatMap(v => questionsFor(v, spec.table));
   const whole = spec.table, slimmed = slim(whole, questions, menus); // It also refuses columns that aren't there.
   spec = { ...spec, views: spec.views.map(v => partOf(v.kind)?.map?.withSpots(v, whole) ?? v), table: slimmed };
@@ -154,7 +155,7 @@ function headsIn(views: DashboardSpec["views"]) {
 /** Every column it's split by, in its small charts too. */
 const splitBy = (view: AnyView) => [...(view.steps ? [] : columnsOf(view)), ...[...view.columns ?? [], ...view.steps ?? []].flatMap(columnsOf)];
 /** Whether it shows dates, so it gets a play button. */
-const isOverTime = (view: AnyView) => hasDates(view) || !!view.columns?.some(hasDates);
+const isOverTime = (view: AnyView) => canPlay(view) || !!view.columns?.some(hasDates);
 
 class Board {
   readonly api: Dashboard;
@@ -343,7 +344,7 @@ class Board {
   /** Puts answers with the views that asked for them. One that hasn't changed is null, and keeps the old one. */
   private byView(answers: (Answer | null)[]): Answer[][] {
     let next = 0;
-    return this.spec.views.map((v, i) => Array.from({ length: (v.columns ?? v.steps)?.length ?? 1 }, (_, c) => answers[next++] ?? this.answers[i]![c]!));
+    return this.spec.views.map((v, i) => Array.from({ length: countQuestions(v) }, (_, c) => answers[next++] ?? this.answers[i]![c]!));
   }
 
   /** Opens one of the small charts as a whole one. A bar opens with the bars it's beside, because on its own there'd be nothing to see. */
@@ -519,7 +520,7 @@ class Board {
     const looksIn = (view: AnyView, i: number) => isStep && view.by && hasDates(view) && KINDS[view.kind].tellsApart ? JSON.stringify(this.answers[i]![0]!.items.map(item => this.inks.get(view.by!)!.of(item, i))) : "", looks = views.map(looksIn);
     const isRate = ({ value }: AnyView) => Object.hasOwn(this.spec.table.spec.rates ?? {}, value);
     // It counts every category, so its shares are of them all, and then shows only the chosen ones.
-    const shown = this.answers.map((all, i) => { const answers = wheres[i] ? [all[wheres[i].step]!] : all, view = views[i]!, kept = hasLeaders(view) && this.keptIn(view.across!); return kept && kept.size ? [mapPart().onlyLed({ answer: answers[0]!, isRate: isRate(view) }, kept)] : answers; });
+    const shown = this.answers.map((all, i) => { const answers = wheres[i] ? [all[wheres[i].step]!] : all, view = views[i]!, kept = hasLeaders(view) && this.keptIn(view.across!); return kept && kept.size ? [mapPart().onlyLed({ answer: answers[0]!, isRate: isRate(view) }, kept)] : partOf(view.kind)?.asks && answers.length > 1 ? [{ ...answers[0]!, more: answers.slice(1) }] : answers; });
     // A place that isn't on the map doesn't use up a color.
     const leaders = views.map((view, i) => hasLeaders(view) ? mapPart().coloredIn({ answer: shown[i]![0]!, isRate: isRate(view) }, mapPart().atlasOf(view.places!)) : []);
     for (const [column, inks] of this.inks) inks.update(views.map((view, i) => {
@@ -535,7 +536,7 @@ class Board {
     drawAll(() => [{ draw: () => this.entitle() }, ...shown.map((answers, i) => {
       const own = columnsOf(views[i]!), eachDate = hasDates(views[i]!);
       const next = !isStep || !eachDate || looksIn(views[i]!, i) !== looks[i] ? this.views[i]!.show(answers as [Answer], own.map(column => this.keptIn(column)), this.filtered(own, filters), moves, wheres[i]) : undefined;
-      return { ...next, draw: () => { next?.draw(); if (eachDate) (this.views[i] as View).follow(this.moment, moves); } };
+      return { ...next, draw: () => { next?.draw(); if (canPlay(views[i]!)) (this.views[i] as View).follow(this.moment, moves); } };
     })]);
     this.opened?.show(moves);
     this.views.forEach(v => v.freshen()); // A title with the date in it changes when the numbers don't.

@@ -38,44 +38,45 @@ function flow({ seed, many, unit, item: label, from, asOf, phases, kinds, groups
     }
     go(over ? "Withdrawn" : "Done");
   }
-  const { data, columns, rates, date } = phasesFrom({ item, phase, time }, { asOf, unit, done: ["Done", "Withdrawn"], labels: { item: label }, also: { kind: { label: kinds.label, names: kind }, group: { label: groups.label, names: group } } });
-  // Whether each phase that's finished took as long as planned. The page shows months, so a line has 12 dates and not 365.
-  const { started, phase: where, time: spent, left } = data as Record<"started" | "phase", string[]> & Record<"time" | "left", number[]>, planned = where.map(name => phases.find(p => p.name === name)!.plan);
-  const isOver = (i: number) => left[i] === 1, onTime = where.map((_, i) => Number(isOver(i) && spent[i]! <= planned[i]!));
-  const work = spent.map((n, i) => Number.isNaN(n) ? null : Math.round(10 * (0.4 + n / planned[i]! * (1 + phases.findIndex(p => p.name === where[i])) * (0.5 + next()))) / 10);
+  const { data, columns, rates, date } = phasesFrom({ item, phase, time }, { asOf, unit, dates: "moved", done: ["Done", "Withdrawn"], labels: { item: label }, also: { kind: { label: kinds.label, names: kind }, group: { label: groups.label, names: group } } });
+  // Whether each phase that's finished took as long as planned. Every arrival has a row, and a phase that's finished has another right after it.
+  const { phase: where, time: spent, left, arrived } = data as Record<"phase", string[]> & Record<"time" | "left" | "arrived", number[]>, planned = where.map(name => phases.find(p => p.name === name)!.plan);
+  const isOver = (i: number) => left[i] === 1, hasLeft = (i: number) => isOver(i) || !!arrived[i] && !!left[i + 1], onTime = where.map((_, i) => Number(isOver(i) && spent[i]! <= planned[i]!));
+  const work = spent.map((n, i) => !isOver(i) ? null : Math.round(10 * (0.4 + n / planned[i]! * (1 + phases.findIndex(p => p.name === where[i])) * (0.5 + next()))) / 10);
   return {
     spec: {
       source: `Made-up ${label.toLowerCase()} data`, asOf, date,
-      columns: { ...columns, started: { type: "date", label: "Month started" }, how: category("How it went"), plan: { ...sums, label: `${capital(unit)} planned, added up`, format: ",.1f" }, onTime: { ...sums, label: "Phases on time", format: ",.0f" }, went: { ...sums, label: "Phases reached", format: ",.0f" }, work: { type: "number", across: "none", overTime: "all", label: "Staff hours", format: ",.1f" } },
+      columns: { ...columns, how: category("How it went"), plan: { ...sums, label: `${capital(unit)} planned, added up`, format: ",.1f" }, onTime: { ...sums, label: "Phases on time", format: ",.0f" }, went: { ...sums, label: "Phases reached", format: ",.0f" }, work: { type: "number", across: "none", overTime: "all", label: "Staff hours", format: ",.1f" } },
       rates: { ...rates, planned: { label: `${capital(unit)} planned`, format: ",.1f", divide: ["plan", "left"] }, punctual: { label: "On time", format: ".0%", divide: ["onTime", "left"] } },
     },
     data: () => ({
-      ...data, started: started.map(day => day.slice(0, 7)), plan: planned.map((n, i) => isOver(i) ? n : 0), onTime, went: where.map(() => 1), how: where.map((_, i) => !isOver(i) ? "Still there" : onTime[i] ? "On time" : "Late"), work,
+      ...data, plan: planned.map((n, i) => isOver(i) ? n : 0), onTime, went: arrived, how: where.map((_, i) => !hasLeft(i) ? "Still there" : onTime[isOver(i) ? i : i + 1] ? "On time" : "Late"), work,
     }),
   };
 }
 
 /** A whole sample. The same questions suit any process, so each one has these charts, in its own words. */
-function sample({ name, title, items, idea, ...made }: Flow & { name: string; title: string; items: string; idea: string }): Sample {
+function sample({ name, title, items, idea, each, ...made }: Flow & Pick<Sample, "each"> & { name: string; title: string; items: string; idea: string }): Sample {
   const { unit, phases } = made, Unit = capital(unit), many = items.toLowerCase(), [one, kind, group] = [made.item, made.kinds.label, made.groups.label].map(word => word.toLowerCase());
   return {
-    name, title, filters: ["phase", "kind", "group"], hasPriorYear: false, ...flow(made),
+    name, title, filters: ["phase", "kind", "group"], hasPriorYear: false, dates: "day", each, ...flow(made),
     views: [
       { kind: "process", title: `Where ${many} are, and how long each phase takes`, by: "phase", order: phases.map(p => p.name), width: "full" },
-      { kind: "distribution", title: `${Unit} for each ${one}`, value: "time", per: "item", width: "half" },
+      { kind: "distribution", title: `${Unit} for each ${one}`, value: "time", per: "item", count: "left", width: "half" },
       { kind: "bars", title: `${items} waiting, by ${kind}`, value: "here", by: "kind", width: "half" },
       { kind: "gauge", title: "Phases finished on time", value: "punctual", target: { min: 0.8 }, width: "third" },
       { kind: "level", title: `Average ${unit} in a phase, against the plan`, value: "average", compare: "planned", width: "third" },
       { kind: "number", title: `${items} waiting now`, value: "here", width: "third" },
       { kind: "heat", title: `Average ${unit} in each phase, by ${kind}`, value: "average", by: "phase", across: "kind", width: "full" },
+      { kind: "process", title: "Which phases are filling up", by: "phase", order: phases.map(p => p.name), valueAs: "change", wide: "here", wideAs: "most", width: "full" },
       { kind: "density", title: `${Unit} and staff hours, phase by phase`, value: "work", along: "time", by: "kind", width: "half" },
       { kind: "bars", title: `Average ${unit} in each phase, against the plan`, value: "average", by: "phase", compare: "planned", width: "half" },
       { kind: "sankey", title: `From ${kind} to phase, and how it went`, value: "went", stages: ["kind", "phase", "how"], width: "full" },
-      { kind: "trend", title: "On time, by when it started", value: "punctual", target: { min: 0.8 }, width: "half" },
+      { kind: "trend", title: "On time, by when each phase ended", value: "punctual", target: { min: 0.8 }, width: "half" },
       { kind: "change", title: `Average ${unit}, against the plan`, value: "average", by: "kind", compare: "planned", width: "half" },
-      { kind: "table", title: `Every ${group} at a glance`, by: "group", width: "full", columns: [{ kind: "number", value: "here", title: "Waiting" }, { kind: "gauge", value: "punctual", target: { min: 0.8 } }, { kind: "distribution", title: `${Unit} in a phase`, value: "time" }, { kind: "trend", title: "Over time", value: "punctual" }] },
+      { kind: "table", title: `Every ${group} at a glance`, by: "group", width: "full", columns: [{ kind: "number", value: "here", title: "Waiting" }, { kind: "gauge", value: "punctual", target: { min: 0.8 } }, { kind: "distribution", title: `${Unit} in a phase`, value: "time", count: "left" }, { kind: "trend", title: "Over time", value: "punctual" }] },
     ],
-    ideas: [`Choose a phase. The curve then shows how long each ${one} spent in that phase, and every other chart is only about it.`, "Scrutable works out when each one left a phase, and adds up the times it came back.", idea],
+    ideas: [`Choose the play button under the process map, and watch the ${many} move from phase to phase.`, `Choose a phase. The curve then shows how long each ${one} spent in that phase, and every other chart is only about it.`, "Scrutable works out when each one left a phase, and adds up the times it came back.", idea],
   };
 }
 
@@ -85,15 +86,15 @@ const HIRING: Phase[] = [{ name: "Applied", usual: 9, plan: 10, ends: 0.55 }, { 
 
 export const PROCESSES: Sample[] = [
   sample({
-    name: "Permits", title: "How permits move through the office", items: "Applications", seed: 41, many: 900, unit: "days", item: "Application", from: "2026-01-05", asOf: "2026-12-31", phases: PERMITS, kinds: { label: "Permit", names: [["Home addition", 1, 1.1], ["Electrical", 0.7, 0.6], ["Business sign", 0.6, 0.4], ["New building", 1.6, 2]] }, groups: { label: "Office", names: ["Downtown", "North", "West"] },
+    name: "Permits", each: "month", title: "How permits move through the office", items: "Applications", seed: 41, many: 900, unit: "days", item: "Application", from: "2026-01-05", asOf: "2026-12-31", phases: PERMITS, kinds: { label: "Permit", names: [["Home addition", 1, 1.1], ["Electrical", 0.7, 0.6], ["Business sign", 0.6, 0.4], ["New building", 1.6, 2]] }, groups: { label: "Office", names: ["Downtown", "North", "West"] },
     idea: "Choose New building under Applications waiting, and see which phase takes longer.",
   }),
   sample({
-    name: "Help desk", title: "How questions get answered", items: "Tickets", seed: 52, many: 1600, unit: "hours", item: "Ticket", from: "2026-10-01", asOf: "2026-12-31", phases: HELP, kinds: { label: "Topic", names: [["Password", 0.3, 0.2], ["Email", 0.8, 0.8], ["Laptop", 1.3, 1.1], ["Building access", 1.1, 1.6]] }, groups: { label: "Team", names: ["Days", "Evenings", "Weekends"] },
+    name: "Help desk", each: "week", title: "How questions get answered", items: "Tickets", seed: 52, many: 1600, unit: "hours", item: "Ticket", from: "2026-10-01", asOf: "2026-12-31", phases: HELP, kinds: { label: "Topic", names: [["Password", 0.3, 0.2], ["Email", 0.8, 0.8], ["Laptop", 1.3, 1.1], ["Building access", 1.1, 1.6]] }, groups: { label: "Team", names: ["Days", "Evenings", "Weekends"] },
     idea: "Choose Password under Tickets waiting, and see how rarely those wait for an answer.",
   }),
   sample({
-    name: "Hiring", title: "From an application to a first day", items: "People", seed: 63, many: 1200, unit: "days", item: "Person", from: "2026-01-05", asOf: "2026-12-31", phases: HIRING, kinds: { label: "Job", names: [["Bus driver", 1, 0.5], ["Nurse", 0.8, 1], ["Lifeguard", 0.5, 0.2], ["Engineer", 1.4, 2]] }, groups: { label: "Department", names: ["Transit", "Health", "Parks", "Roads"] },
+    name: "Hiring", each: "month", title: "From an application to a first day", items: "People", seed: 63, many: 1200, unit: "days", item: "Person", from: "2026-01-05", asOf: "2026-12-31", phases: HIRING, kinds: { label: "Job", names: [["Bus driver", 1, 0.5], ["Nurse", 0.8, 1], ["Lifeguard", 0.5, 0.2], ["Engineer", 1.4, 2]] }, groups: { label: "Department", names: ["Transit", "Health", "Parks", "Roads"] },
     idea: "Point at Background check in the process map. It takes longer than planned, and few people reach it.",
   }),
 ];

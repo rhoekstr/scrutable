@@ -20,12 +20,12 @@ export type Format = {
   isPercent: boolean;
 };
 
-const CODE = /^(\$?)(,?)\.(\d)([f%])(?: (thousands|millions|billions|trillions))?$/;
+const CODE = /^(\+?)(\$?)(,?)\.(\d)([f%])(?: (thousands|millions|billions|trillions))?$/;
 export function format(code: string): Format {
   const match = CODE.exec(code);
-  if (!match || (match[4] === "%" && (match[1] || match[5])))
-    return fail(`"${code}" isn't a number format. Try ",.0f" for 1,234, "$,.1f millions" for $4.2M, or ".1%" for 12.4%.`);
-  const [, dollar, comma, digits, kind] = match, scale = (match[5] ?? "") as keyof typeof SCALES, [size, letter] = SCALES[scale];
+  if (!match || (match[5] === "%" && (match[2] || match[6])))
+    return fail(`"${code}" isn't a number format. Try ",.0f" for 1,234, "$,.1f millions" for $4.2M, or ".1%" for 12.4%. Put a + first for a change, such as +1,234.`);
+  const [, plus, dollar, comma, digits, kind] = match, scale = (match[6] ?? "") as keyof typeof SCALES, [size, letter] = SCALES[scale];
   const percent = kind === "%", places = Number(digits);
   const plain = new Intl.NumberFormat("en-US", { minimumFractionDigits: places, maximumFractionDigits: places, useGrouping: comma === "," });
 
@@ -39,6 +39,8 @@ export function format(code: string): Format {
   };
   const word = scale && ` ${scale.slice(0, -1)}`;
   const short = (value: number) => write(value, n => percent ? `${n}%` : `${dollar}${n}${letter}`), spoken = (value: number) => write(value, n => percent ? `${n} percent` : `${n}${word}${dollar && " dollars"}`).replace("−", "minus ");
+  /** With a + in the code, more than zero says so. Something too small to show has words in place of a sign. */
+  const sign = (text: string, value: number, word: string) => plus && value > 0 && !text.startsWith("less") ? word + text : text;
   return {
     code,
     gap(difference, isSpoken) {
@@ -48,7 +50,7 @@ export function format(code: string): Format {
       const text = percent ? write(size, n => `${n} ${n === "1" ? "point" : "points"}`) : (isSpoken ? spoken : short)(size);
       return !sign || !text.startsWith("less") ? sign + text : `${difference < 0 ? "Below" : "Above"} by ${text}`;
     },
-    short, spoken,
+    short: value => sign(short(value), value, "+"), spoken: value => sign(spoken(value), value, "plus "),
     unit: scale && [scale, dollar && "dollars"].filter(Boolean).join(" of "),
     step: 10 ** -places * (percent ? 0.01 : size),
     isPercent: percent,
@@ -68,8 +70,8 @@ export function fitted(usual: Format, numbers: Iterable<number>, longest = LONGE
   for (const n of numbers) { const size = Math.abs(n); if (size > largest) largest = size; if (size && size < smallest) smallest = size; }
   const fits = (f: Format) => f.short(largest).length <= longest;
   if (usual.isPercent || !largest || fits(usual)) return usual;
-  const [, dollar, comma, digits, , scale = ""] = CODE.exec(usual.code)!, names = Object.keys(SCALES) as (keyof typeof SCALES)[], first = names.indexOf(scale as keyof typeof SCALES);
-  const make = (places: number, name: string) => format(`${dollar}${comma}.${places}f${name && ` ${name}`}`);
+  const [, plus, dollar, comma, digits, , scale = ""] = CODE.exec(usual.code)!, names = Object.keys(SCALES) as (keyof typeof SCALES)[], first = names.indexOf(scale as keyof typeof SCALES);
+  const make = (places: number, name: string) => format(`${plus}${dollar}${comma}.${places}f${name && ` ${name}`}`);
   // "$12.5" isn't how anyone writes dollars and cents.
   for (let places = dollar && !scale ? 0 : Number(digits) - 1; places >= 0; places--) { const f = make(places, scale); if (fits(f)) return f; }
   let last = usual;
@@ -87,10 +89,10 @@ export function fitted(usual: Format, numbers: Iterable<number>, longest = LONGE
 export function exactly(usual: Format, numbers: number[], longest = LONGEST): Format {
   const largest = Math.max(...numbers.map(Math.abs)), fits = (f: Format) => f.short(largest).length <= longest;
   if (usual.isPercent || !largest || fits(usual)) return usual;
-  const [, dollar, comma, digits, , scale = ""] = CODE.exec(usual.code)!, names = Object.keys(SCALES) as (keyof typeof SCALES)[];
+  const [, plus, dollar, comma, digits, , scale = ""] = CODE.exec(usual.code)!, names = Object.keys(SCALES) as (keyof typeof SCALES)[];
   for (const name of names.slice(names.indexOf(scale as keyof typeof SCALES))) for (let places = 0; places <= MOST_PLACES; places++) {
     if (name === scale && (places >= Number(digits) || dollar && !scale && places)) break;
-    const f = format(`${dollar}${comma}.${places}f${name && ` ${name}`}`);
+    const f = format(`${plus}${dollar}${comma}.${places}f${name && ` ${name}`}`);
     if (largest >= SCALES[name][0] && (name === scale || largest < SCALES[name][0] * 1e4) && fits(f) && numbers.every(n => Math.abs(n / f.step - Math.round(n / f.step)) < 1e-6)) return f;
   }
   return usual;

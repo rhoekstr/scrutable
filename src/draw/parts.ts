@@ -17,8 +17,12 @@ export type Part = {
   make?(spec: Made): Chart;
   /** Writes out a view's short forms, and adds what it can leave out. */
   fill?(view: AnyView): AnyView;
+  /** Adds columns that it works out from the others, and settings that depend on which ones there are. */
+  derive?(view: AnyView, table: Table): { view: AnyView; table: Table };
   /** Refuses mistakes that only this kind can have, and gives back what the question needs besides the usual. */
   check?(view: AnyView, table: Table): Partial<Question> | void;
+  /** What it asks besides that, for showing what happens from date to date. With any, it gets a play button, and its answer has these in `more`. */
+  asks?(view: AnyView): Question[];
   /** How it's drawn in a table of charts, or beside others like it. */
   small?: Small;
   /** For the two kinds made of small charts: a table of them, or one for each name. */

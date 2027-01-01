@@ -33,7 +33,9 @@ export class Moves {
 /** Starts an element from these values, and lets it settle where it really is. More frames can come between. */
 export function moveFrom(element: Element, from: Keyframe | Keyframe[], duration: number) {
   running.get(element)?.cancel();
-  running.set(element, element.animate(Array.isArray(from) ? from : [{ offset: 0, ...from }], { id: OURS, duration, easing: duration === GROW ? GROWING : SHIFTING }));
+  const animation = element.animate(Array.isArray(from) ? from : [{ offset: 0, ...from }], { id: OURS, duration, easing: duration === GROW ? GROWING : SHIFTING });
+  running.set(element, animation);
+  return animation;
 }
 /** When a new element takes the place of one that's still moving, it carries on from there. */
 function carryOn(old: Element, next: Element) {

@@ -193,3 +193,111 @@ test("the tooltip, the table, Info and the numbers file all have both numbers, a
   assert.match(await showCosts("teams"), /"teams", a groups column, and a row can be in only one phase\. Use a category column/);
   await page.close();
 });
+
+/** The same bikes, with a row for each move, so the map can play. */
+const showMoving = (page: Page, views: object[], more: object = {}, look: object = { motion: "reduced" }) => page.evaluate(async ({ views, more, look }) => {
+  const { table, dashboard, phasesFrom } = window.scrutable, actions: { item: string[]; phase: string[]; time: string[] } = { item: [], phase: [], time: [] }, long = [1, 2, 8, 1];
+  for (let i = 0; i < 120; i++) {
+    let at = Date.UTC(2026, 0, 1 + i % 60);
+    const go = (phase: string, days: number) => { actions.item.push(`Bike ${i}`); actions.phase.push(phase); actions.time.push(new Date(at).toISOString().slice(0, 10)); at += days * 864e5; };
+    ["Arrive", "Check", "Repair", "Pay"].forEach((step, k) => { if (k < 3 || i % 5) go(step, long[k]!); if (step === "Repair" && i % 3 === 0) { go("Check", 1); go("Repair", 4); } });
+    go("Done", 0);
+  }
+  try {
+    const { data, ...spec } = phasesFrom(actions, { asOf: "2026-03-31", dates: "moved", done: ["Done"], labels: { item: "Bike" } }), { each = "week", ...rest } = more as { each?: "week" };
+    window.board = await dashboard(document.getElementById("charts")!, { title: "Bikes", views: views as DashboardSpec["views"], filters: ["phase"], look, each, table: table({ source: "Test", asOf: "2026-03-31", ...spec, ...rest }, data) });
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+    return "";
+  } catch (error) { return (error as Error).message; }
+}, { views, more, look });
+const step = async (page: Page) => { const said = view(page, "Map").locator(".player span").first(), was = await said.textContent(); await view(page, "Map").getByRole("button", { name: /^(Go through|Next)/ }).click(); await page.waitForFunction(([was]) => { const player = [...document.querySelector("#charts")!.shadowRoot!.querySelectorAll(".view")].find(v => v.querySelector(".process"))!.querySelector(".player span"); return player!.textContent !== was; }, [was]); };
+/** How many bubbles there are, the last one counting for less when it's smaller. */
+const bubbled = (page: Page) => view(page, "Map").locator(".bubbles").evaluateAll(all => all.reduce((sum, e) => { const r = [...e.querySelectorAll("circle")].map(c => Number(c.getAttribute("r"))); return sum + r.length - 1 + (r.at(-1)! / Math.max(4.4, ...r)) ** 2; }, 0));
+const cells = (page: Page) => view(page, "Map").locator("tbody tr").evaluateAll(all => all.map(row => [...row.children].map(c => c.textContent!)));
+
+test("going through the dates shows every move as bubbles, and the table has the same ones", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 1100, height: 900 } });
+  assert.equal(await showMoving(page, [{ ...MAP, width: "full" }]), "");
+  const map = view(page, "Map"); assert.equal(await map.locator(".bubbles").count(), 0); assert.doesNotMatch(await map.locator(".notes").innerText(), /moves/);
+  await map.getByRole("button", { name: "Table: Map" }).click();
+  assert.deepEqual(await map.locator("thead th").allTextContents(), ["Phase", "There now", "Average days", "Arrived", "Left", "Went to"]);
+  assert.deepEqual((await cells(page)).map(row => row.slice(3)), [["120", "120", "Check: 120"], ["160", "160", "Repair: 160"], ["160", "160", "Pay: 96, Check: 40, Done: 24"], ["96", "96", "Done: 96"]]);
+  await map.getByRole("button", { name: "Table: Map" }).click();
+  const units = new Set<string>();
+  for (let i = 0; i < 9; i++) {
+    await step(page);
+    const unit = Number(/(\d+) moves?\b/.exec(await map.locator(".notes").innerText())![1]), drawn = await bubbled(page); units.add(`${unit}`);
+    await map.getByRole("button", { name: "Table: Map" }).click();
+    const all = await cells(page), left = all.reduce((sum, row) => sum + Number(row[4]), 0), came = all.reduce((sum, row) => sum + Number(row[3]), 0), between = all.flatMap(row => [...row[5]!.matchAll(/(\w+): (\d+)/g)]).reduce((sum, [, to, n]) => sum + (to === "Done" ? 0 : Number(n)), 0);
+    await map.getByRole("button", { name: "Table: Map" }).click();
+    // Each small one is a little off, because none is too small to see.
+    assert.ok(Math.abs(drawn * unit - (left + came - between)) < unit * 1.5, `${drawn} bubbles of ${unit}, for ${left} that left, ${came} that arrived and ${between} between`);
+  }
+  assert.equal(units.size, 1); assert.ok(await map.locator(".bubbles circle").count() > 5);
+  await map.getByRole("button", { name: /^Show all dates/ }).click(); await map.locator(".bubbles").first().waitFor({ state: "detached" });
+  await page.close();
+});
+
+test("a box can show the most there at once, or whether its phase is filling or emptying", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 1100, height: 900 } });
+  assert.equal(await showMoving(page, [{ ...MAP, valueAs: "change", wide: "here", wideAs: "most", width: "full" }]), "");
+  const map = view(page, "Map"), signs = new Set<string>(); let most = [0, 0, 0, 0];
+  assert.match(await map.innerText(), /Height: filling or emptying\s+Width: most at once/);
+  const high = await map.locator(".phase .track").first().evaluate(e => e.clientHeight);
+  for (let i = 0; i < 9; i++) {
+    await step(page);
+    const all = await rows(page), sizes = await boxes(page), usual = Math.max(...sizes.map(b => b.height)); assert.ok(usual <= high);
+    all.forEach(([, change], k) => { signs.add(change!.replace(/\d+/, "n")); if (/^\+/.test(change!)) assert.ok(sizes[k]!.height > 0.26 * high, change); });
+    const now = all.map(r => Number(r[2])); now.forEach((n, k) => assert.ok(n >= most[k]!, `${i}: ${now}, after ${most}`)); most = now;
+    const [up, down] = [/^\+/, /^\u2212/].map(way => sizes.filter((_, k) => way.test(all[k]![1]!)).map(b => b.height)); if (up!.length && down!.length) assert.ok(Math.min(...up!) > Math.max(...down!));
+  }
+  await phase(page, "Repair").locator(".box").hover(); await page.locator("#charts .tip:not([hidden])").first().waitFor();
+  assert.match(await page.locator("#charts .tip:not([hidden])").first().innerText(), /Filling or emptying\s+([+\u2212]\d+|0)\s+Most at once\s+\d+\s+Arrived\s+\d+\s+Left\s+\d+\s+Went to\s+/);
+  assert.deepEqual([...signs].sort(), ["+n filling", "No change", "\u2212n emptying"].sort());
+  // With less room, the signs are enough, and the boxes stay side by side.
+  await page.setViewportSize({ width: 600, height: 900 }); await page.waitForTimeout(400);
+  assert.equal(await map.locator(".process.stacked").count(), 0);
+  assert.doesNotMatch(await map.locator(".process").innerText(), /\d (filling|emptying)|No change/); assert.match(await map.locator(".process").innerText(), /[+\u2212]\d/);
+  assert.match(await map.locator(".notes").innerText(), /(^|[^+\d])\d+ moves?\b/);
+  await page.setViewportSize({ width: 420, height: 900 }); await page.waitForTimeout(400);
+  assert.match(await map.locator(".process.stacked").innerText(), /\d (filling|emptying)|No change/);
+  for (const [views, why] of [[{ ...MAP, valueAs: "least" }, /valueAs: "least"\. Use most or change/], [{ ...MAP, wideAs: "most" }, /"average" isn't a running number/], [{ ...MAP, moves: "left", value: "arrived" }, /needs both to/], [{ ...BARS, by: "phase", valueAs: "most" }, /valueAs|another way/], [{ ...MAP, value: "here", wide: "here", valueAs: "most", wideAs: "most" }, /^"Map" uses "here" the same way/], [{ ...MAP, to: "phase", moves: "left" }, /two different columns/], [{ ...MAP, to: "next", moves: "arrived" }, /"arrived" went from ".*" to the same phase/], [{ ...MAP, value: "\0most here" }, /uses a column that isn't in the table/], [{ ...MAP, to: "next", moves: "average" }, /it's a rate/], [{ ...MAP, arrivals: "arrived", value: "arrived" }, /arrivals can only go with/]] as const) assert.match(await showMoving(page, [views]), why);
+  await page.close();
+});
+
+for (const [name, options] of SCREENS) test(`with its bubbles it passes both checkers, wide and narrow, in ${name}`, async () => {
+  const { page } = await browser.open("/try", { ...options, viewport: { width: 1100, height: 900 } });
+  for (const width of [1100, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 }); assert.equal(await showMoving(page, [{ ...MAP, width: "full" }]), ""); for (let i = 0; i < 5; i++) await step(page);
+    assert.deepEqual(await failed(page), []); assert.deepEqual(await axe(page), []);
+    // No bubble touches a word or a box, or leaves the card.
+    const touching = await view(page, "Map").evaluate(card => {
+      const box = card.getBoundingClientRect(), hit = (a: DOMRect, b: DOMRect) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+      const all = [...card.querySelectorAll(".bubbles circle")].map(c => c.getBoundingClientRect()), others = [...card.querySelectorAll(".phase :is(.label, .fact, .box), h2, h3, .key, .player")].map(e => [e.className, e.getBoundingClientRect()] as const);
+      return { many: all.length, bad: all.flatMap(c => [...others.filter(([, r]) => hit(c, r)).map(([name]) => name), ...(c.left < box.left || c.right > box.right ? ["the card"] : [])]) };
+    });
+    assert.deepEqual(touching.bad, [], `${width}`); assert.ok(touching.many > 2, `${width}: ${touching.many}`);
+  }
+  await page.close();
+});
+
+test("bubbles go into the next phase as new ones come out, and none are left behind", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 1100, height: 900 }, reducedMotion: "no-preference" });
+  assert.equal(await showMoving(page, [{ ...MAP, width: "full" }], {}, {}), "");
+  const map = view(page, "Map"); await page.waitForTimeout(900);
+  await map.getByRole("button", { name: /^Play/ }).click();
+  await page.waitForFunction(() => { const root = document.querySelector("#charts")!.shadowRoot!, all = [...root.querySelectorAll(".bubbles")]; return all.length > 5 && all.some(e => e.getAnimations().some(a => (a.effect!.getTiming().duration as number) <= 1000)); });
+  await map.getByRole("button", { name: /^Pause/ }).click(); await page.waitForTimeout(1100);
+  const [groups, ways] = await map.evaluate(card => [card.querySelectorAll(".bubbles").length, new Set([...card.querySelectorAll<SVGElement>(".bubbles")].map(e => `${e.parentElement!.parentElement!.textContent} ${e.style.left} ${e.style.top}`)).size]);
+  assert.ok(groups > 2); assert.equal(groups, ways);
+  await page.close();
+});
+
+test("with small counts hidden, bubbles don't give any away", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 1100, height: 900 } });
+  assert.equal(await showMoving(page, [{ ...MAP, width: "full" }], { hide: { below: 9 } }), "");
+  for (let i = 0; i < 4; i++) await step(page);
+  const map = view(page, "Map"); assert.match(await map.innerText(), /Small numbers of moves are hidden\./);
+  await map.getByRole("button", { name: "Table: Map" }).click(); assert.match(await map.locator("tbody").innerText(), /: Hidden/);
+  await page.close();
+});

@@ -243,7 +243,7 @@ Robert asked for this on December 31, and it's in version 1.18.0:
 - **It can start from a list of actions:** an item, a phase and when it arrived. Each phase ends when the next one starts, and the times an item was in the same phase are added up.
 - **A distribution beside it counts each item once.** It shows the whole process, or one phase when that's chosen.
 - **A filter reaches every chart,** even one that doesn't show that category.
-- **Arrows only go forward.** The map doesn't draw how often items go back to an earlier phase.
+- **Arrows only go forward.** Since version 2.7.0, bubbles show what goes back to an earlier phase while the map plays.
 - **The buttons on every card** go table, full size, Info, Menu.
 
 ### Built: a filter button on every chart
@@ -261,16 +261,27 @@ Robert asked for these on December 31, and they're in version 2.3.0:
 
 ### Built: load only the charts you need
 Robert asked for this on December 31, before the package goes on npm. It's version 2.0.0, because apps have to add a line for each chart they use:
-- **The main import has bars, line charts, single numbers and pills,** with filters, tables, exports and the 508 check. It's 97 KB zipped, and everything together is 237 KB.
+- **The main import has bars, line charts, single numbers and pills,** with filters, tables, exports and the 508 check. It's 101 KB zipped, and everything together is 245 KB.
 - **Every other chart is one line, named after its kind,** and so is the Inter font. A missing one stops with a message that has the line to add.
 - **One line can still bring in everything,** and one file has it all, for pages without a build step.
+
+### Built: one setting for what each date is
+Robert asked for this on December 31, and it's in version 2.6.0:
+- **A date can be a day, a week, a month, a quarter or a year.** It decides what the date filter lists and how far each step of Play goes.
+- **Weeks start on Monday, and a week is compared with the one 52 weeks earlier,** so both have the same weekdays. Robert hasn't confirmed either one.
+- **Not built:** fiscal years.
+
+### Built: a process map that plays
+Robert asked for this on December 31, and it's in version 2.7.0:
+- **It has a play button, and bubbles show what goes from phase to phase.** As many bubbles as fit, each for the same round number of moves.
+- **A box can also show the most that were there at once,** or whether its phase is filling (larger) or emptying (smaller).
 
 ### Built: flow maps, and titles that follow the filters
 Robert asked for these on December 31, and they're in version 2.5.0:
 - **A map can show what goes from place to place,** with arrows for the largest flows. It's one more type of map, so it can go in a stack.
 - **A title can name what's chosen.** His rule for the words: "All states" when nothing is chosen, "Selected states (3)" for several, and the name for one.
 - **Left out:** a chart of a backlog, a chart with a normal range, which targets and differences already cover, and a scatter plot, which has too much detail with many dots and too little with few.
-- **After this set, no new features for a while.** The work goes into making what's here solid. Drawings come first for a stack of bars, a process map that plays, a clearer chart of what changed over time, and one card that holds several views.
+- **After this set, no new features for a while.** The work goes into making what's here solid. Drawings come first for a stack of bars, a clearer chart of what changed over time, and one card that holds several views.
 
 ### Built: map stacks, and short names
 Robert asked for these on December 31, and they're in version 2.4.0:

@@ -25,12 +25,12 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 
 | Import | Adds | Zipped |
 | --- | --- | --- |
-| `@awrylabs/scrutable` | Trend, Multi-Line, Dual Axis, Horizontal Bar, Vertical Bar, Card, Pill, filters, tables, exports and the 508 check | 97 KB |
+| `@awrylabs/scrutable` | Trend, Multi-Line, Dual Axis, Horizontal Bar, Vertical Bar, Card, Pill, filters, tables, exports and the 508 check | 101 KB |
 | `/gauge` | Gauge | 3 KB |
 | `/level` | Level | 3 KB |
 | `/change` | Before/After | 5 KB |
 | `/heat` | Heat Table | 5 KB |
-| `/process` | Process Map, and `phasesFrom()` | 5 KB |
+| `/process` | Process Map, and `phasesFrom()` | 9 KB |
 | `/overlap` | Overlap | 6 KB |
 | `/sankey` | Sankey | 6 KB |
 | `/table` | Chart Table | 7 KB |
@@ -44,7 +44,7 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 | `/us-congress` | Congressional districts | 47 KB |
 | `/us-metro-areas` | Metro areas | 75 KB |
 | `/us-counties` | Counties | 291 KB |
-| `/all` | Every chart and the font, without the shapes | 237 KB in all |
+| `/all` | Every chart and the font, without the shapes | 245 KB in all |
 
 **One file with everything** is `scrutable.js`, for a page without a build step. The examples in this guide import from it. In an app that uses npm, import `placesFrom` and `readShapefile` from `@awrylabs/scrutable/map`, `phasesFrom` from `@awrylabs/scrutable/process`, and everything else from `@awrylabs/scrutable`.
 
@@ -74,7 +74,9 @@ Every column needs the same number of rows.
 | `text` | Words to show with a number, such as why a month looks odd. `null` or empty text means there are none. Nothing can be split or filtered by it. See "Add tooltips and descriptions" |
 | `number` | Numbers, with `null` for missing. Needs `format`, `across` and `overTime` |
 
-**`across: "sum"`** adds rows up. **`across: "none"`** is for numbers that mean nothing added up, such as ages. Their `overTime` is `"last"`, or `"all"` to count every row. Only a distribution or a density field can show them. A map can also use two of them, a latitude and a longitude, to say where its dots go. **`overTime`** is `"sum"` for things that happen, such as hires, or `"last"` for things you count at a moment, such as employees.
+**`overTime`** says what several dates come to. `"sum"` adds them all up, such as hires. `"last"` uses the latest date, such as employees. `"running"` adds up everything until the latest date showing, whatever the first one is. It's for a table of changes, with 1 for each thing that arrived and -1 for each that left, so it says how many are there.
+
+**`across: "sum"`** adds rows up. **`across: "none"`** is for numbers that mean nothing added up, such as ages. Their `overTime` is `"last"`, or `"all"` to count every row. Only a distribution or a density field can show them. A map can also use two of them, a latitude and a longitude, to say where its dots go.
 
 **For a large table,** send a column as `{ codes, names }`, where each code points into the list of names, and send numbers as a `Float64Array`. In a `Float64Array`, write a missing number as `NaN`. JavaScript turns `null` into 0 there, and Scrutable can't tell that it was missing.
 
@@ -105,6 +107,7 @@ This is often called small-number suppression, and it has limits, which are belo
 | --- | --- |
 | `,.0f` | 1,234 |
 | `$,.1f millions` | $4.2M, or "4.2 million dollars" in sentences. Also `thousands` and `billions` |
+| `+,.0f` | +1,234, for a number that says how much something changed. A `+` can go before any of these |
 | `.1%` | 12.4%, from 0.124 |
 
 Something too small to show reads "less than $0.1M", not "$0.0M".
@@ -133,7 +136,7 @@ Each kind of chart has a short name, for people, and a word in code, for `kind`:
 | **Before/After** | `change` | `title`, `value`, `by`, and `compare` to use another column or rate instead of the prior year. See "Dumbbell charts: show before and after" | Two dots for each name, with a line between them. Up to 12 names. With more than that, the 11 largest, and a note with the number for all of the others together |
 | **Overlap** | `overlap` | `title`, `value`, and `by`, a groups column with 2 or 3 groups. `value` can't be a rate, because the pieces of a rate don't add up. `list: true` adds a list beside it, with every combination in words | A donut with a piece for each group alone and each overlap. Every number is just outside its piece, apart from the middle's. The pieces are buttons. Rows in no group aren't drawn, and a line under the donut says how many there are. If any number is below zero, there's no donut, only a line that says so, the table, and the list if you asked for one |
 | **Distribution** | `distribution` | `title`, `value`, and `by` for a curve for each name. See "Show how numbers are spread out" | A smooth curve, highest where most of the numbers are, with a line at the middle. Up to 5 curves. With more names than that, the 4 largest and "Others" |
-| **Process Map** | `process` | `title` and `by`, the phases. `value` sets the height of each box, and `wide` the width. Without them, it uses the columns from `phasesFrom()`. `order` lists the phases. See "Process maps: how many are in each phase, and how long it takes" | A box for each phase, in order, with arrows between them. Up to 12 phases |
+| **Process Map** | `process` | `title` and `by`, the phases. `value` sets the height of each box, and `wide` the width. Without them, it uses the columns from `phasesFrom()`. `order` lists the phases. `valueAs` and `wideAs` show how a running number changed. `to`, `moves` and `arrivals` say what moved, for a table that isn't from `phasesFrom()`. See "Process maps: how many are in each phase, and how long it takes" | A box for each phase, in order, with arrows between them. Up to 12 phases |
 | **Density** | `density` | `title`, `value`, `along`, a number to go across, and `by` for a color for each name | Shading that gets stronger where there are more rows, and dots for the ones farthest away. Up to 3 colors. With more names than that, the 2 largest and "Others" |
 | **Sankey** | `sankey` | `title`, `value`, and `stages`, two to four category or groups columns in order. `value` can't be a rate. See "Follow a total from one column to the next" | A column of names for each stage, with bands between them. Up to 6 names in each. With more names than that, the 5 largest and "Others" |
 | **Survey** | `survey` | `title`, `value`, `by`, the column with the questions, and `answers`. `sides` puts the bars on both sides of a line, and `questions` says which come first. `value` can't be a rate. See "Likert charts for survey answers" | A row for each question, with the share of people who gave each answer. The first 10 questions, and a button for more |
@@ -514,7 +517,7 @@ A total or an average can hide a lot. These two charts look at each row's own nu
 | Setting | What it does |
 | --- | --- |
 | `count: "employees"` | How many each row stands for. Without it, each row is one |
-| `per: "item"` | On a distribution, adds up the rows for each name in a category column first, so each name counts once. It can't go with `count`, and `value` can't be a rate. See "Process maps: how many are in each phase, and how long it takes" |
+| `per: "item"` | On a distribution, adds up the rows for each name in a category column first, so each name counts once. With `count`, a name is left out when that column adds up to 0 for it. The `value` can't be a rate. See "Process maps: how many are in each phase, and how long it takes" |
 | `scale: { from, to, log }` | Where the scale starts and ends, and `log: true` for a logarithmic one, where each step multiplies. That one can't show zero or below, so those numbers are off the scale |
 | `alongScale` | The same, for `along` in a density field |
 | `zero: true` | Always has zero on the scale, or on both scales of a density field. They're never logarithmic then |
@@ -569,12 +572,46 @@ await dashboard(document.querySelector("#charts"), {
 - **`done` lists the phases that end the process,** such as "Issued". They have no box, because nothing waits in them.
 - **`asOf`** is the last day the actions cover. **`unit`** is `"days"`, or `"hours"`. A time without a zone is read as UTC.
 - **`also`** adds more to filter by, such as `{ office: { label: "Office", names: [...] } }`, with one name for each action. An item's first action decides.
-- **What comes back** has a row for each item and phase. Its columns are `started`, `item`, `phase`, `time`, `here`, `finished` and `left`, and its rate is `average`. `started` is the item's first day, so date filters choose items by when they started.
+- **`dates: "moved"`** gives a row for each move, so the map can play. See "Watch a process move", next.
+- **Without it, what comes back** has a row for each item and phase. Its columns are `started`, `item`, `phase`, `time`, `here`, `finished` and `left`, and its rate is `average`. `started` is the item's first day, so date filters choose items by when they started.
 - **Other numbers can set the size.** `value` is the height, and `wide` is the width. Each is a number column that adds up, or a rate. With both, any table works, and not only one from `phasesFrom()`. A very small number still gets a thin box, and a missing or hidden one gets a dashed outline.
 - **`order`** lists the phases from first to last. Any that it leaves out come after those, in order by name. A map has 12 phases at most.
 - **Choosing a phase** filters the other charts, and every box stays here. Boxes go in one column when there isn't room side by side.
-- **With `hide: { below: 5 }`,** a box's numbers are hidden when fewer than 5 items have been in the phase, however many are there now or have left it. With `count: "here"`, that's fewer than 5 there now, but then no chart can use `per`.
+- **With `hide: { below: 5 }`,** a box's numbers are hidden when fewer than 5 items have been in the phase, however many are there now or have left it. With `count: "here"`, that's fewer than 5 there now, but then no chart can use `per`. With `dates: "moved"`, a finished visit counts as two, because it has two rows, so use `below: 10` there to hide phases with fewer than 5 visits.
 - It can't have a target, a comparison or a sentence of its own, and it can't be a small chart.
+
+**Watch a process move.** Add `dates: "moved"`, and the map gets a play button:
+
+```js
+const { data, ...spec } = phasesFrom(actions, { asOf: "2026-03-31", dates: "moved", done: ["Issued"] });
+
+await dashboard(document.querySelector("#charts"), {
+  title: "Permits", filters: ["phase"], each: "week",
+  table: table({ source: "Permit office", asOf: "2026-03-31", ...spec }, data),
+  views: [
+    { kind: "process", title: "Where applications are", by: "phase", order: ["Intake", "Review"], width: "full" },
+    { kind: "distribution", title: "Days for each application", value: "time", per: "item", count: "left" },
+  ],
+});
+```
+
+- **While one date shows, bubbles stand for what moved then.** They wait between two phases, and on the next date they go into the second one. What skips a phase, or leaves for good before the last one, goes over the boxes, and what goes back goes under them. In one column, over is on the left and under is on the right.
+- **A bubble is a round number of moves,** such as 1, 5 or 20, and the key says which. Scrutable picks it so the busiest date fits. It stays the same for every phase and every date, until a filter changes. The last bubble in a group is smaller when it stands for less.
+- **The boxes keep one scale too.** A box is as tall as the number of items there at the end of that date, and as wide as the average time of those that left during it.
+- **The table has the same numbers in words:** how many arrived, how many left, and where they went.
+- **With less movement,** each press shows the next date with its bubbles in place.
+- **What comes back** has a row for each arrival and one for each time something left. Its columns are `day`, `item`, `phase`, `next`, `time`, `here`, `arrived`, `finished` and `left`, and its rate is `average`. A date filter then keeps what happened on those dates. `here` still counts everyone there at the end of them. A filter on `next` keeps only what went there, so `here` means nothing with one.
+- **Each visit counts by itself,** so an item that goes back to a phase has two times there. Arriving in the phase it's in already isn't a move.
+- **For a distribution of times, add `count: "left"`.** Then only finished visits count. With `per`, an item that finished nothing on the dates showing is left out. One that's still in a phase has no total yet.
+- **Any table with a row for each move works.** `to` is a category column with the phase each row went to next, and `moves` is a number column that says how many left. `arrivals` is a number column too, for bubbles from outside. The next phase can have at most 50 names. A row that stays in its phase needs 0 for `moves`.
+- **When there's no room for them,** as with very large text on a phone, there are no bubbles. With small counts hidden, a small number of moves has no bubbles, and the table hides how many arrived and left when either is small. A map with more than 8 phases then doesn't play, counting the ones in `done`.
+
+**A box can show how a running number changed.** `valueAs` is for the height. `wideAs` is for the width, and needs a running number there, such as `wide: "here", wideAs: "most"`. Both take the same two words:
+
+| Setting | What it shows |
+| --- | --- |
+| `"most"` | The most that were there at once, on any date showing. While dates play, it's the most so far |
+| `"change"` | How much it went up or down over the dates showing. Half of the full height is no change, a taller box is filling, and a shorter one is emptying. The words beside it say "+12 filling" or "−5 emptying", or only "+12" or "−5" when that fits more boxes side by side |
 
 **Count each item once with `per`.** On a distribution, `per: "item"` adds up each item's rows first. The curve then shows the time for the whole process, and choosing a phase shows the time for that phase. An item with a missing number has no total yet, and a line under the chart says how many there are.
 
@@ -744,11 +781,12 @@ const board = await dashboard(element, { title: "Permits", table: permits, each:
 
 ### Play through the dates
 
-Charts over time (`trend`, `lines` and `dual`, a `heat` table of dates, and small charts with a `trend` in them) have a play button at the lower right when there's more than one date showing. There's nothing to set up. Without one of these charts, there's no button.
+Charts over time (`trend`, `lines` and `dual`, a `heat` table of dates, a `process` map with a row for each move, and small charts with a `trend` in them) have a play button at the lower right when there's more than one date showing. There's nothing to set up. Without one of these charts, there's no button.
 
 - **A bar goes through the dates** on every chart over time together, with a dot on each line. In a heat table of dates, the column with that date is marked instead. If its dates are joined, it still has the numbers for all of them. The numbers beside the lines are for that date.
 - **Every other chart shows that date alone,** and says so under its title. Something counted at a moment, such as employees, is as of that date. Something added up over time, such as hires, is for that date only, and not a running total.
 - **Names, their order, and the scales of bars, `change`, gauges, levels and process maps stay the same** from date to date, so a longer bar always means a larger number. With more than 12 names, the scale of a `change` chart can get longer as it plays, but never shorter. In a heat table with `across`, the scale of the shades works the same way with any number of names, so a number can get paler as it plays, but never stronger. A map's shades do the same, and so do the sizes of its dots, which can get smaller for the same number but never larger. A distribution, a density field, a donut and a Sankey chart always fill their space, so read the numbers to compare their totals. With more than 2 million dates times names, such as 3,650 days of 600 names, finding one scale would take too long, so each date gets its own.
+- **On a process map, bubbles show what moved** on that date.
 - **Pause holds a date,** and filters still work there. The date is beside the play button, and not in the list of filters. The ✕ shows all of the dates again, and so does reaching the end or choosing dates that leave that one out.
 - **An earlier period is that one date a year before.** Dates in the first year of the data have nothing to compare with, and the charts say so.
 - **A target for the whole range is hidden** while one date shows, just as it is with a filter on dates.
@@ -758,7 +796,7 @@ Charts over time (`trend`, `lines` and `dual`, a `heat` table of dates, and smal
 
 ### Zero baseline: choose whether a scale starts at zero
 
-**When the scale of a line chart or a before and after chart leaves zero out, the chart says so:** "The scale doesn't start at zero." Bars, donuts, Sankey charts, surveys and the boxes of a process map always start at zero. Only charts that people read by position can leave it out: lines, before and after charts, distributions and density fields.
+**When the scale of a line chart or a before and after chart leaves zero out, the chart says so:** "The scale doesn't start at zero." Bars, donuts, Sankey charts and surveys always start at zero. So do the boxes of a process map, except with `"change"`, where half of the full height or width is no change. Only charts that people read by position can leave it out: lines, before and after charts, distributions and density fields.
 
 A scale that starts at zero shows how large a change is next to the whole number. But when every number is far from zero, such as 85% to 93%, it also flattens the line until nobody can see the change. So Scrutable keeps zero while people can still see the changes, and leaves it out when they can't. Leaving it out is often called a truncated y-axis.
 

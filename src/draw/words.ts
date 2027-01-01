@@ -44,7 +44,7 @@ export const listAll = (names: string[], isNames = false) => { const all = names
 export const several = (what: string) => /[^aeiou]y$/.test(what) ? `${what.slice(0, -1)}ies` : /(s|x|z|ch|sh)$/.test(what) ? `${what}es` : `${what}s`;
 export const upper = (text: string) => text.slice(0, 1).toUpperCase() + text.slice(1);
 /** A label in the middle of a sentence. One like "FTE plan" or "Prior Year" keeps its capitals. */
-export const lower = (text: string) => /^\p{Lu}\p{Ll}/u.test(text) && !/^\S+ \p{Lu}\p{Ll}/u.test(text) ? text[0]!.toLowerCase() + text.slice(1) : text;
+export const lower = (text: string) => /^\p{Lu}\p{Ll}/u.test(text) && !/^\S+ \p{Lu}\p{Ll}|^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d/u.test(text) ? text[0]!.toLowerCase() + text.slice(1) : text;
 
 /** Why a chart has nothing to show, or nothing at all when it does. */
 export function whyEmpty({ values, status, spread, field }: Answer, filtered: boolean) {

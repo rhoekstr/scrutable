@@ -374,7 +374,7 @@ test("the technical tab draws its measurements, and times this device", async ()
 
 test("going back from a tab with a full-size chart leaves the page usable", async () => {
   const { page, complaints } = await browser.open("/playground/#508"), tabs = page.getByRole("navigation", { name: "Playground" }).getByRole("link");
-  await tabs.nth(2).click(); await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot?.querySelectorAll(".view").length === 13);
+  await tabs.nth(2).click(); await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot?.querySelectorAll(".view").length === 14);
   await page.getByRole("button", { name: "Full size: Applications waiting now" }).click();
   await page.goBack(); await tabs.nth(0).click();
   assert.equal(await page.locator(".tabs [aria-current=page]").innerText(), "General data");

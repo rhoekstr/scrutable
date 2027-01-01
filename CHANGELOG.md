@@ -2,6 +2,24 @@
 
 A change that breaks code already using Scrutable raises the first number, something new raises the middle one, and a fix raises the last.
 
+## 2.7.0, December 31, 2026
+
+**A Process Map can play.** Bubbles go from phase to phase as the dates go by:
+
+```js
+const { data, ...spec } = phasesFrom(actions, { asOf: "2026-03-31", dates: "moved", done: ["Issued"] });
+```
+
+- **`dates: "moved"` gives a row for each move,** and the map gets a play button.
+- **A bubble is a round number of moves,** such as 5, picked so the busiest date fits. It's the same for every phase and every date, and the key says how many.
+- **What goes back goes under the boxes.** What skips a phase, or leaves for good before the last one, goes over them.
+- **The table says it in words:** how many arrived and left, and where they went.
+- **A box can show the most there at once, or whether its phase is filling or emptying.** Use `valueAs` for the height and `wideAs` for the width, with `"most"` or `"change"`.
+- **`overTime: "running"` is new for number columns.** It adds up everything until the latest date showing, such as how many are waiting.
+- **A number format can start with `+`,** so a change reads "+1,234".
+- **`per` can go with `count`.** A name is left out when that column adds up to 0 for it.
+- **Fixed:** a note under a table of charts could start a month with a small letter.
+
 ## 2.6.0, December 31, 2026
 
 **One setting says what each date is:** a day, a week, a month, a quarter or a year.

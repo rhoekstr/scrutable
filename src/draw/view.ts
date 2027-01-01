@@ -1,5 +1,5 @@
 // What a view can ask for, and a card with one chart in it.
-import { columnsOf, partsOf, specOf, type Answer, type AnswerSpec, type Item, type Question } from "../data/answer.ts";
+import { columnsOf, isAtMoment, partsOf, specOf, type Answer, type AnswerSpec, type Item, type Question } from "../data/answer.ts";
 import { endOf, startOf, type Each } from "../data/periods.ts";
 import { fail, onlyThese } from "../data/error.ts";
 import { format, readDate, type Format } from "../data/format.ts";
@@ -7,13 +7,13 @@ import type { Notes } from "../data/notes.ts";
 import type { Box, Places } from "../data/places.ts";
 import type { AskedScale, Scale } from "../data/shape.ts";
 import type { LocationColumns, Spots } from "../data/spots.ts";
-import { isUsable, type NumberSpec, type Table, type TableSpec } from "../data/table.ts";
+import { isUsable, type Table, type TableSpec } from "../data/table.ts";
 import { INSIDES } from "../look/theme.ts";
 import { bars } from "./bars.ts";
 import { Card, HEIGHTS, type Drawn, type Shell } from "./card.ts";
 import { button, html } from "./dom.ts";
 import type { Cell, Named } from "./export.ts";
-import { askFor, type Extras, type ExtraSpec } from "./extras.ts";
+import { askFor, type Column, type Extras, type ExtraSpec } from "./extras.ts";
 import type { Ink } from "./inks.ts";
 import { hasLeaders, KINDS, kindsThat, listOf, refuse, SETTINGS, type Kind } from "./kinds.ts";
 import type { Moves } from "./motion.ts";
@@ -68,8 +68,8 @@ export type ViewSpec = { /** Names in braces follow the filters. `{state} popula
     | { kind: "gauge" } & Pick<OneSpec, "scale">
     /** A builder's level. Its bubble shows how far the number is from its target, or from what it's compared with. */
     | { kind: "level" } & Pick<OneSpec, "reach">)))
-  /** A process, with a box for each phase in `by`, from left to right. `value` sets how tall a box is, and `wide` how wide. Without them, that's how many are in the phase now, and the average time in it, from the columns that `phasesFrom()` makes. */
-  | { kind: "process"; by: string; value?: string; /** A number column or a rate, for how wide each box is. */ wide?: string; /** The phases in order. Without it, they're in order by name. Any that are left out go last. */ order?: string[] } & WordSpec
+  /** A process, with a box for each phase in `by`, from left to right. `value` sets how tall a box is, and `wide` how wide. Without them, that's how many are in the phase now, and the average time in it, from the columns that `phasesFrom()` makes. With `dates: "moved"` there, it gets a play button, and bubbles go from phase to phase. */
+  | { kind: "process"; by: string; value?: string; /** A number column or a rate, for how wide each box is. */ wide?: string; /** The phases in order. Without it, they're in order by name. Any that are left out go last. */ order?: string[] } & ProcessSpec & WordSpec
   /** A yes or no answer, such as pass or fail, in a pill with an icon and a word. `value` is a yesno column. Over several rows, it says how many are yes. */
   | { kind: "pill"; value: string; by?: undefined }
   /** A table with a row for each name, and a small chart, a number or a pill in every column. */
@@ -89,6 +89,19 @@ export type SmallSpec = { title?: string; value: string } & (
   | { kind: "survey" } & SurveySpec);
 /** A heading of its own among the charts, for the ones after it. */
 export type TitleSpec = { kind: "title"; /** It can have tags, as a chart's title can. */ title: string };
+type ProcessSpec = {
+  /** Another way to read `value`, when that's a running number, such as how many are there. `most` is the most there were at once, on any date showing. While dates play, it's the most so far. `change` is how much it went up or down over the dates showing, so a box is taller than half when its phase is filling and shorter when it's emptying. */
+  valueAs?: RunningAs;
+  /** The same for `wide`. */
+  wideAs?: RunningAs;
+  /** A category column with the phase each row went to next, for the bubbles. The columns from `phasesFrom()` are used without asking. */
+  to?: string;
+  /** The number column that says how many left and went there. It goes with `to`. */
+  moves?: string;
+  /** The number column that says how many arrived in each phase. With it, there are bubbles for new arrivals too. */
+  arrivals?: string;
+};
+export type RunningAs = "most" | "change";
 type SurveySpec = {
   answers: AnswerSpec;
   /** Bars on both sides of a line, with a neutral answer across it. Without this, every answer has a bar of its own, and they all start from the same line. Each side is named for the words its answers share, such as "Agree". For other names, use a pair: the first half of the answers, then the second. */
@@ -162,7 +175,7 @@ type WordSpec = {
 };
 
 /** A view with every setting any kind can have, to check or read one without knowing its kind. */
-export type AnyView = SizeSpec & { kind: ViewSpec["kind"]; title: string; value: string; values?: string[]; by?: string; stages?: string[]; answers?: AnswerSpec; sides?: SurveySpec["sides"]; questions?: string[]; upright?: boolean; list?: boolean; boxplot?: boolean; per?: string; wide?: string; outline?: boolean; middle?: boolean; columns?: AnyView[]; chart?: AnyView; scales?: ScalesSpec["scales"]; /** Where the dots of a map are, once they have been found. */ spots?: Spots; /** A view for each layer of a map stack, and what each one knows of the others. */ steps?: AnyView[]; zoom?: Zoom } & HeatSpec & Partial<MapSpec> & ExtraSpec & WordSpec & SaidSpec & ZeroSpec & Omit<OneSpec, "scale"> & { scale?: Scale; count?: string; along?: string; alongScale?: Scale };
+export type AnyView = SizeSpec & { kind: ViewSpec["kind"]; title: string; value: string; values?: string[]; by?: string; stages?: string[]; answers?: AnswerSpec; sides?: SurveySpec["sides"]; questions?: string[]; upright?: boolean; list?: boolean; boxplot?: boolean; per?: string; wide?: string; valueAs?: RunningAs; wideAs?: RunningAs; moves?: string; arrivals?: string; outline?: boolean; middle?: boolean; columns?: AnyView[]; chart?: AnyView; scales?: ScalesSpec["scales"]; /** Where the dots of a map are, once they have been found. */ spots?: Spots; /** A view for each layer of a map stack, and what each one knows of the others. */ steps?: AnyView[]; zoom?: Zoom } & HeatSpec & Partial<MapSpec> & ExtraSpec & WordSpec & SaidSpec & ZeroSpec & Omit<OneSpec, "scale"> & { scale?: Scale; count?: string; along?: string; alongScale?: Scale };
 
 /** A column a chart is split by: which of its names the filters keep, how each looks, and what choosing one does. `isColored` is only about Sankey charts, surveys, and before and after charts. */
 export type Split = { label: string; kept: ReadonlySet<string>; isColored(): boolean; ink(item: Item): Ink; pick?(name: string): void };
@@ -197,7 +210,7 @@ export type Shown = {
   /** Every column it's split by. `kept`, `ink` and `pick` are about the first one. */
   splits: Split[];
   /** What a question about shape counts. Without a column of its own, it has no name to use in a sentence. */
-  counted?: { label: string; format: Format; isNamed: boolean; /** What each one is, when a number is added up for it first, such as an application. */ per?: string };
+  counted?: { label: string; format: Format; isNamed: boolean; /** What each one is, when a number is added up for it first, such as an application. */ per?: string; /** Then it's left out when this is 0 for it. */ only?: string };
   /** The number that goes across, in a density field. */
   along?: { label: string; format: Format };
   /** The number that shades a map's dots, when another one sets their size. */
@@ -224,6 +237,8 @@ export type Chart = {
   summary?(shown: Settled): string;
   /** Whether its scale can go without zero. It decides once. */
   floats?(shown: Settled): boolean;
+  /** More columns for its table and lines for its tooltip, after its second number. `read` gives a column's label and format. */
+  columns?(shown: Settled, read: (name: string) => { label: string; format: Format }): Column[];
   /** What would mislead people if the chart didn't say it, such as numbers it can't draw. `drawn` is the same, with the chart's own short numbers, which decide where a scale ends. */
   caveat?(shown: Settled, drawn: Settled): string;
   /** The regions of a map that are pulled apart, when it shows more than one. */
@@ -279,6 +294,8 @@ const fill = (view: AnyView): AnyView => partOf(view?.kind)?.fill?.(view) ?? vie
 /** A view as the rest of Scrutable reads it. With several numbers, the first is its value. */
 export function readView(view: ViewSpec, table: TableSpec): AnyView {
   const any = view as AnyView, small = any?.kind === "multiples" ? any.chart && [any.chart] : any?.kind === "table" ? any.columns : undefined;
+  // A part makes columns with names like that, and only it can use them.
+  if ([any, ...(Array.isArray(small) ? small : [])].some(v => v && Object.values(v).some(name => typeof name === "string" && /^\0./.test(name)))) fail(`"${any.title}" uses a column that isn't in the table.`);
   if (any?.steps !== undefined) fail(`"${any.title}" has "steps", which isn't a setting.`); // A map stack gets its own later.
   if (small && any.zero !== undefined) fail(`"${any.title}" has zero: ${any.zero}. Put it in ${any.columns ? "the column" : "chart"} instead, because the small charts are what have scales.`);
   if (any?.kind === "multiples" && any.columns !== undefined) fail(`"${any.title}" ${refuse("multiples", "columns")}`);
@@ -312,7 +329,7 @@ export function questionsFor(view: AnyView, table: Table): Question[] {
   const { columns, title, kind, by } = view, { steps, ...asked } = view, question = questionFor(kind === "multiples" ? { ...view, columns: undefined } : asked, table);
   // Every layer asks the same thing, split by its own places.
   if (steps) return steps.map(step => ({ ...question, by: step.by!, ...askLeaders(step), ...(step.shade !== undefined && { also: [{ value: step.shade }] }) }));
-  if (!columns) return [question];
+  if (!columns) return [question, ...moreOf(view)];
   return columns.map(column => {
     if (hasTags(column.title)) fail(`"${title}" has a small chart titled "${column.title}", and only a whole chart's title can follow the filters. Leave out the braces.`);
     const name = column.title, small = { ...column, title: `${title}: ${name}`, by: KINDS[column.kind].by === "always" ? by : undefined };
@@ -324,6 +341,13 @@ export function questionsFor(view: AnyView, table: Table): Question[] {
 
 /** Whether a view has a place for every date. */
 export const hasDates = ({ kind, across }: Pick<AnyView, "kind" | "across">) => KINDS[kind].eachDate || kind === "heat" && across === undefined;
+
+/** What its part asks besides the usual. */
+const moreOf = (view: AnyView) => partOf(view.kind)?.asks?.(view) ?? [];
+/** How many questions a view asks. */
+export const countQuestions = (view: AnyView) => (view.columns ?? view.steps)?.length ?? 1 + moreOf(view).length;
+/** Whether it has a play button, because it shows how things change from date to date. */
+export const canPlay = (view: AnyView) => hasDates(view) || moreOf(view).length > 0;
 
 /** Checks a view, and says what it needs to know. */
 export function questionFor(view: AnyView, table: Table): Question {
@@ -354,15 +378,15 @@ export function questionFor(view: AnyView, table: Table): Question {
   const pieces = { overlap: "pieces", sankey: "flows", survey: "answers" }[view.kind as string];
   if (pieces && partsOf(spec, view.value)?.length === 2) fail(`"${view.title}" can't show "${view.value}", because a rate can't be split into ${pieces} that add up. Use bars instead.`);
   // Names that aren't there are refused later, with the ones to choose from.
-  const inUse = (name: string) => partsOf(spec, name)?.map(part => spec.columns[part] as NumberSpec), main = inUse(view.value);
+  const inUse = (name: string) => partsOf(spec, name)?.map(part => isAtMoment(spec, part)), main = inUse(view.value);
   for (const name of [view.target?.min, view.target?.max, view.compare, view.projection?.value]) {
     const other = typeof name === "string" && inUse(name);
     if (!main || !other) continue;
     if (main.length !== other.length) fail(`"${view.title}" can't use "${name}" with "${view.value}", because one is a rate and the other is an amount.`);
-    if (!eachDate && main.some((part, i) => part.overTime !== other[i]!.overTime)) fail(`"${view.title}" can't use "${name}" with "${view.value}", because one uses only the latest date and the other adds up every date. Give them the same overTime, or use a trend.`);
+    if (!eachDate && main.some((isIt, i) => isIt !== other[i])) fail(`"${view.title}" can't use "${name}" with "${view.value}", because one uses only the latest date and the other adds up every date. Give them the same overTime, or use a trend.`);
   }
   const asked = (scale?: Scale): AskedScale | undefined => view.zero ? { ...scale, zero: true } : scale;
-  return { value: view.value, by: view.by, isCompared: view.kind === "bars" || view.kind === "process", ...own, eachDate: hasDates(view), most: columnsOf(view).length ? most : undefined, ...askFor(view), ...(view.kind === "pill" && { also: [...rate!.divide, rate!.answer!.unknown].map(value => ({ value })) }), ...(view.values && { also: view.values.slice(1).map(value => ({ value, isDrawn: true })) }), ...((view.shade ?? view.wide) && { also: [{ value: (view.shade ?? view.wide)! }] }), ...(takes.includes("count") && { shape: { count: view.count, ...(view.per !== undefined && { per: view.per }), scale: asked(view.scale), ...(view.along !== undefined && { along: { value: view.along, scale: asked(view.alongScale) } }) } }) };
+  return { value: view.value, by: view.by, isCompared: view.kind === "bars" || view.kind === "process", eachDate: hasDates(view), most: columnsOf(view).length ? most : undefined, ...askFor(view), ...own, ...(view.kind === "pill" && { also: [...rate!.divide, rate!.answer!.unknown].map(value => ({ value })) }), ...(view.values && { also: view.values.slice(1).map(value => ({ value, isDrawn: true })) }), ...(view.shade && { also: [{ value: view.shade }] }), ...(takes.includes("count") && { shape: { ...(view.per === undefined ? { count: view.count } : { per: view.per, only: view.count }), scale: asked(view.scale), ...(view.along !== undefined && { along: { value: view.along, scale: asked(view.alongScale) } }) } }) };
 }
 
 /** Checks the settings that need nothing from the data. */
@@ -382,7 +406,6 @@ export function checkSettings({ kind, title, upright, list, boxplot, outline, mi
   }
   if (count !== undefined && typeof count !== "string") fail(`"${title}" has count: "${count}". Name the column that says how many each row stands for.`);
   if (per !== undefined && typeof per !== "string") fail(`"${title}" has per: "${per}". Name the category column to add up by.`);
-  if (per !== undefined && count !== undefined) fail(`"${title}" has per and count. With per, each name counts once, so leave out count.`);
 }
 
 /** What a chart gets from the dashboard it's in. */

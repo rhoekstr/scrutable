@@ -6,7 +6,7 @@ An app hands over one plain table. Scrutable draws the charts and links their fi
 
 Every chart can say where its numbers came from, and can be saved as a picture or a spreadsheet file.
 
-**Version 2.6.0.** [What changed in each version](CHANGELOG.md). The code is private for now, and the playground is public. The goal is a chart you can read in five seconds. The charts are tested in Chromium (the browser behind Chrome and Edge), Firefox and WebKit (the engine behind Safari), and version 2.1.0 was checked in Safari on a simulated iPhone. Testing with people, including those who use a screen reader every day, is still to come. [The plan](docs/PLAN.md) says what comes next.
+**Version 2.7.0.** [What changed in each version](CHANGELOG.md). The code is private for now, and the playground is public. The goal is a chart you can read in five seconds. The charts are tested in Chromium (the browser behind Chrome and Edge), Firefox and WebKit (the engine behind Safari), and version 2.1.0 was checked in Safari on a simulated iPhone. Testing with people, including those who use a screen reader every day, is still to come. [The plan](docs/PLAN.md) says what comes next.
 
 ![Two linked charts about made-up city jobs: a gauge that shows 94.2% of jobs filled, past a target of 90%, and a line chart of employees over time by department.](playground/share.png)
 
@@ -37,7 +37,7 @@ Give Scrutable a table and say which charts you want. You don't have to decide a
 - **Distribution:** how numbers are spread out (a density plot), instead of a histogram, with a box plot (box-and-whisker plot) over it if you like.
 - **Density:** a density field, which is a 2D density plot that keeps the outliers as dots. It's for when a scatter plot would have too many points to read (overplotting). It also describes its shape in words and in a table.
 - **Sankey:** a Sankey diagram (also called a flow diagram, and close to an alluvial diagram). It follows a total from the names in one column to the names in the next. Choosing a name leaves only what goes to and from it, all the way across.
-- **Process Map:** a process flow with a box for each phase, in order. Its height is how many are there now, and its width is how long the phase takes on average, so a bottleneck is easy to see. Scrutable can work both out from a list of when each item arrived in each phase.
+- **Process Map:** a process flow with a box for each phase, in order. Its height is how many are there now, and its width is how long the phase takes on average, so a bottleneck is easy to see. Scrutable can work both out from a list of when each item arrived in each phase. It can play, too, with bubbles that go from phase to phase.
 - **Survey:** a Likert chart for survey answers, with a small bar for each answer, or bars on both sides of a line (a diverging stacked bar chart), with neutral across the middle and "Not applicable" counted apart.
 - **Heat Table:** a highlight table, which is a real table with its cells shaded by value, like a heat map that keeps its numbers. It's for names over time or two categories at once, and nothing depends on telling shades apart.
 - **Chart Table:** a table with sparklines, or with small bars, gauges, levels, distributions and more, where every small chart also has its value as text. Clicking one opens all of it, as large as the window.
@@ -141,7 +141,7 @@ How it works, and every setting: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 
 ### Load only the charts you need
 
-The npm package comes in pieces. The main import is 97 KB zipped, and has bars, line charts, single numbers, pills, filters, tables, exports and the 508 check. Each other chart is one more line, such as `import "@awrylabs/scrutable/map"`, and most add 3 to 10 KB. Everything together is 237 KB. [Every import and its size](docs/HOW_IT_WORKS.md#add-the-charts-you-need).
+The npm package comes in pieces. The main import is 101 KB zipped, and has bars, line charts, single numbers, pills, filters, tables, exports and the 508 check. Each other chart is one more line, such as `import "@awrylabs/scrutable/map"`, and most add 3 to 10 KB. Everything together is 245 KB. [Every import and its size](docs/HOW_IT_WORKS.md#add-the-charts-you-need).
 
 ## License
 

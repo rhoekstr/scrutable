@@ -9,7 +9,9 @@ export type Sample = {
   /** False when the data covers a year or less, so nothing can be compared with the year before. */
   hasPriorYear?: false;
   /** What each of its dates is, when that isn't a month. */
-  dates?: "year";
+  dates?: "year" | "day";
+  /** What they're joined into at first. */
+  each?: "week" | "month";
 };
 
 /** Stands in for the counties in a sample's views until the page has loaded them, because they're in a large file of their own. */

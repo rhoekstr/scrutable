@@ -1,10 +1,12 @@
 // From a list of actions to how long each item was in each phase, and numbers that count each item once.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Answers, STATUS, type Question } from "../src/data/answer.ts";
+import { Answers, MOST, STATUS, type Question } from "../src/data/answer.ts";
 import { phasesFrom, type PhaseSpec } from "../src/data/phases.ts";
 import { table, type TableSpec } from "../src/data/table.ts";
-import { layOut } from "../src/draw/process.ts";
+import { unitFor } from "../src/draw/bubbles.ts";
+import { layOut, leftAndCame, waysOf } from "../src/draw/process.ts";
+import { lower } from "../src/draw/words.ts";
 
 /** A goes back to review once, B is still in review, C is finished, and D has only arrived. */
 const ACTIONS = [
@@ -178,4 +180,88 @@ test("boxes share one scale, and each gets at least the room its words need", ()
   const { scale, widths } = layOut([1, 0.5, 0.01], [40, 40, 60], 400, 1000);
   assert.ok(Math.abs(widths.reduce((a, b) => a + b) - 400) < 0.01); assert.ok(Math.abs(widths[0]! - scale) < 1e-6 && Math.abs(widths[1]! - scale / 2) < 1e-6); assert.equal(widths[2], 60);
   assert.deepEqual(layOut([1, 1], [10, 10], 900, 100), { scale: 100, widths: [100, 100] });
+});
+
+test("a process map has no bubbles for new arrivals where a hidden number of moves would show through", () => {
+  const item = (name: string) => ({ name }), stages = [{ column: "phase", items: [item("In"), item("Check")] }, { column: "next", items: [item("Check"), item("Done")] }].map(s => ({ ...s, values: new Float64Array(2), status: new Uint8Array(2) }));
+  const flow = (status: number) => ({ stages, links: [{ stage: 0, from: 0, to: 0, value: status ? NaN : 4, status }, { stage: 0, from: 1, to: 1, value: 9, status: 0 }] });
+  assert.deepEqual(waysOf(flow(0), ["In", "Check"], [6, 7]), [{ from: 0, to: 1, many: 4 }, { from: 1, to: undefined, many: 9 }, { from: undefined, to: 0, many: 6 }, { from: undefined, to: 1, many: 3 }]);
+  assert.deepEqual(waysOf(flow(STATUS.hidden), ["In", "Check"], [6, 7]), [{ from: 1, to: undefined, many: 9 }, { from: undefined, to: 0, many: 6 }]);
+});
+
+test("a bubble stands for the least round number that fits", () => {
+  assert.deepEqual([[9, 10], [11, 10], [21, 10], [117, 24], [2e9, 30], [0.4, 10], [5, 0]].map(([most, fits]) => unitFor(most!, fits!)), [1, 2, 5, 5, 1e8, 1, 5]);
+});
+
+test("each way to date the phases keeps only its own names", () => {
+  const also = (name: string, dates: "started" | "moved") => () => phasesFrom({ item: ["a"], phase: ["In"], time: ["2026-01-01"] }, { asOf: "2026-01-31", dates, also: { [name]: { label: "X", names: ["y"] } } });
+  also("day", "started")(); also("next", "started")(); also("started", "moved")();
+  for (const name of ["day", "next", "arrived", "here"]) assert.throws(also(name, "moved"), /taken/);
+});
+
+test("a small number that arrived or left is hidden with everything that gives it away", () => {
+  const act = (rows: [item: string, phase: string, time?: string][]) => ({ item: rows.map(r => r[0]), phase: rows.map(r => r[1]), time: rows.map(r => r[2] ?? "2026-01-01") }), many = (n: number, phase: string, next = "", moved = 0) => Array.from({ length: n }, (_, i): [string, string, string?][] => [[`${phase}${i}`, phase], ...(i < moved ? [[`${phase}${i}`, next, "2026-01-10"] as [string, string, string]] : [])]).flat();
+  const read = (rows: [string, string, string?][], hide?: TableSpec["hide"]) => {
+    const { data, ...spec } = phasesFrom(act(rows), { asOf: "2026-01-31", dates: "moved" }), order = ["A", "B"], zeros = ["here", "left", "arrived"];
+    const [phases, moves] = new Answers(table({ source: "Test", asOf: "2026-01-31", hide, ...spec }, data), [{ value: "here", by: "phase", also: ["average", "left", "arrived"].map(value => ({ value })), order, zeros }, { value: "left", stages: ["phase", "next"], isMoves: true }]).all();
+    const [left, came] = leftAndCame({ ...phases!, more: [moves!] });
+    return { left: [...left.values], came: [...came!.values], ways: waysOf(moves!.flow!, order, came!.values) };
+  };
+  // 20 of the 23 that arrived in A came from B, so the last 3 came from outside.
+  const rows = [...many(3, "A"), ...many(30, "B", "A", 20)];
+  assert.deepEqual(read(rows), { left: [0, 20], came: [23, 30], ways: [{ from: 1, to: 0, many: 20 }, { from: undefined, to: 0, many: 3 }, { from: undefined, to: 1, many: 30 }] });
+  assert.deepEqual(read(rows, { below: 5 }), { left: [NaN, 20], came: [NaN, 30], ways: [{ from: 1, to: 0, many: 20 }, { from: undefined, to: 1, many: 30 }] });
+  // Arrivals are rows too, and they don't make 20 moves a small number.
+  assert.deepEqual(read([...many(3, "B"), ...many(30, "A", "B", 20)], { below: 5 }).ways, [{ from: 0, to: 1, many: 20 }, { from: undefined, to: 0, many: 30 }]);
+});
+
+test("where rows went next is right with hundreds of names, and a map refuses that many", () => {
+  const names = Array.from({ length: 300 }, (_, i) => `N${String(i).padStart(3, "0")}`), phase = names.map(() => "A");
+  const all = table({ source: "Test", asOf: "2026-01-31", date: "day", columns: { day: { type: "date", label: "Day" }, phase: { type: "category", label: "Phase" }, next: { type: "category", label: "Next" }, left: { type: "number", label: "Left", format: ",.0f", across: "sum", overTime: "sum" } } }, { day: names.map(() => "2026-01-01"), phase, next: names, left: names.map((_, i) => i + 1) });
+  const { stages, links } = new Answers(all, [{ value: "left", stages: ["phase", "next"], isMoves: true }]).all()[0]!.flow!;
+  for (const { to, value } of links) assert.equal((stages[1]!.items[to] as { name: string }).name, names[value - 1]);
+  assert.equal(links.length, 300);
+});
+
+test("words in the middle of a sentence start with a small letter, and names and dates keep theirs", () => {
+  assert.deepEqual(["Average days", "Jan 2026 has only Jan 5", "New York", "GDP", "May 2026", "Maybe 3"].map(lower), ["average days", "Jan 2026 has only Jan 5", "New York", "GDP", "May 2026", "maybe 3"]);
+});
+
+/** Two weeks after each other: 8 go from In to Check in one, and 14 from Check to four ways to finish in the next. */
+const playing = (hide?: TableSpec["hide"], filters: string[] = ["phase"]) => {
+  const rows: [string, string, string][] = [], go = (many: number, name: string, ...steps: [phase: string, time: string][]) => { for (let i = 0; i < many; i++) for (const [phase, time] of steps) rows.push([name + i, phase === "End" ? `End ${i % 4}` : phase, time]); };
+  go(8, "a", ["In", "2026-01-06"], ["Check", "2026-01-14"]); go(14, "b", ["Check", "2026-01-07"], ["End", "2026-01-21"]);
+  const { data, ...spec } = phasesFrom({ item: rows.map(r => r[0]), phase: rows.map(r => r[1]), time: rows.map(r => r[2]) }, { asOf: "2026-01-31", dates: "moved", done: ["End 0", "End 1", "End 2", "End 3"] });
+  const made = table({ source: "Test", asOf: "2026-01-31", hide, ...spec }, data), top = `${MOST}here`;
+  const all = { ...made, spec: { ...made.spec, columns: { ...made.spec.columns, [top]: made.spec.columns.here! } }, numbers: { ...made.numbers, [top]: made.numbers.here! } };
+  const answers = new Answers(all, [
+    { value: "here", by: "phase", isCompared: true, order: ["In", "Check"], also: ["average", "left", "arrived"].map(value => ({ value })), zeros: ["here", "left", "arrived"] }, { value: "left", stages: ["phase", "next"], isMoves: true }, { value: top }, { value: "here", by: "next" },
+  ], filters, "week");
+  answers.all();
+  return answers;
+};
+
+test("choosing a phase doesn't change where everything went", () => {
+  const answers = playing(), go = () => { const [, moves] = answers.all(); return waysOf(moves!.flow!, ["In", "Check"]); }, whole = go();
+  assert.deepEqual(whole, [{ from: 0, to: 1, many: 8 }, { from: 1, to: undefined, many: 14 }]);
+  answers.filter({ kind: "keep", column: "phase", names: ["Check"] }); assert.deepEqual(go(), whole);
+  const [, moves] = answers.filter({ kind: "moment", at: "2026-01-12w" }); assert.deepEqual(waysOf(moves!.flow!, ["In", "Check"]), [{ from: 0, to: 1, many: 8 }]);
+});
+
+test("what a bubble stands for comes from every date, with all the ways to finish together", () => {
+  const [, moves] = playing().filter({ kind: "moment", at: "2026-01-05w" }), { high, ways } = moves!.extent!;
+  assert.equal(high, 14); assert.deepEqual([...ways!.values()].sort(), [["Check", "End 0"], ["Check", "End 1"], ["Check", "End 2"], ["Check", "End 3"], ["In", "Check"]]);
+});
+
+test("with small counts hidden, a phase where nothing moved is judged by everyone who has been there", () => {
+  const answers = playing({ below: 5 }), at = (date: string) => { const [phases, moves] = answers.filter({ kind: "moment", at: date }), [left] = leftAndCame({ ...phases!, more: [moves!] }); return [[...phases!.values], [...left.values]]; };
+  assert.deepEqual(at("2026-01-12w"), [[0, 22], [8, 0]]);
+  assert.deepEqual(at("2026-01-19w"), [[0, 8], [0, 14]]);
+});
+
+test("the most at once has what was there before a week's first row, and a name nobody has reached yet has zero", () => {
+  const answers = playing(undefined, []); answers.filter({ kind: "dates", from: "2026-01-19w", to: "2026-01-19w" });
+  assert.equal(answers.all()[2]!.values[0], 22); // 8 by the end of it.
+  const [, , , next] = playing().filter({ kind: "moment", at: "2026-01-05w" }); // Nobody has gone to the end yet.
+  next!.items.forEach((item, k) => { if ((item as { name: string }).name.startsWith("End")) assert.equal(next!.values[k], 0); });
 });

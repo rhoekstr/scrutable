@@ -84,12 +84,12 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 
 | Import | Adds | Zipped |
 | --- | --- | --- |
-| `@awrylabs/scrutable` | Trend, Multi-Line, Dual Axis, Horizontal Bar, Vertical Bar, Card, Pill, filters, tables, exports and the 508 check | 97 KB |
+| `@awrylabs/scrutable` | Trend, Multi-Line, Dual Axis, Horizontal Bar, Vertical Bar, Card, Pill, filters, tables, exports and the 508 check | 101 KB |
 | `/gauge` | Gauge | 3 KB |
 | `/level` | Level | 3 KB |
 | `/change` | Before/After | 5 KB |
 | `/heat` | Heat Table | 5 KB |
-| `/process` | Process Map, and `phasesFrom()` | 5 KB |
+| `/process` | Process Map, and `phasesFrom()` | 9 KB |
 | `/overlap` | Overlap | 6 KB |
 | `/sankey` | Sankey | 6 KB |
 | `/table` | Chart Table | 7 KB |
@@ -103,7 +103,7 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 | `/us-congress` | Congressional districts | 47 KB |
 | `/us-metro-areas` | Metro areas | 75 KB |
 | `/us-counties` | Counties | 291 KB |
-| `/all` | Every chart and the font, without the shapes | 237 KB in all |
+| `/all` | Every chart and the font, without the shapes | 245 KB in all |
 
 Two charts can share some code, and an app loads that once, so together they add less than this.
 
@@ -112,7 +112,7 @@ Two charts can share some code, and an app loads that once, so together they add
 - **Charts:** line charts, dual-axis charts, bars across or upright, single numbers, gauges, levels, and an overlap donut, which works like a Venn diagram with numbers.
 - **How numbers are spread out:** density plots with box plots over them, and 2D density plots that keep the outliers as dots.
 - **How things flow:** Sankey diagrams.
-- **A process map:** a box for each phase of a process. Its height is how many are there now, and its width is how long the phase takes on average. `phasesFrom()` works both out from a list of when each item arrived in each phase.
+- **A process map:** a box for each phase of a process. Its height is how many are there now, and its width is how long the phase takes on average. `phasesFrom()` works both out from a list of when each item arrived in each phase. It can play, too, with bubbles that go from phase to phase.
 - **Likert charts for survey answers:** a small bar for each answer, or bars on both sides of a line (a diverging stacked bar chart). "Not applicable" is counted apart.
 - **Before and after:** a dumbbell chart (or connected dot plot), with two dots for each name and a line between them.
 - **Heat Table** (a highlight table): a real table with its cells shaded by value, like a heat map that keeps its numbers, for names over time or two categories at once.
