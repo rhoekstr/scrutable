@@ -6,7 +6,7 @@ import type { Grid, only } from "./grid.ts";
 import { KINDS } from "./kinds.ts";
 import type { coloredIn, onlyLed } from "./leaders.ts";
 import type { Small } from "./mini.ts";
-import type { aboveOf, trailOf, whereIn, withLayers } from "./stack.ts";
+import type { aboveOf, answerIn, heldWith, trailOf, wheresIn, withLayers } from "./stack.ts";
 import type { AnyView, Chart, Made, ViewSpec } from "./view.ts";
 
 /** What a chart brings with it. */
@@ -30,7 +30,7 @@ export type Part = {
   /** What only maps need from the dashboard. */
   map?: MapPart;
 };
-type MapPart = { withSpots(view: AnyView, table: Table): AnyView; atlasOf: typeof atlasOf; withLayers: typeof withLayers; whereIn: typeof whereIn; aboveOf: typeof aboveOf; trailOf: typeof trailOf; coloredIn: typeof coloredIn; onlyLed: typeof onlyLed };
+type MapPart = { withSpots(view: AnyView, table: Table): AnyView; atlasOf: typeof atlasOf; withLayers: typeof withLayers; wheresIn: typeof wheresIn; answerIn: typeof answerIn; heldWith: typeof heldWith; aboveOf: typeof aboveOf; trailOf: typeof trailOf; coloredIn: typeof coloredIn; onlyLed: typeof onlyLed };
 type Kind = ViewSpec["kind"];
 
 const PARTS = new Map<Kind, Part>();

@@ -109,6 +109,7 @@ export async function dashboard(element: HTMLElement, asked: DashboardSpec): Pro
   const each = checkEach(spec);
   checkLook(spec.look, spec.table); // Finds mistakes before anything is drawn.
   if (spec.views.some(v => v?.layers)) spec = { ...spec, ...partOf("map")?.map!.withLayers(spec.views, spec.table) };
+  for (const v of spec.views) if (v.follow && !v.follows) fail(`"${v.title}" has follow: true, and there's no Map Stack on this dashboard with its places. Leave it out, or split it by the same column as the map.`);
   spec = spec.views.reduce((spec, v, i) => { const made = partOf(v.kind)?.derive?.(v, spec.table); return made ? { ...spec, table: made.table, views: spec.views.with(i, made.view) } : spec; }, spec);
   const call = ++calls, menus = spec.filters ?? [], asks = spec.views.map((v, i) => { const card = spec.inside[i], by = spec.views[card!]?.by, own = questionsFor(v, spec.table); return by ? own.map((q): Question => ({ ...q, within: { key: rowKey(card!), by } })) : own; }), questions = asks.flat(), whole = spec.table;
   // It also refuses columns that aren't there. The chart with the mistake comes first.
@@ -117,7 +118,7 @@ export async function dashboard(element: HTMLElement, asked: DashboardSpec): Pro
   spec = { ...spec, views: spec.views.map(v => partOf(v.kind)?.map?.withSpots(v, whole) ?? v), table: slimmed };
   /** What titles can ask about: everything people can filter by. */
   const tags = tagsFor([...new Set([...menus, ...spec.views.flatMap(splitBy)])].map(column => [column, whole.spec.columns[column]!.label]));
-  for (const { title, text } of [spec, ...heads, ...spec.views] as { title: string; text?: string }[]) { checkTitle(title, tags, isDated(whole.spec)); if (text) checkTitle(text, tags, isDated(whole.spec), "text"); }
+  for (const { title, text, kind, steps } of [spec, ...heads, ...spec.views] as { title: string; text?: string; kind?: string; steps?: unknown }[]) { checkTitle(title, tags, isDated(whole.spec), "title", !!steps || kind === "bars"); if (text) checkTitle(text, tags, isDated(whole.spec), "text"); }
   const [counter] = await Promise.all([startCounter(spec.table, questions, menus, each, spec.worker), loadFont()]);
   try {
     if ((drawn.get(element) ?? 0) > call) throw new DOMException("A newer dashboard took this one's place.", "AbortError");
@@ -266,7 +267,7 @@ class Board {
     this.views = spec.views.map((v, i) => {
       const shell = this.shellFor(i, () => this.views[i]?.title ?? v.title, isOverTime(v), Number(spec.heads.some(h => h.at <= i)) + Number(spec.inside[i] !== undefined)), splits = (v.steps ?? [v]).flatMap(columnsOf).map(column => this.splitFor(column, i));
       if (v.columns) return new (partOf(v.kind)!.grid!.Grid)(v, spec.table.spec, { ...shell, split: splits[0]!, row: { count: name => { this.opening.set(i, name); this.wait({ kind: "keep", column: rowKey(i), names: [name] }); this.quietly(this.catchUp()); }, full: this.full, draw: isStill => this.show(false, i, isStill), changed: () => { this.closeReport(); this.player.leave(); this.repairSoon(); } }, splitOf: name => ({ ...this.splitFor(name, i), label: columns[name]!.label, kept: this.keptIn(name) }), open: (column, name) => this.open(i, column, name) });
-      return new View(v, spec.table.spec, { ...shell, ...(KINDS[v.kind].grows && { showNames: most => { this.closeReport(); return this.change({ kind: "most", question: this.firstOf(i), most }); } }), notes: notes[i], splits, goTo: step => this.quietly(this.goUp(v.steps!, step)), ink: item => v.values ? this.numberInks.of(item, i) : this.inkOf(i) });
+      return new View(v, spec.table.spec, { ...shell, showNames: (most, above) => { this.closeReport(); return this.change({ kind: "most", question: this.firstOf(i) + (this.placed.wheres[i]?.step ?? 0), most, above }); }, notes: notes[i], splits, goTo: step => this.quietly(this.goUp(v.steps!, step)), ink: item => v.values ? this.numberInks.of(item, i) : this.inkOf(i) });
     });
     this.board = html("div", { class: "board", lang: "en", dir: "ltr", tabindex: -1 },
       this.title,
@@ -456,11 +457,11 @@ class Board {
   // Changing the filters. Every change is checked before anything on the page moves.
   private get allDates() { const { dates } = this.counter; return { from: dates[0]!, to: dates.at(-1)! }; }
   /** Fills in every title that follows the filters. */
-  private entitle() {
-    const dates = this.moment ? readDate(this.moment) : readRange(this.range.from, this.range.to), fill = (title: string, chosen = this.chosen) => fillTitle(title, this.tags, chosen, dates);
+  private entitle(showing: AnyView[]) {
+    const dates = this.moment ? readDate(this.moment) : readRange(this.range.from, this.range.to), fill = (title: string, chosen = this.chosen, level?: string) => fillTitle(title, this.tags, chosen, dates, level);
     write(this.title, fill(this.spec.title));
     for (const { title, element } of this.heads) write(element, fill(title));
-    this.views.forEach((view, i) => { const { title, text } = this.spec.views[i]!, row = this.rowOf(i); if (hasTags(title)) view.retitle(fill(title, row && new Map(this.chosen).set(row.by, new Set([row.name])))); if (text) view.reword(fill(text)); });
+    this.views.forEach((view, i) => { const { title, text } = this.spec.views[i]!, { by } = showing[i]!, row = this.rowOf(i); if (hasTags(title)) view.retitle(fill(title, row && new Map(this.chosen).set(row.by, new Set([row.name])), by && this.labelOf(by))); if (text) view.reword(fill(text)); });
     this.full.rename(); this.player.update();
   }
   private get rangeText() {
@@ -498,11 +499,11 @@ class Board {
   private wait(f: Filter) { this.waiting.set(placeOf(f), f); }
   /** Another choice on one layer of a map takes back the ones under it, because they were in the last one. It also chooses the areas above it and no others, so the map stays there when the filter that led to them is gone. */
   private keep(column: string, names: string[]) {
-    const above = new Map(this.layersWith(column).flatMap(({ steps, at }) => mapPart().aboveOf(steps, at, names).filter(([larger, all]) => all.length && (all.length !== this.chosen.get(larger)?.size || all.some(name => !this.chosen.get(larger)!.has(name))))));
-    return this.change(...this.letGo(this.under(column)), ...[...above, [column, names] as const].map(([column, names]): Filter => ({ kind: "keep", column, names })));
+    const above = new Map(this.layersWith(column).flatMap(({ steps, at }) => mapPart().aboveOf(steps, at, names, this.chosen).filter(([larger, all]) => all.length && (all.length !== this.chosen.get(larger)?.size || all.some(name => !this.chosen.get(larger)!.has(name))))));
+    return this.change(...this.letGo(this.under(column)), ...[...new Map([...partOf("map")?.map!.heldWith(this.spec.views, this.placed.wheres, this.answers, column, names) ?? [], ...above]), [column, names] as const].map(([column, names]): Filter => ({ kind: "keep", column, names })));
   }
   /** The layers of every map that has this one, and its place in them. */
-  private layersWith(column: string) { return this.spec.views.flatMap(({ steps = [] }) => { const at = steps.findIndex(s => s.by === column); return at < 0 ? [] : [{ steps, at }]; }); }
+  private layersWith(column: string) { return this.spec.views.flatMap(({ steps = [], follows }) => { const at = follows ? -1 : steps.findIndex(s => s.by === column); return at < 0 ? [] : [{ steps, at }]; }); }
   /** The layers under one, in every map that has it. */
   private under(column: string) { return this.layersWith(column).flatMap(({ steps, at }) => steps.slice(at + 1).map(s => s.by!)); }
   private letGo(columns: string[]) { return [...new Set(columns)].filter(c => this.chosen.has(c)).map((column): Filter => ({ kind: "keep", column, names: [] })); }
@@ -581,14 +582,14 @@ class Board {
     const hadFocus = this.root.activeElement, isFirst = !this.unopened, unopened = this.unopened ??= new Map();
     // One date can have fewer places than the rest, so a map stays where it is while the dates play.
     const key = this.chosenKey;
-    if (this.moment === undefined || key !== this.placed.key) this.placed = { key, wheres: this.spec.views.map(({ steps }, i) => steps && mapPart().whereIn(steps, this.chosen, this.answers[i]!.at(-1)!, this.moment !== undefined, this.placed.wheres[i], (step, inside) => (this.views[i] as View).canShow(step, inside))) };
+    if (this.moment === undefined || key !== this.placed.key) this.placed = { key, wheres: partOf("map")?.map!.wheresIn(this.spec.views, this.chosen, this.answers, this.moment !== undefined, this.placed.wheres, (i, step, inside) => (this.views[i] as View).canShow(step, inside)) ?? [] };
     const { wheres } = this.placed;
     const views = this.spec.views.map((view, i) => view.steps?.[wheres[i]!.step] ?? view), namesIn = (items: Item[]) => items.flatMap(item => isOthers(item) ? [] : [item.name]);
     /** How the names in a chart over time look. Another chart can need new colors on a new date, and then its lines have to change too. */
     const looksIn = (view: AnyView, i: number) => isStep && view.by && hasDates(view) && KINDS[view.kind].tellsApart ? JSON.stringify(this.answers[i]![0]!.items.map(item => this.inks.get(view.by!)!.of(item, i))) : "", looks = views.map(looksIn);
     const isRate = ({ value }: AnyView) => Object.hasOwn(this.spec.table.spec.rates ?? {}, value);
     // It counts every category, so its shares are of them all, and then shows only the chosen ones.
-    const shown = this.answers.map((all, i) => { const answers = wheres[i] ? [all[wheres[i].step]!] : all, view = views[i]!, kept = hasLeaders(view) && this.keptIn(view.across!); return kept && kept.size ? [mapPart().onlyLed({ answer: answers[0]!, isRate: isRate(view) }, kept)] : partOf(view.kind)?.asks && answers.length > 1 ? [{ ...answers[0]!, more: answers.slice(1) }] : answers; });
+    const shown = this.answers.map((all, i) => { const answers = wheres[i] ? [mapPart().answerIn(this.spec.views[i]!, wheres[i], all)] : all, view = views[i]!, kept = hasLeaders(view) && this.keptIn(view.across!); return kept && kept.size ? [mapPart().onlyLed({ answer: answers[0]!, isRate: isRate(view) }, kept)] : partOf(view.kind)?.asks && answers.length > 1 ? [{ ...answers[0]!, more: answers.slice(1) }] : answers; });
     // A place that isn't on the map doesn't use up a color.
     const leaders = views.map((view, i) => hasLeaders(view) ? mapPart().coloredIn({ answer: shown[i]![0]!, isRate: isRate(view) }, mapPart().atlasOf(view.places!)) : []);
     for (const [column, inks] of this.inks) inks.update(views.map((view, i) => {
@@ -596,23 +597,23 @@ class Board {
       // The smallest ones share the look of "Others".
       if (hasLeaders(view)) return column === view.across ? leaders[i]! : [];
       if (!columnsOf(view).includes(column) || !KINDS[kind].tellsApart) return [];
-      const { items, flow } = this.answers[i]![0]!;
+      const { items, flow } = shown[i]![0]!;
       if (flow) return this.colored.has(column) ? namesIn(flow.stages.find(s => s.column === column)!.items) : [];
       // A donut has one color for each group, whether or not it has a piece of its own right now.
       return kind === "overlap" ? groupsIn(this.coded[by!]!).map(group => nameGroups([group])) : namesIn(items);
     }));
     this.numberInks.update(views.map(({ values = [] }) => values.map(v => specOf(this.spec.table.spec, v).label)));
     const movesFor = (i: number) => row === undefined && this.away.has(this.views[i]!.element) ? undefined : moves;
-    drawAll(() => [{ draw: () => this.entitle() }, ...shown.map((answers, i) => {
+    drawAll(() => [{ draw: () => this.entitle(views) }, ...shown.map((answers, i) => {
       if (row !== undefined && this.spec.inside[i] !== row) return { draw() {} };
-      const own = columnsOf(views[i]!), eachDate = hasDates(views[i]!), all = this.answers[i]!, filtered = this.filtered(own, this.wordsFor(i));
+      const own = columnsOf(views[i]!), eachDate = hasDates(views[i]!), all = this.answers[i]!, keptIn = (column: string) => { const kept = this.keptIn(column); return kept.size ? kept : wheres[i]?.lit ?? kept; }, filtered = this.filtered(own, this.wordsFor(i));
       if (!this.isSeen(i)) {
         // A chart settles some things the first time, such as whether its scale has zero. So one that opens after a filter starts from these.
-        if (isFirst) { const kept = own.map(column => this.keptIn(column)); unopened.set(i, () => { if (this.answers[i] !== all) this.views[i]!.show(answers as [Answer], kept, filtered, undefined, wheres[i]).draw(); }); }
+        if (isFirst) { const kept = own.map(keptIn); unopened.set(i, () => { if (this.answers[i] !== all) this.views[i]!.show(answers as [Answer], kept, filtered, undefined, wheres[i]).draw(); }); }
         return { draw() {} };
       }
       unopened.get(i)?.(); unopened.delete(i);
-      const next = !isStep || !eachDate || looksIn(views[i]!, i) !== looks[i] ? this.views[i]!.show(answers as [Answer], own.map(column => this.keptIn(column)), filtered, movesFor(i), wheres[i]) : undefined;
+      const next = !isStep || !eachDate || looksIn(views[i]!, i) !== looks[i] ? this.views[i]!.show(answers as [Answer], own.map(keptIn), filtered, movesFor(i), wheres[i]) : undefined;
       return { ...next, draw: () => { next?.draw(); if (canPlay(views[i]!)) (this.views[i] as View).follow(this.moment, movesFor(i)); } };
     })]);
     for (const view of this.views) if (view.spec.kind === "expand") (view as Expand).closeLost();

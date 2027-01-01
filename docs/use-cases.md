@@ -77,16 +77,17 @@ import { usStates } from "@awrylabs/scrutable/us-states";
 views: [
   { kind: "map", title: "Visits", value: "visits", by: "clinic", at: { latitude: "lat", longitude: "lon" },
     layers: [{ places: usStates }, { places: usCounties }, { dots: true }], width: "full" },
-  { kind: "bars", title: "Visits by state", value: "visits", by: "state" },
+  { kind: "bars", title: "{level} with the most visits", value: "visits", by: "state" },
 ]
 ```
 
 - **The map needs only the location.** Give it [a latitude and a longitude](maps.md#locations-a-latitude-and-a-longitude), and Scrutable works out the state and the county.
-- **Bars, a menu or `board.filter()` by state need a `state` column too.** When it matches the map, choosing a state in either one moves both.
-- **Put a bar chart beside it.** A map shows where, and bars show which is largest.
+- **A menu or `board.filter()` by state needs a `state` column too.** When it matches the map in every row, with full names such as "North Carolina", choosing a state in either one moves both.
+- **Put a bar chart beside it.** A map shows where, and bars show which is largest. They go from states to counties to clinics when the map does, and `{level}` in the title says which. Without a `state` column, use `by: "clinic", follow: true`. See [bars beside a map](maps.md#put-bars-beside-it-that-go-where-the-map-goes).
+- **When the data has the names of places,** and no latitude and longitude, [end the map with bars](maps.md#end-with-bars-for-places-without-shapes) for the smallest ones, such as cities.
 - **Small states are hard to see.** Add `tiles: "hexagons"` to a layer to make every place the same size.
 
-[Complete example](../examples/choropleth-map.ts). [Every setting](maps.md). [Try it](https://scrutable.awrylabs.com/#maps).
+Complete examples: [from locations](../examples/choropleth-map.ts), and [from the names of places](../examples/map-from-states-to-counties-to-cities.ts). [Every setting](maps.md). [Try it](https://scrutable.awrylabs.com/#maps).
 
 ## A goal: how close you are, and since when
 

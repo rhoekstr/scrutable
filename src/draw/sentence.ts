@@ -56,7 +56,7 @@ export function fill(sentence: string, k: number, isTrend: boolean, { shown, lab
     }
     const at = isTrend ? placeOnLine(answer, k, which) : placeInBars(answer, which);
     // Two bars that tie have one highest number, and no highest name.
-    if (what === "name" && items.some((_, i) => i !== at && answer.values[i] === answer.values[at!])) return say();
+    if (what === "name" && items.some(({ over }, i) => i !== at && !over && answer.values[i] === answer.values[at!])) return say();
     if (at === undefined) return say();
     return what === "value" ? say(answer.values[at]) : what === "date" ? sayDate(dates[Math.floor(at / items.length)]!) : nameItem(items[at]!);
   });
@@ -83,8 +83,8 @@ function placeOnLine({ items, values, status, projected }: Answer, k: number, wh
 }
 /** The place of the highest or lowest bar. With names left out, hidden or added up as "Others", it may not be one of those showing. */
 function placeInBars({ items, values, status, largerInOthers, leftOut }: Answer, which: string) {
-  const all = items.map((_, k) => k).filter(k => !isOthers(items[k]!));
-  if (leftOut || status.includes(STATUS.hidden) || (which === "highest" ? largerInOthers : all.length < items.length)) return;
+  const all = items.map((_, k) => k).filter(k => !isOthers(items[k]!) && !items[k]!.over);
+  if (leftOut || status.includes(STATUS.hidden) || (which === "highest" ? largerInOthers : items.some(isOthers))) return;
   return extreme(values, all, which);
 }
 /** The place of the largest rise or fall. It's nothing when none went that way, two tie, or one that's hidden or left out could be larger. */

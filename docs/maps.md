@@ -19,7 +19,7 @@ import { usStates } from "@awrylabs/scrutable/us-states";
 
 **Then choose how it looks.** `tiles` makes [every place the same size](#tile-maps-give-every-place-the-same-size), `across` colors each place by [its largest category](#categorical-maps-color-each-place-by-its-largest-category), and [dots](#point-maps-put-a-dot-at-each-place-sized-by-its-number) show exact places.
 
-**The other charts follow the map.** Choose a state, and the map goes in to it while every chart shows only that state. [Try it in the playground](https://scrutable.awrylabs.com/#maps).
+**The other charts follow the map.** Choose a state, and the map goes in to it while the other charts are about that state. [Bars of the same places](#put-bars-beside-it-that-go-where-the-map-goes) go to its counties too. [Try it in the playground](https://scrutable.awrylabs.com/#maps).
 
 ## Filled maps: shade each place by its number
 
@@ -87,13 +87,14 @@ import { usStates } from "@awrylabs/scrutable/us-states";
   layers: [{ places: usStates }, { places: usCounties, tiles: "hexagons" }, { dots: true }] }
 ```
 
-- **`layers` has one to five maps, the largest places first.** Any of them can be filled or tiles, and your own shapes work too. Dots go last.
+- **`layers` has one to five maps, the largest places first.** Any of them can be filled or tiles, and your own shapes work too. Dots or bars go last.
+- **It can end with bars,** such as `{ bars: "city" }`, for smaller places that have names in the data and no shapes. See [End with bars](#end-with-bars-for-places-without-shapes).
 - **Each layer has its own settings:** `places`, `tiles`, `across` and `scale`, or `shade` and `scale` for dots. `apart` and `regions` are only for the first layer.
 - **The data can start from locations, or from the names of places:**
   - **With locations,** `by` has the name of each one, and `at` has the columns with its latitude and longitude. Scrutable works out which state and county each one is in from the shapes, and adds them up. Without a layer of dots, the map stops at the areas.
-  - **With names,** `by` has the places of the last layer, such as counties, and there's no `at` and no dots. The state in a county's name says where it belongs, and with other places, it's whichever larger one most of the shape is in.
+  - **With names,** `by` has the places of the last layer with shapes, such as counties, and there's no `at` and no dots. The state in a county's name says where it belongs, and with other places, it's whichever larger one most of the shape is in.
 - **Choosing an area filters every chart,** and so does going back up.
-- **A column that says the same thing is the same filter.** For bars by state, add a column of states to your data. When it matches the map in every row, its menu, its bars and the map all move together.
+- **A column that says the same thing is the same filter.** For bars by state, add a column of states to your data. When it matches the map in every row, its menu, its bars and the map all move together. It needs the map's full names, such as "North Carolina" and not "NC".
 - **The names over the map are the way back,** such as "All states › Texas › Travis County". Choose one before the last to go back to it.
 - **Other filters move it too,** apart from dates. When one leaves locations in only one state, the map goes in to that state, and comes back out when the filter is gone.
 
@@ -102,8 +103,47 @@ import { usStates } from "@awrylabs/scrutable/us-states";
 - **A location outside every shape is still counted,** and a line under the map lists it, such as "Not in any state: Paris".
 - **There can be 20,000 locations at most.** Working out their areas takes less than a second when the data loads, based on testing on our own system.
 - **An area with too much in it doesn't open:** more than 1,000 locations for dots, or 300 places for tiles. Choosing it still filters every chart.
-- Each layer counts toward the 8 columns that a dashboard can split and filter by, unless it matches a column in your data.
+- **Each layer counts toward the 8 columns** that a dashboard can split and filter by, and so does a layer of bars. Bars split by one of the same columns don't add another.
 - **`levels: [usStates, usCounties]` is a short way to write** filled layers with dots after them.
+
+### Put bars beside it that go where the map goes
+
+Split a bar chart by the same places, and it goes from layer to layer with the map:
+
+```js
+{ kind: "map", title: "Homes without internet", value: "offline", by: "county", layers: [{ places: usStates }, { places: usCounties }] },
+{ kind: "bars", title: "{level} with the most homes without internet", value: "offline", by: "state" }
+```
+
+1. At first, it has a bar for each state.
+2. **Choose Ohio,** in the map or the bars, and Ohio's bar is on top with a bar for each of its counties under it.
+3. **Choose Holmes County,** and it's highlighted among the others. When it's far down the list, the counties around it show, with a button for more above and another for more below.
+4. Choose Ohio's bar again to go back to every state.
+
+- **It happens by itself** when the map is a stack and one of its layers shows the places in the bars' `by`. That can be the map's own `by`, the column in `{ bars: "city" }`, or a column such as `state` that matches a layer in every row, with full names such as "North Carolina" and not "NC". With `follow: false`, the bars keep the places in `by`.
+- **To be sure that they follow, add `follow: true`.** If no map has their places, such as when the states are written "NC" or one row has the wrong one, the dashboard says so.
+- **Bars never show larger places than their own.** Bars by county start with counties, unless they have `follow: true`, which starts them at the map's first layer. Use it when the data has only the smallest places, such as gardens with a latitude and longitude: `by: "garden", follow: true`.
+- **`{level}` in the title** is what the bars show now: "States", then "Counties". It works in the map's own title too.
+- **Each bar has its own place's number.** Choosing one county doesn't change what Ohio's bar says. Other filters, such as a year or a department, still do.
+- **A large place's bar can be cut short,** so the smaller ones can still be compared. Two lines cross it, and a line under the chart says so.
+- **With two or more states chosen,** the map shows all their counties, and so do the bars, without a bar for each state.
+- **When someone chooses a county without its state,** such as from a menu, the bars stay on the states, with its state highlighted.
+- Upright bars lie down while a larger place is on top.
+- **The table and the CSV have the larger places first,** so leave those rows out when you add up the rest.
+- **With two map stacks that have the same places,** bars follow the first one in `views`. They don't follow a Flow Map.
+
+[map-from-states-to-counties-to-cities.ts](../examples/map-from-states-to-counties-to-cities.ts) is a complete one.
+
+### End with bars, for places without shapes
+
+There are no shapes for most cities. If the data has a column with their names, the last layer can be a bar chart:
+
+```js
+{ kind: "map", title: "Homes, from states to cities", value: "homes", by: "county",
+  layers: [{ places: usStates }, { places: usCounties }, { bars: "city" }] }
+```
+
+Choose a state, then a county, and the map's card shows a bar for each city there. Choosing a city filters every chart. With `at`, `bars` can be the same column as `by`, for bars of the locations themselves. A Flow Map can't end with bars.
 
 ## Point maps: put a dot at each place, sized by its number
 
@@ -250,6 +290,7 @@ Every map is made of layers, and each layer is one of these types:
 | **Filled Map** | `places` | Each place in its own shape, with a shade for its number, or with `across`, the color of its largest category |
 | **Tile Map:** a Hex Map, a Circle Map or a Square Map | `places` and `tiles` | Each place as a hexagon, a circle or a square of the same size |
 | **Point Map** | `dots: true` | A dot at each location, sized or shaded by its number |
+| **Bars,** at the end of a stack | `bars: "city"` | A bar for each name in that column |
 
 Any of them can also be a **Flow Map**, with arrows for what goes from place to place.
 

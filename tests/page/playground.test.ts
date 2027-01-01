@@ -97,14 +97,14 @@ test("anyone can add a chart, check it all and start over, by keyboard", async (
   await page.getByRole("button", { name: "Add it" }).click();
   await page.locator("#charts .overlap").nth(1).waitFor();
   await page.getByRole("button", { name: "Start over" }).click();
-  await counted(page, 27);
+  await counted(page, 28);
   // Only numbers in the same unit can share a scale.
   await page.locator("#value").selectOption({ label: "Total pay" });
   await page.locator("#kind").selectOption("names"); await page.locator("#by").selectOption({ label: "Area" }); await page.locator("#then").selectOption({ label: "Department" });
   await page.getByRole("button", { name: "Add it" }).click();
   await page.locator("#charts .name", { hasText: "by area and department" }).waitFor();
   await page.getByRole("button", { name: "Start over" }).click();
-  await counted(page, 27);
+  await counted(page, 28);
   await page.locator("#kind").selectOption("lines");
   assert.deepEqual([await page.locator("#split").isVisible(), await page.locator("#along option:not([disabled])").allTextContents()], [false, ["Pay budget", "Average pay"]]);
   await page.getByRole("button", { name: "Add it" }).click();
@@ -155,7 +155,7 @@ test("a refused chart, or another sample, doesn't lose its turn while the counti
   await page.route("**/us-counties.js", async route => { await new Promise(done => setTimeout(done, wait)); await route.continue(); });
   await page.getByRole("link", { name: "Maps" }).click(); await page.locator("#maps").waitFor(); // Its first sample needs the counties too.
   await addAtOnce(page, "Community gardens", { kind: "bars" }, { kind: "overlap" });
-  await counted(page, 11);
+  await counted(page, 12);
   assert.match((await page.locator("#code").textContent())!, /layers: \[\{ places: usStates \}, \{ places: usCounties, tiles: "hexagons" \}, \{ dots: true \}\]/);
   assert.match((await page.locator("#told").textContent())!, /a groups column/);
   assert.deepEqual(complaints, []);

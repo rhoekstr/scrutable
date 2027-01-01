@@ -1,7 +1,7 @@
 // Titles that follow the filters: "{state} population" is "All states population", then "Selected states (3) population", then "New Hampshire population".
 import { fail, isGiven } from "../data/error.ts";
 import { listOf } from "./kinds.ts";
-import { lower, several } from "./words.ts";
+import { lower, several, upper } from "./words.ts";
 
 export const TAG = /\{([^{}:]*)(?::([^{}]*))?\}/g;
 /** What a title can ask about: a column people can filter by, or the places on a layer of a map, by what one of them is called. */
@@ -19,19 +19,21 @@ export function tagsFor(labels: [column: string, label: string][]): Tags {
   return tags;
 }
 export const hasTags = (title: string) => /[{}]/.test(title);
-/** Refuses a title that couldn't be filled in. */
-export function checkTitle(title: string, tags: Tags, isDated = true, what = "title") {
+/** Refuses a title that couldn't be filled in. `hasLevel` is for a card that can use {level}. A column with that name comes first. */
+export function checkTitle(title: string, tags: Tags, isDated = true, what = "title", hasLevel = false) {
   for (const [, tag, several] of title.matchAll(TAG)) {
     if (tag === "dates" && !isDated) fail(`The ${what} "${title}" has {dates}, and the table has no dates. Leave it out.`);
-    if (tag !== "dates" && !tags.has(tag!)) fail(`The ${what} "${title}" has {${tag}}, which isn't something people can filter by here. Use ${listOf([...tags.keys(), ...(isDated ? ["dates"] : [])].map(t => `{${t}}`))}.`);
-    if (several !== undefined && (tag === "dates" || !several.trim())) fail(`The ${what} "${title}" has ${tag === "dates" ? "words after {dates}, which has none of its own" : `no word after {${tag}:`}. Write a tag as {state}, or as {state:states} to choose the word for more than one.`);
+    const isLevel = tag === "level" && hasLevel && !tags.has(tag), isPlain = isLevel || tag === "dates";
+    if (!isPlain && !tags.has(tag!)) fail(`The ${what} "${title}" has {${tag}}, which isn't something people can filter by here. Use ${listOf([...tags.keys(), ...(isDated ? ["dates"] : [])].map(t => `{${t}}`))}.`);
+    if (several !== undefined && (isPlain || !several.trim())) fail(`The ${what} "${title}" has ${isPlain ? `words after {${tag}}, which has none of its own` : `no word after {${tag}:`}. Write a tag as {state}, or as {state:states} to choose the word for more than one.`);
   }
   if (hasTags(title.replace(TAG, ""))) fail(`The ${what} "${title}" has a brace without its pair.`);
 }
-/** The title for the filters that are on. */
-export function fillTitle(title: string, tags: Tags, chosen: ReadonlyMap<string, ReadonlySet<string>>, dates: string) {
+/** The title for the filters that are on. {level} is what a card that goes from one kind of place to the next shows now, such as "Counties", and `level` is what one of those is called. */
+export function fillTitle(title: string, tags: Tags, chosen: ReadonlyMap<string, ReadonlySet<string>>, dates: string, level?: string) {
   return title.replace(TAG, (_, tag: string, words: string | undefined, at: number) => {
     if (tag === "dates") return dates;
+    if (tag === "level" && level !== undefined && !tags.has(tag)) return at ? several(lower(level)) : upper(several(lower(level)));
     const { columns, label } = tags.get(tag)!, names = [...new Set(columns.flatMap(column => [...chosen.get(column) ?? []]))], many = words?.trim() ?? several(lower(label)), say = (word: string) => /[^:.?!\s]\s*$/.test(title.slice(0, at)) ? word.toLowerCase() : word; // A new part of the title starts after a colon.
     return names.length === 1 ? names[0]! : names.length ? `${say("Selected")} ${many} (${names.length.toLocaleString("en-US")})` : `${say("All")} ${many}`;
   });

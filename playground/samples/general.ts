@@ -265,6 +265,7 @@ export const CHART_TYPES: Sample[] = [
       { kind: "map", title: "Where employees grew up", value: "employees", by: "state", places: usStates, width: "half" },
       { kind: "map", title: "City nearest to where they grew up", value: "employees", shade: "averagePay", by: "city", at: { latitude: "lat", longitude: "lon" }, places: usStates, width: "half" },
       { kind: "map", title: "Largest department from each state", value: "employees", by: "state", across: "department", places: usStates },
+      { kind: "map", title: "{level} where employees grew up", value: "employees", by: "state", layers: [{ places: usStates }, { bars: "city" }] },
       { kind: "title", title: "How is each one doing?" },
       { kind: "table", title: "Every department at a glance", by: "department", width: "full", columns: [
         { kind: "trend", value: "employees" }, { kind: "bars", title: "Pay and budget", value: "pay", compare: "budget" },
@@ -285,6 +286,7 @@ export const CHART_TYPES: Sample[] = [
     steps: ["Choose a department in any chart that lists them. Every chart changes to match.", "Choose a state on the map to zoom in to it, and see only the people who grew up there.", "Scroll down after you filter. The funnel on each chart lists the filters, and pressing it clears them."],
     ideas: [...CITY_IDEAS,
       "Press the button at the end of a row in Look into a department. The charts that open are only about that one.",
+      "Choose a state in States where employees grew up. Cities have no shapes here, so the map goes on to a bar for each one.",
       "Choose The military in Where people came from. The bands show only those people, through their departments to their hours.",
       "Click a dot in Pay and years worked to read its numbers. Each one is a team far from the rest. With the keyboard, Tab to the chart and hold the right arrow key.",
       "Press Play under a chart over time, and watch the other charts follow. Press it again to stop on a date.",

@@ -38,7 +38,7 @@ look: { colors: { department: { Fire: "#b3261e", Parks: "#2e7d32" } } }
 
 ## The font
 
-**The font is the one the reader's device uses,** unless you add Inter with `import "@awrylabs/scrutable/inter"`. It's inside the file, so nothing is fetched and it works offline. It covers Latin letters. Other alphabets use the reader's own font, and so does everything if Inter can't load. It adds 66 KB, or 51 KB zipped. `scrutable.js` has it already. Inter's license lets anyone include it, as long as the license goes along, so publish `inter-license.txt` and Scrutable's own `LICENSE` beside your files.
+**The font is the one the reader's device uses,** unless you add Inter with `import "@awrylabs/scrutable/inter"`. It's inside the file, so nothing is fetched and it works offline. It covers Latin letters. Other alphabets use the reader's own font, and so does everything if Inter can't load. It adds 66 KB, or 50 KB zipped. `scrutable.js` has it already. Inter's license lets anyone include it, as long as the license goes along, so publish `inter-license.txt` and Scrutable's own `LICENSE` beside your files.
 
 **To use your own font,** load it on the page, such as with `@font-face`, and name it: `look: { font: "Your Font" }`. Scrutable never fetches it. Letters it doesn't have come from the reader's own font.
 

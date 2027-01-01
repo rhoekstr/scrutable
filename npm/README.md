@@ -147,6 +147,7 @@ Each one is complete and uses made-up data. Copy the closest one, and change the
 | People in several groups at once | `examples/venn-diagram-of-overlapping-groups.ts` |
 | How numbers are spread out, and how two go together | `examples/distribution-box-plot-and-density.ts` |
 | A map that goes from states to locations | `examples/choropleth-map.ts` |
+| A map that goes from states to counties to cities, by name | `examples/map-from-states-to-counties-to-cities.ts` |
 | A hex map, and a map colored by category | `examples/hex-map-of-states.ts` |
 | Moves from state to state | `examples/migration-flow-map.ts` |
 | A map of your own districts | `examples/custom-map-from-geojson.ts` |
@@ -168,7 +169,7 @@ import { usStates } from "@awrylabs/scrutable/us-states";
 { kind: "map", title: "Visits by state", value: "visits", by: "state", places: usStates }
 ```
 
-Each row needs the name of a state. With a latitude and a longitude for each row, one map can open from states to counties to dots. With where each thing came from and went, it draws arrows. US states and counties, metro areas and congressional districts come with Scrutable, or bring your own shapes as GeoJSON or a shapefile. [All the ways to make one](https://github.com/rhoekstr/scrutable/blob/main/docs/maps.md).
+Each row needs the name of a state. With a latitude and a longitude for each row, one map can open from states to counties to dots, and bars beside it go where it goes. With where each thing came from and went, it draws arrows. US states and counties, metro areas and congressional districts come with Scrutable, or bring your own shapes as GeoJSON or a shapefile. [All the ways to make one](https://github.com/rhoekstr/scrutable/blob/main/docs/maps.md).
 
 ## Learn more
 
@@ -203,7 +204,7 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 
 | Import | Adds | Zipped |
 | --- | --- | --- |
-| `@awrylabs/scrutable` | Trend, Multi-Line, Dual Axis, Horizontal Bar, Vertical Bar, Card, Pill, filters, tables, exports and the 508 check | 108 KB |
+| `@awrylabs/scrutable` | Trend, Multi-Line, Dual Axis, Horizontal Bar, Vertical Bar, Card, Pill, filters, tables, exports and the 508 check | 110 KB |
 | `/gauge` | Gauge | 3 KB |
 | `/level` | Level | 3 KB |
 | `/stacked` | Stacked Bar | 3 KB |
@@ -214,19 +215,19 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 | `/sankey` | Sankey | 6 KB |
 | `/table` | Chart Table | 7 KB |
 | `/multiples` | Small Multiples | 7 KB |
-| `/expand` | Expanding Card | 10 KB |
+| `/expand` | Expanding Card | 9 KB |
 | `/survey` | Survey | 8 KB |
 | `/distribution` | Distribution, with its box plot | 8 KB |
 | `/density` | Density | 10 KB |
 | `/curve` | Curve | 6 KB |
-| `/map` | Every type of map, and map stacks, with `placesFrom()` and `readShapefile()` | 35 KB |
-| `/setup` | Setup code in every chart's Menu | 4 KB |
-| `/inter` | The Inter font | 51 KB |
+| `/map` | Every type of map, and map stacks, with `placesFrom()` and `readShapefile()` | 36 KB |
+| `/setup` | Setup code in every chart's Menu | 5 KB |
+| `/inter` | The Inter font | 50 KB |
 | `/us-states` | The shapes of US states | 20 KB |
 | `/us-congress` | Congressional districts | 46 KB |
 | `/us-metro-areas` | Metro areas | 75 KB |
 | `/us-counties` | Counties | 291 KB |
-| `/all` | Every chart, the font and Setup code, without the shapes | 267 KB in all |
+| `/all` | Every chart, the font and Setup code, without the shapes | 269 KB in all |
 
 Two charts can share some code, and an app loads that once, so together they add less than this.
 

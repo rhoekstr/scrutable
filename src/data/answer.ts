@@ -27,6 +27,8 @@ export type Question = {
   grid?: { order?: string[] | undefined; each?: Each | undefined; /** Whether each number is shown as a share of all the names in `across`. */ isWhole?: boolean };
   /** Keep showing every name in `by` when some are chosen, so they can be compared with the rest. */
   isCompared?: boolean | undefined;
+  /** Other columns whose filters it leaves out, such as the counties when it's about each state. */
+  beyond?: string[];
   /** With `stages`: what goes from each phase to the next, for a process that plays. It keeps every phase too. */
   isMoves?: boolean;
   /** Every name in `by`, in the order they show, such as the phases of a process. Without it, the largest is first, and names without rows are left out. */
@@ -35,6 +37,9 @@ export type Question = {
   eachDate?: boolean;
   /** Keep this many of the largest, and add the rest up as "Others". */
   most?: number;
+  /** When chosen names are further down than that, show this many around them instead, where they are in the list. `most` can make the list longer after them, and `above` before them. `above` is undefined for a list that grew from the top, which keeps that. */
+  around?: number | undefined;
+  above?: number | undefined;
   /** Other columns or rates to add up the same way, such as a target. With `alone`, one is left out wherever it would mix several rows. With `isDrawn`, it has a line of its own, so its dates count too. */
   also?: { value: string; alone?: boolean; isDrawn?: boolean }[];
   /** Which of these are 0 when no rows match, such as how many arrived. */
@@ -80,8 +85,10 @@ export const STATUS = {
 } as const;
 
 /** One name, or everything that didn't fit, with how many names that is. */
-export type Item = { name: string; /** The groups in it, when the column is a groups column. */ groups?: string[]; /** Which name it is in its column, for a pair of places. */ code?: number } | { others: number };
-export const isOthers = (item: Item): item is { others: number } => "others" in item;
+export type Item = InTree & ({ name: string; /** The groups in it, when the column is a groups column. */ groups?: string[]; /** Which name it is in its column, for a pair of places. */ code?: number } | { others: number });
+/** What bars that follow a map know about a place: for a larger one that the rest of the list is in, its own column, whether its bar is cut short, and whether nobody chose it, because another filter left it alone, and for a smaller one, its name without the larger one's. */
+type InTree = { over?: string; isCut?: boolean; isHeld?: boolean; short?: string };
+export const isOthers = (item: Item): item is Item & { others: number } => "others" in item;
 
 export type Answer = {
   /** With `eachDate`, one for each row of numbers. Without it, only the last date, so use `covers` to say what a number includes. */
@@ -117,6 +124,10 @@ export type Answer = {
   grid?: Grid;
   /** Only while one date shows at a time, so a scale can stay the same from date to date. */
   extent?: Extent;
+  /** How many larger names come before the first that shows, when it shows the ones around a chosen name. They're in "Others" too. */
+  before?: number;
+  /** What to say under its chart, when something about it isn't to scale. */
+  caveat?: string;
   /** What else its chart asked, such as how many went from each phase of a process to the next. */
   more?: Answer[];
   /** How many more names there are, when a chart opened from a small one shows only some of them. */
@@ -366,7 +377,7 @@ export class Answers {
     const changed = new Set<string>(), resized = new Set<number>(), wasMoment = this.moment !== undefined;
     for (const f of checked) {
       if (f.kind === "moment") { this.moment = f.at === undefined ? undefined : this.dates.indexOf(f.at); continue; }
-      if (f.kind === "most") { this.questions[f.question]!.most = f.most; resized.add(f.question); continue; }
+      if (f.kind === "most") { Object.assign(this.questions[f.question]!, { most: f.most, above: f.above }); resized.add(f.question); continue; }
       if (f.kind === "keep") { this.mark(f.column, f.names); changed.add(f.column); continue; }
       this.from = this.periods[this.dates.indexOf(f.from)]!.first; this.to = this.periods[this.dates.indexOf(f.to)]!.last;
       changed.add("");
@@ -383,7 +394,7 @@ export class Answers {
     this.extents = undefined;
     /** Another card's open row changes nothing for it. */
     const heard = this.questions.map(({ within }) => [...changed].filter(column => !(this.rowBits & this.bits.get(column)!) || column === within?.key));
-    const isStale = this.questions.map((q, i) => wasMoment && !q.eachDate || heard[i]!.some(column => column !== wholeOf(q)));
+    const isStale = this.questions.map((q, i) => wasMoment && !q.eachDate || heard[i]!.some(column => column !== wholeOf(q) && !q.beyond?.includes(column)));
     this.count(isStale.map((stale, i) => stale || !this.totals[i]));
     this.joinRanges();
     // A filter on a column like that changes which names a chart shows, but not what it counted.
@@ -473,7 +484,7 @@ export class Answers {
     })], this.countsIn(totals), dates.map((_, d) => d < projected ? d * names.length : -1), names.length) : undefined;
     // What's expected of a hidden number would say about how large it is.
     if (hidden) for (let d = projected; d < dates.length; d++) hidden.copyWithin(d * names.length, (projected - 1) * names.length, projected * names.length);
-    const { items, codes, largerInOthers } = this.choose(q, parts, names, projected, q.ahead ? partsFor(q.ahead) : [], dates.length, hidden, `${index}`);
+    const { items, codes, largerInOthers, before: skipped } = this.choose(q, parts, names, projected, q.ahead ? partsFor(q.ahead) : [], dates.length, hidden, `${index}`);
     totals = this.onceInOthers(q, totals, codes, q.eachDate ? shown : [{ first: this.from, last: this.to }]);
 
     const readAll = (parts: Totals[], start = 0, into: Numbers = { values: new Float64Array(dates.length * items.length), status: new Uint8Array(dates.length * items.length) }) => {
@@ -495,7 +506,7 @@ export class Answers {
     if (q.zeros || this.isStepping) [q.value, ...(q.also ?? []).map(a => a.value)].forEach((name, i) => { if (q.zeros?.includes(name) || this.isStepping && this.isRunning(name)) all[i]!.status.forEach((s, at) => { if (s === STATUS.noRows) { all[i]!.values[at] = 0; all[i]!.status[at] = STATUS.known; } }); });
     if (hidden) this.hideSmall(q, all, hidden, this.countsIn(totals), dates.map((_, d) => Math.min(d, projected - 1) * names.length), codes, names.length);
     const cut = this.each && q.eachDate && partsOf(this.spec, q.value)!.some(part => !this.isLast(part)) ? shown.slice(0, projected).flatMap(p => { const cut = this.cutOf(p); return cut ? { name: cut.name, from: cut.from, to: cut.to } : []; }) : [];
-    return { dates, items, values, status, covers: this.coversOf(q), largerInOthers, also, projected, ...(this.each && { until: this.small.dates[this.to]! }), ...(cut.length && { cut }), ...(q.earlier && { earlier: span ? this.readEarlier(q, span, before, codes, names.length) : null }) };
+    return { dates, items, values, status, covers: this.coversOf(q), largerInOthers, ...(skipped && { before: skipped }), also, projected, ...(this.each && { until: this.small.dates[this.to]! }), ...(cut.length && { cut }), ...(q.earlier && { earlier: span ? this.readEarlier(q, span, before, codes, names.length) : null }) };
   }
 
   /** Each name's total in one stage, from the pair it's in. */
@@ -844,7 +855,7 @@ export class Answers {
   /** The filters a question counts by: all that are on, but the one on what its shares are of. */
   private heeds(q: Question) {
     const whole = wholeOf(q);
-    if (whole !== undefined) return this.without(q, [whole]);
+    if (whole !== undefined) return this.without(q, [whole, ...q.beyond ?? []]);
     // With small counts hidden, the names someone left out can still decide what else is hidden, but they never show. Next to shares of everything, taking the shown ones away would leave theirs. A distribution's ranges stay the same, or two sets of them would show what's between.
     return this.without(q, this.floor && q.by && !stagesOf(q) && (q.shape || this.questions.some(o => wholeOf(o) === q.by)) ? [q.by] : []);
   }
@@ -854,6 +865,15 @@ export class Answers {
   private isIn(column: string) {
     const chosen = this.chosen.get(column), kept = chosen && keeps(this.small.coded[column]!, chosen);
     return kept && ((code: number) => !!kept[code]);
+  }
+
+  /** In a long list of areas, which ones have a smaller place that's chosen. */
+  private holds({ by, beyond, most }: Question) {
+    const { starts, coded } = this.small, { codes, names } = coded[by!]!, heeds = this.active & ~this.rowBits;
+    if (!most || names.length <= most || !beyond?.some(column => this.chosen.has(column))) return;
+    const held = new Uint8Array(names.length);
+    for (let r = starts[this.from]!, end = starts[this.to + 1]!; r < end; r++) if (!(this.fails[r]! & heeds)) held[codes[r]!] = 1;
+    return (code: number) => !!held[code];
   }
 
   /** The first date a question about shape counts. When any part of it is counted at a moment, that's the last one. */
@@ -907,9 +927,9 @@ export class Answers {
     return hidden;
   }
   /** The chosen names, the rest, and both together when another chart counts this column in pairs, because one with shares still shows everyone's total. */
-  private sidesFor(q: Question) { return this.questions.some(o => stagesOf(o)?.includes(q.by!)) ? [0, 1, undefined] : [0, 1]; }
+  private sidesFor(q: Question) { return this.questions.some(o => stagesOf(o)?.includes(q.by!) || o.beyond?.includes(q.by!)) ? [0, 1, undefined] : [0, 1]; }
   /** For each name, 1 if someone chose it. */
-  private sidesOf(q: Question, width: number) { const chosen = q.by && this.chosen.get(q.by); return Uint8Array.from(chosen ? keeps(this.small.coded[q.by!]!, chosen) : new Uint8Array(width), Number); }
+  private sidesOf(q: Question, width: number) { const chosen = q.by && this.chosen.get(q.by); return chosen ? Uint8Array.from(keeps(this.small.coded[q.by!]!, chosen), Number) : new Uint8Array(width); }
   /** The dates that a heat table adds up into one column, as places in the dates showing. A chart of each date has to hide enough of every one of these too. */
   private joinsFor(q: Question): [start: number, end: number][] {
     const sums = (o: Question) => [o.value, ...(o.also ?? []).map(a => a.value)].flatMap(name => this.sentIn(name)).filter(part => (this.spec.columns[part] as NumberSpec).overTime === "sum");
@@ -1058,6 +1078,7 @@ export class Answers {
   }
   /** One item can be under several of the names in "Others", and it still counts once there. So the first of those names gets how many there are, and the rest get none. `spans` has the dates behind each row of totals. */
   private onceInOthers(q: Question, all: Map<string, Totals>, codes: number[][], spans: (Dates | undefined)[]) {
+    if (!this.once.size) return all;
     const others = new Set(codes.find(group => group.length > 1)), { codes: rows, names } = this.small.coded[q.by!] ?? {}, heeds = this.heeds(q);
     return !others.size ? all : new Map(Array.from(all, ([part, totals]) => {
       if (!this.once.has(part) || onceOf(this.spec, part)!.includes(q.by!)) return [part, totals];
@@ -1233,16 +1254,27 @@ export class Answers {
     return [...add(heeds, kept.pairs), ...(kept.every ? add(wide, kept.every) : [])];
   }
 
+  /** The names around the chosen ones, when those are further down the list than it shows. `all` has the largest first. Chosen names that are far apart don't fit in one part of the list. */
+  private nearTo({ most, around, above }: Question, all: number[], isIn: (code: number) => boolean) {
+    const at = all.flatMap((code, i) => isIn(code) ? [i] : []), first = at[0], last = at.at(-1);
+    if (!around || !last || last < (above === undefined ? most! - 1 : around) || last - first! >= around) return;
+    const start = Math.min(all.length - around, Math.round((first! + last - around + 1) / 2)), before = Math.max(0, start - (above ?? 0)), end = start + most! - 1;
+    if (before + Math.max(0, all.length - end) === 1) return { shown: all, rest: [], before: 0 }; // "Others" never stands for a single name.
+    return { shown: all.slice(before, end), rest: [...all.slice(0, before), ...all.slice(end)], before };
+  }
+
   /** Picks which names to show, and puts them in order. With `isAll`, the ones someone left out are in it too. When a chart compares, the chosen ones always have a place. */
   private choose(q: Question, parts: Totals[], names: string[], dates: number, ahead: Totals[], end: number, hidden: Uint8Array | undefined, key: string, isAll = false) {
     const all = names.map((_, code) => code);
     if (!q.by) return { items: [{ name: "" }], codes: [all], largerInOthers: false };
     const width = names.length, latest = (dates - 1) * width, canHide = !!this.spec.hide;
     // Hidden numbers go last, by name, or their order would say which is larger.
-    const rank = all.map(code => { const { value } = read(parts, [code], latest); return Number.isNaN(value) || hidden?.[latest + code] ? -Infinity : value; });
+    const [{ sum, marks }, bottom] = parts as [Totals, Totals?], sizeOf = (code: number) => bottom ? read(parts, [code], latest).value : marks[latest + code]! & HAS_NUMBER ? sum[latest + code]! : NaN;
+    const rank = new Float64Array(width);
+    for (let code = 0; code < width; code++) { const value = sizeOf(code); rank[code] = Number.isNaN(value) || hidden?.[latest + code] ? -Infinity : value; }
     if (this.isStepping) {
-      const { items, codes } = this.picked.get(key)!, most = Math.max(...codes.flatMap((group, k) => isOthers(items[k]!) ? [] : group.map(code => rank[code]!)));
-      return { items, codes, largerInOthers: codes.some((group, k) => isOthers(items[k]!) && (canHide || group.some(code => rank[code]! > most))) };
+      const picked = this.picked.get(key)!, { items, codes } = picked, most = Math.max(...codes.flatMap((group, k) => isOthers(items[k]!) ? [] : group.map(code => rank[code]!)));
+      return { ...picked, largerInOthers: codes.some((group, k) => isOthers(items[k]!) && (canHide || group.some(code => rank[code]! > most))) };
     }
     const bySize = (a: number, b: number) => rank[a] === rank[b] ? a - b : rank[b]! - rank[a]!;
     // With some below zero, the ones closest to zero are joined, and both ends show.
@@ -1255,16 +1287,30 @@ export class Answers {
     };
 
     if (q.order) { const picked = this.named(q.by, q.order.map(name => names.indexOf(name)), []); this.picked.set(key, picked); return { ...picked, largerInOthers: false }; }
-    const isIn = isAll ? undefined : this.isIn(q.by), present = all.filter(code => (!isIn || q.isCompared || isIn(code)) && hasRows(code)).sort((a, b) => (isIn ? Number(isIn(b)) - Number(isIn(a)) : 0) || far(b) - far(a) || bySize(a, b));
+    const isIn = isAll ? undefined : this.isIn(q.by) ?? this.holds(q), found = all.filter(code => (!isIn || q.isCompared || isIn(code)) && hasRows(code));
     // "Others" takes one of the places, so it never stands for a single name.
-    const places = q.most && present.length > q.most ? q.most - 1 : present.length, shown = present.slice(0, places).sort(bySize), rest = present.slice(places);
-    const picked = this.named(q.by, shown, rest);
+    const places = q.most && found.length > q.most ? q.most - 1 : found.length, isCut = places < found.length;
+    // Sorting thousands of names to show 11 of them would take most of the time.
+    const sorted = isSigned ? found.sort((a, b) => far(b) - far(a) || bySize(a, b)) : isCut && !isIn ? largestFirst(found, places, bySize) : found.sort(bySize);
+    const present = isIn ? [...sorted.filter(isIn), ...sorted.filter(code => !isIn(code))] : sorted, near = isIn && !isSigned && (isCut || q.above !== undefined) && this.nearTo(q, sorted, isIn);
+    const { shown, rest, before } = near || { shown: present.slice(0, places).sort(bySize), rest: present.slice(places), before: 0 }, picked = { ...this.named(q.by, shown, rest), before };
     this.picked.set(key, picked);
     return { ...picked, largerInOthers: rest.some(code => canHide || rank[code]! > rank[shown[0]!]!) };
   }
 }
 
-type Picked = { items: Item[]; codes: number[][] };
+/** The first few in order, and then the rest as they came. */
+function largestFirst(all: number[], few: number, compare: (a: number, b: number) => number) {
+  const first: number[] = [], rest: number[] = [];
+  for (const one of all) {
+    if (first.length === few && compare(one, first.at(-1)!) > 0) { rest.push(one); continue; }
+    first.splice(first.findLastIndex(other => compare(other, one) < 0) + 1, 0, one);
+    if (first.length > few) rest.push(first.pop()!);
+  }
+  return [...first, ...rest];
+}
+
+type Picked = { items: Item[]; codes: number[][]; before?: number };
 
 function widen(extent: Extent, { items, values, status, also, earlier, flow }: Answer) {
   if (flow) {

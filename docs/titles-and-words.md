@@ -17,6 +17,7 @@ A title can follow the filters. A name in braces in a title follows that filter:
 | New Hampshire | Population: New Hampshire |
 
 - **It can be any column people can filter by:** one that has a menu, or that a chart is split by. For the places on a flow map, or the ones a map stack works out, use what one of them is called, such as `{state}` or `{county}`.
+- **`{level}` is what a Map Stack shows now,** or [bars that go where it goes](maps.md#put-bars-beside-it-that-go-where-the-map-goes): "States", then "Counties". It's only for the titles of a Map Stack or bars, and not for a heading. Bars with nothing to follow use the label of their `by`.
 - **`{dates}` is the dates that show,** such as "Jan 2026 to Dec 2026".
 - **It works anywhere in the title.** `{state} population` reads "New Hampshire population". In the middle of a sentence, "all" is lowercase: "Population of all states".
 - **The word for more than one comes from the column's label.** Write your own after a colon when that's wrong: `{person:people}`.

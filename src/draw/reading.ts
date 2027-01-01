@@ -64,7 +64,7 @@ export class Reading {
     if (second) this.meaning.shade = read(second);
   }
 
-  take(answer: Answer, { words, names, dates, moment }: Filtered, look: Pick<Settled, "splits" | "ink" | "where">) {
+  take(answer: Answer, { words, names, dates, moment }: Filtered, look: Pick<Settled, "splits" | "ink" | "where" | "splitOf">) {
     if (this.labels) answer = asLines(answer, this.labels);
     const { spec, source } = this, column = source.columns[spec.value], { eachDate } = this.kind;
     // A target of 100,000 people is wrong for one department. A rate's target is right for everyone.
@@ -78,7 +78,7 @@ export class Reading {
     this.empty = spec.kind === "pill" && answer.also.some(a => a.values.some(n => n > 0)) ? "" : whyEmpty(answer, words.length > 0);
     const { sentence } = spec, own = sentence && !this.empty ? fillAll(sentence, eachDate, { shown: this.shown, labelOf: this.labelOf, about: this.about }) : "";
     this.points = this.empty ? "" : own || join(this.chart.summary?.(this.shown), ...this.sayExtras());
-    this.notes = (this.empty ? [this.empty, someHidden(answer) && sayHidden(source, this.spec.per)] : [this.chart.caveat?.(this.shown, this.drawn), ...this.sayCaveats(), this.hasMissing && "Some numbers are missing.", this.hasBreaks && "Some dates have no data.", someHidden(answer) && sayHidden(source, this.spec.per)]).filter(note => !!note) as string[];
+    this.notes = (this.empty ? [this.empty, someHidden(answer) && sayHidden(source, this.spec.per)] : [answer.caveat, this.chart.caveat?.(this.shown, this.drawn), ...this.sayCaveats(), this.hasMissing && "Some numbers are missing.", this.hasBreaks && "Some dates have no data.", someHidden(answer) && sayHidden(source, this.spec.per)]).filter(note => !!note) as string[];
     this.caveats = this.notes.join(" ");
   }
 
@@ -245,7 +245,7 @@ export class Reading {
       ["Projections", spec.projection && `Dates after ${readDate(this.lastReal)} are projected. They come with the data, from "${this.labelOf(spec.projection.value)}". Scrutable doesn't work them out.`],
       ["Compared with", this.shown.extras.before && `The same dates ${answer.earlier!.years === 1 ? "a year" : `${answer.earlier!.years} years`} earlier: ${readRange(answer.earlier!.from, answer.earlier!.to)}.`],
       ["Filters in use", `${this.filters.join("; ") || "None"}.${isShare ? " The shares are still of everything, so a choice doesn't make its own share 100%." : isCompared ? ` The other ${spec.kind === "bars" ? "bars" : "phases"} stay, to compare with.` : ""}`],
-      ["Not shown", names.all > names.shown && `${isCompared ? `Your choices and the next largest are shown, ${names.shown} in all` : `The ${names.shown} largest are shown`}. The other ${names.all - names.shown} are added up as "Others".`],
+      ["Not shown", names.all > names.shown && `${names.before ? `The ${names.shown} around your choice are shown` : isCompared ? `Your choices and the next largest are shown, ${names.shown} in all` : `The ${names.shown} largest are shown`}. The other ${names.all - names.shown} are added up as "Others".`],
       ["Small counts", source.hide && `${sayHidden(source, spec.per)} When only one is small, the next smallest is hidden too. This is for presentation, and it doesn't protect the data.`],
       ["Missing numbers", [(this.hasMissing || (this.shown.answer.spread ?? this.shown.answer.field)?.hasMissing) && "Some are missing. They're left out, and never counted as zero.", this.hasBreaks && "Some dates have no rows in the data, so the line breaks there."].filter(Boolean).join(" ") || "None."],
     ] as [string, string | false | undefined][]).filter((row): row is [string, string] => !!row[1]);
@@ -253,7 +253,9 @@ export class Reading {
 
   first(isFile: boolean) { const first = this.chart.own?.first?.(this.shown, isFile); return first && { ...first, rows: this.withRegions(first.rows) }; }
   /** How many names have a place of their own, and how many there are with the ones in "Others". */
-  get names() { const { items } = this.shown.answer, others = items.find(isOthers)?.others ?? 0, shown = items.length - Number(others > 0); return { shown, all: shown + others }; }
+  get names() { const { items, before = 0 } = this.shown.answer, own = items.filter(item => !isOthers(item) && !item.over), shown = own.length;
+    return { shown, all: shown + (items.find(isOthers)?.others ?? 0), before, first: items[0]?.over && own[0] ? nameItem(own[0]) : "" };
+  }
   get rowCount() { const { dates, items } = this.shown.answer; return this.chart.own?.many(this.shown) ?? (this.kind.eachDate ? dates.length : items.length); }
 
   /** The first row holds the column names, and `most` stops it early. A file gets numbers in full, and dates as they are in the data. */
@@ -283,7 +285,7 @@ export class Reading {
     if (eachDate) return [["Date", ...items.map(i => nameItem(i) || label), ...more.map(c => c.label)],
       ...dates.slice(0, most).map((date, d) => [day(date) + (d >= projected && !isFile ? " (projected)" : ""), ...items.map((_, k) => cell(d * width + k)), ...more.map(c => extra(c, d * width))])];
     // A number can include many dates, so its row says all of them.
-    return [[by ? this.labelOf(by) : head, label, ...more.map(c => c.label)],
+    return [[by ? [...items.flatMap(item => item.over ?? []), by].map(this.labelOf).map((l, i) => i ? lower(l) : l).join(", ") : head, label, ...more.map(c => c.label)],
       ...items.slice(0, most).map((item, k) => [nameItem(item) || all(), cell(k), ...more.map(c => isOthers(item) ? "" : extra(c, k))])];
   }
 }

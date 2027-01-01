@@ -99,7 +99,7 @@ table({
 
 ## Hide small counts
 
-This is often called small-number suppression. **It's for presentation, and it doesn't protect the data.** The numbers are still in the page, and comparing charts, the layers of a map, dates or filters can show what some of them are. If the data has to be protected, do that before you send it.
+This is often called small-number suppression. **It's for presentation, and it doesn't protect the data.** The numbers are still in the page, and comparing charts, a state's bar with its counties, the layers of a map, dates or filters can show what some of them are. If the data has to be protected, do that before you send it.
 
 **What a chart shows is the choice of whoever provides the data.** A bar with a count of 1 may be a person, and Scrutable can't know that. So the table asks:
 

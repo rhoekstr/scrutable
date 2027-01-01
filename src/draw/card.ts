@@ -1,7 +1,7 @@
 // What every card on a dashboard has: a title, its buttons, a table in place of the chart, and what it copies and downloads.
 import type { Result } from "../check/check508.ts";
 import type { TableSpec } from "../data/table.ts";
-import { button, html, newId, tableParts } from "./dom.ts";
+import { button, html, newId, tableParts, scrollBack } from "./dom.ts";
 import { copyMarkdown, copyPng, copyTable, download, toCsv, type Cell, type Named } from "./export.ts";
 import { KINDS } from "./kinds.ts";
 import { settle, type Moves } from "./motion.ts";
@@ -26,7 +26,7 @@ export type Contents = {
   /** How many rows there are, without the names of the columns. */
   readonly rowCount: number;
   /** How many names show, and how many there are, with the ones in "Others". */
-  readonly names?: { shown: number; all: number };
+  readonly names?: { shown: number; all: number; /** How many of them come before the first that shows. */ before: number; /** When a larger place comes first: the first name after it. */ first: string };
   /** A short table to read before that one. */
   first?(isFile: boolean): Named | undefined;
   /** What's in it, and in what unit. */
@@ -58,7 +58,7 @@ export type Shell = {
   changed(): void;
   clearFilters(): void;
   /** For a chart that can have a long list of names: shows this many of them, counting "Others". The chart and its table then both have them. */
-  showNames?: ((most: number) => Promise<void>) | undefined;
+  showNames?: ((most: number, above: number | undefined) => Promise<void>) | undefined;
   /** Shows the card as large as the window, or puts it back. */
   toggleFull(card: Card): void;
 };
@@ -77,6 +77,9 @@ export abstract class Card {
   protected tall: number;
   /** The most rows or names that show. */
   protected showing = FIRST;
+  /** How many more show before the ones around a chosen name. It's undefined for a list that starts at the top. */
+  private showingAbove: number | undefined;
+  private above: HTMLButtonElement;
   protected more: HTMLButtonElement;
   private showNames: Shell["showNames"];
   private key: HTMLElement | undefined;
@@ -113,27 +116,38 @@ export abstract class Card {
     const { element: drawn, key, hasFirst } = now;
     this.spec = spec; this.title = spec.title; this.source = source; this.drawn = drawn; this.key = key; this.tall = HEIGHTS[spec.height ?? "medium"];
     this.showNames = showNames;
-    if (showNames) this.showing = KINDS[spec.kind].most!;
+    if (this.lists) this.showing = this.kind.most!;
     this.tip = this.tipFor(this.now = now); // The same one, or coming back to it would give it a second tooltip.
     const id = newId();
     this.tableBox = html("div", { class: "scroll", tabindex: 0, role: "region", "aria-label": `Table: ${spec.title}`, hidden: true }, ...(hasFirst ? [this.firstTable] : []), this.table);
-    this.more = button(async () => {
-      const { shown: had, all: has, least } = this.pageNow, wasAll = had >= has, next = this.showing + MORE;
-      // The last press leaves room for names that only have rows on other dates.
-      this.showing = wasAll ? least : next >= has ? next + MORE : next;
-      if (showNames) {
-        try { await showNames(this.showing); } catch { return; } // The dashboard says what went wrong.
+    /** Shows as much of its list as it should now, and says how much that is. `settle` keeps people's place. */
+    const page = async (settle: () => void) => {
+      if (this.lists) {
+        try { await showNames!(this.showing, this.showingAbove); } catch { return; } // The dashboard says what went wrong.
       } else {
         this.tableIsOld = true;
         if (this.showsTable) this.fillTable(); else this.redraw();
         this.writeMore();
       }
+      settle();
       const { shown, all, what } = this.pageNow;
-      // The button moves when rows come or go, so people keep it in sight.
-      if (wasAll) this.more.scrollIntoView({ block: "nearest", behavior: "instant" });
       say(`Showing ${many(shown)} of ${many(all)} ${what}`);
       changed();
+    };
+    this.more = button(async () => {
+      const { shown: had, all: has, before, least } = this.pageNow, wasAll = before + had >= has, next = this.showing + MORE;
+      // The last press leaves room for names that only have rows on other dates.
+      this.showing = wasAll ? least : next >= has ? next + MORE : next;
+      if (wasAll) this.showingAbove = undefined; else if (before) this.showingAbove ??= 0;
+      // The button moves when rows come or go, so people keep it in sight.
+      await page(() => { if (wasAll) this.more.scrollIntoView({ block: "nearest", behavior: "instant" }); });
     }, { class: "small more" });
+    this.above = button(async () => {
+      // What people were looking at stays where it is, and the new ones come in over it.
+      const first = this.showsTable ? this.table.querySelector<HTMLElement>("tbody th")! : this.drawn.querySelector<HTMLElement>("li:not([data-over]) button")!, top = () => first.getBoundingClientRect().top, was = top();
+      this.showingAbove = (this.showingAbove ?? 0) + MORE;
+      await page(() => { scrollBack(first, top() - was); if (this.above.hidden) (this.showsTable ? this.more : first).focus({ preventScroll: true }); });
+    }, { class: "small above", hidden: true });
     this.heading = html(`h${level}` as "h3", { class: "name", id }, spec.title);
     const save = (file: Blob, ending: string, extra = "") => { download(file, this.title + extra, source.asOf, ending); return `The ${ending.toUpperCase()} file is ready`; };
     this.tools = new Tools({
@@ -152,7 +166,7 @@ export abstract class Card {
     this.table.classList.toggle("dated", KINDS[spec.kind].eachDate);
     this.notesBox = html("div", { class: "notes" }, key, this.summary, player?.(this.momentWords));
     this.element = html("section", { class: "view", "data-view": spec.kind, "data-width": spec.width, "aria-labelledby": id },
-      html("div", { class: "head" }, this.heading, this.tools.bar), this.tools.panels, this.about, drawn, this.tableBox, this.more, this.notesBox, this.tip?.element);
+      html("div", { class: "head" }, this.heading, this.tools.bar), this.tools.panels, this.about, this.above, drawn, this.tableBox, this.more, this.notesBox, this.tip?.element);
     this.more.hidden = true;
     this.setTall(this.tall);
   }
@@ -177,7 +191,17 @@ export abstract class Card {
     next.element.toggleAttribute("hidden", this.showsTable);
     this.drawn.replaceWith(next.element); if (next.key) this.key?.replaceWith(next.key); if (tip) this.tip?.element.replaceWith(tip.element);
     this.now = next; this.drawn = next.element; this.key = next.key; this.tip = tip;
-    this.showing = FIRST;
+  }
+  /** What kind of chart it has now. A map stack can have bars. */
+  protected get kind() { return KINDS[this.spec.kind]; }
+  /** Whether it's a list of names that can get longer. */
+  private get lists() { return !!this.showNames && !!this.kind.grows; }
+  private turned: [number, number | undefined][] = [];
+  /** How much of each layer's list shows stays as people left it. */
+  protected turnPage(from: number, to: number) {
+    if (from === to) return;
+    this.turned[from] = [this.showing, this.showingAbove];
+    [this.showing, this.showingAbove] = this.lists ? this.turned[to] ?? [this.kind.most!, undefined] : [FIRST, undefined];
   }
 
   protected get showsTable() { return !this.tableBox.hidden; }
@@ -199,17 +223,18 @@ export abstract class Card {
     this.tip?.update();
   }
   /** Whether there's a button for more rows. A table always has one, when it's long. */
-  protected get pages() { return this.showsTable || !!this.showNames; }
+  protected get pages() { return this.showsTable || this.lists; }
   /** How much of its list shows, and how long the list can be without a button. */
   private get pageNow() {
     const { names, rowCount } = this.contents;
-    return this.showNames ? { ...names!, what: "names", least: KINDS[this.spec.kind].most! } : { shown: Math.min(this.showing, rowCount), all: rowCount, what: "rows", least: FIRST };
+    return this.lists ? { ...names!, what: "names", least: this.kind.most! } : { shown: Math.min(this.showing, rowCount), all: rowCount, before: 0, first: "", what: "rows", least: FIRST };
   }
   private writeMore() {
-    const { shown, all, what, least } = this.pageNow;
-    this.more.hidden = !this.pages || all <= least;
+    const { shown, all, before, first, what, least } = this.pageNow, after = all - before - shown;
+    this.more.hidden = !this.pages || all <= least || !after && shown < least;
+    this.above.hidden = !before; this.above.textContent = `Show more ${what} above ${first && `${first} `}(${many(before)})`;
     this.element.classList.toggle("long", !this.more.hidden && shown > least);
-    this.more.textContent = shown >= all ? `Show fewer ${what}` : `Show more ${what} (${many(shown)} of ${many(all)})`;
+    this.more.textContent = !after ? `Show fewer ${what}` : before ? `Show more ${what} below (${many(after)})` : `Show more ${what} (${many(shown)} of ${many(all)})`;
   }
   /** Says what the chart or its table shows. */
   protected write() { this.about.textContent = this.contents.shows(this.showsTable); }
@@ -217,7 +242,7 @@ export abstract class Card {
   /** `moving` is true when motion is on. What doesn't move, such as a table, has no moving picture. */
   offer(offers: Offers) {
     this.allowed = offers;
-    this.tools.offer({ ...offers, moving: offers.moving && KINDS[this.spec.kind].moves && this.tableBox.hidden === true });
+    this.tools.offer({ ...offers, moving: offers.moving && this.kind.moves && this.tableBox.hidden === true });
   }
 
   /** What every file and copy carries with it. */
@@ -234,7 +259,7 @@ export abstract class Card {
     const notes = this.notes(!this.tableBox.hidden), text = (name: string) => `${name}: ${notes.find(([n]) => n === name)![1]}`;
     const foot = html("p", { class: "soft" }, `${this.marked && `${text("Date marked")}. `}${text("Filters")}. ${text("Source")}`);
     const showing = this.tableBox.hidden ? [this.drawn, ...this.key ? [this.key] : []] : [...(this.firstTable.isConnected ? [this.firstTable] : []), this.table], rows = this.contents.rowCount;
-    if (this.pages && this.showing < rows) foot.prepend(`First ${many(this.showing)} of ${many(rows)} rows. `);
+    if (this.pages && !this.lists && this.showing < rows) foot.prepend(`First ${many(this.showing)} of ${many(rows)} rows. `);
     this.element.append(foot); // Laid out with the chart for an instant, and never seen.
     try {
       return copyPicture([this.heading, this.about, ...showing, this.summary, foot], getComputedStyle(this.element).backgroundColor, this.title, notes.slice(1).map(([name]) => text(name)).join(" "));
@@ -259,7 +284,7 @@ export abstract class Card {
     this.tableIsOld = false;
     const first = this.contents.first?.(false);
     if (first) this.firstTable.replaceChildren(...tableParts(`${first.name}: ${this.title}`, first.rows as string[][]));
-    const all = this.contents.rowCount, rows = this.rows(this.showing);
+    const all = this.contents.rowCount, rows = this.rows(this.lists ? undefined : this.showing);
     const caption = `${this.title}. ${this.contents.shows(true)}${rows.length <= all ? ` First ${many(rows.length - 1)} of ${many(all)} rows.` : ""}`, old = [...this.table.rows];
     if (old.length !== rows.length || old.some((row, i) => row.cells.length !== rows[i]!.length)) { this.table.replaceChildren(...tableParts(caption, rows)); return; }
     // The same shape, so only the words that changed are written.

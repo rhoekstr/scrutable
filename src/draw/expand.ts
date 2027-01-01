@@ -1,7 +1,7 @@
 // A row that opens to a set of whole charts, under it or over the page. With `by`, there's a row for each name.
 import type { Answer } from "../data/answer.ts";
 import type { TableSpec } from "../data/table.ts";
-import { button, html, newId, svg, write } from "./dom.ts";
+import { button, html, newId, svg, write, scrollBack } from "./dom.ts";
 import type { Card } from "./card.ts";
 import { Grid, type AroundGrid, type Row } from "./grid.ts";
 import { MAIN } from "./inks.ts";
@@ -91,7 +91,7 @@ export class Expand extends Grid {
       if (spec.by) { panel.setAttribute("aria-label", `Charts: ${name}`); toggle.setAttribute("aria-controls", panel.id); (toggle.closest("tr") as HTMLElement).after(this.place!); } else panel.hidden = false;
       toggle.setAttribute("aria-expanded", "true"); toggle.title = "Hide the charts";
       draw(false);
-      if (spec.by) scroll(toggle, top() - was);
+      if (spec.by) scrollBack(toggle, top() - was);
     }
     changed();
   }
@@ -132,10 +132,4 @@ export class Expand extends Grid {
   protected override get roots() { return this.spec.by ? super.roots : [...this.toggles.values()]; }
   /** One row has no table of its own. Each small chart opens as a whole one, which does. */
   override fillTable() { if (this.spec.by) super.fillTable(); }
-}
-
-/** Scrolls whatever is around something, so that it's back where it was. */
-function scroll(around: Element, by: number) {
-  for (let e: Element | null = around; e && Math.abs(by) >= 1; e = e.parentElement ?? (e.getRootNode() as ShadowRoot).host ?? null)
-    if (e.scrollHeight > e.clientHeight && (e === document.scrollingElement || /auto|scroll/.test(getComputedStyle(e).overflowY))) { e.scrollBy({ top: by, behavior: "instant" }); return; }
 }

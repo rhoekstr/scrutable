@@ -86,7 +86,7 @@ test("it shows the chart's own settings, and only the columns it uses", async ()
   const { page } = await browser.open("/try");
   assert.equal(await show(page, [{ ...BARS, upright: true, target: { min: 3 } }]), "");
   const [settings, all] = await codes(page);
-  assert.equal(settings, `{\n  kind: "bars",\n  title: "People",\n  value: "people",\n  by: "team",\n  upright: true,\n  target: { min: 3 },\n},\n// It doesn't use these settings: compare, earlier,\n// sentence, tooltip, description, width, height.\n// GUIDE.md, in the package, explains each one.`);
+  assert.equal(settings, `{\n  kind: "bars",\n  title: "People",\n  value: "people",\n  by: "team",\n  upright: true,\n  target: { min: 3 },\n},\n// It doesn't use these settings: compare, earlier,\n// follow, sentence, tooltip, description, width,\n// height. GUIDE.md, in the package, explains each one.`);
   assert.match(all, /team: \{ type: "category", label: "Team" \},/);
   assert.doesNotMatch(all, /private|Secret|unused|skills|trained/);
   assert.match(all, /team: "Team 1"[^]+team: "Team 2"/); assert.doesNotMatch(all, /North|South|West/, "the names are made up");

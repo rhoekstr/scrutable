@@ -79,14 +79,14 @@ export const GEOGRAPHIES: Sample[] = [
       { kind: "distribution", title: "How fast the internet is, county by county", value: "speed", by: "setting", width: "half" },
       { kind: "density", title: "Speed and homes with internet, county by county", value: "share", along: "speed", by: "setting", width: "half" },
       { kind: "map", title: "Average speed in each state", value: "average", by: "state", places: usStates, tiles: "hexagons", width: "half" },
-      { kind: "bars", title: "States with the most homes without internet", value: "offline", by: "state", width: "half" },
+      { kind: "bars", title: "{level} with the most homes without internet", value: "offline", by: "state", width: "half" },
       { kind: "sankey", title: "Homes with internet, from setting to speed", value: "online", stages: ["setting", "band"], width: "half" },
       { kind: "trend", title: "Homes with internet each year in {state}", value: "connected", by: "setting", target: { min: 0.9 }, width: "half" },
       { kind: "change", title: "Average speed, before and after", value: "average", by: "setting", width: "half" },
       { kind: "heat", title: "Average speed each year", value: "average", by: "setting", width: "half" },
       { kind: "table", title: "Every setting at a glance", by: "setting", width: "full", columns: [{ kind: "gauge", value: "connected", target: { min: 0.9 } }, { kind: "trend", title: "Year by year", value: "connected" }, { kind: "distribution", title: "Speed", value: "speed" }, { kind: "number", value: "average", earlier: true }] },
     ],
-    steps: ["Choose Ohio on the map. It opens to its counties, and every chart is about Ohio.", "Choose a county. The gauge and the numbers are about that county alone.", "Press All states, over the map, to go back out.", "Choose Rural in any chart that lists it, then a state. Only its rural counties are shaded."],
+    steps: ["Choose Ohio on the map. It opens to its counties, and every chart is about Ohio.", "Choose a county. The gauge and the numbers are about that county alone, and the bars show it among the others in Ohio.", "Press All states, over the map, to go back out.", "Choose Rural in any chart that lists it, then a state. Only its rural counties are shaded."],
     ideas: ["Look up your own county's setting. They're real. Metro is the counties around an urban area of 50,000 people or more, Small city is the counties around one of 10,000 to 50,000, and Rural is every other county.", "Click a dot in Speed and homes with internet to read its numbers. Each one is a county far from the rest."],
   },
   {
@@ -140,6 +140,7 @@ export const GEOGRAPHIES: Sample[] = [
     views: [
       // The page adds the counties, which are in a file of their own.
       { kind: "map", title: "Volunteer hours, from states to gardens", value: "hours", by: "garden", at: { latitude: "lat", longitude: "lon" }, layers: [{ places: usStates }, { places: COUNTIES, tiles: "hexagons" }, { dots: true }], width: "full" },
+      { kind: "bars", title: "{level} with the most volunteer hours", value: "hours", by: "garden", follow: true },
       { kind: "bars", title: "Hours by who runs the garden", value: "hours", by: "by" },
       { kind: "trend", title: "Volunteer hours over time", value: "hours" },
       { kind: "gauge", title: "Plots in use now", value: "full", target: { min: 0.8 }, earlier: true, width: "third" },
@@ -150,7 +151,7 @@ export const GEOGRAPHIES: Sample[] = [
       { kind: "heat", title: "Hours over time, by who runs the garden", value: "hours", by: "by", width: "full" },
       { kind: "table", title: "Who runs the gardens, at a glance", by: "by", width: "full", columns: [{ kind: "gauge", value: "full", target: { min: 0.8 } }, { kind: "bars", value: "plots" }, { kind: "trend", title: "Over time", value: "hours" }] },
     ],
-    steps: ["Choose Texas. Its counties open as hexagons, all the same size.", "Choose a county with a stronger shade, to see each garden as a dot.", "Press All states, over the map, to go back out.", "Open the map's menu, the three dots, and choose Setup code. The data only says where each garden is, and Scrutable works out its state and county."],
+    steps: ["Choose Texas. Its counties open as hexagons, all the same size. In the bars beside the map, Texas is on top with its counties under it.", "Choose a county with a stronger shade, to see each garden as a dot, and as a bar.", "Press All states, over the map, to go back out.", "Open the map's menu, the three dots, and choose Setup code. The data only says where each garden is, and Scrutable works out its state and county."],
     ideas: ["Pick Schools from the Run by menu to see only their gardens.", "With the keyboard, Tab to the map, and use the arrow keys and Enter to go in."],
   },
 ];

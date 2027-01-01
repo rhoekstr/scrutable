@@ -22,7 +22,7 @@ const OWN = "myPlaces";
 /** Shapes are large, so only their name is written. */
 const placeNames = new WeakMap<object, string>();
 /** The settings that say which column or rate to use. */
-const COLUMN_KEYS = new Set(["value", "values", "by", "along", "across", "count", "per", "stages", "column", "description", "min", "max", "compare", "low", "high", "latitude", "longitude", "to", "shade", "wide", "moves", "arrivals"]);
+const COLUMN_KEYS = new Set(["value", "values", "by", "along", "across", "count", "per", "stages", "column", "description", "min", "max", "compare", "low", "high", "latitude", "longitude", "to", "shade", "wide", "moves", "arrivals", "bars"]);
 
 type Any = Record<string, unknown>;
 const isAny = (value: unknown): value is Any => typeof value === "object" && value !== null;
@@ -111,8 +111,8 @@ function plain(made: Table["spec"]): Data["spec"] {
 }
 
 /** The code for one chart can't follow a map in another, so that tag is filled in, such as "All states". */
-function withoutTags<T extends ViewSpec | AnyView>(view: T, known: (tag: string) => boolean): T {
-  const fill = (text: string) => text.replace(TAG, tag => { const name = tag.slice(1, -1).split(":")[0]!; return known(name) ? tag : fillTitle(tag, tagsFor([[name, name]]), new Map(), ""); });
+function withoutTags<T extends ViewSpec | AnyView>(view: T, known: (tag: string) => boolean, level?: string): T {
+  const fill = (text: string) => text.replace(TAG, tag => { const name = tag.slice(1, -1).split(":")[0]!; return known(name) ? tag : fillTitle(tag, tagsFor(name === "level" ? [] : [[name, name]]), new Map(), "", level); });
   return { ...view, title: fill(view.title), ...("text" in view && view.text && { text: fill(view.text) }) };
 }
 /** In a page, the first would end the script that the code is in. The second are letters no one can see, which can make a line look like something else. */
@@ -122,8 +122,11 @@ const safe = (code: string) => code.replace(/<(?=\/?script|!--)/gi, "\\x3c").rep
 function codeFor(own: AnyView, card: ViewSpec | undefined, { spec: { columns, rates, ...table }, names, dates, next, each }: Data, small: string | undefined) {
   const { date, hide } = table, layers = new Set<unknown>();
   visit(own, (value, key) => { if (isShapes(value, key)) layers.add(value.what); });
-  const isKnown = (tag: string) => tag === "dates" || layers.has(tag) || Object.hasOwn(columns, tag);
-  own = withoutTags(own, isKnown);
+  // Without its map, a bar chart has nothing to follow.
+  const hasLevel = own.title.includes("{level}") && !Object.hasOwn(columns, "level"), follows = own.kind === "bars" && (own.follow || hasLevel);
+  if (follows) own = { ...own, follow: undefined };
+  const isKnown = (tag: string) => tag === "dates" || tag === "level" && own.kind === "map" || layers.has(tag) || Object.hasOwn(columns, tag);
+  own = withoutTags(own, isKnown, hasLevel ? columns[own.by!]?.label : undefined);
   const view = card ? { ...withoutTags(card, isKnown), views: [own] } as AnyView : own;
   const used = new Set<string>(), kinds = new Set<string>(), tags = new Set<string>(), shapes = new Set<string>(), spots = new Map<string, "latitude" | "longitude">();
   /** Each column and rate, with the columns that it needs. */
@@ -162,6 +165,7 @@ function codeFor(own: AnyView, card: ViewSpec | undefined, { spec: { columns, ra
   const settings = (indent: string) => [
     `${indent}${write(view, indent)},\n`,
     card ? note(`"${card.title}" can open to more charts. This is only the one you picked.`, indent) : "",
+    follows ? note("On a dashboard with a Map Stack of the same places, it goes from layer to layer with the map.", indent) : "",
     small ? note(`"${small}" is one of the small charts in it.`, indent) : "",
     unused.length ? note(`${card ? `"${own.title}"` : "It"} doesn't use these settings: ${unused.join(", ")}. GUIDE.md, in the package, explains each one.`, indent) : "",
   ].join("");
@@ -205,7 +209,7 @@ type Examples = {
 /** Made-up rows for these columns. The names that the chart lists have to be in them, and the ones on a map have to be places. */
 function examples({ own, columns, rates, names, spots, dates, next, rounds, least }: Examples) {
   const order = Object.keys(columns), { to, toAt, projection } = own, ends = Object.values<string>(toAt ?? {});
-  const map = own.kind === "map" && !own.at ? own.places ?? own.levels?.at(-1) ?? own.layers?.at(-1)!.places : undefined;
+  const map = own.kind === "map" && !own.at ? own.places ?? own.levels?.at(-1) ?? own.layers?.findLast(layer => layer.places)?.places : undefined;
   /** At least two names for a column. Where a row goes has the same ones as where it starts. */
   const namesOf = (name: string) => {
     if (map && (name === own.by || name === to)) return map.places.filter(place => !map.apart?.includes(place.name)).slice(0, 2).map(place => place.name);

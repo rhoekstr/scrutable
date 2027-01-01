@@ -35,7 +35,8 @@ In plain JavaScript, take out the types: what comes after a colon in `element: H
 | A path through several steps | [sankey-diagram.ts](sankey-diagram.ts) | How many went from each step to the next |
 | People in several groups at once | [venn-diagram-of-overlapping-groups.ts](venn-diagram-of-overlapping-groups.ts) | How many are in each group alone, and in each combination |
 | How numbers are spread out, and how two go together | [distribution-box-plot-and-density.ts](distribution-box-plot-and-density.ts) | A smooth curve with a box plot, and a shaded field with outliers |
-| A map that goes from states to locations | [choropleth-map.ts](choropleth-map.ts) | States that open into a dot for each clinic, and bars that follow |
+| A map that goes from states to locations | [choropleth-map.ts](choropleth-map.ts) | States that open into a dot for each clinic, and bars that go from states to clinics with it |
+| A map that goes from states to counties to cities | [map-from-states-to-counties-to-cities.ts](map-from-states-to-counties-to-cities.ts) | The names of places, with no latitude or longitude. Cities have no shapes, so they're bars. The bars beside the map go where it goes |
 | A hex map, and a map colored by category | [hex-map-of-states.ts](hex-map-of-states.ts) | A tile for each state, the category that leads in each, and all the numbers |
 | Moves from state to state | [migration-flow-map.ts](migration-flow-map.ts) | Arrows for the largest moves, and who gained and lost |
 | A map of your own districts | [custom-map-from-geojson.ts](custom-map-from-geojson.ts) | Your shapes, filled by a number |

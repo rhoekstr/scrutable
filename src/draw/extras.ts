@@ -193,7 +193,7 @@ export function sayDates(answer: Answer, extras: Extras): string {
 /** How many names are where they should be on the latest date. "Others" isn't one name, so it doesn't count. */
 export function sayCount(answer: Answer, extras: Extras, what: string, format: Format): string {
   const { items, projected } = answer, { min, max, compare } = extras, latest = (projected - 1) * items.length;
-  const places = items.flatMap((item, k) => isOthers(item) ? [] : [latest + k]), { found, isOne } = tally(answer, extras, places, what);
+  const places = items.flatMap((item, k) => isOthers(item) || item.over ? [] : [latest + k]), { found, isOne } = tally(answer, extras, places, what);
   if (!found || compare) return found && `${found} ${isOne ? "is" : "are"} above ${nameIn(compare!)}.`;
   const isFixed = [min, max].every(limit => !limit || places.every(at => limit(at) === limit(places[0]!)));
   return `${found} ${max ? isOne ? "is within" : "are within" : isOne ? "meets" : "meet"} ${isFixed ? readTarget(extras, places[0]!, format.spoken) : `${isOne ? "its" : "their"} ${nameTarget(extras)}`}.`;

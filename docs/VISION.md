@@ -19,7 +19,7 @@ Being accurate doesn't make up for a chart that takes five minutes to work out. 
 - **Good defaults come before settings.** When the library can work out the right scale, size, order or color from the data, nobody has to choose. A setting is for when people really differ.
 - **It fixes what it can.** A color without enough contrast is adjusted before it's drawn, and a message says so.
 - **Color is never the only difference.** Names, patterns, marks and words say the same thing.
-- **A filter reaches every chart.** A chart zooms when that takes away distractions and adds detail, so a map does and bars don't.
+- **A filter reaches every chart.** A chart zooms when that takes away distractions and adds detail, so a map does and bars don't. Bars beside a Map Stack go to the places it shows.
 - **The same thing is always in the same place:** title, buttons, numbers and notes.
 - **Code writes every sentence** from the numbers on screen.
 - **Data stays where it is.** Nothing is sent anywhere or loaded from another site. What's in the data is up to whoever provides it.
@@ -45,7 +45,7 @@ Bars, a stacked bar for shares, lines over time or along a number, single number
 ## Being considered
 
 - More country borders for maps, from a source whose license allows it.
-- A stack of bars that opens from one level to the next, like a map stack.
+- A stack of bars that opens from one level to the next without a map. Beside a Map Stack, bars do this already.
 - A clearer chart of what changed over time.
 - One card that holds several views.
 - Fiscal years.

@@ -2,7 +2,7 @@
 import type { AnyView, SizeSpec, SmallSpec, ViewSpec } from "./view.ts";
 import { INSIDES } from "../look/theme.ts";
 
-type Setting = Exclude<keyof AnyView, "kind" | "title" | "value" | "by" | "spots" | "steps" | "zoom" | keyof SizeSpec>;
+type Setting = Exclude<keyof AnyView, "kind" | "title" | "value" | "by" | "spots" | "steps" | "zoom" | "beyond" | "follows" | keyof SizeSpec>;
 export type Kind = {
   /** Its name, for messages. The guide and the playground use the same ones, and say which way bars go or what a map's tiles are. */
   name: string;
@@ -40,7 +40,7 @@ export const KINDS: Kinds = {
   // The lines are different things, so there's no "Others" to add the rest up in. Too many are refused.
   lines: { ...MANY_NUMBERS, name: "a Multi-Line" },
   dual: { ...MANY_NUMBERS, name: "a Dual Axis" },
-  bars: { ...SPLIT, name: "a Bar", isSmall: true, most: 12, grows: true, keeps: true, takes: ["target", "compare", "earlier", "upright", "sentence", ...POINTED] },
+  bars: { ...SPLIT, name: "a Bar", isSmall: true, most: 12, grows: true, keeps: true, takes: ["target", "compare", "earlier", "upright", "follow", "sentence", ...POINTED] },
   // "Others" is gray, so there's room for one more than there are colors.
   stacked: { ...SPLIT, name: "a Stacked Bar", most: INSIDES.length + 1, shares: true, keeps: true, tellsApart: true, takes: ["order", "upright", "tooltip"] },
   change: { ...SPLIT, name: "a Before/After", isSmall: true, most: 12, takes: ["compare", "earlier", "sentence", "zero", ...POINTED] },
@@ -65,7 +65,7 @@ export const KINDS: Kinds = {
 export const kindsThat = (can: (kind: Kind) => boolean) => listOf(Object.entries(KINDS).filter(([, kind]) => can(kind)).map(([name]) => name));
 
 const WORDS: Record<Setting, string> = {
-  text: "text", views: "views", opens: "a way to open", values: "several numbers", stages: "stages", answers: "answers", sides: "two sides", questions: "a list of questions", across: "a second category", order: "an order of its own", each: "dates joined together", places: "places", layers: "layers", levels: "levels", tiles: "tiles", at: "a latitude and longitude", to: "a place where each one ends", toAt: "a second latitude and longitude", apart: "small maps for some places", regions: "regions pulled apart", shade: "a number for its shade", target: "a target", compare: "a comparison", earlier: "an earlier period", projection: "projections", upright: "upright bars", tooltip: "a tooltip", description: "a description", sentence: "a sentence of its own", scale: "a scale", reach: "a reach", count: "a count", per: "a total for each name", wide: "a number for its width", valueAs: "another way to read a running number", wideAs: "another way to read its width", moves: "a number that goes from phase to phase", arrivals: "how many arrived", boxplot: "a box plot", along: "a number to go along", alongScale: "a second scale", outline: "an outline", middle: "a line through the middle", list: "a list", columns: "columns", chart: "a chart for each name", scales: "a choice of scales", zero: "a choice about zero",
+  text: "text", views: "views", opens: "a way to open", values: "several numbers", stages: "stages", answers: "answers", sides: "two sides", questions: "a list of questions", across: "a second category", order: "an order of its own", each: "dates joined together", places: "places", layers: "layers", levels: "levels", tiles: "tiles", at: "a latitude and longitude", to: "a place where each one ends", toAt: "a second latitude and longitude", apart: "small maps for some places", regions: "regions pulled apart", shade: "a number for its shade", target: "a target", compare: "a comparison", earlier: "an earlier period", projection: "projections", upright: "upright bars", follow: "a map to follow", tooltip: "a tooltip", description: "a description", sentence: "a sentence of its own", scale: "a scale", reach: "a reach", count: "a count", per: "a total for each name", wide: "a number for its width", valueAs: "another way to read a running number", wideAs: "another way to read its width", moves: "a number that goes from phase to phase", arrivals: "how many arrived", boxplot: "a box plot", along: "a number to go along", alongScale: "a second scale", outline: "an outline", middle: "a line through the middle", list: "a list", columns: "columns", chart: "a chart for each name", scales: "a choice of scales", zero: "a choice about zero",
 };
 export const SETTINGS = Object.keys(WORDS) as Setting[];
 export const listOf = (names: string[]) => names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`;

@@ -2,6 +2,19 @@
 
 A change that breaks code already using Scrutable raises the first number, something new raises the middle one, and a fix raises the last.
 
+## 2.17.0, January 1, 2027
+
+**Bars beside a map go where the map goes.**
+
+- **Choose a state, and its bar is on top with its counties under it.** Choose a county, and it's highlighted among them. This happens by itself when a Map Stack on the dashboard has a layer with the same places, so bars you already have beside one will do it. `follow: false` turns it off, and `follow: true` starts at the map's first layer. [How it works](docs/maps.md#put-bars-beside-it-that-go-where-the-map-goes).
+- **Each bar keeps its own place's number.** Before, choosing a county changed what its state's bar said.
+- **When a larger place's bar is more than twice as long as the rest, or the dates are playing, it's cut short,** so those can still be compared. A line under the chart says so.
+- **`{level}` in a title** is what the card shows now, such as "States" and then "Counties". A title such as "Visits by state" needs it now, if its bars follow a map.
+
+**A Map Stack can end with bars,** such as `{ bars: "city" }`, for places that have names in the data and no shapes. [How to add them](docs/maps.md#end-with-bars-for-places-without-shapes), and [a complete example](examples/map-from-states-to-counties-to-cities.ts).
+
+**A chosen bar stays where it is in the list.** When it's far down, the chart shows the names around it, with a button for more above and another for more below. Before, it moved up among the largest.
+
 ## 2.16.0, January 1, 2027
 
 **An Expanding Card can have a row for each name.**

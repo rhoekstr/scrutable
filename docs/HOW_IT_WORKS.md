@@ -188,15 +188,15 @@ Now in [looks.md](looks.md#settings-for-the-reader).
 
 ## Table, Info and Menu
 
-Now in [accessibility.md](buttons.md#table-info-and-menu).
+Now in [buttons.md](buttons.md#table-info-and-menu).
 
 ### Let people see how a chart is made
 
-Now in [accessibility.md](buttons.md#let-people-see-how-a-chart-is-made).
+Now in [buttons.md](buttons.md#let-people-see-how-a-chart-is-made).
 
 ### What each button does
 
-Now in [accessibility.md](buttons.md#what-each-button-does).
+Now in [buttons.md](buttons.md#what-each-button-does).
 
 ## Filters
 

@@ -136,3 +136,9 @@ export function shorten(name: string, fits: (text: string) => boolean) {
   if (/[\uD800-\uDBFF]/.test(name[end - 1] ?? "")) end--; // An emoji is two of these, and half of one is an empty box.
   return end < 4 ? "" : `${name.slice(0, end).trimEnd()}…`;
 }
+
+/** Scrolls whatever is around something, so that it's back where it was. */
+export function scrollBack(around: Element, by: number) {
+  for (let e: Element | null = around; e && Math.abs(by) >= 1; e = e.parentElement ?? (e.getRootNode() as ShadowRoot).host ?? null)
+    if (e.scrollHeight > e.clientHeight && (e === document.scrollingElement || /auto|scroll/.test(getComputedStyle(e).overflowY))) { e.scrollBy({ top: by, behavior: "instant" }); return; }
+}

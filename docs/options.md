@@ -38,7 +38,7 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 
 | Import | Adds | Zipped |
 | --- | --- | --- |
-| `@awrylabs/scrutable` | Trend, Multi-Line, Dual Axis, Horizontal Bar, Vertical Bar, Card, Pill, filters, tables, exports and the 508 check | 108 KB |
+| `@awrylabs/scrutable` | Trend, Multi-Line, Dual Axis, Horizontal Bar, Vertical Bar, Card, Pill, filters, tables, exports and the 508 check | 110 KB |
 | `/gauge` | Gauge | 3 KB |
 | `/level` | Level | 3 KB |
 | `/stacked` | Stacked Bar | 3 KB |
@@ -49,19 +49,19 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 | `/sankey` | Sankey | 6 KB |
 | `/table` | Chart Table | 7 KB |
 | `/multiples` | Small Multiples | 7 KB |
-| `/expand` | Expanding Card | 10 KB |
+| `/expand` | Expanding Card | 9 KB |
 | `/survey` | Survey | 8 KB |
 | `/distribution` | Distribution, with its box plot | 8 KB |
 | `/density` | Density | 10 KB |
 | `/curve` | Curve | 6 KB |
-| `/map` | Every type of map, and map stacks, with `placesFrom()` and `readShapefile()` | 35 KB |
-| `/setup` | Setup code in every chart's Menu | 4 KB |
-| `/inter` | The Inter font | 51 KB |
+| `/map` | Every type of map, and map stacks, with `placesFrom()` and `readShapefile()` | 36 KB |
+| `/setup` | Setup code in every chart's Menu | 5 KB |
+| `/inter` | The Inter font | 50 KB |
 | `/us-states` | The shapes of US states | 20 KB |
 | `/us-congress` | Congressional districts | 46 KB |
 | `/us-metro-areas` | Metro areas | 75 KB |
 | `/us-counties` | Counties | 291 KB |
-| `/all` | Every chart, the font and Setup code, without the shapes | 267 KB in all |
+| `/all` | Every chart, the font and Setup code, without the shapes | 269 KB in all |
 
 Two charts can share some code, and an app loads that once, so together they add less than this. The order of the lines makes no difference. A dashboard can use what was loaded before it was made.
 

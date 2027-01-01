@@ -61,7 +61,7 @@
     </section>
     <section id="maps" aria-labelledby="about-maps">
       <h2 id="about-maps">Maps: start with the country, then go in</h2>
-      <p>Choose a state, and the map goes in to it. Some maps go on to its counties, and then to each place. The other charts follow. There are home internet, moving house, community gardens and tree planting to pick from. The places are real, and the numbers are made up.</p>
+      <p>Choose a state, and the map goes in to it. Some maps go on to its counties, and then to each place. The other charts follow, and bars of the same places go in with the map. There are home internet, moving house, community gardens and tree planting to pick from. The places are real, and the numbers are made up.</p>
       <fieldset><legend>Pick some data</legend><div class="choices"></div></fieldset>
     </section>
     <section id="surveys" aria-labelledby="about-surveys">
@@ -191,7 +191,7 @@ import { usCounties } from "@awrylabs/scrutable/us-counties"; // For counties</c
   by: "from", to: "to", places: usStates }</code></pre></li>
     </ul>
     <p>To make every place the same size, add <code>tiles: "hexagons"</code> to the first or the last one. In a Map Stack, it goes in a layer: <code>{ places: usCounties, tiles: "hexagons" }</code>.</p>
-    <p>For anywhere else, bring your own shapes, as GeoJSON or a shapefile. There are complete examples for <a href="https://github.com/rhoekstr/scrutable/blob/main/examples/choropleth-map.ts">places with a latitude and a longitude</a>, <a href="https://github.com/rhoekstr/scrutable/blob/main/examples/migration-flow-map.ts">arrows</a> and <a href="https://github.com/rhoekstr/scrutable/blob/main/examples/custom-map-from-geojson.ts">your own shapes</a>.</p>
+    <p>For anywhere else, bring your own shapes, as GeoJSON or a shapefile. There are complete examples for <a href="https://github.com/rhoekstr/scrutable/blob/main/examples/choropleth-map.ts">places with a latitude and a longitude</a>, <a href="https://github.com/rhoekstr/scrutable/blob/main/examples/map-from-states-to-counties-to-cities.ts">states, counties and cities by name</a>, <a href="https://github.com/rhoekstr/scrutable/blob/main/examples/migration-flow-map.ts">arrows</a> and <a href="https://github.com/rhoekstr/scrutable/blob/main/examples/custom-map-from-geojson.ts">your own shapes</a>.</p>
   </section>
 
   <form id="add">
@@ -346,7 +346,7 @@ board.showCheck(); // The same results, as a table on the page.</code></pre>
     <div id="timed" class="board"></div>
   <section aria-labelledby="new">
       <h3 id="new">What's new</h3>
-      <p>This is version 2.16.0. <a href="https://github.com/rhoekstr/scrutable/blob/main/CHANGELOG.md">What changed in each version</a> is on GitHub, with the code.</p>
+      <p>This is version 2.17.0. <a href="https://github.com/rhoekstr/scrutable/blob/main/CHANGELOG.md">What changed in each version</a> is on GitHub, with the code.</p>
   </section>
   </div>
 </main>

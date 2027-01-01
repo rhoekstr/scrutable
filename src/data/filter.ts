@@ -8,8 +8,8 @@ export type Filter =
   | { kind: "dates"; from: string; to: string }
   /** Shows one date in every chart that isn't over time. Without a date, they go back to all of them. */
   | { kind: "moment"; at?: string }
-  /** Shows more names in one chart, or fewer, before the rest are added up as "Others". `question` is its place among the questions. Only the button under bars asks for it, so it isn't checked. */
-  | { kind: "most"; question: number; most: number };
+  /** Shows more names in one chart, or fewer, before the rest are added up as "Others". `question` is its place among the questions. `above` is how many more go before the ones around a chosen name. Only the buttons around bars ask for it, so it isn't checked. */
+  | { kind: "most"; question: number; most: number; above?: number | undefined };
 /** Only the newest filter in each place counts. */
 export const placeOf = (filter: Filter) => filter.kind === "keep" ? filter.column : filter.kind === "most" ? `\0most ${filter.question}` : `\0${filter.kind}`;
 

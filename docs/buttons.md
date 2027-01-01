@@ -23,7 +23,7 @@ Every chart has four buttons at its upper right: a grid for the table, two arrow
 | Copy as Markdown | The same table as text |
 | Download picture (PNG or SVG) | The chart or table as it looks now, light or dark. A long table has only the rows that are showing, and says so |
 | Download moving picture (GIF or SVG) | The chart as it grows, once, then the finished chart. Not for a `number` or `pill` view, a heat table or a map, while the table is showing, or with less movement |
-| Download numbers (CSV) | Full numbers, not shortened ones, and every row of the chart's table. For bars, press "Show more names" first to get the names in "Others". A missing number is empty. The short table of a density chart or a flow map comes after its long one |
+| Download numbers (CSV) | Full numbers, not shortened ones, and every row of the chart's table. For bars, press "Show more names" first to get the names in "Others", above and below if there are both. For bars beside a Map Stack, the larger places come first. A missing number is empty. The short table of a density chart or a flow map comes after its long one |
 | Check 508 | The checker's results for that chart, in a table. A button there checks every chart, with zoom |
 
 Each file and copy carries the title, dates, filters and source, and the date the play button is holding. The tables and the CSV have the summary too, and an SVG has it in its description. A PNG or a GIF has only the warnings, such as hidden numbers. In a CSV, all of these come after the table, so the first row is always the column names. Text that a spreadsheet would run as a formula gets a quote mark in front. In Markdown, names can't turn into links or pictures.

@@ -152,3 +152,48 @@ test("rows that leave a chart are let go, however many times the filters change"
     await page.close();
   }
 });
+
+const above = (page: Page) => view(page, "Jobs").locator(".above"), jobs = (page: Page) => bars(page).locator(".label").allTextContents(), choose = (page: Page, names: string[]) => page.evaluate(names => window.board!.filter("job", names), names);
+const list = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `✓ Job ${from + i}`);
+const pressed = (page: Page) => bars(page).locator("[aria-pressed=true]").allTextContents();
+
+for (const worker of [undefined, "/scrutable-worker.js"]) test(`choosing a name further down shows the ones around it, where they are in the list, counting ${worker ? "in a worker" : "in the page"}`, async () => {
+  const { page, complaints } = await browser.open("/try");
+  await show(page, 70, worker ? { worker } : {});
+  await choose(page, ["Job 5"]); // It already shows, so the list stays as it is.
+  assert.deepEqual(await jobs(page), list(1, 11)); assert.equal(await above(page).isVisible(), false);
+  await choose(page, ["Job 25"]);
+  assert.deepEqual(await jobs(page), list(20, 30)); assert.match((await pressed(page)).join(), /^✓?\s*Job 25/);
+  assert.equal(await above(page).textContent(), "Show more names above (19)"); assert.equal(await button(page).textContent(), "Show more names below (40)");
+  assert.deepEqual(await failed(page), []); assert.deepEqual(await axe(page), []);
+  // Its neighbors keep their own numbers, and the other charts are about it alone.
+  assert.match((await bars(page).first().textContent())!, /512$/);
+  await press(page, "Jobs: Showing 51 of 70 names."); assert.deepEqual(await jobs(page), list(20, 70));
+  assert.equal(await button(page).textContent(), "Show fewer names"); await press(page, "Jobs: Showing 11 of 70 names."); assert.deepEqual(await jobs(page), list(20, 30));
+  // The ones above come in over what people were looking at, which stays where it is.
+  const first = bars(page).filter({ hasText: "Job 20" }), top = () => first.evaluate(e => Math.round(e.getBoundingClientRect().top)), was = await top();
+  await above(page).focus(); await page.keyboard.press("Enter"); await page.locator("#charts [role=status]", { hasText: "Jobs: Showing 30 of 70 names." }).waitFor();
+  assert.deepEqual(await jobs(page), list(1, 30)); assert.equal(await above(page).isVisible(), false); assert.ok(Math.abs(await top() - was) <= 1, `${was} ${await top()}`);
+  assert.match(await first.evaluate(e => (e.getRootNode() as ShadowRoot).activeElement?.textContent ?? ""), /Job 20/, "focus isn't lost with the button");
+  // The last one has nothing after it.
+  await press(page, "Jobs: Showing 70 of 70 names."); await press(page, "Jobs: Showing 11 of 70 names.");
+  await choose(page, ["Job 70"]); assert.deepEqual(await jobs(page), list(60, 70)); assert.equal(await above(page).textContent(), "Show more names above (59)"); assert.equal(await button(page).isVisible(), false);
+  // Two that are close show together. Two that are far apart are both in the short list.
+  await choose(page, ["Job 22", "Job 26"]); assert.deepEqual(await jobs(page), list(19, 29));
+  await choose(page, ["Job 2", "Job 60"]); assert.deepEqual(await jobs(page), [...list(1, 10), "✓ Job 60"]); assert.equal(await above(page).isVisible(), false);
+  await choose(page, []); assert.deepEqual(await jobs(page), list(1, 11));
+  assert.deepEqual(complaints, []);
+  await page.close();
+});
+
+test("the list stays around a chosen name while dates play, in its table and in its file", async () => {
+  const { page } = await browser.open("/try");
+  await show(page, 70); await choose(page, ["Job 25"]);
+  await view(page, "Over time").getByRole("button", { name: "Go through the dates: Over time" }).click(); await page.locator("#charts [role=status]", { hasText: "Oct 2026" }).waitFor();
+  assert.deepEqual(await jobs(page), list(20, 30)); assert.equal(await above(page).textContent(), "Show more names above (19)");
+  await view(page, "Jobs").getByRole("button", { name: "Table: Jobs" }).click();
+  assert.deepEqual(await view(page, "Jobs").locator("tbody th").allTextContents().then(all => all.slice(0, 2)), ["Job 20", "Job 21"]);
+  await above(page).click(); await page.locator("#charts [role=status]", { hasText: "Jobs: Showing 30 of 70 names." }).waitFor();
+  assert.equal(await view(page, "Jobs").locator("tbody th").first().textContent(), "Job 1");
+  await page.close();
+});

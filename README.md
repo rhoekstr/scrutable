@@ -155,6 +155,7 @@ Each one is complete and uses made-up data. Copy the closest one, and change the
 | People in several groups at once | [venn-diagram-of-overlapping-groups.ts](examples/venn-diagram-of-overlapping-groups.ts) |
 | How numbers are spread out, and how two go together | [distribution-box-plot-and-density.ts](examples/distribution-box-plot-and-density.ts) |
 | A map that goes from states to locations | [choropleth-map.ts](examples/choropleth-map.ts) |
+| A map that goes from states to counties to cities, by name | [map-from-states-to-counties-to-cities.ts](examples/map-from-states-to-counties-to-cities.ts) |
 | A hex map, and a map colored by category | [hex-map-of-states.ts](examples/hex-map-of-states.ts) |
 | Moves from state to state | [migration-flow-map.ts](examples/migration-flow-map.ts) |
 | A map of your own districts | [custom-map-from-geojson.ts](examples/custom-map-from-geojson.ts) |
@@ -176,7 +177,7 @@ import { usStates } from "@awrylabs/scrutable/us-states";
 { kind: "map", title: "Visits by state", value: "visits", by: "state", places: usStates }
 ```
 
-Each row needs the name of a state. With a latitude and a longitude for each row, one map can open from states to counties to dots. With where each thing came from and went, it draws arrows. US states and counties, metro areas and congressional districts come with Scrutable, or bring your own shapes as GeoJSON or a shapefile. [All the ways to make one](docs/maps.md).
+Each row needs the name of a state. With a latitude and a longitude for each row, one map can open from states to counties to dots, and bars beside it go where it goes. With where each thing came from and went, it draws arrows. US states and counties, metro areas and congressional districts come with Scrutable, or bring your own shapes as GeoJSON or a shapefile. [All the ways to make one](docs/maps.md).
 
 ## Learn more
 
@@ -196,7 +197,7 @@ Each row needs the name of a state. With a latitude and a longitude for each row
 
 ## Load only the charts you use
 
-The npm package comes in pieces. The main import is 108 KB zipped, and has bars, line charts, single numbers, pills, filters, tables, exports and the 508 check. Each other chart is one more line, such as `import "@awrylabs/scrutable/map"`, and most add 3 to 10 KB. Everything together is 265 KB. [Every import and its size](docs/options.md#add-the-charts-you-need).
+The npm package comes in pieces. The main import is 110 KB zipped, and has bars, line charts, single numbers, pills, filters, tables, exports and the 508 check. Each other chart is one more line, such as `import "@awrylabs/scrutable/map"`, and most add 3 to 10 KB. Everything together is 269 KB. [Every import and its size](docs/options.md#add-the-charts-you-need).
 
 ## Run the sample page and the playground
 
@@ -208,7 +209,7 @@ Then open http://127.0.0.1:8010 for a sample dashboard, or http://127.0.0.1:8010
 
 ## Version and testing
 
-**Version 2.16.0.** [What changed in each version](CHANGELOG.md). [Vision and plan](docs/VISION.md). The charts are tested in Chromium (the browser behind Chrome and Edge), Firefox and WebKit (the engine behind Safari), and version 2.1.0 was checked in Safari on a simulated iPhone. Testing with people, including those who use a screen reader every day, is still to come.
+**Version 2.17.0.** [What changed in each version](CHANGELOG.md). [Vision and plan](docs/VISION.md). The charts are tested in Chromium (the browser behind Chrome and Edge), Firefox and WebKit (the engine behind Safari), and version 2.1.0 was checked in Safari on a simulated iPhone. Testing with people, including those who use a screen reader every day, is still to come.
 
 ## License
 
