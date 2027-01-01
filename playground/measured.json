@@ -1,4 +1,4 @@
-{"on":"2027-01-01","version":"2.7.0","computer":"Apple M4","browser":"Chromium 161","sizes":{"index":101.3,"all":244.6,"inter":50.8,"map":34.3,"distribution":8,"density":10.2,"sankey":6.1,"overlap":6,"survey":7.9,"heat":4.7,"process":9.3,"change":4.8,"gauge":2.9,"level":3,"table":6.9,"multiples":6.9,"us-states":20.5,"us-counties":291.6,"us-metro-areas":75.4,"us-congress":46.6},"loads":[[100000,"linked",57,8],
+{"on":"2027-01-01","version":"2.7.0","computer":"Apple M4","browser":"Chromium 161","sizes":{"index":102.6,"all":246.1,"inter":50.7,"map":34.3,"distribution":8,"density":10.3,"sankey":6.1,"overlap":6,"survey":7.9,"heat":4.8,"process":9.3,"change":4.8,"gauge":2.9,"level":3,"table":6.9,"multiples":6.9,"us-states":20.5,"us-counties":291.6,"us-metro-areas":75.5,"us-congress":46.5},"loads":[[100000,"linked",57,8],
 [100000,"shapes",107,14],
 [100000,"flows",62,9],
 [100000,"heats",72,11],

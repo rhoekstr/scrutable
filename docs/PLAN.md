@@ -261,7 +261,7 @@ Robert asked for these on December 31, and they're in version 2.3.0:
 
 ### Built: load only the charts you need
 Robert asked for this on December 31, before the package goes on npm. It's version 2.0.0, because apps have to add a line for each chart they use:
-- **The main import has bars, line charts, single numbers and pills,** with filters, tables, exports and the 508 check. It's 101 KB zipped, and everything together is 245 KB.
+- **The main import has bars, line charts, single numbers and pills,** with filters, tables, exports and the 508 check. It's 103 KB zipped, and everything together is 246 KB.
 - **Every other chart is one line, named after its kind,** and so is the Inter font. A missing one stops with a message that has the line to add.
 - **One line can still bring in everything,** and one file has it all, for pages without a build step.
 
@@ -274,6 +274,7 @@ Robert asked for this on December 31, and it's in version 2.6.0:
 ### Built: a process map that plays
 Robert asked for this on December 31, and it's in version 2.7.0:
 - **It has a play button, and bubbles show what goes from phase to phase.** As many bubbles as fit, each for the same round number of moves.
+- **The average adds up each item's visits to a phase,** as he first asked. Version 2.7.0 counted each visit by itself, and 2.8.0 put that right. While one date shows, it's about the items that left then, with only the visits that ended on that date.
 - **A box can also show the most that were there at once,** or whether its phase is filling (larger) or emptying (smaller).
 
 ### Built: flow maps, and titles that follow the filters

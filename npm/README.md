@@ -84,7 +84,7 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 
 | Import | Adds | Zipped |
 | --- | --- | --- |
-| `@awrylabs/scrutable` | Trend, Multi-Line, Dual Axis, Horizontal Bar, Vertical Bar, Card, Pill, filters, tables, exports and the 508 check | 101 KB |
+| `@awrylabs/scrutable` | Trend, Multi-Line, Dual Axis, Horizontal Bar, Vertical Bar, Card, Pill, filters, tables, exports and the 508 check | 103 KB |
 | `/gauge` | Gauge | 3 KB |
 | `/level` | Level | 3 KB |
 | `/change` | Before/After | 5 KB |
@@ -103,7 +103,7 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 | `/us-congress` | Congressional districts | 47 KB |
 | `/us-metro-areas` | Metro areas | 75 KB |
 | `/us-counties` | Counties | 291 KB |
-| `/all` | Every chart and the font, without the shapes | 245 KB in all |
+| `/all` | Every chart and the font, without the shapes | 246 KB in all |
 
 Two charts can share some code, and an app loads that once, so together they add less than this.
 

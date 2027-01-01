@@ -32,7 +32,7 @@ export type Phases = { date: "started" | "day"; columns: Record<string, ColumnSp
 /** The names of its own columns, which nothing in `also` can have. */
 const OWN = { started: ["started"], moved: ["day", NEXT, ARRIVED] }, BOTH = ["item", "phase", "time", HERE, "finished", LEFT, AVERAGE], LONG = { days: 864e5, hours: 36e5 };
 
-/** An item leaves a phase when it arrives in the next one. With `started`, times in the same phase are added up, and with `moved`, each visit has its own. While it's still in a phase, how long it takes there isn't known yet. */
+/** An item leaves a phase when it arrives in the next one. Times in the same phase are added up. With `moved`, each visit has a row of its own, and the average adds them up. While it's still in a phase, how long it takes there isn't known yet. */
 export function phasesFrom({ item, phase, time }: Actions, spec: PhaseSpec): Phases {
   onlyThese(spec, ["asOf", "done", "unit", "labels", "also", "dates"], "What describes the phases");
   const { asOf, done = [], unit = "days", labels = {}, also = {}, dates = "started" } = spec;
@@ -60,7 +60,7 @@ export function phasesFrom({ item, phase, time }: Actions, spec: PhaseSpec): Pha
   for (const own of places.values()) own.sort((a, b) => when[a]! - when[b]! || a - b); // At the same moment, the list's own order decides.
   const { item: what = "Item", phase: where = "Phase" } = labels, number = (label: string, format = ",.0f"): ColumnSpec => ({ type: "number", label, format, across: "sum", overTime: "sum" }), Unit = unit[0]!.toUpperCase() + unit.slice(1);
   const more = { columns: Object.fromEntries(others.map(([name, { label }]): [string, ColumnSpec] => [name, { type: "category", label }])), data: (first: number[]) => Object.fromEntries(others.map(([name, { names }]) => [name, first.map(i => names[i]!)])) };
-  const rates = { [AVERAGE]: { label: `Average ${unit}`, format: ",.1f", divide: ["finished", LEFT] as [string, string] } }, none = () => fail(`Every action is in ${list(done)}, so there are no phases to show.`);
+  const rates = { [AVERAGE]: { label: `Average ${unit}`, format: ",.1f", divide: ["finished", LEFT] as [string, string], ...(dates === "moved" && { once: ["item", "phase"] }) } }, none = () => fail(`Every action is in ${list(done)}, so there are no phases to show.`);
   if (dates === "moved") {
     // A row for each arrival, and one for each time something left. Those have where it went next, and how long it was there.
     const day: string[] = [], from: string[] = [], next: string[] = [], spent: number[] = [], change: number[] = [], first: number[] = [], days = new Map<number, string>();

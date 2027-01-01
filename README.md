@@ -6,7 +6,7 @@ An app hands over one plain table. Scrutable draws the charts and links their fi
 
 Every chart can say where its numbers came from, and can be saved as a picture or a spreadsheet file.
 
-**Version 2.7.0.** [What changed in each version](CHANGELOG.md). The code is private for now, and the playground is public. The goal is a chart you can read in five seconds. The charts are tested in Chromium (the browser behind Chrome and Edge), Firefox and WebKit (the engine behind Safari), and version 2.1.0 was checked in Safari on a simulated iPhone. Testing with people, including those who use a screen reader every day, is still to come. [The plan](docs/PLAN.md) says what comes next.
+**Version 2.8.0.** [What changed in each version](CHANGELOG.md). The code is private for now, and the playground is public. The goal is a chart you can read in five seconds. The charts are tested in Chromium (the browser behind Chrome and Edge), Firefox and WebKit (the engine behind Safari), and version 2.1.0 was checked in Safari on a simulated iPhone. Testing with people, including those who use a screen reader every day, is still to come. [The plan](docs/PLAN.md) says what comes next.
 
 ![Two linked charts about made-up city jobs: a gauge that shows 94.2% of jobs filled, past a target of 90%, and a line chart of employees over time by department.](playground/share.png)
 
@@ -141,7 +141,7 @@ How it works, and every setting: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 
 ### Load only the charts you need
 
-The npm package comes in pieces. The main import is 101 KB zipped, and has bars, line charts, single numbers, pills, filters, tables, exports and the 508 check. Each other chart is one more line, such as `import "@awrylabs/scrutable/map"`, and most add 3 to 10 KB. Everything together is 245 KB. [Every import and its size](docs/HOW_IT_WORKS.md#add-the-charts-you-need).
+The npm package comes in pieces. The main import is 103 KB zipped, and has bars, line charts, single numbers, pills, filters, tables, exports and the 508 check. Each other chart is one more line, such as `import "@awrylabs/scrutable/map"`, and most add 3 to 10 KB. Everything together is 245 KB. [Every import and its size](docs/HOW_IT_WORKS.md#add-the-charts-you-need).
 
 ## License
 

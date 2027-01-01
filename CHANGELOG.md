@@ -2,6 +2,14 @@
 
 A change that breaks code already using Scrutable raises the first number, something new raises the middle one, and a fix raises the last.
 
+## 2.8.0, December 31, 2026
+
+**A process map that plays adds up each item's visits to a phase again.** In 2.7.0, one that went back to review had two separate times there, which made the average too low.
+
+- **On each date, the average is for the items that left then.** It adds up their visits that ended on that date.
+- **Any rate can count something once.** `once: ["item", "phase"]` counts each item once in each phase, however many rows it has. `phasesFrom()` adds it with `dates: "moved"`.
+- **The main import is 103 KB zipped,** up from 101.
+
 ## 2.7.0, December 31, 2026
 
 **A Process Map can play.** Bubbles go from phase to phase as the dates go by:

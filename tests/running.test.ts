@@ -50,12 +50,12 @@ test("with small counts hidden, it goes by every row up to that date", () => {
 });
 
 test("the most at once, how much it changed, and every move match ones counted by hand", () => {
-  const next = random(21), phases = ["In", "Check", "Fix"], actions = { item: [] as string[], phase: [] as string[], time: [] as string[] }, stays: { phase: string; from: number; to: number; next?: string }[] = [], END = 120;
+  const next = random(21), phases = ["In", "Check", "Fix"], actions = { item: [] as string[], phase: [] as string[], time: [] as string[] }, stays: { item: number; phase: string; from: number; to: number; next?: string }[] = [], END = 120;
   for (let i = 0; i < 160; i++) {
     let at = Math.floor(next() * 90), k = 0, last: string | undefined;
     for (let n = 0; n < 6; n++) {
       const name = [...phases, "Done"][k]!; if (at >= END) break;
-      if (name !== last) { actions.item.push(`I${i}`); actions.phase.push(name); actions.time.push(day(at)); const was = stays.at(-1); if (last) { was!.to = at; was!.next = name; } if (name !== "Done") stays.push({ phase: name, from: at, to: Infinity }); }
+      if (name !== last) { actions.item.push(`I${i}`); actions.phase.push(name); actions.time.push(day(at)); const was = stays.at(-1); if (last) { was!.to = at; was!.next = name; } if (name !== "Done") stays.push({ item: i, phase: name, from: at, to: Infinity }); }
       if (k === 3) break;
       last = name; at += 1 + Math.floor(next() * 20); k = next() < 0.2 && k ? k - 1 : k + 1;
     }
@@ -70,7 +70,7 @@ test("the most at once, how much it changed, and every move match ones counted b
       const [main, moves] = answers.filter({ kind: "moment", at }), last = Math.min(END - 1, number(endOf(at))), first = Math.max(0, number(startOf(at)));
       phases.forEach((name, k) => {
         const own = stays.filter(s => s.phase === name), left = own.filter(s => s.to >= first && s.to <= last), came = own.filter(s => s.from >= first && s.from <= last), days = left.reduce((sum, s) => sum + s.to - s.from, 0);
-        const most = Math.max(...Array.from({ length: last + 1 }, (_, d) => now(name, d))), want = [now(name, last), most, came.length - left.length, came.length, left.length, left.length ? days / left.length : NaN];
+        const most = Math.max(...Array.from({ length: last + 1 }, (_, d) => now(name, d))), want = [now(name, last), most, came.length - left.length, came.length, left.length, left.length ? days / new Set(left.map(s => s.item)).size : NaN];
         [main!.values, ...main!.also.map(a => a.values)].forEach((v, i) => { if (i === 5) assert.ok(Object.is(v[k], want[i]) || Math.abs(v[k]! - want[i]!) < 1e-9); else assert.equal(v[k] || 0, want[i], `${each} ${at} ${name} ${i}`); });
       });
       const { stages: [from, to], links } = moves!.flow!, nameOf = (item: unknown) => (item as { name: string }).name;

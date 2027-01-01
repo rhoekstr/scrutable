@@ -39,7 +39,7 @@ function flow({ seed, many, unit, item: label, from, asOf, phases, kinds, groups
     go(over ? "Withdrawn" : "Done");
   }
   const { data, columns, rates, date } = phasesFrom({ item, phase, time }, { asOf, unit, dates: "moved", done: ["Done", "Withdrawn"], labels: { item: label }, also: { kind: { label: kinds.label, names: kind }, group: { label: groups.label, names: group } } });
-  // Whether each phase that's finished took as long as planned. Every arrival has a row, and a phase that's finished has another right after it.
+  // Whether each visit that's finished took as long as planned. Each one has a plan of its own, so the averages of both add up an item's visits. Every arrival has a row, and a phase that's finished has another right after it.
   const { phase: where, time: spent, left, arrived } = data as Record<"phase", string[]> & Record<"time" | "left" | "arrived", number[]>, planned = where.map(name => phases.find(p => p.name === name)!.plan);
   const isOver = (i: number) => left[i] === 1, hasLeft = (i: number) => isOver(i) || !!arrived[i] && !!left[i + 1], onTime = where.map((_, i) => Number(isOver(i) && spent[i]! <= planned[i]!));
   const work = spent.map((n, i) => !isOver(i) ? null : Math.round(10 * (0.4 + n / planned[i]! * (1 + phases.findIndex(p => p.name === where[i])) * (0.5 + next()))) / 10);
@@ -47,7 +47,7 @@ function flow({ seed, many, unit, item: label, from, asOf, phases, kinds, groups
     spec: {
       source: `Made-up ${label.toLowerCase()} data`, asOf, date,
       columns: { ...columns, how: category("How it went"), plan: { ...sums, label: `${capital(unit)} planned, added up`, format: ",.1f" }, onTime: { ...sums, label: "Phases on time", format: ",.0f" }, went: { ...sums, label: "Phases reached", format: ",.0f" }, work: { type: "number", across: "none", overTime: "all", label: "Staff hours", format: ",.1f" } },
-      rates: { ...rates, planned: { label: `${capital(unit)} planned`, format: ",.1f", divide: ["plan", "left"] }, punctual: { label: "On time", format: ".0%", divide: ["onTime", "left"] } },
+      rates: { ...rates, planned: { label: `${capital(unit)} planned`, format: ",.1f", divide: ["plan", "left"], once: rates.average!.once! }, punctual: { label: "On time", format: ".0%", divide: ["onTime", "left"] } },
     },
     data: () => ({
       ...data, plan: planned.map((n, i) => isOver(i) ? n : 0), onTime, went: arrived, how: where.map((_, i) => !hasLeft(i) ? "Still there" : onTime[isOver(i) ? i : i + 1] ? "On time" : "Late"), work,

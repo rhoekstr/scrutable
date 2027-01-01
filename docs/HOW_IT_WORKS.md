@@ -25,7 +25,7 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 
 | Import | Adds | Zipped |
 | --- | --- | --- |
-| `@awrylabs/scrutable` | Trend, Multi-Line, Dual Axis, Horizontal Bar, Vertical Bar, Card, Pill, filters, tables, exports and the 508 check | 101 KB |
+| `@awrylabs/scrutable` | Trend, Multi-Line, Dual Axis, Horizontal Bar, Vertical Bar, Card, Pill, filters, tables, exports and the 508 check | 103 KB |
 | `/gauge` | Gauge | 3 KB |
 | `/level` | Level | 3 KB |
 | `/change` | Before/After | 5 KB |
@@ -44,7 +44,7 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 | `/us-congress` | Congressional districts | 47 KB |
 | `/us-metro-areas` | Metro areas | 75 KB |
 | `/us-counties` | Counties | 291 KB |
-| `/all` | Every chart and the font, without the shapes | 245 KB in all |
+| `/all` | Every chart and the font, without the shapes | 246 KB in all |
 
 **One file with everything** is `scrutable.js`, for a page without a build step. The examples in this guide import from it. In an app that uses npm, import `placesFrom` and `readShapefile` from `@awrylabs/scrutable/map`, `phasesFrom` from `@awrylabs/scrutable/process`, and everything else from `@awrylabs/scrutable`.
 
@@ -60,7 +60,7 @@ Two charts can share some code, and an app loads that once, so together they add
 | `asOf` | The date the data describes, such as `2026-10-31`. Shown under the charts |
 | `date` | The name of the date column. There is one |
 | `columns` | What each column is, with a `label` people will read |
-| `rates` | One total divided by another: `{ averagePay: { label: "Average pay", format: "$,.0f", divide: ["pay", "employees"] } }`. Use the name as a view's `value` |
+| `rates` | One total divided by another: `{ averagePay: { label: "Average pay", format: "$,.0f", divide: ["pay", "employees"] } }`. Use the name as a view's `value`. With `once: ["item", "phase"]`, the bottom number counts each item once in each phase, however many rows it has |
 | `hide` | Hides numbers that come from too few: `{ below: 5, count: "employees" }`. See "Hide small counts" |
 
 Every column needs the same number of rows.
@@ -601,7 +601,7 @@ await dashboard(document.querySelector("#charts"), {
 - **The table has the same numbers in words:** how many arrived, how many left, and where they went.
 - **With less movement,** each press shows the next date with its bubbles in place.
 - **What comes back** has a row for each arrival and one for each time something left. Its columns are `day`, `item`, `phase`, `next`, `time`, `here`, `arrived`, `finished` and `left`, and its rate is `average`. A date filter then keeps what happened on those dates. `here` still counts everyone there at the end of them. A filter on `next` keeps only what went there, so `here` means nothing with one.
-- **Each visit counts by itself,** so an item that goes back to a phase has two times there. Arriving in the phase it's in already isn't a move.
+- **An average adds up each item's visits to a phase.** One that was in review for 10 days and came back for 5 counts as 15 days. Only visits that ended on the dates showing are in it, so while one date shows, it's about the items that left then. `left` counts each visit, and so do the bubbles. Arriving in the phase it's in already isn't a move.
 - **For a distribution of times, add `count: "left"`.** Then only finished visits count. With `per`, an item that finished nothing on the dates showing is left out. One that's still in a phase has no total yet.
 - **Any table with a row for each move works.** `to` is a category column with the phase each row went to next, and `moves` is a number column that says how many left. `arrivals` is a number column too, for bubbles from outside. The next phase can have at most 50 names. A row that stays in its phase needs 0 for `moves`.
 - **When there's no room for them,** as with very large text on a phone, there are no bubbles. With small counts hidden, a small number of moves has no bubbles, and the table hides how many arrived and left when either is small. A map with more than 8 phases then doesn't play, counting the ones in `done`.

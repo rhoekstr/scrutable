@@ -8,6 +8,10 @@ export type NumberSpec = {
   across: "sum" | "none";
   /** How dates combine. "last" is for things you count at a moment, such as employees. With across: "none", use "all" for things that happen, so every date counts. A distribution or a density field uses only the latest date when any of its columns is "last". "running" adds up everything from the first date in the table, whatever dates are showing, so with 1 for each arrival and -1 for each departure, it's how many are there. */
   overTime: "sum" | "last" | "all" | "running";
+  /** For the bottom of a rate with `once`: the columns whose names are counted once. @internal */
+  once?: string[];
+  /** And the column it counts. @internal */
+  of?: string;
 };
 export type ColumnSpec =
   | { type: "date"; label: string }
@@ -29,7 +33,7 @@ export type YesNoSpec = {
 };
 
 /** A rate, always one total divided by another. */
-export type RateSpec = { label: string; format: string; divide: [string, string]; /** For a yes or no column: its words, and the column that counts the ones nobody knows. @internal */ answer?: { yes: string; no: string; unknown: string } };
+export type RateSpec = { label: string; format: string; divide: [string, string]; /** Category columns, such as ["item", "phase"]. The bottom number then counts each item once in each phase, however many of its rows have one. */ once?: string[]; /** For a yes or no column: its words, and the column that counts the ones nobody knows. @internal */ answer?: { yes: string; no: string; unknown: string } };
 
 export type TableSpec = {
   source: string;
@@ -96,6 +100,7 @@ export function table(given: TableSpec, sent: Input): Table {
     else out.numbers[name] = readNumbers(name, data);
   }
   if (out.rows < 1) fail("The table has no rows.");
+  countOnce(out);
   return out;
 }
 
@@ -118,6 +123,15 @@ function countAnswers(spec: TableSpec, input: Input) {
     rates[name] = { label, format: ".0%", divide: [top, bottom], answer: { yes, no, unknown } };
   }
   return { spec: { ...spec, columns, ...(Object.keys(rates).length > 0 && { rates }) }, input: more };
+}
+
+/** Gives each rate with `once` a bottom of its own. It has the same numbers in it, and only how they're counted is different. */
+function countOnce({ spec: { columns, rates = {} }, numbers }: Table) {
+  for (const [name, { once, ...rate }] of Object.entries(rates)) if (once) {
+    const [top, bottom] = rate.divide, key = `\0once ${JSON.stringify([bottom, ...once])}`, [first, ...rest] = once.map(name => columns[name]!.label.toLowerCase());
+    columns[key] = { ...columns[bottom] as NumberSpec, label: `${columns[bottom]!.label}, counting each ${first} once${rest.length ? ` in each ${rest.join(" and ")}` : ""}`, once, of: bottom };
+    numbers[key] = numbers[bottom]!; rates[name] = { ...rate, divide: [top, key] };
+  }
 }
 
 const isList = (data: unknown): data is ArrayLike<unknown> => Array.isArray(data) || ArrayBuffer.isView(data) && !(data instanceof DataView);
@@ -157,13 +171,17 @@ function checkSpec(spec: TableSpec) {
   }
   for (const [name, rate] of Object.entries(rates)) {
     const where = `Rate "${name}"`;
-    onlyThese(rate, ["label", "format", "divide"], where);
+    onlyThese(rate, ["label", "format", "divide", "once"], where);
     if (column(name)) fail(`"${name}" is both a column and a rate. Rename one.`);
     label(where, rate.label);
     number(where, rate.format);
     if (!Array.isArray(rate.divide) || rate.divide.length !== 2) fail(`${where} needs divide: ["the top", "the bottom"].`);
     for (const part of rate.divide) if (column(part)?.type !== "number") fail(`${where} uses "${part}", which isn't a number column.`);
       else if ((column(part) as NumberSpec).across === "none") fail(`${where} uses "${part}", which can't be added up. A rate divides one total by another.`);
+    const { once } = rate;
+    if (once === undefined) continue;
+    if (!Array.isArray(once) || !once.length || new Set(once).size < once.length || once.some(name => column(name)?.type !== "category")) fail(`${where} has once: ${JSON.stringify(once)}. Use a list of different category columns, such as once: ["item", "phase"].`);
+    if ((column(rate.divide[1]) as NumberSpec).overTime !== "sum") fail(`${where} has once, so "${rate.divide[1]}" needs overTime: "sum".`);
   }
   checkHide(spec);
 }
