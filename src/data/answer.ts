@@ -73,6 +73,8 @@ export const STATUS = {
   mixed: 5,
   /** It came from too few, so the table says to hide it. Or hiding it keeps another one from being worked out. */
   hidden: 6,
+  /** A rate of zero over zero, such as an average time when nothing has finished yet. */
+  nothing: 7,
 } as const;
 
 /** One name, or everything that didn't fit, with how many names that is. */
@@ -119,7 +121,7 @@ export type Answer = {
   leftOut?: number;
 };
 /** The lowest and highest that a number, or anything it's compared with, gets on any one date. `apart` is the most there is between them on the same date. */
-export type Extent = { low: number; high: number; /** The highest of the number itself, and then of each one in `also`. */ highs: number[]; /** The same, for the lowest. */ lows: number[]; /** For a process: every phase that something left, with where it went. */ ways?: Map<string, [from: string, to: string]>; apart: number; /** Every status that a date without a number has. A chart says those in words, and they need room too. */ gaps: Set<number>; /** The lowest and highest without "Others". */ named?: [low: number, high: number]; /** The same for each name, when a chart shows all of them. */ each?: Map<string, Extent> };
+export type Extent = { low: number; high: number; /** The highest of the number itself, and then of each one in `also`. */ highs: number[]; /** The same, for the lowest. */ lows: number[]; /** For a process: every phase that something left, with where it went. */ ways?: Map<string, [from: string, to: string]>; apart: number; /** Every status that a date without a number has. A chart says those in words, and they need room too. */ gaps: Set<number>; /** With `each`, the same for the numbers in `also`. */ gapsBeside?: Set<number>; /** The lowest and highest without "Others". */ named?: [low: number, high: number]; /** The same for each name, when a chart shows all of them. */ each?: Map<string, Extent> };
 /** The start of a column's name for the most that a running number is on any date showing. */
 export const MOST = "\0most ";
 const noExtent = (): Extent => ({ low: Infinity, high: -Infinity, highs: [], lows: [], apart: 0, gaps: new Set() });
@@ -1272,6 +1274,7 @@ function widen(extent: Extent, { items, values, status, also, earlier, flow }: A
     if (low <= high && !isOthers(item)) extent.named = [Math.min(extent.named?.[0] ?? low, low), Math.max(extent.named?.[1] ?? high, high)];
     for (const e of each ? [extent, each.get(name)!] : [extent]) {
       if (Number.isNaN(v)) e.gaps.add(status[k]!);
+      if (each) for (const o of also) if (Number.isNaN(o.values[k]!)) (e.gapsBeside ??= new Set()).add(o.status[k]!);
       for (let i = 0; i <= also.length; i++) { const n = lists[i]![k]!; if (!(n <= e.highs[i]!)) e.highs[i] = Number.isNaN(n) ? e.highs[i] ?? -Infinity : n; if (!(n >= e.lows[i]!)) e.lows[i] = Number.isNaN(n) ? e.lows[i] ?? Infinity : n; }
       if (low <= high) { e.low = Math.min(e.low, low); e.high = Math.max(e.high, high); e.apart = Math.max(e.apart, high - low); }
     }
@@ -1366,7 +1369,7 @@ function read(parts: Totals[], codes: number[], base: number): Cell {
   if (!bottom) return top;
   if (top.status === STATUS.noRows && bottom.status === STATUS.noRows) return top;
   if (Number.isNaN(top.value) || Number.isNaN(bottom.value)) return { value: NaN, status: [top, bottom].some(c => c.status === STATUS.missing) ? STATUS.missing : STATUS.noRows };
-  if (bottom.value === 0) return { value: NaN, status: STATUS.dividedByZero };
+  if (bottom.value === 0) return { value: NaN, status: top.value !== 0 ? STATUS.dividedByZero : [top, bottom].some(c => c.status === STATUS.partial) ? STATUS.missing : STATUS.nothing };
   return { value: top.value / bottom.value, status: Math.max(top.status, bottom.status) };
 }
 

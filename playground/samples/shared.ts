@@ -1,4 +1,4 @@
-// What the samples have in common. All of the data is made up, and the same every time.
+// What the samples have in common. All of the numbers are made up, and the same every time.
 import type { DashboardSpec, Input, Places, TableSpec } from "scrutable";
 import { usStates } from "../../src/places/us-states.ts";
 

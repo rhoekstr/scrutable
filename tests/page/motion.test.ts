@@ -1,6 +1,7 @@
 // Growing when a chart first shows, shifting when its numbers change, and holding still for people who ask.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { SAMPLES } from "../../playground/samples.ts";
 import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
 import { openLook, pick, startOnce } from "./open.ts";
@@ -10,7 +11,7 @@ const browser = startOnce();
 const MOVING = { reducedMotion: "no-preference" } as const;
 const TRAILS = { sample: "Trail repairs", act: `window.board.filter("reasons", ["Safety"])` }, LIBRARIES = { sample: "Library visits", act: `window.board.filter("time", ["Evening"])` };
 /** The first sample is already moving when the page opens, so it goes away and comes back. */
-const open = async (sample: string) => { const opened = await browser.open("/playground/#chart-types", MOVING); if (sample === "City jobs") { await pick(opened.page, "Staff survey"); await opened.page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelector("[data-view=survey]")); } await pick(opened.page, sample); await opened.page.waitForFunction(sample => { const root = document.querySelector("#charts")!.shadowRoot!; return root.querySelector(".title")!.textContent !== (sample === "City jobs" ? "" : "Who works for the city") && (sample !== "City jobs" || root.querySelector("[data-view=change]")) && root.getAnimations().length; }, sample); return opened; };
+const open = async (sample: string) => { const opened = await browser.open("/playground/#chart-types", MOVING); if (sample === "City jobs") { await pick(opened.page, "Staff survey"); await opened.page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelector("[data-view=survey]")); } await pick(opened.page, sample); await opened.page.waitForFunction(title => { const root = document.querySelector("#charts")!.shadowRoot!; return root.querySelector(".title")!.textContent === title && root.getAnimations().length; }, SAMPLES.find(s => s.name === sample)!.title); return opened; };
 /** Stops everything part of the way along. */
 const stopAt = (page: Page, share: number) => page.evaluate(share => { for (const a of document.querySelector("#charts")!.shadowRoot!.getAnimations()) { a.pause(); a.currentTime = share * Number(a.effect!.getTiming().duration); } }, share);
 const finish = (page: Page) => page.evaluate(() => document.querySelector("#charts")!.shadowRoot!.getAnimations().forEach(a => a.finish()));

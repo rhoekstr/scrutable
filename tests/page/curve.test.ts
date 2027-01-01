@@ -51,6 +51,14 @@ test("a line goes straight past a place where only others have a point, and brea
   assert.deepEqual(starts.sort(), [1, 1, 1], "Counts is one piece from 1% to 20%, and then a dot");
   await show(page, [CURVE], { rows: [...ROWS, ["Counts", 0.75, 0.05]] });
   assert.deepEqual((await drawn(page)).starts.sort(), [1, 1, 2]);
+  // A rate of zero over zero has rows, so its line breaks there too.
+  await page.evaluate(async () => {
+    const { table, dashboard } = window.scrutable, number = (label: string) => ({ type: "number", label, format: ",.0f" }), at = [1, 2, 3, 4, 5];
+    window.board = await dashboard(document.getElementById("charts")!, { title: "T", look: { motion: "reduced" }, views: [{ kind: "curve", title: "Each", value: "each", along: "at", by: "name" }], table: table({
+      source: "Test", asOf: "2026-12-31", columns: { name: { type: "category", label: "Name" }, at: { ...number("At"), across: "none" }, n: number("N"), d: number("D") }, rates: { each: { label: "Each", format: ".1f", divide: ["n", "d"] } },
+    } as never, { name: [...at.map(() => "A"), ...at.map(() => "B")], at: [...at, ...at], n: [1, 2, 0, 3, 4, 1, 1, 1, 1, 1], d: [1, 1, 0, 1, 1, 1, 1, 1, 1, 1] }) } as never);
+  });
+  assert.deepEqual((await drawn(page)).starts.sort(), [1, 2]);
   await page.close();
 });
 

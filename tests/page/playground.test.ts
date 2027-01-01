@@ -538,3 +538,20 @@ test("a target stays inside its trend when the filters leave nothing", async () 
   assert.deepEqual(complaints, []);
   await page.close();
 });
+
+test("a wide process map keeps its shape as it goes through the dates, even before anything has left a phase", async () => {
+  const { page } = await browser.open("/playground/#processes", { reducedMotion: "reduce", viewport: { width: 900, height: 900 } }), map = page.locator("#charts .view").first(), choices = page.locator("#processes .choices input");
+  const sizeOf = () => map.evaluate(card => `${card.clientHeight}${card.querySelector(".process.stacked") ? ", in one column" : ""}`);
+  for (let s = 0; s < await choices.count(); s++) {
+    if (s) { const before = await page.evaluateHandle(() => window.board); await choices.nth(s).check(); await page.waitForFunction(old => window.board !== old, before); }
+    await map.locator(".process").waitFor();
+    const size = await sizeOf(), said: string[] = [];
+    for (let date = 0; date < 6; date++) {
+      const before = await map.locator(".player").innerText();
+      await map.getByRole("button", { name: /^(Go through the dates|Next)\b/ }).click(); await page.waitForFunction(old => document.querySelector("#charts")!.shadowRoot!.querySelector<HTMLElement>(".player")!.innerText !== old, before);
+      assert.equal(await sizeOf(), size, `${s}, ${await map.locator(".player").innerText()}`); said.push(await map.locator(".process").innerText());
+    }
+    assert.doesNotMatch(said.join(), /divide/);
+  }
+  await page.close();
+});

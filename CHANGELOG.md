@@ -2,6 +2,12 @@
 
 A change that breaks code already using Scrutable raises the first number, something new raises the middle one, and a fix raises the last.
 
+## 2.15.2, January 1, 2027
+
+- **A process map's boxes stay side by side while it plays.** At some widths, they went into one column on some dates and came back on the next.
+- **Zero out of zero says "No data" now,** in every chart, such as the average time when nothing has finished yet. It said "Can't divide by 0", which any other number over zero still says.
+- **On the playground, each county's setting is real:** metro or small city, from the Census Bureau, or rural, which is every other county. The internet numbers are still made up.
+
 ## 2.15.1, January 1, 2027
 
 **The [docs](docs/charts.md) are a guide now.** One very long page became shorter ones:

@@ -103,7 +103,9 @@ export function process({ title, value, wide: across, moves, arrivals }: { title
       const before = Math.ceil(Math.max(...named)) + rem, besideOf = (numbered: number[]) => whole - before - Math.ceil(Math.max(...numbered)) - 2 * rem, isTightFor = (fit: { isStacked: boolean; numbered: number[] }) => fit.isStacked && besideOf(fit.numbered) < SIZE.least * rem;
       // A change goes without its words, because its sign says the same, when that lets the boxes stay side by side, or stay between the names and the numbers.
       let isLong = true;
-      const fit = () => { const amounts = items.map((_, k) => [read(answer, k, 0), read(second, k, 1)] as const), numbered = amounts.map((both, k) => Math.max(...[...both, ...(eachOf(k) ? formats.flatMap((f, i) => [mostSaid(k, i), ...sayGaps(eachOf(k)!, f)]) : [])].map(a => icon + pen(a.replace(/\d/g, "0"), rem, 600))) + pad), least = named.map((name, k) => Math.ceil(Math.max(name, numbered[k]!))); return { amounts, numbered, least, isStacked: sum(least) > room }; };
+      // Side by side, a box also has room to say that nothing has left it yet, or they'd all go into one column on that date and come back on the next.
+      const besides = names.map((_, k) => { const gaps = eachOf(k)?.gapsBeside; return gaps ? Math.max(...sayGaps({ gaps }, shade!.format).map(words => icon + pen(words, rem, 600))) + pad : 0; });
+      const fit = () => { const amounts = items.map((_, k) => [read(answer, k, 0), read(second, k, 1)] as const), numbered = amounts.map((both, k) => Math.max(...[...both, ...(eachOf(k) ? formats.flatMap((f, i) => [mostSaid(k, i), ...sayGaps(eachOf(k)!, f)]) : [])].map(a => icon + pen(a.replace(/\d/g, "0"), rem, 600))) + pad), least = named.map((name, k) => Math.ceil(Math.max(name, numbered[k]!, besides[k]!))); return { amounts, numbered, least, isStacked: sum(least) > room }; };
       let fitted = fit();
       if (fitted.isStacked && isChange.includes(true)) { isLong = false; const short = fit(); if (short.isStacked && isTightFor(short) >= isTightFor(fitted)) isLong = true; else fitted = short; }
       const { amounts, numbered, least, isStacked } = fitted;

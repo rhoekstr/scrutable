@@ -95,7 +95,7 @@ table({
 
 **When only some of the numbers behind a value are missing,** the chart and the table say so. A line goes through what the others add up to, and the table marks that date "(some missing)". A rate with missing parts is only approximate, because its two halves may be missing different rows.
 
-**A chart with nothing to show says why:** the filters match nothing, the numbers are missing or hidden, everything counts as zero, or it would divide by zero.
+**A chart with nothing to show says why:** the filters match nothing, the numbers are missing or hidden, everything counts as zero, or it would divide by zero. A rate of zero out of zero says "No data", such as an average time when nothing has finished yet.
 
 ## Hide small counts
 

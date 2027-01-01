@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Answers, isOthers, STATUS, type Answer, type Question } from "../src/data/answer.ts";
 import { fitted, format, readDate } from "../src/data/format.ts";
+import { readValue, whyEmpty } from "../src/draw/words.ts";
 import { table, type Input, type TableSpec } from "../src/data/table.ts";
 import { madeUp, spec } from "./made-up.ts";
 
@@ -41,6 +42,9 @@ test("a rate divided by zero says so", () => {
   const rated = { ...small, columns: { ...small.columns, budget: { ...people, label: "Budget" } }, rates: { each: { label: "Each", format: ",.0f", divide: ["budget", "people"] as [string, string] } } };
   const [answer] = new Answers(table(rated, { ...input, people: [0, 0, 0, 0, 0], budget: [1, 1, 1, 1, 1] }), [{ value: "each" }]).all();
   assert.deepEqual([...answer!.status], [STATUS.dividedByZero]);
+  const [nothing] = new Answers(table(rated, { ...input, people: [0, 0, 0, 0, 0], budget: [0, 0, 0, 0, 0] }), [{ value: "each" }]).all();
+  assert.deepEqual([...nothing!.status], [STATUS.nothing], "a line still breaks there");
+  assert.equal(readValue(nothing!, 0, format(",.0f")), "No data"); assert.equal(whyEmpty(nothing!, true), "There's nothing to work this out from yet.");
 });
 
 test("one group, one intersection and everyone in a group are different choices", () => {

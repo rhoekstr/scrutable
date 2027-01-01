@@ -3,6 +3,7 @@ import type { Input, Places } from "scrutable";
 import { atlasOf, dot, plus, sized } from "../../src/data/places.ts";
 import { usStates } from "../../src/places/us-states.ts";
 import { months, random } from "../../tests/made-up.ts";
+import { COUNTY_SETTINGS } from "./settings.ts";
 import { category, cityFor, COUNTIES, degrees, every, latest, month, STATES, sums, type Sample } from "./shared.ts";
 
 /** Cities with gardens, a little inland so that every garden is on land. */
@@ -27,13 +28,13 @@ function trees(): Input {
   return { month: rows.map(r => dates[r[0]]!), state: rows.map(r => STATES[r[1]!]!), nursery: rows.map(r => from[r[1]!]![0]), lat: rows.map(r => from[r[1]!]![1][0]), lon: rows.map(r => from[r[1]!]![1][1]), tree: rows.map(r => KINDS_OF_TREE[r[2]!]!), planted, alive: planted.map((n, i) => Math.round(n * (0.6 + 0.35 * likes[rows[i]![1]!]![3]! / 1.4))) };
 }
 
-const YEARS = ["2023-12", "2024-12", "2025-12", "2026-12"], SETTINGS = ["City", "Suburb", "Rural"], SPEEDS = ["Under 25 Mbps", "25 to 100", "100 to 500", "Over 500"];
-/** Homes with internet in every county. The three settings are made up too. */
+const YEARS = ["2023-12", "2024-12", "2025-12", "2026-12"], SETTINGS = ["Metro", "Small city", "Rural"], SPEEDS = ["Under 25 Mbps", "25 to 100", "100 to 500", "Over 500"];
+/** Homes with internet in every county. Each county's setting is real, and the numbers are made up. */
 function internet(counties: Places): Input {
   const next = random(88), rows = [...every(YEARS, counties.places)], states = new Map(STATES.map((name, i) => [name, i])), better = STATES.map(() => next() * 10 - 5);
-  const all = counties.places.map(({ name }) => {
-    const setting = [0, 1, 1, 2, 2, 2, 2][Math.floor(next() * 7)]!, state = name.slice(name.lastIndexOf(", ") + 2), usual = [91, 88, 72][setting]! + (better[states.get(state) ?? 0] ?? 0);
-    return { state, setting, homes: Math.round([90_000, 40_000, 7000][setting]! * (0.3 + 3 * next() ** 3)), share: Math.min(98, usual + (next() + next() + next() - 1.5) * 12), speed: Math.max(8, [420, 330, 120][setting]! * (0.4 + next() + next() ** 8 * 3)) };
+  const all = counties.places.map(({ name }, i) => {
+    const setting = Number(COUNTY_SETTINGS[i]), state = name.slice(name.lastIndexOf(", ") + 2), usual = [91, 84, 72][setting]! + (better[states.get(state) ?? 0] ?? 0);
+    return { state, setting, homes: Math.round([60_000, 15_000, 7000][setting]! * (0.3 + 3 * next() ** 3)), share: Math.min(98, usual + (next() + next() + next() - 1.5) * 12), speed: Math.max(8, [420, 270, 120][setting]! * (0.4 + next() + next() ** 8 * 3)) };
   });
   const of = <T>(read: (county: typeof all[number], year: number) => T) => rows.map(([d, c]) => read(all[c!]!, d)), speed = of((c, d) => Math.round(c.speed * (0.7 + d * 0.1))), online = of((c, d) => Math.round(c.homes * Math.min(99, c.share - (3 - d) * (c.setting === 2 ? 3.5 : 1.5)) / 100));
   return {
@@ -61,7 +62,7 @@ export const GEOGRAPHIES: Sample[] = [
   {
     name: "Home internet", dates: "year", title: "Homes with internet, county by county", data: internet, filters: ["state", "setting"],
     spec: {
-      source: "Made-up internet data", asOf: "2026-12-31", date: "year",
+      source: "Made-up internet data. Metro and small city areas are from the US Census Bureau, 2025", asOf: "2026-12-31", date: "year",
       columns: {
         year: { type: "date", label: "Year" }, county: category("County"), state: category("State"), setting: category("Setting"), band: category("Usual speed"),
         homes: { ...latest, label: "Homes", format: ",.0f" }, online: { ...latest, label: "Homes with internet", format: ",.0f" }, offline: { ...latest, label: "Homes without internet", format: ",.0f" }, total: { ...latest, label: "Speed of every home, added up", format: ",.0f" },
@@ -86,7 +87,7 @@ export const GEOGRAPHIES: Sample[] = [
       { kind: "table", title: "Every setting at a glance", by: "setting", width: "full", columns: [{ kind: "gauge", value: "connected", target: { min: 0.9 } }, { kind: "trend", title: "Year by year", value: "connected" }, { kind: "distribution", title: "Speed", value: "speed" }, { kind: "number", value: "average", earlier: true }] },
     ],
     steps: ["Choose Ohio on the map. It opens to its counties, and every chart is about Ohio.", "Choose a county. The gauge and the numbers are about that county alone.", "Press All states, over the map, to go back out.", "Choose Rural in any chart that lists it, then a state. Only its rural counties are shaded."],
-    ideas: ["Click a dot in Speed and homes with internet to read its numbers. Each one is a county far from the rest."],
+    ideas: ["Look up your own county's setting. They're real. Metro is the counties around an urban area of 50,000 people or more, Small city is the counties around one of 10,000 to 50,000, and Rural is every other county.", "Click a dot in Speed and homes with internet to read its numbers. Each one is a county far from the rest."],
   },
   {
     name: "Tree planting", title: "Trees planted by state", data: trees, filters: ["state", "tree"],

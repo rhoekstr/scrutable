@@ -299,3 +299,19 @@ test("with small counts hidden, bubbles don't give any away", async () => {
   await map.getByRole("button", { name: "Table: Map" }).click(); assert.match(await map.locator("tbody").innerText(), /: Hidden/);
   await page.close();
 });
+
+test("the boxes are side by side at the same widths on every date, even when nothing has left a phase yet", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 1100, height: 900 } });
+  assert.equal(await showMoving(page, [{ ...MAP, width: "full" }]), "");
+  const map = view(page, "Map"), WIDTHS = Array.from({ length: 20 }, (_, i) => 420 + i * 10), seen = new Map<string, string>(); let empty = 0;
+  for (let i = 0; i < 4; i++) {
+    await page.setViewportSize({ width: 1100, height: 900 }); await step(page);
+    const said = await map.locator(".player").innerText(), ways: boolean[] = [];
+    if (/No data/.test(await map.locator(".process").innerText())) empty++;
+    for (const width of WIDTHS) { await page.setViewportSize({ width, height: 900 }); await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))); ways.push(await map.locator(".process.stacked").count() > 0); }
+    seen.set(said, WIDTHS.filter((_, k) => ways[k]).join());
+  }
+  assert.ok(empty, "one of the dates has to have a phase that nothing left"); assert.equal(new Set(seen.values()).size, 1, JSON.stringify([...seen]));
+  assert.ok(seen.values().next().value, "some of these widths have to be too narrow");
+  await page.close();
+});

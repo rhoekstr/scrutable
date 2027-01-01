@@ -20,7 +20,7 @@ A filter goes back to step 3. A mistake in the settings stops with a `SpecError`
 | `src/look` | Colors, contrast and styles. The colors are in `theme.ts` and `palettes.ts` | The data |
 | `src/check` | The 508 checker | The data |
 | `src/parts` | What each import adds: a chart, its styles and the checks only it needs. A chart that isn't here is always loaded | The other charts |
-| `src/places` | The shapes of US states, counties, metro areas and congressional districts, each for a file of its own. `proof/make-places.mjs` makes them from the Census Bureau's files | The page |
+| `src/places` | The shapes of US states, counties, metro areas and congressional districts, each for a file of its own. `proof/make-places.mjs` makes them from the Census Bureau's files, and `proof/make-settings.ts` makes the playground's county settings from them | The page |
 | `src/draw` | Charts, controls, Info and Menu, exports and announcements | The math |
 | `proof` | Pages that show it working | |
 | `examples` | Complete dashboards to copy, which go in the npm package. A test draws each one | |

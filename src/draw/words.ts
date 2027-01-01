@@ -16,7 +16,7 @@ const PERCENT = format(".0%");
 export const sayPercent = (share: number) => Number.isNaN(share) ? "–" : share > 0 && share < 0.005 ? "<1%" : PERCENT.short(share);
 
 /** What a chart says on the dates that have no number, so it can leave room for those words. */
-export const sayGaps = ({ gaps }: Extent, format: Format) => Array.from(gaps, status => readValue({ values: Float64Array.of(NaN), status: Uint8Array.of(status) }, 0, format));
+export const sayGaps = ({ gaps }: Pick<Extent, "gaps">, format: Format) => Array.from(gaps, status => readValue({ values: Float64Array.of(NaN), status: Uint8Array.of(status) }, 0, format));
 
 /** A number for a tooltip or a table, which also say when some of what's behind it is missing. */
 export const readWhole = (numbers: Numbers, at: number, format: Format) => readValue(numbers, at, format) + (numbers.status[at] === STATUS.partial ? " (some missing)" : "");
@@ -63,6 +63,7 @@ export function whyEmpty({ values, status, spread, field }: Answer, filtered: bo
   if (status.includes(STATUS.hidden)) return "There's nothing to show, because the count behind it is too small.";
   if (status.includes(STATUS.missing)) return "The numbers are missing from the data.";
   if (status.includes(STATUS.dividedByZero)) return "This can't be worked out, because it would divide by zero.";
+  if (status.includes(STATUS.nothing)) return "There's nothing to work this out from yet.";
   if (values.some(n => n === 0)) return "There's nothing to show, because they all count as zero.";
   return filtered ? "Nothing matches these filters." : "There is no data.";
 }
