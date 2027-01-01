@@ -108,7 +108,10 @@ export function arrange(parent: Element, items: Element[]) {
     items[held]!.before(...items.slice(0, held)); items[held]!.after(...items.slice(held + 1));
     return;
   }
-  parent.replaceChildren(...items);
+  // The ones at the start that are in place already aren't laid out again, which matters in a long list.
+  const moved = items.findIndex((item, i) => parent.children[i] !== item), from = moved < 0 ? items.length : moved;
+  for (const child of [...parent.children].slice(from)) child.remove();
+  parent.append(...items.slice(from));
   if (!focused || place < 0) return;
   const nearest = () => [...items.slice(0, place + 1).reverse(), ...items.slice(place + 1)].map(item => item.matches("[tabindex], button") ? item as SVGElement : item.querySelector("button")).find(Boolean);
   const next = parent.contains(focused) ? focused : nearest() ?? parent.closest(".view")?.querySelector<HTMLElement>(".tools button:not(.filtered)");

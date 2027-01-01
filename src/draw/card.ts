@@ -25,6 +25,8 @@ export type Contents = {
   rows(isFile: boolean, most?: number): Cell[][];
   /** How many rows there are, without the names of the columns. */
   readonly rowCount: number;
+  /** How many names show, and how many there are, with the ones in "Others". */
+  readonly names?: { shown: number; all: number };
   /** A short table to read before that one. */
   first?(isFile: boolean): Named | undefined;
   /** What's in it, and in what unit. */
@@ -50,15 +52,18 @@ export type Shell = {
   check(card: Card): Result[];
   checkAll(): void;
   say(text: string): void;
-  /** Called when the chart and its table trade places, or the table gets longer or shorter. */
+  /** Called when the chart and its table trade places, or one of them gets longer or shorter. */
   changed(): void;
   clearFilters(): void;
+  /** For a chart that can have a long list of names: shows this many of them, counting "Others". The chart and its table then both have them. */
+  showNames?: ((most: number) => Promise<void>) | undefined;
   /** Shows the card as large as the window, or puts it back. */
   toggleFull(card: Card): void;
 };
 /** What's in the middle of a card. */
 export type Drawn = { element: Element; key?: HTMLElement | undefined; pointed?: Pointed | undefined; read(spot: Spot): Words; hasFirst: boolean };
 
+const many = (count: number) => count.toLocaleString("en-US");
 export abstract class Card {
   readonly element: HTMLElement;
   readonly spec: AnyView;
@@ -68,9 +73,10 @@ export abstract class Card {
   /** The date that's marked on it, in words. */
   protected marked = "";
   protected tall: number;
-  /** How many rows show. */
+  /** The most rows or names that show. */
   protected showing = FIRST;
   protected more: HTMLButtonElement;
+  private showNames: Shell["showNames"];
   private key: HTMLElement | undefined;
   private about = html("p", { class: "soft" });
   /** The main points are only for screen readers here, and Info shows them to everyone. The caveats are always in sight. */
@@ -99,21 +105,29 @@ export abstract class Card {
   redraw() { this.contents.shorten(); this.draw(); this.write(); this.tip?.update(); }
   protected abstract draw(moves?: Moves): void;
 
-  constructor(spec: AnyView, source: TableSpec, { level, player, check, checkAll, say, changed, clearFilters, toggleFull }: Shell, now: Drawn) {
+  constructor(spec: AnyView, source: TableSpec, { level, player, check, checkAll, say, changed, clearFilters, showNames, toggleFull }: Shell, now: Drawn) {
     const { element: drawn, key, hasFirst } = now;
     this.spec = spec; this.title = spec.title; this.source = source; this.drawn = drawn; this.key = key; this.tall = HEIGHTS[spec.height ?? "medium"];
+    this.showNames = showNames;
+    if (showNames) this.showing = KINDS[spec.kind].most!;
     this.tip = this.tipFor(this.now = now); // The same one, or coming back to it would give it a second tooltip.
     const id = newId();
     this.tableBox = html("div", { class: "scroll", tabindex: 0, role: "region", "aria-label": `Table: ${spec.title}`, hidden: true }, ...(hasFirst ? [this.firstTable] : []), this.table);
-    this.more = button(() => {
-      const all = this.contents.rowCount, isAll = this.showing >= all;
-      this.showing = isAll ? FIRST : this.showing + MORE;
-      this.tableIsOld = true;
-      if (this.showsTable) this.fillTable(); else this.redraw();
-      this.writeMore();
+    this.more = button(async () => {
+      const { shown: had, all: has, least } = this.pageNow, wasAll = had >= has, next = this.showing + MORE;
+      // The last press leaves room for names that only have rows on other dates.
+      this.showing = wasAll ? least : next >= has ? next + MORE : next;
+      if (showNames) {
+        try { await showNames(this.showing); } catch { return; } // The dashboard says what went wrong.
+      } else {
+        this.tableIsOld = true;
+        if (this.showsTable) this.fillTable(); else this.redraw();
+        this.writeMore();
+      }
+      const { shown, all, what } = this.pageNow;
       // The button moves when rows come or go, so people keep it in sight.
-      if (isAll) this.more.scrollIntoView({ block: "nearest", behavior: "instant" });
-      say(`Showing ${Math.min(this.showing, all)} of ${all} rows`);
+      if (wasAll) this.more.scrollIntoView({ block: "nearest", behavior: "instant" });
+      say(`Showing ${many(shown)} of ${many(all)} ${what}`);
       changed();
     }, { class: "small more" });
     this.heading = html(`h${level}` as "h3", { class: "name", id }, spec.title);
@@ -180,11 +194,17 @@ export abstract class Card {
     this.tip?.update();
   }
   /** Whether there's a button for more rows. A table always has one, when it's long. */
-  protected get pages() { return this.showsTable; }
+  protected get pages() { return this.showsTable || !!this.showNames; }
+  /** How much of its list shows, and how long the list can be without a button. */
+  private get pageNow() {
+    const { names, rowCount } = this.contents;
+    return this.showNames ? { ...names!, what: "names", least: KINDS[this.spec.kind].most! } : { shown: Math.min(this.showing, rowCount), all: rowCount, what: "rows", least: FIRST };
+  }
   private writeMore() {
-    const all = this.contents.rowCount, isAll = this.showing >= all;
-    this.more.hidden = !this.pages || all <= FIRST;
-    this.more.textContent = isAll ? "Show fewer rows" : `Show more rows (${this.showing} of ${all})`;
+    const { shown, all, what, least } = this.pageNow;
+    this.more.hidden = !this.pages || all <= least;
+    this.element.classList.toggle("long", !this.more.hidden && shown > least);
+    this.more.textContent = shown >= all ? `Show fewer ${what}` : `Show more ${what} (${many(shown)} of ${many(all)})`;
   }
   /** Says what the chart or its table shows. */
   protected write() { this.about.textContent = this.contents.shows(this.showsTable); }
@@ -209,7 +229,7 @@ export abstract class Card {
     const notes = this.notes(!this.tableBox.hidden), text = (name: string) => `${name}: ${notes.find(([n]) => n === name)![1]}`;
     const foot = html("p", { class: "soft" }, `${this.marked && `${text("Date marked")}. `}${text("Filters")}. ${text("Source")}`);
     const showing = this.tableBox.hidden ? [this.drawn, ...this.key ? [this.key] : []] : [...(this.firstTable.isConnected ? [this.firstTable] : []), this.table], rows = this.contents.rowCount;
-    if (this.pages && this.showing < rows) foot.prepend(`First ${this.showing} of ${rows} rows. `);
+    if (this.pages && this.showing < rows) foot.prepend(`First ${many(this.showing)} of ${many(rows)} rows. `);
     this.element.append(foot); // Laid out with the chart for an instant, and never seen.
     try {
       return copyPicture([this.heading, this.about, ...showing, this.summary, foot], getComputedStyle(this.element).backgroundColor, this.title, notes.slice(1).map(([name]) => text(name)).join(" "));
@@ -235,7 +255,7 @@ export abstract class Card {
     const first = this.contents.first?.(false);
     if (first) this.firstTable.replaceChildren(...tableParts(`${first.name}: ${this.title}`, first.rows as string[][]));
     const all = this.contents.rowCount, rows = this.rows(this.showing);
-    const caption = `${this.title}. ${this.contents.shows(true)}${rows.length <= all ? ` First ${rows.length - 1} of ${all} rows.` : ""}`, old = [...this.table.rows];
+    const caption = `${this.title}. ${this.contents.shows(true)}${rows.length <= all ? ` First ${many(rows.length - 1)} of ${many(all)} rows.` : ""}`, old = [...this.table.rows];
     if (old.length !== rows.length || old.some((row, i) => row.cells.length !== rows[i]!.length)) { this.table.replaceChildren(...tableParts(caption, rows)); return; }
     // The same shape, so only the words that changed are written.
     this.table.caption!.textContent = caption;

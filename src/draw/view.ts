@@ -55,7 +55,7 @@ export type ViewSpec = {
       by?: string;
     } & ExtraSpec & WordSpec & SaidSpec & ZeroSpec
   | { kind: "bars";
-      /** The category or groups column to split it by, with a bar for each name. */
+      /** The category or groups column to split it by, with a bar for each name. With more than 12, it starts with the 11 largest and "Others", and a button shows more. */
       by: string;
       /** Bars that stand up. They lie down when there isn't room for their names. */
       upright?: boolean } & Omit<ExtraSpec, "projection"> & WordSpec & SaidSpec

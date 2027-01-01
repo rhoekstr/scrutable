@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Answers, STATUS, type Answer, type Question } from "../src/data/answer.ts";
+import { Answers, isOthers, STATUS, type Answer, type Question } from "../src/data/answer.ts";
 import { fitted, format, readDate } from "../src/data/format.ts";
 import { table, type Input, type TableSpec } from "../src/data/table.ts";
 import { madeUp, spec } from "./made-up.ts";
@@ -83,6 +83,26 @@ test("choosing names in a chart leaves only those in it, and in the others", () 
   assert.ok(total(after!) < all!.values[0]!); assert.equal(total(after!), sum!.values[0]);
   const four = answers.filter({ kind: "keep", column: "department", names: [smallest, "Fire", "Health", "Parks"] })[0]!;
   assert.equal(names(four).at(-1), "others 2", "more than it has room for are still added up");
+});
+
+test("a chart can show more names and then fewer, without changing what it counted or the other charts", () => {
+  const start = () => new Answers(table(spec, madeUp(5000, { missing: 0 })), [{ value: "employees" }, { value: "employees", by: "department", most: 3 }, { value: "averagePay", by: "department", most: 3 }], ["area"]), answers = start();
+  const [, before] = answers.all(), show = (most: number) => answers.filter({ kind: "most", question: 1, most });
+  const [all, more, other] = show(53);
+  assert.deepEqual([all, other], [null, null], "only the one that asked has a new answer");
+  assert.equal(more!.items.length, 10); assert.ok(!more!.items.some(isOthers));
+  assert.equal(total(more!), total(before!)); assert.deepEqual(names(more!).slice(0, 2), names(before!).slice(0, 2));
+  assert.equal(names(show(5)[1]!).at(-1), "others 6");
+  // Another filter, or one date at a time, keeps how many it shows.
+  show(53);
+  const isWhole = ({ items }: Answer) => items.length > 3 && !items.some(isOthers);
+  assert.ok(isWhole(answers.filter({ kind: "keep", column: "area", names: ["North"] })[1]!));
+  const at = answers.dates.at(-2)!;
+  assert.ok(isWhole(answers.filter({ kind: "moment", at })[1]!));
+  // Fewer names while one date shows is the same as choosing that date after.
+  const one = show(3)[1]!, fresh = start(); fresh.all(); fresh.filter({ kind: "keep", column: "area", names: ["North"] });
+  assert.deepEqual(one, fresh.filter({ kind: "moment", at })[1]);
+  assert.deepEqual(answers.filter({ kind: "moment" }, { kind: "keep", column: "area", names: [] })[1], before);
 });
 
 test("a chart that compares keeps every name, and always has room for the chosen one", () => {
@@ -368,6 +388,16 @@ test("a projection is hidden with the number it follows", () => {
   const [a] = new Answers(t, [{ value: "people", by: "team", eachDate: true, ahead: "plan" }]).all();
   assert.deepEqual([...a!.values], [90, NaN, NaN, 91, NaN, NaN]);
   assert.equal(a!.status[5], STATUS.hidden);
+});
+
+test("more names don't give a hidden number away, when another hidden one has no place in the chart", () => {
+  const jobs = Array.from({ length: 14 }, (_, i) => `T${i + 10}`), row = (month: string, team: string, people: number): [string, string, number] => [month, team, people];
+  const rows = [...jobs.flatMap((job, i) => [row("2026-01", job, i === 13 ? 6 : 99 - i), row("2026-02", job, 99 - i)]), row("2026-01", "Gone", 3)]; // It has no rows by the latest month.
+  const answers = new Answers(monthly({ below: 5, count: "people" }, rows, "last"), [{ value: "people", by: "team", isCompared: true, most: 12 }]);
+  answers.all();
+  const [few] = answers.filter({ kind: "keep", column: "team", names: ["T10"] }, { kind: "moment", at: answers.dates[0]! }), [all] = answers.filter({ kind: "most", question: 0, most: 62 });
+  assert.equal(names(few!).at(-1), "others 3"); assert.equal(few!.status.at(-1), STATUS.hidden, "two of the three show in the longer list, so their total would give the third away");
+  assert.deepEqual(names(all!).filter((_, k) => all!.status[k] === STATUS.hidden), ["T23"]);
 });
 
 test("a missing number doesn't cover for a hidden one", () => {

@@ -252,7 +252,7 @@ class Board {
     this.views = spec.views.map((v, i) => {
       const shell = this.shellFor(() => this.views[i]?.title ?? v.title, isOverTime(v), spec.heads.some(h => h.at <= i) ? 1 : 0), splits = (v.steps ?? [v]).flatMap(columnsOf).map(column => this.splitFor(column, i));
       if (v.columns) return new (partOf(v.kind)!.grid!.Grid)(v, spec.table.spec, { ...shell, split: splits[0]!, splitOf: name => ({ ...this.splitFor(name, i), label: columns[name]!.label, kept: this.keptIn(name) }), open: (column, name) => this.open(i, column, name) });
-      return new View(v, spec.table.spec, { ...shell, notes: notes[i], splits, goTo: step => this.quietly(this.goUp(v.steps!, step)), ink: item => v.values ? this.numberInks.of(item, i) : MAIN });
+      return new View(v, spec.table.spec, { ...shell, ...(KINDS[v.kind].grows && { showNames: most => { this.closeReport(); return this.change({ kind: "most", question: this.firstOf(i), most }); } }), notes: notes[i], splits, goTo: step => this.quietly(this.goUp(v.steps!, step)), ink: item => v.values ? this.numberInks.of(item, i) : MAIN });
     });
     this.board = html("div", { class: "board", lang: "en", dir: "ltr", tabindex: -1 },
       this.title,
@@ -266,6 +266,13 @@ class Board {
     this.root.adoptedStyleSheets = [style];
     this.root.replaceChildren(this.board);
     // Safari takes focus away from a button that's pressed. Then Escape would miss what the button opened, and closing it would lose people's place.
+    // More rows can move a list under the pointer, so the second half of a double click doesn't choose what's there now.
+    let wasMore = false;
+    for (const type of ["mousedown", "click"] as const) this.board.addEventListener(type, event => {
+      const isMore = !!(event.target as Element).closest(".more");
+      if (event.detail < 2) wasMore = isMore;
+      else if (wasMore && !isMore) { event.preventDefault(); event.stopPropagation(); }
+    }, { capture: true });
     this.board.addEventListener("mousedown", event => {
       const pressed = (event.target as Element).closest("button");
       if (pressed && !event.button) setTimeout(() => {
@@ -352,10 +359,11 @@ class Board {
   }
   /** Every card people can see. */
   private get cards(): Card[] { return [...this.views, ...(this.opened ? [this.opened.view] : [])]; }
+  /** Where a view's questions start among all of them. */
+  private firstOf(i: number) { return this.spec.views.slice(0, i).reduce((sum, v) => sum + countQuestions(v), 0); }
   /** Puts answers with the views that asked for them. One that hasn't changed is null, and keeps the old one. */
   private byView(answers: (Answer | null)[]): Answer[][] {
-    let next = 0;
-    return this.spec.views.map((v, i) => Array.from({ length: countQuestions(v) }, (_, c) => answers[next++] ?? this.answers[i]![c]!));
+    return this.spec.views.map((v, i) => Array.from({ length: countQuestions(v) }, (_, c) => answers[this.firstOf(i) + c] ?? this.answers[i]![c]!));
   }
 
   /** Opens one of the small charts as a whole one. A bar opens with the bars it's beside, because on its own there'd be nothing to see. */
@@ -447,6 +455,7 @@ class Board {
     for (const f of checked) {
       if (f.kind === "moment") this.moment = f.at;
       else if (f.kind === "dates") { this.range = f; if (this.moment && (this.moment < f.from || this.moment > f.to)) { this.moment = undefined; this.wait({ kind: "moment" }); } }
+      else if (f.kind === "most") { /* Only the counting needs it. */ }
       else if (f.names.length) this.chosen.set(f.column, new Set(f.names));
       else this.chosen.delete(f.column);
       this.wait(f);
@@ -507,10 +516,11 @@ class Board {
   private async work() {
     await null;
     try {
-      let isStep = true;
+      let isStep = true, isQuiet = true;
       while (this.waiting.size) {
         const changes = [...this.waiting.values()];
         isStep &&= changes.every(f => f.kind === "moment");
+        isQuiet &&= changes.every(f => f.kind === "most"); // The button says what it did.
         this.waiting.clear();
         this.answers = this.byView(await this.counter.filter(changes));
         // While someone drags the dates, changes come faster than a lot of rows can be counted. The charts still follow.
@@ -518,11 +528,11 @@ class Board {
       }
       if (this.removed) throw new Error("The dashboard was removed.");
       this.show(isStep);
+      if (!isQuiet && !this.player.isPlaying) this.say();
     } catch (error) {
       this.announce("The charts couldn't be updated. Reload the page to try again.");
       throw error;
     } finally { this.working = undefined; }
-    if (!this.player.isPlaying) this.say();
   }
   /** After a step to another date, charts over time only move their bar. */
   private show(isStep = false) {

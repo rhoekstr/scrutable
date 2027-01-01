@@ -2,6 +2,19 @@
 
 A change that breaks code already using Scrutable raises the first number, something new raises the middle one, and a fix raises the last.
 
+## 2.11.0, January 1, 2027
+
+**Bars can show every name.**
+
+- **With more than 12 names, bars have a button, "Show more names".** They still start with the 11 largest and "Others". Each press shows 50 more, as in a heat table, until every name has a bar. Nothing has to change in your code.
+- **Their table, pictures and files have the same names as the chart.** The table starts with the 11 largest and "Others" too, in place of its first 10 rows.
+- **A card beside a long list keeps its own height,** and doesn't stretch to match the list.
+- **Pictures of long charts work up to twice the length.** Past that, the menu says to use SVG, where it used to say only that it didn't work.
+- **Fixed: with small counts hidden, "Others" could give one away while the play button showed an earlier date,** when a name was chosen and another had no rows by the latest date.
+- **Fixed: a double click on "Show more rows" in a heat table could choose the name that moved under the pointer.** Bars have the same fix.
+- **Fixed: on a map of tiny places, the border of the one under the pointer covered it.** It's thinner now, like the rest.
+- **Fixed: the note with the number for "Others" could be missing until the first filter,** when its bar was left out for being the longest.
+
 ## 2.10.1, January 1, 2027
 
 **A map of thousands of small places shows its colors on a phone.**

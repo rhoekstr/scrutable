@@ -1,0 +1,135 @@
+// Bars with more names than they start with, and the button that shows the rest.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import type { Page } from "playwright";
+import { axe, failed, startOnce, view } from "./open.ts";
+
+const browser = startOnce();
+
+/** Bars for many jobs over three months, beside a chart over time. Each job's number is a little less than the last one's. The first `early` jobs only have rows in the first month. */
+const show = (page: Page, many: number, { early = 0, ...more }: { early?: number; [name: string]: unknown } = {}, hide?: { below: number; count: string }) => page.evaluate(async ({ many, early, more, hide }) => {
+  const { table, dashboard } = window.scrutable, rows = ["2026-10", "2026-11", "2026-12"].flatMap((month, d) => Array.from({ length: many }, (_, i) => ({ month, job: `Job ${i + 1}`, area: i % 2 ? "North" : "South", people: (many - i) * 10 + d })).filter((_, i) => !d || i >= early));
+  window.board = await dashboard(document.getElementById("charts")!, {
+    title: "City jobs", look: { motion: "reduced" },
+    table: table({ source: "Test", asOf: "2026-12-31", date: "month", ...(hide && { hide }), columns: { month: { type: "date", label: "Month" }, job: { type: "category", label: "Job" }, area: { type: "category", label: "Area" }, people: { type: "number", label: "People", format: ",.0f", across: "sum", overTime: "last" } } }, rows),
+    views: [{ kind: "trend", title: "Over time", value: "people" }, { kind: "bars", title: "Jobs", value: "people", by: "job" }, { kind: "bars", title: "Areas", value: "people", by: "area" }],
+    ...more,
+  });
+}, { many, early, more, hide });
+const button = (page: Page) => view(page, "Jobs").locator(".more"), bars = (page: Page) => view(page, "Jobs").locator(".bars > li"), notes = (page: Page) => view(page, "Jobs").locator("[data-summary]");
+/** Presses it, and waits for what it says. */
+async function press(page: Page, words: string) { await button(page).click(); await page.locator("#charts [role=status]", { hasText: words }).waitFor(); }
+
+for (const worker of [undefined, "/scrutable-worker.js"]) test(`bars start with the largest names, and a button shows the rest, counting ${worker ? "in a worker" : "in the page"}`, async () => {
+  const { page, complaints } = await browser.open("/try");
+  await show(page, 70, worker ? { worker } : {});
+  assert.equal(await bars(page).count(), 11); assert.equal(await button(page).textContent(), "Show more names (11 of 70)");
+  assert.match((await notes(page).textContent())!, /Lowest shown: Job 11,.*Others \(59\), not drawn: 17,818\.$/, "the note is there before any filter");
+  await press(page, "Jobs: Showing 61 of 70 names.");
+  assert.equal(await bars(page).count(), 62, "the last one is Others"); assert.match((await bars(page).last().textContent())!, /^✓?\s*Others \(9\)/);
+  await press(page, "Jobs: Showing 70 of 70 names.");
+  assert.equal(await bars(page).count(), 70); assert.equal(await button(page).textContent(), "Show fewer names");
+  assert.match((await notes(page).textContent())!, /Lowest: Job 70, with 12\.$/, "nothing is left out now");
+  assert.deepEqual(await failed(page), []); assert.deepEqual(await axe(page), []);
+  // It's the same list after a filter, and when one date shows.
+  await page.evaluate(() => window.board.filter("area", ["North"]));
+  assert.equal(await bars(page).count(), 35); assert.equal(await button(page).textContent(), "Show fewer names");
+  await page.evaluate(() => window.board.clear());
+  await view(page, "Over time").getByRole("button", { name: "Go through the dates: Over time" }).click();
+  await page.locator("#charts [role=status]", { hasText: "Oct 2026" }).waitFor();
+  assert.equal(await bars(page).count(), 70); assert.match((await bars(page).first().textContent())!, /700$/);
+  await press(page, "Jobs: Showing 11 of 70 names.");
+  assert.equal(await bars(page).count(), 11); assert.match((await bars(page).first().textContent())!, /700$/, "it still shows that date");
+  assert.ok(await button(page).evaluate(e => { const { top, bottom } = e.getBoundingClientRect(); return top >= 0 && bottom <= innerHeight && (e.getRootNode() as ShadowRoot).activeElement === e; }), "the button keeps focus, and stays in sight");
+  assert.deepEqual(complaints, []);
+  await page.close();
+});
+
+test("once every name shows, one date shows all of its own", async () => {
+  const { page } = await browser.open("/try");
+  await show(page, 90, { early: 30 });
+  assert.equal(await button(page).textContent(), "Show more names (11 of 60)");
+  await press(page, "Jobs: Showing 60 of 60 names.");
+  await view(page, "Over time").getByRole("button", { name: "Go through the dates: Over time" }).click();
+  await page.locator("#charts [role=status]", { hasText: "Oct 2026" }).waitFor();
+  assert.equal(await bars(page).count(), 90); assert.equal(await button(page).textContent(), "Show fewer names");
+  await page.close();
+});
+
+test("the table, and bars at full size, have the same names as the chart", async () => {
+  const { page } = await browser.open("/try");
+  await show(page, 18);
+  const rows = view(page, "Jobs").locator("tbody tr");
+  await view(page, "Jobs").getByRole("button", { name: "Table: Jobs" }).click();
+  assert.equal(await rows.count(), 12); assert.match(await rows.last().innerText(), /^Others \(7\)\s+294$/);
+  await press(page, "Jobs: Showing 18 of 18 names.");
+  assert.equal(await rows.count(), 18); assert.doesNotMatch((await view(page, "Jobs").locator("caption").textContent())!, /First/);
+  await view(page, "Jobs").getByRole("button", { name: "Table: Jobs" }).click();
+  assert.equal(await bars(page).count(), 18);
+  await view(page, "Jobs").getByRole("button", { name: "Full size: Jobs" }).click();
+  await press(page, "Jobs: Showing 11 of 18 names."); await press(page, "Jobs: Showing 18 of 18 names.");
+  assert.equal(await bars(page).count(), 18); assert.deepEqual(await failed(page), []);
+  await page.close();
+});
+
+test("a card beside a long list keeps its own height, and a short list has no button", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 1280, height: 800 } }), high = (title: string) => view(page, title).evaluate(e => (e as HTMLElement).offsetHeight);
+  await show(page, 30);
+  const before = await high("Over time");
+  await press(page, "Jobs: Showing 30 of 30 names.");
+  assert.ok(await high("Jobs") > 2 * before, "the list is much longer"); assert.ok(await high("Over time") <= before);
+  assert.ok(!await view(page, "Areas").locator(".more").isVisible());
+  // Cards in another row still match each other.
+  const people = { value: "people", width: "half" }, all = ["One", "Two", "Three"].map(title => ({ kind: title === "Two" ? "number" : "trend", title, ...people }));
+  await show(page, 30, { views: [...all, { kind: "bars", title: "Jobs", by: "job", ...people }] });
+  await press(page, "Jobs: Showing 30 of 30 names.");
+  assert.equal(await high("One"), await high("Two")); assert.ok(await high("Three") < await high("Jobs") / 2);
+  await show(page, 12);
+  assert.equal(await bars(page).count(), 12); assert.ok(!await button(page).isVisible());
+  await page.close();
+});
+
+test("a picture of a very long list is less sharp, and one that's too long says to use SVG", async () => {
+  const { page } = await browser.open("/try"), menu = () => view(page, "Jobs").getByRole("button", { name: "Menu: Jobs" }).click();
+  const choose = (name: string) => view(page, "Jobs").getByRole("button", { name }).click();
+  await show(page, 1000);
+  for (let many = 61; many < 550; many += 50) await press(page, `Jobs: Showing ${many} of 1,000 names.`);
+  const file = page.waitForEvent("download"); await menu(); await choose("Download picture (PNG)");
+  const body = await readFile(await (await file).path()), card = await view(page, "Jobs").evaluate(e => (e as HTMLElement).offsetWidth);
+  assert.ok(body.readUInt32BE(20) > 16_000); assert.ok(body.readUInt32BE(16) <= card, "one dot for each pixel");
+  for (let many = 561; many < 1000; many += 50) await press(page, `Jobs: Showing ${many} of 1,000 names.`);
+  await press(page, "Jobs: Showing 1,000 of 1,000 names.");
+  await menu(); await choose("Download picture (PNG)");
+  await page.locator("#charts [role=status]", { hasText: "Jobs: The chart is too large for this kind of picture. Download an SVG instead." }).waitFor();
+  await page.close();
+});
+
+test("a double click on the button doesn't choose the bar that's there now", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 1200, height: 1100 } });
+  await show(page, 70);
+  await page.evaluate(() => { const all: string[] = [], status = document.querySelector("#charts")!.shadowRoot!.querySelector("[role=status]")!; new MutationObserver(() => all.push(status.textContent!)).observe(status, { childList: true }); Object.assign(window, { all }); });
+  await button(page).scrollIntoViewIfNeeded();
+  const { x, y, width, height } = (await button(page).boundingBox())!, at = [x + width / 2, y + height / 2] as const;
+  await page.mouse.move(...at); await page.mouse.down(); await page.mouse.up();
+  await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelectorAll("[data-view=bars] .bars > li").length > 60);
+  assert.ok(await page.evaluate(([x, y]) => !!document.querySelector("#charts")!.shadowRoot!.elementFromPoint(x, y)!.closest(".bars"), at), "a bar is there now");
+  await page.mouse.down({ clickCount: 2 }); await page.mouse.up({ clickCount: 2 });
+  await page.evaluate(() => new Promise(done => setTimeout(done, 300)));
+  assert.deepEqual(await page.evaluate(() => (window as unknown as { all: string[] }).all), ["Jobs: Showing 61 of 70 names."], "and it says one thing");
+  // A bar takes a click of its own.
+  await page.mouse.down(); await page.mouse.up();
+  await page.locator("#charts [role=status]", { hasText: "Filtered to Job" }).waitFor();
+  await page.close();
+});
+
+test("small counts stay hidden when more names show", async () => {
+  const { page } = await browser.open("/try");
+  await show(page, 65, {}, { below: 35, count: "people" }); // The last three have 32, 22 and 12.
+  const hidden = bars(page).filter({ hasText: "Hidden" });
+  await press(page, "Jobs: Showing 61 of 65 names.");
+  assert.equal(await hidden.count(), 0); assert.match((await bars(page).last().textContent())!, /Others \(4\)\s*108$/, "one that isn't small is added up with them");
+  await press(page, "Jobs: Showing 65 of 65 names.");
+  assert.deepEqual(await hidden.locator(".label").allTextContents().then(all => all.map(t => t.replace(/^\W*/, ""))), ["Job 63", "Job 64", "Job 65"]);
+  await page.close();
+});

@@ -259,7 +259,7 @@ export class Answers {
   constructor(table: Table, questions: Question[], filters: string[] = [], each?: Joined) {
     this.each = each;
     this.spec = table.spec;
-    this.questions = questions;
+    this.questions = questions = questions.map(q => ({ ...q })); // How many names one shows can change.
     const { categories, added } = columnsFor(table, questions, filters), once = added.filter(part => onceOf(this.spec, part));
     categories.forEach((name, i) => this.bits.set(name, 1 << i));
     // Counts the rows behind numbers that can't be added up. A row with a projection and no range counts too, or one row's range would pass for the total's.
@@ -352,28 +352,29 @@ export class Answers {
   /** Changes any number of filters, then counts once. A view whose answer can't have changed gets null. */
   filter(...filters: Filter[]): (Answer | null)[] {
     const checked = filters.map(f => checkFilter(f, { dates: this.dates, coded: this.small.coded })); // All of them, before changing anything.
-    const changed = new Set<string>(), wasMoment = this.moment !== undefined;
+    const changed = new Set<string>(), resized = new Set<number>(), wasMoment = this.moment !== undefined;
     for (const f of checked) {
       if (f.kind === "moment") { this.moment = f.at === undefined ? undefined : this.dates.indexOf(f.at); continue; }
+      if (f.kind === "most") { this.questions[f.question]!.most = f.most; resized.add(f.question); continue; }
       if (f.kind === "keep") { this.mark(f.column, f.names); changed.add(f.column); continue; }
       this.from = this.periods[this.dates.indexOf(f.from)]!.first; this.to = this.periods[this.dates.indexOf(f.to)]!.last;
       changed.add("");
     }
     if (!this.shown(this.from, this.to).includes(this.periods[this.moment!]!)) this.moment = undefined;
-    const answers = changed.size || wasMoment && this.moment === undefined ? this.answerAll(changed, wasMoment) : this.questions.map(() => null);
+    const answers = changed.size || resized.size || wasMoment && this.moment === undefined ? this.answerAll(changed, wasMoment, resized) : this.questions.map(() => null);
     if (this.moment === undefined) return answers;
     const now = this.answerMoment(this.moment);
     return answers.map((answer, i) => now[i] ?? answer);
   }
 
-  /** `wasMoment` says that charts were showing one date, so what they kept is only for that one. */
-  private answerAll(changed: Set<string>, wasMoment: boolean): (Answer | null)[] {
+  /** `wasMoment` says that charts were showing one date, so what they kept is only for that one. The ones in `resized` show more names or fewer, and aren't counted again for that. */
+  private answerAll(changed: Set<string>, wasMoment: boolean, resized: Set<number>): (Answer | null)[] {
     this.extents = undefined;
     const isStale = this.questions.map(q => wasMoment && !q.eachDate || [...changed].some(column => column !== wholeOf(q)));
     this.count(isStale.map((stale, i) => stale || !this.totals[i]));
     this.joinRanges();
     // A filter on a column like that changes which names a chart shows, but not what it counted.
-    return this.questions.map((q, i) => isStale[i] || changed.size ? this.answer(q, i) : null);
+    return this.questions.map((q, i) => isStale[i] || changed.size || resized.has(i) ? this.answer(q, i) : null);
   }
 
   /** What each chart that isn't over time shows for one date. Only that date's rows are counted, so it's quick. */
@@ -922,7 +923,7 @@ export class Answers {
     const hide = (d: number, k: number) => { for (const { values, status } of all) { const at = d * codes.length + k; values[at] = NaN; status[at] = STATUS.hidden; } };
     const givesAway = (d: number) => this.sidesFor(q).some(s => {
       const isOne = (code: number) => (s === undefined || side[code] === s) && hidden[d * width + code] === 1, inside = codes[others]!.filter(isOne);
-      return inside.length > 0 && (inside.reduce((sum, code) => sum + counts.sum[bases[d]! + code]!, 0) < below || codes.some((group, k) => k !== others && isOne(group[0]!)));
+      return inside.length > 0 && (inside.reduce((sum, code) => sum + counts.sum[bases[d]! + code]!, 0) < below || inside.length < side.reduce((sum, _, code) => sum + Number(isOne(code)), 0)); // One outside it can have no place in the chart at all.
     });
     bases.forEach((_, d) => codes.forEach((group, k) => { if (k !== others && hidden[d * width + group[0]!]) hide(d, k); }));
     if (others < 0) return;

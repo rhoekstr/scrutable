@@ -62,7 +62,7 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 
 | Import | Adds | Zipped |
 | --- | --- | --- |
-| `@awrylabs/scrutable` | Trend, Multi-Line, Dual Axis, Horizontal Bar, Vertical Bar, Card, Pill, filters, tables, exports and the 508 check | 106 KB |
+| `@awrylabs/scrutable` | Trend, Multi-Line, Dual Axis, Horizontal Bar, Vertical Bar, Card, Pill, filters, tables, exports and the 508 check | 107 KB |
 | `/gauge` | Gauge | 3 KB |
 | `/level` | Level | 3 KB |
 | `/change` | Before/After | 5 KB |
@@ -208,7 +208,7 @@ Each kind of chart has a short name, for people, and a word in code, for `kind`:
 | **Trend** | `trend` | `title`, `value`, and `by` for a line for each name | Up to 5 lines. With more names than that, the 4 largest and "Others" |
 | **Multi-Line** | `lines` | `title`, and `values`, two to five numbers in the same unit. See "Show different numbers together" | A line for each number, on one scale |
 | **Dual Axis** | `dual` | `title`, and `values`, two numbers | Two lines. The first has its scale on the left, and the second on the right |
-| **Horizontal Bar, Vertical Bar** | `bars` | `title`, `value`, `by`. `upright: true` stands them up. Without a `width`, they take the whole row when their names need it. With one, they stay that wide. They lie down when there isn't enough room | Up to 12 bars. With more names than that, the 11 largest and "Others". When "Others" would be the longest bar, a note has its number instead |
+| **Horizontal Bar, Vertical Bar** | `bars` | `title`, `value`, `by`. `upright: true` stands them up. Without a `width`, they take the whole row when their names need it. With one, they stay that wide. They lie down when there isn't enough room | A bar for each name. With more than 12 names, it starts with the 11 largest and "Others", and a button shows 50 more at a time. When "Others" would be the longest bar, a note has its number instead |
 | **Before/After** | `change` | `title`, `value`, `by`, and `compare` to use another column or rate instead of the prior year. See "Dumbbell charts: show before and after" | Two dots for each name, with a line between them. Up to 12 names. With more than that, the 11 largest, and a note with the number for all of the others together |
 | **Overlap** | `overlap` | `title`, `value`, and `by`, a groups column with 2 or 3 groups. `value` can't be a rate, because the pieces of a rate don't add up. `list: true` adds a list beside it, with every combination in words | A donut with a piece for each group alone and each overlap. Every number is just outside its piece, apart from the middle's. The pieces are buttons. Rows in no group aren't drawn, and a line under the donut says how many there are. If any number is below zero, there's no donut, only a line that says so, the table, and the list if you asked for one |
 | **Distribution** | `distribution` | `title`, `value`, and `by` for a curve for each name. See "Show how numbers are spread out" | A smooth curve, highest where most of the numbers are, with a line at the middle. Up to 5 curves. With more names than that, the 4 largest and "Others" |
@@ -967,7 +967,7 @@ The table and the CSV have all the numbers, and the summary has the main ones in
 
 **Marks say what they are.** What a chart's marks mean is always in the same place, at the bottom left of its card. A target, a plan or an earlier period is named there, or beside a trend. So is how many are in none of a donut's groups, as "None: 12,538". They have no piece, so choosing those words filters to them. On bars, `change`, a gauge or a level, pointing at a mark gives its name and number, and the dates of an earlier period. On `change`, the mark is the hollow dot.
 
-**"Others":** when there are more names than a chart can show, the smallest are added up. With numbers below zero, "Others" has the ones closest to zero, so the largest rises and falls both show.
+**"Others":** when there are more names than a chart can show, the smallest are added up. With more than 12 names, bars have a button, "Show more names", that adds 50 at a time until every name has a bar. Their table, pictures and files then have the same names as the chart. For a picture of many hundreds of bars, use SVG. With numbers below zero, "Others" has the ones closest to zero, so the largest rises and falls both show.
 
 **Order:** largest first, by the latest number. The names across a heat table and the phases of a process map are in order by name, unless you list them. While the play button shows one date, names keep the order they had for all of the dates. The numbers in `lines` and `dual` stay in the order you list them. Rates are ordered by the rate itself, so a very small group can come first.
 
@@ -1069,9 +1069,9 @@ An app can leave choices out of every chart's Menu:
 
 Either one is enough, and the Menus change as soon as an attribute does. Copying stays, and so does the table. The numbers are still in the page. The app can still run `board.check()`, and Scrutable still fixes what it can.
 
-**Table** puts the chart's numbers in its place, and the same button brings the chart back. Filters keep working either way. A long table starts with 10 rows, and a button under it shows 50 more at a time.
+**Table** puts the chart's numbers in its place, and the same button brings the chart back. Filters keep working either way. A long table starts with 10 rows, and a button under it shows 50 more at a time. The table for bars has the same names as the chart, and the same button.
 
-**Full size** makes one chart as large as the window, and draws it again to fit. Filtering by its names, its tooltip, table, Info and Menu all still work. The same button or Escape puts it back, and focus stays on the button. If Info, the Menu or the 508 results are open, the first Escape closes those. When a chart has more than fits, such as a long table or large text, the window scrolls.
+**Full size** makes one chart as large as the window, and draws it again to fit. Filtering by its names, its tooltip, table, Info and Menu all still work. The same button or Escape puts it back, and focus stays on the button. If Info, the Menu or the 508 results are open, the first Escape closes those. When a chart has more than fits, such as a long table, a long list of bars or large text, the window scrolls.
 
 **Info** starts with the summary. It also says how to read a curve, a distribution and its box plot, a density field, a Sankey chart, a process map, a survey, a heat table, a map or a scale without zero, where the numbers come from, who made the shapes on a map and which regions it's pulled into, how the numbers were made, whether the chart shortened them, which dates and filters are in use, and whether anything is missing.
 
@@ -1082,7 +1082,7 @@ Either one is enough, and the Menus change as soon as an attribute does. Copying
 | Copy as Markdown | The same table as text |
 | Download picture (PNG or SVG) | The chart or table as it looks now, light or dark. A long table has only the rows that are showing, and says so |
 | Download moving picture (GIF or SVG) | The chart as it grows, once, then the finished chart. Not for a `number` or `pill` view, a heat table or a map, while the table is showing, or with less movement |
-| Download numbers (CSV) | Full numbers, not shortened ones, and every row. A missing number is empty. The short table of a density field or a flow map comes after its long one, the other way around from the page |
+| Download numbers (CSV) | Full numbers, not shortened ones, and every row of the chart's table. For bars, press "Show more names" first to get the names in "Others". A missing number is empty. The short table of a density field or a flow map comes after its long one, the other way around from the page |
 | Check 508 | The checker's results for that chart, in a table. A button there checks every chart, with zoom |
 
 Each file and copy carries the title, dates, filters and source, and the date the play button is holding. The tables and the CSV have the summary too, and an SVG has it in its description. A PNG or a GIF has only the warnings, such as hidden numbers. In a CSV, all of these come after the table, so the first row is always the column names. Text that a spreadsheet would run as a formula gets a quote mark in front. In Markdown, names can't turn into links or pictures.

@@ -150,7 +150,7 @@ Give Scrutable a table and say which charts you want. You don't have to decide a
 - **Keyboard.** Anything people can click also works from the keyboard, and so do the tooltips.
 - **A table and a summary.** Both are written from the data, and change with each filter.
 - **One way of working.** The same buttons are in the same place on every chart, and a category keeps its color in all of them.
-- **Labels that fit.** Long numbers get shorter, dates that don't fit are left out, and the smallest groups become "Others".
+- **Labels that fit.** Long numbers get shorter, dates that don't fit are left out, and the smallest groups become "Others". Bars have a button that shows the rest.
 - **Speed.** Based on testing on our own system, with 5 million rows and eight linked charts, 95 of 100 filter changes take about a tenth of a second or less.
 
 **Change one thing, and the rest follows.** Pick a palette, dark mode or your own font, and every chart, table and saved picture uses it, with the contrast worked out again. To change any of these, see [every setting](docs/HOW_IT_WORKS.md).
@@ -223,7 +223,7 @@ Give Scrutable a table and say which charts you want. You don't have to decide a
 
 ## Load only the charts you use
 
-The npm package comes in pieces. The main import is 106 KB zipped, and has bars, line charts, single numbers, pills, filters, tables, exports and the 508 check. Each other chart is one more line, such as `import "@awrylabs/scrutable/map"`, and most add 3 to 10 KB. Everything together is 255 KB. [Every import and its size](docs/HOW_IT_WORKS.md#add-the-charts-you-need).
+The npm package comes in pieces. The main import is 107 KB zipped, and has bars, line charts, single numbers, pills, filters, tables, exports and the 508 check. Each other chart is one more line, such as `import "@awrylabs/scrutable/map"`, and most add 3 to 10 KB. Everything together is 255 KB. [Every import and its size](docs/HOW_IT_WORKS.md#add-the-charts-you-need).
 
 ## Run the sample page and the playground
 
@@ -235,7 +235,7 @@ Then open http://127.0.0.1:8010 for a sample dashboard, or http://127.0.0.1:8010
 
 ## Version and testing
 
-**Version 2.10.1.** [What changed in each version](CHANGELOG.md). [Vision and plan](docs/VISION.md). The goal is a chart you can read in five seconds. The charts are tested in Chromium (the browser behind Chrome and Edge), Firefox and WebKit (the engine behind Safari), and version 2.1.0 was checked in Safari on a simulated iPhone. Testing with people, including those who use a screen reader every day, is still to come.
+**Version 2.11.0.** [What changed in each version](CHANGELOG.md). [Vision and plan](docs/VISION.md). The goal is a chart you can read in five seconds. The charts are tested in Chromium (the browser behind Chrome and Edge), Firefox and WebKit (the engine behind Safari), and version 2.1.0 was checked in Safari on a simulated iPhone. Testing with people, including those who use a screen reader every day, is still to come.
 
 ## License
 

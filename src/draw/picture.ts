@@ -168,11 +168,14 @@ export function toMovingGif(picture: Picture): Promise<Blob> {
   return toGif({ width, height, delay: FRAME, words: `${picture.title}. ${picture.words}`, frames: frames(), last: at(1) });
 }
 
+/** Its words are for people, so the menu shows them. */
+export class TooLarge extends Error { override message = "The chart is too large for this kind of picture. Download an SVG instead"; }
 /** A canvas, and a way to paint a picture on it when it has grown this much of the way. */
 function easel({ width, height, background, marks }: Picture) {
-  const canvas = document.createElement("canvas"), sharp = 2;
-  // Browsers give back an empty canvas past a certain size, without an error.
-  if (Math.max(width, height) * sharp > 32_000 || width * height * sharp ** 2 > 1e8) throw new Error("The chart is too large for a picture like this.");
+  const canvas = document.createElement("canvas");
+  // Browsers give back an empty canvas past a certain size, without an error. A very long chart gets a picture that's less sharp.
+  const sharp = [2, 1].find(sharp => Math.max(width, height) * sharp <= 32_000 && width * height * sharp ** 2 <= 1e8);
+  if (!sharp) throw new TooLarge();
   canvas.width = width * sharp; canvas.height = height * sharp;
   const pen = canvas.getContext("2d", { willReadFrequently: true })!, tiles = tilesFor(marks, pen, sharp);
   pen.scale(sharp, sharp); pen.lineJoin = "round";

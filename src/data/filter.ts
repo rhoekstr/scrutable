@@ -1,4 +1,4 @@
-// What people can filter by. Every filter is checked here before anything changes.
+// What people can filter by, and what else changes an answer. Every filter is checked here before anything changes.
 import { fail, isGiven, list } from "./error.ts";
 import { endOf, isPeriod, startOf } from "./periods.ts";
 import type { CodedColumn } from "./table.ts";
@@ -7,9 +7,11 @@ export type Filter =
   | { kind: "keep"; column: string; names: string[] }
   | { kind: "dates"; from: string; to: string }
   /** Shows one date in every chart that isn't over time. Without a date, they go back to all of them. */
-  | { kind: "moment"; at?: string };
+  | { kind: "moment"; at?: string }
+  /** Shows more names in one chart, or fewer, before the rest are added up as "Others". `question` is its place among the questions. Only the button under bars asks for it, so it isn't checked. */
+  | { kind: "most"; question: number; most: number };
 /** Only the newest filter in each place counts. */
-export const placeOf = (filter: Filter) => filter.kind === "keep" ? filter.column : `\0${filter.kind}`;
+export const placeOf = (filter: Filter) => filter.kind === "keep" ? filter.column : filter.kind === "most" ? `\0most ${filter.question}` : `\0${filter.kind}`;
 
 /** Returns the filter with its dates moved to ones in the table, or says what's wrong with it. */
 export function checkFilter(filter: Filter, { dates, coded }: { dates: string[]; coded: Record<string, CodedColumn> }): Filter {
@@ -19,6 +21,7 @@ export function checkFilter(filter: Filter, { dates, coded }: { dates: string[];
     const start = startOf(from), end = endOf(to), first = dates.find(d => endOf(d) >= start), last = dates.findLast(d => startOf(d) <= end);
     return first && last && first <= last ? { kind: "dates", from: first, to: last } : fail(`There is no data from ${from} to ${to}.`);
   }
+  if (filter.kind === "most") return filter;
   if (filter.kind === "moment") return filter.at === undefined || dates.includes(filter.at) ? filter : fail(`"${filter.at}" isn't one of the table's dates.`);
   const { column, names } = filter;
   if (!Object.hasOwn(coded, column)) fail(`"${column}" can't be filtered on this dashboard. These can: ${list(Object.keys(coded).filter(isGiven))}.`);

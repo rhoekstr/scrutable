@@ -228,7 +228,7 @@ export class Reading {
   info(): [string, string][] {
     const { answer, splits } = this.shown, { spec, source } = this;
     const all = spec.values ?? [spec.value, spec.shade ?? spec.wide].filter(name => name !== undefined), counted = [...all.flatMap(name => partsOf(source, name)!), ...(spec.along ? partsOf(source, spec.along)! : []), ...(spec.count ? [spec.count] : [])], isLast = counted.some(p => (source.columns[p] as NumberSpec).overTime === "last");
-    const others = answer.items.find(isOthers), shown = answer.items.length - (others ? 1 : 0), isShare = (!!answer.survey || hasLeaders(spec)) && splits.at(-1)!.kept.size > 0, isCompared = ["bars", "process"].includes(spec.kind) && splits[0]!.kept.size > 0;
+    const names = this.names, isShare = (!!answer.survey || hasLeaders(spec)) && splits.at(-1)!.kept.size > 0, isCompared = ["bars", "process"].includes(spec.kind) && splits[0]!.kept.size > 0;
     const isRunning = (part: string) => overTimeOf(source, part) === "running";
     const making = (name: string) => { if (name.startsWith(MOST)) return `${this.labelOf(name)} is the most on any date showing.`; const parts = partsOf(source, name)!, answer = source.rates?.[name]?.answer; return answer ? `The share of known answers that are "${answer.yes}".` : parts.length > 1 ? `${this.labelOf(parts[0]!)} divided by ${this.labelOf(parts[1]!)}. Each is added up first.` : (source.columns[name] as NumberSpec).across === "none" ? `${this.labelOf(name)}, as it was sent in each row.` : `${this.labelOf(name)}, added up from the rows that match${isRunning(name) ? ", from the first date there is to the last one showing" : ""}.`; };
     const made = all.length > 1 ? all.map(v => partsOf(source, v)!.length > 1 ? `${this.labelOf(v)} is ${lower(making(v))}` : making(v)).join(" ") : making(spec.value);
@@ -245,13 +245,15 @@ export class Reading {
       ["Projections", spec.projection && `Dates after ${readDate(this.lastReal)} are projected. They come with the data, from "${this.labelOf(spec.projection.value)}". Scrutable doesn't work them out.`],
       ["Compared with", this.shown.extras.before && `The same dates ${answer.earlier!.years === 1 ? "a year" : `${answer.earlier!.years} years`} earlier: ${readRange(answer.earlier!.from, answer.earlier!.to)}.`],
       ["Filters in use", `${this.filters.join("; ") || "None"}.${isShare ? " The shares are still of everything, so a choice doesn't make its own share 100%." : isCompared ? ` The other ${spec.kind === "bars" ? "bars" : "phases"} stay, to compare with.` : ""}`],
-      ["Not shown", others && `${isCompared ? `Your choices and the next largest are shown, ${shown} in all` : `The ${shown} largest are shown`}. The other ${others.others} are added up as "Others".`],
+      ["Not shown", names.all > names.shown && `${isCompared ? `Your choices and the next largest are shown, ${names.shown} in all` : `The ${names.shown} largest are shown`}. The other ${names.all - names.shown} are added up as "Others".`],
       ["Small counts", source.hide && `${sayHidden(source, spec.per)} When only one is small, the next smallest is hidden too. This is for presentation, and it doesn't protect the data.`],
       ["Missing numbers", [(this.hasMissing || (this.shown.answer.spread ?? this.shown.answer.field)?.hasMissing) && "Some are missing. They're left out, and never counted as zero.", this.hasBreaks && "Some dates have no rows in the data, so the line breaks there."].filter(Boolean).join(" ") || "None."],
     ] as [string, string | false | undefined][]).filter((row): row is [string, string] => !!row[1]);
   }
 
   first(isFile: boolean) { const first = this.chart.own?.first?.(this.shown, isFile); return first && { ...first, rows: this.withRegions(first.rows) }; }
+  /** How many names have a place of their own, and how many there are with the ones in "Others". */
+  get names() { const { items } = this.shown.answer, others = items.find(isOthers)?.others ?? 0, shown = items.length - Number(others > 0); return { shown, all: shown + others }; }
   get rowCount() { const { dates, items } = this.shown.answer; return this.chart.own?.many(this.shown) ?? (this.kind.eachDate ? dates.length : items.length); }
 
   /** The first row holds the column names, and `most` stops it early. A file gets numbers in full, and dates as they are in the data. */

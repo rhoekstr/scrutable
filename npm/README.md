@@ -144,7 +144,7 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 
 | Import | Adds | Zipped |
 | --- | --- | --- |
-| `@awrylabs/scrutable` | Trend, Multi-Line, Dual Axis, Horizontal Bar, Vertical Bar, Card, Pill, filters, tables, exports and the 508 check | 106 KB |
+| `@awrylabs/scrutable` | Trend, Multi-Line, Dual Axis, Horizontal Bar, Vertical Bar, Card, Pill, filters, tables, exports and the 508 check | 107 KB |
 | `/gauge` | Gauge | 3 KB |
 | `/level` | Level | 3 KB |
 | `/change` | Before/After | 5 KB |
@@ -188,7 +188,7 @@ Give Scrutable a table and say which charts you want. You don't have to decide a
 - **Keyboard.** Anything people can click also works from the keyboard, and so do the tooltips.
 - **A table and a summary.** Both are written from the data, and change with each filter.
 - **One way of working.** The same buttons are in the same place on every chart, and a category keeps its color in all of them.
-- **Labels that fit.** Long numbers get shorter, dates that don't fit are left out, and the smallest groups become "Others".
+- **Labels that fit.** Long numbers get shorter, dates that don't fit are left out, and the smallest groups become "Others". Bars have a button that shows the rest.
 - **Speed.** Based on testing on our own system, with 5 million rows and eight linked charts, 95 of 100 filter changes take about a tenth of a second or less.
 
 **Change one thing, and the rest follows.** Pick a palette, dark mode or your own font, and every chart, table and saved picture uses it, with the contrast worked out again. To change any of these, see `GUIDE.md`, which comes with the package and has every setting.

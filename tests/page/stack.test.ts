@@ -441,10 +441,19 @@ test("borders get thinner when places are tiny, so they don't cover the shades, 
   const [usual, most] = await widths();
   assert.ok(usual > 0 && usual < 0.3, `a county's border is ${usual}`); assert.equal(most, 0.75, "a small map with a few islands");
   const contrast = () => page.evaluate(() => window.board.check().find(r => r.rule === "Shape contrast")!);
+  /** Puts the pointer in the middle of the largest place on the large map, and gives back how wide its border is then. */
+  const pointed = async () => {
+    await map(page).evaluate(e => e.scrollIntoView({ behavior: "instant" }));
+    const at = await map(page).locator(".map svg").first().evaluate(svg => { const boxes = [...svg.querySelectorAll<SVGPathElement>(".place path:not(.texture)")].filter(p => !p.style.getPropertyValue("--border")).map(p => p.getBoundingClientRect()).sort((a, b) => b.width * b.height - a.width * a.height), root = svg.getRootNode() as ShadowRoot; return boxes.map(b => [b.x + b.width / 2, b.y + b.height / 2] as const).find(([x, y]) => root.elementFromPoint(x, y)?.closest(".place"))!; });
+    await page.mouse.move(...at);
+    return map(page).locator(".place:hover path").first().evaluate(p => parseFloat(getComputedStyle(p).strokeWidth));
+  };
+  assert.equal(await pointed(), 0.75, "the one under the pointer doesn't turn into a blob");
   const hairs = await contrast();
   assert.equal(hairs.result, "unknown"); assert.match(hairs.detail, /^[\d,]+ shapes have borders under half a pixel wide/);
   assert.equal(await look("counties", counties.filter(c => c.endsWith(", Nebraska")), "county"), "");
   assert.equal((await widths())[0], 0.75);
   assert.equal((await contrast()).result, "passed");
+  assert.ok(Math.abs(await pointed() - 2) < 0.01);
   await page.close();
 });

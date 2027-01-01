@@ -307,7 +307,8 @@ export class Checker {
   private nameOf(e: Element): string {
     const by = e.getAttribute("aria-labelledby");
     if (by) return by.split(/\s+/).map(id => this.root.getElementById(id)?.textContent ?? "").join(" ").trim();
-    const labels = "labels" in e ? [...(e as HTMLSelectElement).labels ?? []].map(l => l.textContent).join(" ") : "";
+    // A browser looks through the whole page for a button's labels. Scrutable's buttons have their own words.
+    const labels = "labels" in e && !e.matches("button") ? [...(e as HTMLSelectElement).labels ?? []].map(l => l.textContent).join(" ") : "";
     return (e.getAttribute("aria-label") ?? "").trim() || labels.trim() || (e.matches("button, a, summary") ? e.textContent!.trim() : "");
   }
 }

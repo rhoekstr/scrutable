@@ -12,6 +12,8 @@ export type Kind = {
   eachDate: boolean;
   /** The most names it shows, counting "Others". */
   most: number | undefined;
+  /** Has a button for more names than that. */
+  grows?: true;
   by: "never" | "maybe" | "always";
   /** Color tells its names apart. The other charts then use the same colors for those names. */
   tellsApart: boolean;
@@ -34,7 +36,7 @@ export const KINDS: Kinds = {
   // The lines are different things, so there's no "Others" to add the rest up in. Too many are refused.
   lines: { ...MANY_NUMBERS, name: "a Multi-Line" },
   dual: { ...MANY_NUMBERS, name: "a Dual Axis" },
-  bars: { ...SPLIT, name: "a Bar", isSmall: true, most: 12, takes: ["target", "compare", "earlier", "upright", "sentence", ...POINTED] },
+  bars: { ...SPLIT, name: "a Bar", isSmall: true, most: 12, grows: true, takes: ["target", "compare", "earlier", "upright", "sentence", ...POINTED] },
   change: { ...SPLIT, name: "a Before/After", isSmall: true, most: 12, takes: ["compare", "earlier", "sentence", "zero", ...POINTED] },
   overlap: { ...SPLIT, name: "an Overlap", most: undefined, tellsApart: true, takes: ["list", ...POINTED] },
   distribution: { ...SPLIT, name: "a Distribution", isSmall: true, most: INSIDES.length, by: "maybe", tellsApart: true, takes: ["count", "per", "scale", "boxplot", "tooltip", "zero"] },

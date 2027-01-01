@@ -1,7 +1,7 @@
-import { isOthers, STATUS } from "../data/answer.ts";
+import { isOthers, STATUS, type Answer } from "../data/answer.ts";
 import { fitted, type Format } from "../data/format.ts";
 import { keyList, markIcon } from "./dial.ts";
-import { arrange, choice, html, measure, remOf, reuse, tick } from "./dom.ts";
+import { arrange, choice, html, measure, remOf, reuse, tick, write } from "./dom.ts";
 import { mover, paint, trader } from "./rows.ts";
 import { RIM } from "./texture.ts";
 import { spotFor, type MarkName } from "./tip.ts";
@@ -21,6 +21,14 @@ const LINES = 3;
 /** The longest that a bar for one of these can be. */
 const reach = (all: number[]) => Math.max(0, ...all.map(Math.abs).filter(Number.isFinite));
 
+/** The number of every name but "Others", on every date. */
+const namedIn = ({ items, values, extent }: Answer) => [...values.filter((_, k) => !isOthers(items[k]!)), ...extent?.named ?? []].filter(Number.isFinite);
+/** "Others" can add up many names, and a bar longer than all of theirs would squeeze them. Its number goes in a note, on every date alike. */
+function leavesOut(answer: Answer) {
+  const { items, values, extent } = answer, rest = items.findIndex(isOthers), most = reach(namedIn(answer));
+  return rest >= 0 && most > 0 && reach([values[rest]!, ...[extent?.lows, extent?.highs].map(all => all?.[0] ?? NaN)]) > most;
+}
+
 /** What the marks on the bars are. A target that's the same for every bar comes with its number. */
 export function wordsOf({ answer: { items }, extras: { min, max, compare, before }, format }: Settled) {
   const names = items.flatMap((item, k) => isOthers(item) ? [] : [k]), limits = ([["Minimum", min], ["Maximum", max]] as const).flatMap(([name, at]) => {
@@ -35,7 +43,7 @@ export function wordsOf({ answer: { items }, extras: { min, max, compare, before
 /** `wantsUpright` asks for bars that stand up. They take the whole row when their names or numbers need it, and lie down when even that isn't enough. */
 export function bars({ upright: wantsUpright, width }: { upright?: boolean; width?: string } = {}): Chart {
   const element = html("ul", { class: "bars" }), key = keyList(), rows = new Map<string, Row>(), { trade } = trader(element), { move, forget } = mover();
-  let wasUpright = false, isOff = false;
+  let wasUpright = false;
   /** Whether every name and number has room under its own upright bar. */
   const hasRoom = (names: string[], amounts: string[], pen: ReturnType<typeof measure>, rem: number) => {
     // With wider letters, a name can break anywhere and stay readable. A number can't.
@@ -60,9 +68,7 @@ export function bars({ upright: wantsUpright, width }: { upright?: boolean; widt
     draw(shown, moves) {
       const { answer, kept, pick, extras, ink } = shown;
       let { format } = shown;
-      const { values } = answer, rest = answer.items.findIndex(isOthers), named = [...values.filter((_, k) => k !== rest), ...answer.extent?.named ?? []].filter(Number.isFinite), most = reach(named);
-      // "Others" can add up many names, and a bar longer than all of theirs would squeeze them. Its number goes in a note, on every date alike.
-      isOff = rest >= 0 && most > 0 && reach([values[rest]!, ...[answer.extent?.lows, answer.extent?.highs].map(all => all?.[0] ?? NaN)]) > most;
+      const { values } = answer, isOff = leavesOut(answer), named = namedIn(answer);
       const items = isOff ? answer.items.filter(item => !isOthers(item)) : answer.items, extent = answer.extent && { ...answer.extent, ...(isOff && { low: Math.min(...named), high: Math.max(...named) }) }, marks = [extras.min, extras.max, extras.compare?.at];
       const known = [...items.map((_, k) => values[k]!), ...(extent ? [extent.low, extent.high] : []), ...marks.flatMap(m => m ? items.flatMap((item, k) => isOthers(item) ? [] : [m(k)]) : [])].filter(v => !Number.isNaN(v));
       const low = Math.min(0, ...known), size = Math.max(0, ...known) - low || 1;
@@ -91,8 +97,8 @@ export function bars({ upright: wantsUpright, width }: { upright?: boolean; widt
         const others = isOthers(item), key = keyOf(item), value = values[k]! || 0; // A missing number has no bar, like zero.
         const row = made[k]!, { bar } = row;
         paint(bar, ink(item));
-        row.name.textContent = nameItem(item);
-        row.amount.textContent = amounts[k]!;
+        write(row.name, nameItem(item));
+        write(row.amount, amounts[k]!);
         // Bars start at zero, so ones below zero run the other way.
         bar.hidden = !value;
         bar.dataset.grow = value < 0 ? upright ? "down" : "back" : upright ? "up" : "across"; // For moving pictures.
@@ -111,7 +117,7 @@ export function bars({ upright: wantsUpright, width }: { upright?: boolean; widt
       key.draw(wordsOf({ ...shown, format }).map(words => ({ words, icon: markIcon(false, upright) })));
       return format;
     },
-    caveat: ({ answer, format }) => isOff ? sayOthers(answer, format) : "",
+    caveat: ({ answer, format }) => leavesOut(answer) ? sayOthers(answer, format) : "",
     summary({ answer: { items, values, status, largerInOthers, leftOut }, format }) {
       const known = items.map((_, k) => k).filter(k => !isOthers(items[k]!) && !Number.isNaN(values[k]!)).sort((a, b) => values[b]! - values[a]!); // They can be in another order while one date shows at a time.
       const say = (k: number) => `${nameItem(items[k]!)}, with ${format.spoken(values[k]!)}`;

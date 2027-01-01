@@ -45,6 +45,8 @@ button { cursor: pointer; text-align: start; } button:hover { background-color: 
 /* Cards in a row match, until one opens. Then the others keep their own height. */
 .view { grid-column: span 3; } .view[data-width=third] { grid-column: span 2; } .view:is(.whole, [data-width=full], :only-child) { grid-column: 1 / -1; }
 .views:has(.panel:not([hidden]), .scroll:not([hidden])) { align-items: start; }
+/* Nor do the ones beside a long list get as tall as it is. */
+.view:has(+ .long:not(.whole, [data-width=full])), .long:not(.whole, [data-width=full]) + .view, .view[data-width=third]:has(+ .view + .long[data-width=third]), .long[data-width=third] + .view + .view[data-width=third] { align-self: start; }
 .view { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 1rem min(1.125rem, 4%); background: var(--background); border: 1px solid var(--line); border-radius: .875rem; } .view > * + *:not(.panels, .tip, .notes, .chart) { margin-top: .375rem; }
 /* The title is at the upper left, the choices at the upper right, and the notes at the lower left. The chart is centered in what's left. */
 .chart { margin-block: auto; } .view > .soft { padding-bottom: .375rem; } .view:has(> .chart[hidden]) .notes { margin-top: auto; } .view:has(.scroll:not([hidden])) .marks { display: none; } .notes > * { padding-top: .375rem; }

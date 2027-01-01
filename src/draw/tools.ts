@@ -2,6 +2,7 @@
 import type { Result } from "../check/check508.ts";
 import { checkTable } from "./checked.ts";
 import { button, html, newId, svg } from "./dom.ts";
+import { TooLarge } from "./picture.ts";
 import { cornersOf } from "./place.ts";
 import { Tip } from "./tip.ts";
 
@@ -170,7 +171,7 @@ export class Tools {
   private async run(act: () => string | Promise<string>) {
     this.open();
     let said: string;
-    try { said = await act(); } catch (error) { console.error(error); said = "That didn't work. The browser may not allow it here"; }
+    try { said = await act(); } catch (error) { console.error(error); said = error instanceof TooLarge ? error.message : "That didn't work. The browser may not allow it here"; }
     this.needs.say(said);
     this.done.textContent = said;
   }

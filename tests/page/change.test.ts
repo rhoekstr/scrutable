@@ -75,7 +75,6 @@ test("bars leave out Others when it would be the longest one, and a note has its
   assert.deepEqual([(await read()).length, (await read())[0]], [11, ["Area 1", 100]], "the longest name has the whole width");
   assert.match(await shown.locator(".caveats").innerText(), /Others \(3\), not drawn: 150\.$/);
   await shown.getByRole("button", { name: "Table: Bars" }).click();
-  await shown.getByRole("button", { name: /^Show more rows/ }).click();
   assert.match(await shown.locator("table").innerText(), /Others \(3\)\s+150/, "the table still has it");
   await show(page, bars, { areas: many(30) });
   assert.deepEqual([(await read()).length, (await read()).at(-1)], [12, ["Others (3)", 90]], "a shorter one is drawn");
