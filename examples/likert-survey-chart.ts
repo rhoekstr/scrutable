@@ -30,6 +30,6 @@ export const show = (element: HTMLElement) => dashboard(element, {
   }, rows),
   views: [
     { kind: "survey", title: "What people said", value: "people", by: "question", answers: scale, sides: true, width: "full" },
-    { kind: "multiples", title: "Each team", by: "team", chart: { kind: "survey", value: "people", answers: scale } },
+    { kind: "multiples", title: "Each team", by: "team", chart: { kind: "survey", value: "people", answers: scale, sides: true } },
   ],
 });

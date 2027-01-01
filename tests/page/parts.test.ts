@@ -135,5 +135,5 @@ test("the guide, the npm page and the playground have the right size for every i
     for (const [name, size] of Object.entries(real)) assert.ok(Math.abs(said[name]! - size) <= Math.max(1, size * 0.03), `${where} says ${name} is ${said[name]} KB, and it's ${size.toFixed(1)}`);
   };
   isRight(measured, "The playground");
-  for (const file of ["docs/HOW_IT_WORKS.md", "npm/README.md"]) isRight(Object.fromEntries([...(await readFile(new URL(`../../${file}`, import.meta.url), "utf8")).matchAll(/^\| `(?:@awrylabs\/scrutable|\/([\w-]+))` \| .* \| (\d+) KB/gm)].map(([, name, size]) => [name ?? "index", Number(size)])), file);
+  for (const file of ["docs/options.md", "npm/README.md"]) isRight(Object.fromEntries([...(await readFile(new URL(`../../${file}`, import.meta.url), "utf8")).matchAll(/^\| `(?:@awrylabs\/scrutable|\/([\w-]+))` \| .* \| (\d+) KB/gm)].map(([, name, size]) => [name ?? "index", Number(size)])), file);
 });

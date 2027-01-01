@@ -1,6 +1,7 @@
 // Puts the npm package in dist/npm: the built pieces, and the files listed here. Anything unexpected stops it.
 import { copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { guide } from "./guide.ts";
 import { PARTS, PLACES } from "./parts.ts";
 
 const TO = "dist/npm", TYPES = "dist/types", MODULES = "dist/modules";
@@ -20,10 +21,7 @@ for (const [from, to] of [["dist/scrutable.js", "scrutable.js"], ["dist/scrutabl
 await mkdir(join(TO, "examples"));
 for (const file of (await readdir("examples")).filter(f => f !== "tsconfig.json")) await copyFile(join("examples", file), join(TO, "examples", file));
 
-// The guide's last part is about working on Scrutable itself.
-const guide = await readFile("docs/HOW_IT_WORKS.md", "utf8"), end = guide.indexOf("\n## The code\n");
-if (end < 0) throw new Error("docs/HOW_IT_WORKS.md has no part called \"The code\", so the guide can't be cut before it.");
-await writeFile(join(TO, "GUIDE.md"), guide.slice(0, end));
+await writeFile(join(TO, "GUIDE.md"), await guide());
 
 // Only the types that people can reach from these.
 const files = new Set(IMPORTS.map(([, types]) => `${types}.d.ts`));

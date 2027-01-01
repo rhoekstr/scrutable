@@ -2,6 +2,19 @@
 
 A change that breaks code already using Scrutable raises the first number, something new raises the middle one, and a fix raises the last.
 
+## 2.15.1, January 1, 2027
+
+**The [docs](docs/charts.md) are a guide now.** One very long page became shorter ones:
+
+- **[Use cases](docs/use-cases.md)** is new: which charts to put together for a survey, a process, a map, a goal, a change, a page that starts short, and a curve.
+- **[Charts](docs/charts.md)** starts with the question, and has a part for each type. What people need first comes first, and details are under "Good to know".
+- **[Maps](docs/maps.md)** goes from naming your places to maps that open from states to counties to dots.
+- **Each subject has its own page,** such as [your data](docs/your-data.md), [filters and dates](docs/filters-and-dates.md), and [what each button does](docs/buttons.md). Links to the old page still work.
+- **The README shows what to get right** straight after the first dashboard, and has one table of every chart, when to use it, and what else it's called.
+- **A test draws every chart in the docs,** so their code keeps working.
+
+The library is the same as 2.15.0. In the survey example, each team's chart now shows who agrees most, and not only the most common answer.
+
 ## 2.15.0, January 1, 2027
 
 **The [playground](https://scrutable.awrylabs.com) is a guide now.**

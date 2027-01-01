@@ -52,11 +52,11 @@ npm run test:page
 
 That uses Chromium. To test in Firefox and WebKit too, run `npx playwright install firefox webkit` once, then `BROWSER=firefox npm run test:page` and `BROWSER=webkit npm run test:page`.
 
-`npm run proof` serves a sample dashboard and the playground on your own computer. [How it works](docs/HOW_IT_WORKS.md) explains the code, and lists every command and setting.
+`npm run proof` serves a sample dashboard and the playground on your own computer. [How Scrutable's code works](docs/code.md) explains the code, and lists every command.
 
 ## If you use a coding agent
 
-Point it at this page and at [the part about the code](docs/HOW_IT_WORKS.md#the-code) first. Read and test what it wrote yourself before you open a pull request, and say in the pull request that you used one.
+Point it at this page and at [the part about the code](docs/code.md) first. Read and test what it wrote yourself before you open a pull request, and say in the pull request that you used one.
 
 ## The accessibility checks
 
@@ -74,7 +74,7 @@ If you test with a screen reader, say which one, and which browser.
 - Does one thing, and says why it's needed.
 - Has a test that fails without the change.
 - Checks numbers against something other than Scrutable, such as sums done by hand or in DuckDB.
-- Updates [How it works](docs/HOW_IT_WORKS.md) when a setting or behavior changes, and the [examples](examples/README.md) when there's a better way to do something.
+- Updates [the docs](docs/) when a setting or behavior changes, and the [examples](examples/README.md) when there's a better way to do something.
 - Includes a picture for anything people will see, in light and dark.
 - Says what you didn't test.
 - Has no private data, passwords or real people's records, including in test data.
