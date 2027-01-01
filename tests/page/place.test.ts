@@ -28,7 +28,7 @@ async function sweep(page: Page, scope: string, blocks: ScrollLogicalPosition[])
       await page.evaluate(() => document.dispatchEvent(new PointerEvent("pointerdown"))); // Closes the last one at once.
       await page.mouse.move(1, 1); await page.mouse.move(x, y);
       const said = await parts.nth(i).evaluate((part, [x, y]) => {
-        const root = part.getRootNode() as ShadowRoot, tip = root.querySelector(".tip:not([hidden])"), name = `${part.closest("[data-view]")!.getAttribute("data-view")} ${part.classList} "${part.textContent!.trim().slice(0, 24)}" at ${Math.round(x)}, ${Math.round(y)}`;
+        const root = part.getRootNode() as ShadowRoot, tip = root.querySelector(".tip:not([hidden])"), name = `${part.closest<HTMLElement>("[data-view]")?.dataset.view ?? "a row that opens:"} ${part.classList} "${part.textContent!.trim().slice(0, 24)}" at ${Math.round(x)}, ${Math.round(y)}`;
         if (!tip) return `${name}: nothing opened`;
         const t = tip.getBoundingClientRect(), whole = part.closest(".bar") ?? part, p = whole.getBoundingClientRect(), all = (part.closest(".slice") ?? whole).getBoundingClientRect(), problems: string[] = [];
         const holds = (px: number, py: number) => px > t.left && px < t.right && py > t.top && py < t.bottom;
@@ -56,6 +56,7 @@ for (const [name, viewport, blocks] of [["on a wide screen", { width: 1280, heig
   test(`a pop-up is beside what it's about and never over it, ${name}`, async () => {
     const { page, complaints } = await browser.open("/playground/", { viewport });
     await page.locator("#charts .view").nth(8).waitFor();
+    await page.getByRole("button", { name: "Charts: Pay", exact: true }).click(); // The charts in a card count too.
     const { tried, wrong } = await sweep(page, "#charts", [...blocks]);
     assert.ok(tried > 80, String(tried));
     assert.deepEqual(wrong, []);

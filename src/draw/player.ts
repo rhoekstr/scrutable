@@ -40,7 +40,9 @@ export class Player {
   }
 
   /** For a chart that's gone. */
-  forget(card: Element) { this.sets = this.sets.filter(s => !card.contains(s.all)); }
+  forget(card: Element) { this.sets = this.sets.filter(s => !card.contains(s.all)); this.leave(); }
+  /** After a card closes. Without a button that people can see, they couldn't stop it, or bring back the other dates. */
+  leave() { if ((this.isPlaying || this.needs.now() !== undefined) && !this.sets.some(s => s.all.checkVisibility())) { this.pause(); void this.go(); } }
 
   /** Puts every button in step with what's showing. */
   update() {

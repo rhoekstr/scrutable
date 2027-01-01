@@ -20,13 +20,13 @@ export function tagsFor(labels: [column: string, label: string][]): Tags {
 }
 export const hasTags = (title: string) => /[{}]/.test(title);
 /** Refuses a title that couldn't be filled in. */
-export function checkTitle(title: string, tags: Tags, isDated = true) {
+export function checkTitle(title: string, tags: Tags, isDated = true, what = "title") {
   for (const [, tag, several] of title.matchAll(TAG)) {
-    if (tag === "dates" && !isDated) fail(`The title "${title}" has {dates}, and the table has no dates. Leave it out.`);
-    if (tag !== "dates" && !tags.has(tag!)) fail(`The title "${title}" has {${tag}}, which isn't something people can filter by here. Use ${listOf([...tags.keys(), ...(isDated ? ["dates"] : [])].map(t => `{${t}}`))}.`);
-    if (several !== undefined && (tag === "dates" || !several.trim())) fail(`The title "${title}" has ${tag === "dates" ? "words after {dates}, which has none of its own" : `no word after {${tag}:`}. Write a tag as {state}, or as {state:states} to choose the word for more than one.`);
+    if (tag === "dates" && !isDated) fail(`The ${what} "${title}" has {dates}, and the table has no dates. Leave it out.`);
+    if (tag !== "dates" && !tags.has(tag!)) fail(`The ${what} "${title}" has {${tag}}, which isn't something people can filter by here. Use ${listOf([...tags.keys(), ...(isDated ? ["dates"] : [])].map(t => `{${t}}`))}.`);
+    if (several !== undefined && (tag === "dates" || !several.trim())) fail(`The ${what} "${title}" has ${tag === "dates" ? "words after {dates}, which has none of its own" : `no word after {${tag}:`}. Write a tag as {state}, or as {state:states} to choose the word for more than one.`);
   }
-  if (hasTags(title.replace(TAG, ""))) fail(`The title "${title}" has a brace without its pair.`);
+  if (hasTags(title.replace(TAG, ""))) fail(`The ${what} "${title}" has a brace without its pair.`);
 }
 /** The title for the filters that are on. */
 export function fillTitle(title: string, tags: Tags, chosen: ReadonlyMap<string, ReadonlySet<string>>, dates: string) {

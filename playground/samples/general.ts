@@ -133,6 +133,12 @@ export const GENERAL: Sample[] = [
         { kind: "gauge", value: "filled", target: { min: 0.9 } }, { kind: "distribution", value: "years", count: "employees" }, { kind: "number", value: "averagePay", earlier: true },
       ] },
       { kind: "multiples", title: "Jobs filled, in each area", by: "area", width: "full", chart: { kind: "trend", value: "filled" } },
+      { kind: "expand", title: "Pay", text: "What people earn, and how that has changed.", columns: [{ kind: "number", title: "Average pay", value: "averagePay" }, { kind: "trend", title: "Total pay", value: "pay" }], views: [
+        { kind: "trend", title: "Total pay, over time", value: "pay" }, { kind: "bars", title: "Average pay, by job", value: "averagePay", by: "job" },
+      ] },
+      { kind: "expand", title: "Open jobs", text: "How many of the funded jobs have someone in them.", opens: "popup", columns: [{ kind: "gauge", title: "Filled", value: "filled", target: { min: 0.9 } }, { kind: "trend", title: "Jobs funded", value: "funded" }], views: [
+        { kind: "trend", title: "Jobs filled, over time", value: "filled", target: { min: 0.9 } }, { kind: "bars", title: "Jobs filled, by department", value: "filled", by: "department", target: { min: 0.9 } },
+      ] },
     ],
     ideas: ["Choose a department in any chart that lists them. Every chart changes to match.", "Choose a state on the map to zoom in to it, and see only the people who grew up there.", "Scroll down after you filter. The funnel on each chart lists the filters, and pressing it clears them.", "Type part of a name in Find a name, such as park. It looks through every chart at once.", "Open Dates, and drag either end of the slider. Or type a year.", "To see two departments together, choose one, then Add another beside the filters. Choose a name again to let it go.",
       "Choose The military in Where people came from. The bands show only those people, through their departments to their hours.",

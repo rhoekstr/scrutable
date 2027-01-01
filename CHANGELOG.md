@@ -2,6 +2,18 @@
 
 A change that breaks code already using Scrutable raises the first number, something new raises the middle one, and a fix raises the last.
 
+## 2.13.0, January 1, 2027
+
+**A row can open to a set of charts.**
+
+- **A new card, Expanding Card,** is a row with words, or small charts and numbers, and a button that opens a set of whole charts: `{ kind: "expand", title: "Visits", columns: [...], views: [...] }`. It opens under the row and pushes the rest down. With `opens: "popup"`, it opens over the page.
+- **Its charts follow every filter, open or closed.** They're drawn only when they open.
+- **The 508 check says when a card is closed,** because it checks what's showing.
+- **It has its own import,** `@awrylabs/scrutable/expand`, which is 9 KB. `expanding-cards.ts` is a new example.
+- **The CSV example reads files from a spreadsheet,** with Windows line endings, a hidden mark at the start and an empty line at the end. When a column's name has a hidden character, the error says so.
+- **Filtering right after loading works** when small multiples are out of sight. It could say that the charts couldn't be updated.
+- **Going back from a small chart in a full-size window** shows the place it was opened from.
+
 ## 2.12.0, January 1, 2027
 
 **One bar can show the shares of a total.**

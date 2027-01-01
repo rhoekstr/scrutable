@@ -118,7 +118,7 @@ export const isDated = ({ date }: TableSpec) => date !== NO_DATES;
 export type Rows = readonly object[];
 function byColumn(rows: Rows, { columns }: TableSpec): Input {
   return Object.fromEntries(Object.keys(columns).map(name => {
-    if (rows.length && !rows.some(row => name in row)) fail(`Column "${name}" is described, and no row has it. The first row has: ${list(Object.keys(rows[0]!))}.`);
+    if (rows.length && !rows.some(row => name in row)) fail(`Column "${name}" is described, and no row has it. The first row has: ${list(Object.keys(rows[0]!))}.${Object.keys(rows[0]!).some(key => key.trim() === name) ? " That one has a hidden character, such as a line ending. Trim the names." : ""}`);
     return [name, rows.map(row => (row as Record<string, unknown>)[name])];
   }));
 }

@@ -9,7 +9,8 @@ const rows = [{ month: "2026-11", team: "North", sales: 10, extra: true }, { mon
 
 test("an object for each row is the same as a list for each column", () => {
   assert.deepEqual(table(spec, rows), table(spec, { month: ["2026-11", "2026-12"], team: ["North", "South"], sales: [10, null] }));
-  assert.throws(() => table({ ...spec, columns: { ...spec.columns, region: { type: "category", label: "Region" } } }, rows), /Column "region" is described, and no row has it\. The first row has: month, team, sales, extra\./);
+  assert.throws(() => table({ ...spec, columns: { ...spec.columns, region: { type: "category", label: "Region" } } }, rows), /Column "region" is described, and no row has it\. The first row has: month, team, sales, extra\.$/);
+  assert.throws(() => table(spec, rows.map(({ sales, ...row }) => ({ ...row, "sales\r": sales }))), /no row has it\..* That one has a hidden character, such as a line ending\. Trim the names\.$/s);
 });
 
 test("numbers add up unless they're percents, which have to say", () => {

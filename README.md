@@ -89,6 +89,7 @@ Each one is complete and uses made-up data. Copy the closest one, and change the
 | A process, and where it gets stuck | [process-bottleneck.ts](examples/process-bottleneck.ts) |
 | Answers to a survey | [likert-survey-chart.ts](examples/likert-survey-chart.ts) |
 | What share of the total each one is | [stacked-bar-of-shares.ts](examples/stacked-bar-of-shares.ts) |
+| A short page that opens to more charts | [expanding-cards.ts](examples/expanding-cards.ts) |
 | A path through several steps | [sankey-diagram.ts](examples/sankey-diagram.ts) |
 | People in several groups at once | [venn-diagram-of-overlapping-groups.ts](examples/venn-diagram-of-overlapping-groups.ts) |
 | How numbers are spread out, and how two go together | [distribution-box-plot-and-density.ts](examples/distribution-box-plot-and-density.ts) |
@@ -128,6 +129,7 @@ Each one is complete and uses made-up data. Copy the closest one, and change the
 | What's the number for each name, by date or by a second category? | Heat Table | `heat` | `/heat` |
 | How is each name doing, on several things? | Chart Table | `table` | `/table` |
 | How does one chart look for each name? | Small Multiples | `multiples` | `/multiples` |
+| How can a page start short, with the detail a click away? | Expanding Card | `expand` | `/expand` |
 | Where is it? | Filled Map: `places` | `map` | `/map` |
 | Where is it, when small places matter too? | Tile Map: add `tiles` | `map` | `/map` |
 | Which category leads in each place? | Filled Map: add `across` | `map` | `/map` |
@@ -173,6 +175,7 @@ Give Scrutable a table and say which charts you want. You don't have to decide a
 - **Heat Table:** a highlight table, which is a real table with its cells shaded by value, like a heat map that keeps its numbers. It's for names over time or two categories at once, and nothing depends on telling shades apart.
 - **Chart Table:** a table with sparklines, or with small bars, gauges, levels, distributions and more, where every small chart also has its value as text. Clicking one opens all of it, as large as the window.
 - **Small Multiples:** the same small chart, once for each name (also called a trellis chart, or faceted or panel charts).
+- **Expanding Card:** a row with words, or small charts and numbers, and a button that opens a set of whole charts (a drill-down, or an accordion). It opens in place, or as a pop-up.
 
 **The maps,** alone or in layers:
 
@@ -222,7 +225,7 @@ Give Scrutable a table and say which charts you want. You don't have to decide a
 
 ## Load only the charts you use
 
-The npm package comes in pieces. The main import is 107 KB zipped, and has bars, line charts, single numbers, pills, filters, tables, exports and the 508 check. Each other chart is one more line, such as `import "@awrylabs/scrutable/map"`, and most add 3 to 10 KB. Everything together is 259 KB. [Every import and its size](docs/HOW_IT_WORKS.md#add-the-charts-you-need).
+The npm package comes in pieces. The main import is 108 KB zipped, and has bars, line charts, single numbers, pills, filters, tables, exports and the 508 check. Each other chart is one more line, such as `import "@awrylabs/scrutable/map"`, and most add 3 to 10 KB. Everything together is 261 KB. [Every import and its size](docs/HOW_IT_WORKS.md#add-the-charts-you-need).
 
 ## Run the sample page and the playground
 
@@ -234,7 +237,7 @@ Then open http://127.0.0.1:8010 for a sample dashboard, or http://127.0.0.1:8010
 
 ## Version and testing
 
-**Version 2.12.0.** [What changed in each version](CHANGELOG.md). [Vision and plan](docs/VISION.md). The goal is a chart you can read in five seconds. The charts are tested in Chromium (the browser behind Chrome and Edge), Firefox and WebKit (the engine behind Safari), and version 2.1.0 was checked in Safari on a simulated iPhone. Testing with people, including those who use a screen reader every day, is still to come.
+**Version 2.13.0.** [What changed in each version](CHANGELOG.md). [Vision and plan](docs/VISION.md). The goal is a chart you can read in five seconds. The charts are tested in Chromium (the browser behind Chrome and Edge), Firefox and WebKit (the engine behind Safari), and version 2.1.0 was checked in Safari on a simulated iPhone. Testing with people, including those who use a screen reader every day, is still to come.
 
 ## License
 

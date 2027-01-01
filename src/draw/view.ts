@@ -130,8 +130,9 @@ export type ViewSpec = {
   /** A table with a row for each name, and a small chart, a number or a pill in every column. */
   | { kind: "table"; by: string; columns: SmallSpec[] } & ScalesSpec
   /** The same small chart, once for each name. */
-  | { kind: "multiples"; by: string; chart: Exclude<SmallSpec, { kind: "number" | "pill" }> } & ScalesSpec);
-/** A chart that's small enough for a cell. Clicking it opens the whole chart, apart from a `number` or a `pill`, which are only words and work only in a table. Without a title, it has its number's label. */
+  | { kind: "multiples"; by: string; chart: Exclude<SmallSpec, { kind: "number" | "pill" }> } & ScalesSpec
+  | ExpandSpec);
+/** A chart that's small enough for a cell. Clicking it opens the whole chart, apart from a `number` or a `pill`, which are only words, and work only in a table or an Expanding Card. Without a title, it has its number's label. */
 export type SmallSpec = { title?: string; value: string } & (
   | { kind: "trend" } & ExtraSpec & SaidSpec & ZeroSpec
   | { kind: "bars" } & Omit<ExtraSpec, "projection">
@@ -142,6 +143,16 @@ export type SmallSpec = { title?: string; value: string } & (
   | { kind: "level" } & Omit<ExtraSpec, "projection"> & SaidSpec & Pick<OneSpec, "reach">
   | { kind: "distribution"; count?: string; scale?: Scale; boxplot?: boolean } & ZeroSpec
   | { kind: "survey" } & SurveySpec);
+/** A row with a button that opens a set of whole charts. They follow the same filters as every other chart. It's always as wide as the dashboard. */
+type ExpandSpec = { kind: "expand"; by?: undefined; width?: undefined; height?: undefined;
+      /** A line of words under the title. It can have tags, as a title can. */
+      text?: string;
+      /** Small charts and numbers in the row, six at most. Each is about everything the filters keep. Two that show the same number each need a title. Without any, the row has only words. */
+      columns?: Exclude<SmallSpec, { kind: "bars" | "change" | "survey" }>[];
+      /** The charts it opens to, with the same settings as anywhere else. They can't be headings or other Expanding Cards. */
+      views: Exclude<ViewSpec, { kind: "expand" }>[];
+      /** `down` opens under the row and pushes the rest of the page down. `popup` opens over the page. It's `down` without this. */
+      opens?: "down" | "popup" };
 /** A heading of its own among the charts, for the ones after it. */
 export type TitleSpec = { kind: "title";
       /** It can have tags, as a chart's title can. */
@@ -232,7 +243,7 @@ type WordSpec = {
 };
 
 /** A view with every setting any kind can have, to check or read one without knowing its kind. */
-export type AnyView = SizeSpec & { kind: ViewSpec["kind"]; title: string; value: string; values?: string[]; by?: string; stages?: string[]; answers?: AnswerSpec; sides?: SurveySpec["sides"]; questions?: string[]; upright?: boolean; list?: boolean; boxplot?: boolean; per?: string; wide?: string; valueAs?: RunningAs; wideAs?: RunningAs; moves?: string; arrivals?: string; outline?: boolean; middle?: boolean; columns?: AnyView[]; chart?: AnyView; scales?: ScalesSpec["scales"]; /** Where the dots of a map are, once they have been found. */ spots?: Spots; /** A view for each layer of a map stack, and what each one knows of the others. */ steps?: AnyView[]; zoom?: Zoom } & HeatSpec & Partial<MapSpec> & ExtraSpec & WordSpec & SaidSpec & ZeroSpec & Omit<OneSpec, "scale"> & { scale?: Scale; count?: string; along?: string; alongScale?: Scale };
+export type AnyView = SizeSpec & { kind: ViewSpec["kind"]; title: string; text?: string; views?: ViewSpec[]; opens?: "down" | "popup"; value: string; values?: string[]; by?: string; stages?: string[]; answers?: AnswerSpec; sides?: SurveySpec["sides"]; questions?: string[]; upright?: boolean; list?: boolean; boxplot?: boolean; per?: string; wide?: string; valueAs?: RunningAs; wideAs?: RunningAs; moves?: string; arrivals?: string; outline?: boolean; middle?: boolean; columns?: AnyView[]; chart?: AnyView; scales?: ScalesSpec["scales"]; /** Where the dots of a map are, once they have been found. */ spots?: Spots; /** A view for each layer of a map stack, and what each one knows of the others. */ steps?: AnyView[]; zoom?: Zoom } & HeatSpec & Partial<MapSpec> & ExtraSpec & WordSpec & SaidSpec & ZeroSpec & Omit<OneSpec, "scale"> & { scale?: Scale; count?: string; along?: string; alongScale?: Scale };
 
 /** A column a chart is split by: which of its names the filters keep, how each looks, and what choosing one does. `isColored` is only about Sankey charts, surveys, and before and after charts. */
 export type Split = { label: string; kept: ReadonlySet<string>; isColored(): boolean; ink(item: Item): Ink; pick?(name: string): void };
@@ -350,11 +361,11 @@ const fill = (view: AnyView): AnyView => partOf(view?.kind)?.fill?.(view) ?? vie
 
 /** A view as the rest of Scrutable reads it. With several numbers, the first is its value. */
 export function readView(view: ViewSpec, table: TableSpec): AnyView {
-  const any = view as AnyView, small = any?.kind === "multiples" ? any.chart && [any.chart] : any?.kind === "table" ? any.columns : undefined;
+  const any = view as AnyView, small = any?.kind === "multiples" ? any.chart && [any.chart] : any?.kind === "table" ? any.columns : any?.kind === "expand" ? any.columns ?? [] : undefined;
   // A part makes columns with names like that, and only it can use them.
   if ([any, ...(Array.isArray(small) ? small : [])].some(v => v && Object.values(v).flat().some(name => typeof name === "string" && /^\0./.test(name)))) fail(`"${any.title}" uses a column that isn't in the table.`);
   if (any?.steps !== undefined) fail(`"${any.title}" has "steps", which isn't a setting.`); // A map stack gets its own later.
-  if (small && any.zero !== undefined) fail(`"${any.title}" has zero: ${any.zero}. Put it in ${any.columns ? "the column" : "chart"} instead, because the small charts are what have scales.`);
+  if (small && any.zero !== undefined) fail(`"${any.title}" has zero: ${any.zero}. Put it in ${any.kind === "multiples" ? "chart" : "the column"} instead, because the small charts are what have scales.`);
   if (any?.kind === "multiples" && any.columns !== undefined) fail(`"${any.title}" ${refuse("multiples", "columns")}`);
   if (Array.isArray(small)) return { ...any, columns: small.map(column => ({ ...fill(column), title: column?.title ?? (partsOf(table, column?.value) ? specOf(table, column.value).label : column?.value) })), value: small[0]?.value ?? "" };
   return Array.isArray(any?.values) ? { ...any, value: any.value ?? any.values[0]! } : fill(any);
@@ -390,7 +401,7 @@ export function questionsFor(view: AnyView, table: Table): Question[] {
   return columns.map(column => {
     if (hasTags(column.title)) fail(`"${title}" has a small chart titled "${column.title}", and only a whole chart's title can follow the filters. Leave out the braces.`);
     const name = column.title, small = { ...column, title: `${title}: ${name}`, by: KINDS[column.kind].by === "always" ? by : undefined };
-    for (const setting of ["by", "width", "height", "tooltip", "description", "upright", "questions"] as const) if (column[setting] !== undefined) fail(`"${title}" has ${setting} for "${name}". ${setting === "by" ? `Every small chart is split by the ${kind}'s own by, so leave it out` : "Small charts can't have that, so leave it out"}.`);
+    for (const setting of ["by", "width", "height", "tooltip", "description", "upright", "questions"] as const) if (column[setting] !== undefined) fail(`"${title}" has ${setting} for "${name}". ${setting === "by" ? by ? `Every small chart is split by the ${kind}'s own by, so leave it out` : "A row has no names to split by, so leave it out" : "Small charts can't have that, so leave it out"}.`);
     if (["bars", "change", "distribution"].includes(column.kind) && (column.sentence ?? false) !== false) fail(`"${title}" has a sentence for "${name}", and ${KINDS[column.kind].name} can't have one when it's small. Leave it out, or use trend, gauge${kind === "table" ? ", level or number" : " or level"}.`);
     return { ...questionFor(small, table), by, isCompared: false, most: undefined };
   });
@@ -409,7 +420,7 @@ export const canPlay = (view: AnyView) => hasDates(view) || moreOf(view).length 
 /** Checks a view, and says what it needs to know. */
 export function questionFor(view: AnyView, table: Table): Question {
   const { spec } = table;
-  if (typeof view?.kind !== "string" || !Object.hasOwn(KINDS, view.kind)) fail(`"${view?.kind}" isn't a kind of chart.${near({ card: "number", line: "trend", column: "bars", dumbbell: "change", donut: "overlap", histogram: "distribution", sparkline: "table", pie: "stacked", treemap: "stacked", stack: "stacked", heatmap: "heat", scatter: "density" }[String(view?.kind).toLowerCase()] ?? view?.kind, Object.keys(KINDS))} Use ${kindsThat(() => true)}.`);
+  if (typeof view?.kind !== "string" || !Object.hasOwn(KINDS, view.kind)) fail(`"${view?.kind}" isn't a kind of chart.${near({ card: "number", line: "trend", column: "bars", dumbbell: "change", donut: "overlap", histogram: "distribution", sparkline: "table", pie: "stacked", treemap: "stacked", stack: "stacked", heatmap: "heat", scatter: "density", accordion: "expand" }[String(view?.kind).toLowerCase()] ?? view?.kind, Object.keys(KINDS))} Use ${kindsThat(() => true)}.`);
   if (typeof view.title !== "string" || !view.title.trim()) fail(`Every chart needs a title. Add one to the ${view.kind} of "${view.value}".`);
   const { eachDate, most, by, takes }: Kind = KINDS[view.kind], part = partOf(view.kind);
   if (!part && !CORE[view.kind]) fail(`"${view.title}" ${sayMissing(view.kind)}`);
@@ -422,7 +433,7 @@ export function questionFor(view: AnyView, table: Table): Question {
   // One that's there but off, such as upright: false, does no harm on any kind.
   onlyThese(view, ["kind", "title", "value", "by", "width", "height", ...SETTINGS.filter(setting => takes.includes(setting) || setting in view)], `"${view.title}"`);
   for (const [name, sizes] of [["width", WIDTHS], ["height", Object.keys(HEIGHTS)]] as const) if (view[name] !== undefined && !sizes.includes(view[name] as never)) fail(`"${view.title}" has the ${name} "${view[name]}". Use ${listOf([...sizes])}.`);
-  if (!["lines", "dual", "process", "table", "multiples"].includes(view.kind) && typeof view.value !== "string") fail(`"${view.title}" needs value: "...", the number column or rate to show.`);
+  if (!["lines", "dual", "process", "table", "multiples", "expand"].includes(view.kind) && typeof view.value !== "string") fail(`"${view.title}" needs value: "...", the number column or rate to show.`);
   if (!isDated(spec)) checkDateless(view);
   checkSettings(view);
   checkSentence(view, isDated(spec));

@@ -83,6 +83,7 @@ Each one is complete and uses made-up data. Copy the closest one, and change the
 | A process, and where it gets stuck | `examples/process-bottleneck.ts` |
 | Answers to a survey | `examples/likert-survey-chart.ts` |
 | What share of the total each one is | `examples/stacked-bar-of-shares.ts` |
+| A short page that opens to more charts | `examples/expanding-cards.ts` |
 | A path through several steps | `examples/sankey-diagram.ts` |
 | People in several groups at once | `examples/venn-diagram-of-overlapping-groups.ts` |
 | How numbers are spread out, and how two go together | `examples/distribution-box-plot-and-density.ts` |
@@ -122,6 +123,7 @@ They're in `node_modules/@awrylabs/scrutable`, and `GUIDE.md` there has every se
 | What's the number for each name, by date or by a second category? | Heat Table | `heat` | `/heat` |
 | How is each name doing, on several things? | Chart Table | `table` | `/table` |
 | How does one chart look for each name? | Small Multiples | `multiples` | `/multiples` |
+| How can a page start short, with the detail a click away? | Expanding Card | `expand` | `/expand` |
 | Where is it? | Filled Map: `places` | `map` | `/map` |
 | Where is it, when small places matter too? | Tile Map: add `tiles` | `map` | `/map` |
 | Which category leads in each place? | Filled Map: add `across` | `map` | `/map` |
@@ -142,11 +144,11 @@ import "@awrylabs/scrutable/map";
 import { usStates } from "@awrylabs/scrutable/us-states";
 ```
 
-If one is missing, the error gives you the line to add. A gauge inside a table of charts needs its own line too.
+If one is missing, the error gives you the line to add. A gauge inside a table of charts or an Expanding Card needs its own line too.
 
 | Import | Adds | Zipped |
 | --- | --- | --- |
-| `@awrylabs/scrutable` | Trend, Multi-Line, Dual Axis, Horizontal Bar, Vertical Bar, Card, Pill, filters, tables, exports and the 508 check | 107 KB |
+| `@awrylabs/scrutable` | Trend, Multi-Line, Dual Axis, Horizontal Bar, Vertical Bar, Card, Pill, filters, tables, exports and the 508 check | 108 KB |
 | `/gauge` | Gauge | 3 KB |
 | `/level` | Level | 3 KB |
 | `/stacked` | Stacked Bar | 3 KB |
@@ -157,6 +159,7 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 | `/sankey` | Sankey | 6 KB |
 | `/table` | Chart Table | 7 KB |
 | `/multiples` | Small Multiples | 7 KB |
+| `/expand` | Expanding Card | 9 KB |
 | `/survey` | Survey | 8 KB |
 | `/distribution` | Distribution, with its box plot | 8 KB |
 | `/density` | Density | 10 KB |
@@ -167,7 +170,7 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 | `/us-congress` | Congressional districts | 46 KB |
 | `/us-metro-areas` | Metro areas | 75 KB |
 | `/us-counties` | Counties | 291 KB |
-| `/all` | Every chart and the font, without the shapes | 259 KB in all |
+| `/all` | Every chart and the font, without the shapes | 261 KB in all |
 
 Two charts can share some code, and an app loads that once, so together they add less than this.
 
@@ -215,6 +218,7 @@ Give Scrutable a table and say which charts you want. You don't have to decide a
 - **A table with sparklines** or other small charts, where every small chart also has its value as text. Clicking one opens all of it.
 - **Status badges** (pills) for pass or fail, yes or no, or not known, on their own or in a table.
 - **Small multiples** (also called a trellis chart, or faceted or panel charts): the same small chart, once for each name.
+- **Expanding cards:** a row with words, or small charts and numbers, and a button that opens a set of whole charts (a drill-down, or an accordion), in place or as a pop-up.
 - **Linked filters:** choosing a name in one chart filters every chart to it. People can pick several names from a menu, search the names in every chart, and type, drag or pick a date range.
 - **Dynamic titles:** a title can follow the filters. `Population: {state}` reads "Population: All states", then "Population: New Hampshire" once someone chooses it.
 - **A play button** on charts over time (an animated line chart), which moves every chart through the dates.

@@ -5,8 +5,9 @@ import type { TableSpec } from "../data/table.ts";
 import { wordsOf } from "./bars.ts";
 import { Card, type Contents, type Shell } from "./card.ts";
 import { keyList, markIcon } from "./dial.ts";
-import { arrange, button, choice, html, measure, remOf, reuse, svg, tick } from "./dom.ts";
+import { arrange, button, choice, html, measure, remOf, reuse, svg, tick, widthOf } from "./dom.ts";
 import type { Cell } from "./export.ts";
+import type { Full } from "./full.ts";
 import { KINDS } from "./kinds.ts";
 import type { Ends } from "./mini.ts";
 import { MOST_MOVING, partsThatMove, REVEAL, type Moves } from "./motion.ts";
@@ -27,12 +28,14 @@ export type AroundGrid = Shell & {
   splitOf(column: string): Split;
   /** Shows one of them as a whole chart, in the full-size window. */
   open(column: number, name: string): void;
+  /** For a card that expands: where it opens as a pop-up, how to draw its charts, and what to do after it opens or closes. */
+  row: { full: Full; draw(isStill: boolean): void; changed(): void };
 };
 type Column = { title: string; reading: Reading; /** The place of each name in its answer. */ places: Map<string, number>; /** Undefined when each name has its own scale. */ shared?: Ends | undefined; /** What it says about zero. */ off: string; /** The place of the date it shows. */ at: number; wide: number };
-type Row = { element: HTMLElement; name: HTMLElement; cells: { element: HTMLElement; picture: SVGSVGElement; amount: HTMLElement; words: HTMLElement; mark: SVGElement }[] };
+type Row = { element: HTMLElement; /** The button with its name, unless the card has only one row. */ name?: HTMLElement; cells: { element: HTMLElement; picture: SVGSVGElement; amount: HTMLElement; words: HTMLElement; mark: SVGElement }[] };
 
 /** In rem: how tall a chart is, in a table and on its own, and the least room for a column. With less than two of them, a chart goes under its column's name. */
-const TALL = { table: 2.75, multiples: 5 }, ROOM = 8;
+const TALL = { table: 2.75, multiples: 5, expand: 2.75 }, ROOM = 8;
 /** The least width of a small chart, in pixels. */
 const NARROW = 48;
 /** In rem: the space around a small chart and its number. */
@@ -46,22 +49,24 @@ export class Grid extends Card {
   private body: HTMLElement;
   private heads: HTMLElement[];
   private marks: ReturnType<typeof keyList>;
-  private around: AroundGrid;
+  protected around: AroundGrid;
   private label: string;
   private startMoving = partsThatMove();
   /** In rem: the longest number in each column. */
   private longest: number[] = [];
   private kept!: ReadonlySet<string>;
+  /** What its small charts were last measured for. */
+  private laid = "";
 
   constructor(spec: AnyView, table: TableSpec, around: AroundGrid) {
-    const isTable = spec.kind === "table", label = specOf(table, spec.by!).label, key = keyList();
+    const isTable = spec.kind === "table", label = spec.by ? specOf(table, spec.by).label : "", key = keyList();
     const columns = spec.columns!.map((column): Column => {
       // The table's own summary is about every column, so it's always the built-in one.
       const whole = { ...column, by: spec.by, sentence: undefined } as AnyView;
       return { title: column.title!, reading: new Reading(whole, table, makeChart(whole, [], [], true), undefined, around.lastReal), places: new Map(), off: "", at: 0, wide: NARROW };
     });
     const heads = columns.map(({ title }) => html("th", { scope: "col", role: "columnheader" }, html("span", {}, title), html("span", { class: "soft" })));
-    const body = isTable ? html("tbody", { role: "rowgroup" }) : html("ul", { class: "tiles" });
+    const body = isTable ? html("tbody", { role: "rowgroup" }) : spec.by ? html("ul", { class: "tiles" }) : html("div");
     const element = html("div", {}, isTable ? html("table", { class: "cells", role: "table" }, html("caption", {}, spec.title), html("thead", { role: "rowgroup" }, html("tr", { role: "row" }, html("th", { scope: "col", role: "columnheader" }, label), ...heads)), body) : body);
     super(spec, table, around, { element, key: key.list, pointed: { find: (...all) => this.find(...all), mark: spot => this.mark(spot) }, read: spot => this.read(spot), hasFirst: false });
     this.columns = columns; this.heads = heads; this.body = body; this.marks = key; this.around = around; this.label = label;
@@ -76,7 +81,7 @@ export class Grid extends Card {
     this.kept = kept!;
     this.columns.forEach((column, c) => {
       const answer = answers[c]!;
-      column.reading.take(answer, filtered, { splits: [split, ...columnsOf(column.reading.spec).slice(1).map(name => this.around.splitOf(name))], ink: split.ink });
+      column.reading.take(answer, filtered, { splits: [...(this.spec.by ? [split] : []), ...columnsOf(column.reading.spec).slice(1).map(name => this.around.splitOf(name))], ink: split.ink });
       column.places = new Map(answer.items.map((item, k) => [nameItem(item), k]));
       const marked = KINDS[column.reading.spec.kind].eachDate ? answer.dates.indexOf(filtered.moment!) : -1;
       column.at = marked < 0 ? answer.projected - 1 : marked;
@@ -85,7 +90,7 @@ export class Grid extends Card {
     this.names = [...new Set(answers.flatMap(a => a.items.flatMap(item => isOthers(item) ? [] : [item.name])))];
     this.marked = filtered.moment === undefined ? "" : readDate(filtered.moment);
     this.momentWords.textContent = this.marked;
-    return { draw: () => this.update(moves) };
+    return { sized: this.drawn, draw: () => this.update(moves) };
   }
 
   /** The names on this page of them. */
@@ -98,7 +103,7 @@ export class Grid extends Card {
   }
 
   protected draw(moves?: Moves) {
-    const names = this.shownNames, rem = remOf(), pen = measure(this.drawn), high = Math.round(TALL[this.spec.kind as "table"] * this.tall * rem), wide = this.drawn.clientWidth, { columns } = this;
+    const names = this.shownNames, rem = remOf(), pen = measure(this.drawn), high = Math.round(TALL[this.spec.kind as "table"] * this.tall * rem), wide = widthOf(this.drawn), { columns } = this;
     const words = columns.map(column => names.map(name => this.amountOf(column, column.places.get(name)))), rooms = words.map(all => Math.max(...all.map(word => pen(word.replace(/\d/g, "0"), rem, 500))) / rem);
     // Going from date to date, the longest one so far counts, so the layout doesn't jump back and forth as the numbers change.
     this.longest = rooms.map((room, c) => this.marked ? Math.max(room, this.longest[c] ?? 0) : room);
@@ -108,18 +113,21 @@ export class Grid extends Card {
     this.drawn.classList.toggle("tight", wide > 0 && wide < 2 * ROOM * rem);
     const rows = reuse(this.lines, names, name => this.build(name), this.names);
     arrange(this.body, rows.map(r => r.element));
-    rows.forEach((row, i) => row.name.setAttribute("aria-pressed", String(this.kept.has(names[i]!))));
+    rows.forEach((row, i) => row.name?.setAttribute("aria-pressed", String(this.kept.has(names[i]!))));
     columns.forEach((column, c) => {
       const { reading, places, title } = column;
       rows.forEach((row, i) => {
         const { amount, words: said, element, picture } = row.cells[c]!, k = places.get(names[i]!);
         if (reading.spec.kind === "pill" && k !== undefined) amount.replaceChildren(pillOf(readPill(reading.shown, k))); else amount.textContent = words[c]![i]!;
         element.style.setProperty("--room", `${rooms[c]!.toFixed(2)}rem`); picture.style.height = `${high}px`;
-        said.textContent = `${names[i]}, ${lower(title)}: ${k === undefined ? "No data." : reading.say(k, column.at, this.spec.columns![c]!.sentence)}`;
+        said.textContent = `${names[i] ? `${names[i]}, ${lower(title)}` : title}: ${k === undefined ? "No data." : reading.say(k, column.at, this.spec.columns![c]!.sentence)}`;
       });
     });
     // All of the measuring comes before any of the drawing.
-    columns.forEach((column, c) => { column.wide = Math.max(NARROW, rows[0]?.cells[c]!.picture.clientWidth ?? 0); });
+    // Measuring makes the browser lay out the page, so it's only for what can change how wide they are.
+    const laid = [wide, rem, this.drawn.className, rows.length, ...rooms].join();
+    if (!wide || laid !== this.laid) columns.forEach((column, c) => { column.wide = Math.max(NARROW, rows[0]?.cells[c]!.picture.clientWidth ?? 0); });
+    this.laid = laid;
     const isMany = rows.length * columns.length > MOST_MOVING, { named, go } = this.startMoving(isMany ? undefined : moves), groups: SVGElement[] = [];
     columns.forEach((column, c) => {
       const { reading, places, wide } = column, { shown } = reading, spec = this.withZero(c, reading.spec), small = smallOf(spec.kind);
@@ -162,6 +170,7 @@ export class Grid extends Card {
       const hasChart = !!smallOf(column.reading.spec.kind);
       return { element: hasChart ? button(() => this.around.open(c, name), { class: "cell", "aria-haspopup": "dialog", "data-column": c, "data-name": name }, picture, amount, words) : html("span", { class: "cell plain" }, amount, words), picture, amount, words, mark };
     });
+    if (!this.spec.by) return { element: html("ul", { class: "glance" }, ...cells.map((cell, c) => html("li", {}, html("span", { class: "soft column", "aria-hidden": "true" }, this.columns[c]!.title), cell.element))), cells };
     const title = choice("cell-name", () => this.around.split.pick?.(name), tick(), name), isTable = this.spec.kind === "table";
     // A narrow table is laid out as blocks, and browsers forget what its parts are without these roles.
     const element = isTable ? html("tr", { role: "row" }, html("th", { scope: "row", role: "rowheader" }, title), ...cells.map((cell, c) => html("td", { role: "cell" }, html("span", { class: "soft column", "aria-hidden": "true" }, this.columns[c]!.title), cell.element))) : html("li", {}, title, cells[0]!.element);

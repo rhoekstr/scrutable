@@ -58,11 +58,11 @@ import "@awrylabs/scrutable/map";
 import { usStates } from "@awrylabs/scrutable/us-states";
 ```
 
-If one is missing, the error gives you the line to add. A gauge inside a table of charts needs its own line too.
+If one is missing, the error gives you the line to add. A gauge inside a table of charts or an Expanding Card needs its own line too.
 
 | Import | Adds | Zipped |
 | --- | --- | --- |
-| `@awrylabs/scrutable` | Trend, Multi-Line, Dual Axis, Horizontal Bar, Vertical Bar, Card, Pill, filters, tables, exports and the 508 check | 107 KB |
+| `@awrylabs/scrutable` | Trend, Multi-Line, Dual Axis, Horizontal Bar, Vertical Bar, Card, Pill, filters, tables, exports and the 508 check | 108 KB |
 | `/gauge` | Gauge | 3 KB |
 | `/level` | Level | 3 KB |
 | `/stacked` | Stacked Bar | 3 KB |
@@ -73,6 +73,7 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 | `/sankey` | Sankey | 6 KB |
 | `/table` | Chart Table | 7 KB |
 | `/multiples` | Small Multiples | 7 KB |
+| `/expand` | Expanding Card | 9 KB |
 | `/survey` | Survey | 8 KB |
 | `/distribution` | Distribution, with its box plot | 8 KB |
 | `/density` | Density | 10 KB |
@@ -83,7 +84,7 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 | `/us-congress` | Congressional districts | 46 KB |
 | `/us-metro-areas` | Metro areas | 75 KB |
 | `/us-counties` | Counties | 291 KB |
-| `/all` | Every chart and the font, without the shapes | 259 KB in all |
+| `/all` | Every chart and the font, without the shapes | 261 KB in all |
 
 **What comes from where:** `dashboard`, `table`, `SpecError` and `PALETTES` are in `@awrylabs/scrutable`, `placesFrom` and `readShapefile` are in `/map`, and `phasesFrom` is in `/process`.
 
@@ -157,7 +158,7 @@ table({
 
 **For a number such as "per 1,000 people",** send the people in thousands, because a rate only divides.
 
-**Missing is never zero.** It shows as "No data", and a line breaks there. Send a missing number as `null`, and don't leave its row out. In JavaScript, `Number("")` is 0, so look for empty cells first when you read a CSV. Scrutable can say that a line has no rows for a date, but a total can't tell that a row was left out. When some of the numbers behind a value are missing, the chart and the table say so. A rate with missing parts is only approximate, because its two halves may be missing different rows. **When you know only one half of a rate for a row, send `null` for both.** Otherwise the other half still counts, and the rate is wrong.
+**Missing is never zero.** It shows as "No data", and a line breaks there. When only some of the rows behind a point are missing, the line goes through what the others add up to, and the table marks that date "(some missing)". Send a missing number as `null`, and don't leave its row out. In JavaScript, `Number("")` is 0, so look for empty cells first when you read a CSV. `examples/csv-to-dashboard.ts` does that, and takes out the hidden characters that spreadsheets add. Scrutable can say that a line has no rows for a date, but a total can't tell that a row was left out. When some of the numbers behind a value are missing, the chart and the table say so. A rate with missing parts is only approximate, because its two halves may be missing different rows. **When you know only one half of a rate for a row, send `null` for both.** Otherwise the other half still counts, and the rate is wrong.
 
 **A chart with nothing to show says why:** the filters match nothing, the numbers are missing or hidden, everything counts as zero, or it would divide by zero.
 
@@ -200,7 +201,7 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 | `look` | `palette`, the colors for lines, bars and pieces: see "Colors". `colors`, the color for each name. `accent`, one color such as `#185FA5`, in place of the palette's first. `font`, one already on the page. `mode`: `light`, `dark` or `auto`, which follows the system. `auto` unless you say otherwise. `contrast`, `motion` and `textures` are under "Settings for the reader" |
 | `worker` | The address of `scrutable-worker.js`, which comes with Scrutable. It has to be on the page's own site. Without it, counting runs in the page, which is fine for small tables |
 | `menu` | What every chart's Menu leaves out, such as `{ downloads: false }`. See "Table, Info and Menu" |
-| `level` | The heading level of the title, from 1 to 5. 2 unless you say otherwise. Chart titles are one level below it, or two after a heading among the charts |
+| `level` | The heading level of the title, from 1 to 5. 2 unless you say otherwise. Chart titles are one level below it, or two after a heading among the charts. Charts in an Expanding Card are one more below that, and none go below 6 |
 
 Each kind of chart has a short name, for people, and a word in code, for `kind`:
 
@@ -227,10 +228,11 @@ Each kind of chart has a short name, for people, and a word in code, for `kind`:
 | **Pill** | `pill` | `title`, and `value`, a yesno column. See "Pills: pass or fail, yes or no" | An icon and a word, such as "Pass", and how many when there are several answers |
 | **Chart Table** | `table` | `title`, `by`, and `columns`, one to six small charts. See "Put small charts side by side" | A row for each name, with a small chart in each column |
 | **Small Multiples** | `multiples` | `title`, `by`, and `chart`, the small chart to repeat | The same small chart once for each name |
+| **Expanding Card** | `expand` | `title`, and `views`, the charts it opens to. `text`, `columns` for small charts in the row, and `opens`. See "Expanding cards: open a row to a set of charts" | A row as wide as the dashboard, with a button that opens its charts |
 
 A chart refuses settings it can't show, and says which kinds can.
 
-**Every view can also have a size:**
+**Every view can also have a size,** apart from an Expanding Card:
 
 | Setting | Choices |
 | --- | --- |
@@ -298,13 +300,43 @@ A small chart has only its marks and one number: the latest for a trend, the mid
 ```
 
 - **Choose `table`** to see several things about each name. **Choose `multiples`** to compare the shape of one chart across names. In both, every small chart also has its value as text.
-- **Kinds that work small:** `trend`, `bars`, `change`, `gauge`, `level`, `distribution` and `survey`, and `number` and `pill` in a table. Each one takes its usual settings, such as `target`, `compare`, `zero` or `answers`, but not `by`, a size, `upright`, `questions`, a tooltip or a description. A `sentence` works on all but bars, `change`, distributions, surveys and pills. The others can't be read at that size, so they're refused.
+- **Kinds that work small:** `trend`, `bars`, `change`, `gauge`, `level`, `distribution` and `survey`, and `number` and `pill` in a table or an Expanding Card. Each one takes its usual settings, such as `target`, `compare`, `zero` or `answers`, but not `by`, a size, `upright`, `questions`, a tooltip or a description. A `sentence` works on all but bars, `change`, distributions, surveys and pills. The others can't be read at that size, so they're refused.
 - **A column's `title`** is its number's label unless you give it another. Two columns can't have the same title.
 - **The charts in a column share a scale when all of them can be read on it.** Otherwise each has its own, and the column's heading says so. Without headings, such as on a phone, a note at the lower left does. Names that aren't showing yet count too. Bars with no target or comparison always share, because a bar alone on its own scale is always full. Surveys share too, unless you ask for separate scales. `scales: "shared"` or `scales: "separate"` on the view decides for every column, apart from distributions, which always share.
 - **Every name gets a row,** and none are added up as "Others". The first 10 show, and a button shows 50 more at a time. The first column puts them in order.
 - **A name is a button that filters every chart,** and this one too. A small chart is a button that opens it, apart from a `number` or a `pill`. Bars, `change` and surveys open with all of the names on this page of the table, so they can be compared. Every other kind opens with the one name.
 - **On a phone,** in a narrow card, or when a long number would leave its chart too little room, each row becomes a short list with the name of each column beside its chart.
 - **The table view and the CSV** have every column's numbers. A trend has its first and last. The whole chart's own table has all of its dates.
+
+### Expanding cards: open a row to a set of charts
+
+An Expanding Card keeps a page short. It's a row with a title and words, or with small charts and numbers, and a button at its right that opens a set of whole charts:
+
+```js
+import "@awrylabs/scrutable/expand";
+
+{ kind: "expand", title: "Visits", text: "How many people came in, where and why.",
+  columns: [{ kind: "number", value: "visits" }, { kind: "trend", title: "Each month", value: "visits" }],
+  views: [
+    { kind: "trend", title: "Visits over time", value: "visits", by: "clinic" },
+    { kind: "bars", title: "Reasons for visits", value: "visits", by: "reason" },
+  ] }
+```
+
+- **`views` are the charts it opens to,** with the same settings as anywhere else. One takes the whole width, and several go side by side.
+- **`opens: "down"` is the usual way.** The charts open under the row and push the rest of the page down, and the arrow turns over. **`opens: "popup"`** opens them over the page, with the same two arrows as Full size. Close or Escape goes back.
+- **`columns` are small charts in the row,** six at most: `trend`, `distribution`, `number`, `pill`, `gauge` and `level`. They take the same settings as in a Chart Table, such as `target`, and two that show the same number each need a `title`. Each is about everything the filters keep, and clicking one opens it as a whole chart, apart from a `number` or a `pill`. The other small charts compare several names, so they go in `views`. Without `columns`, the row has only words.
+- **`text` and the title can follow the filters,** such as `"Visits to {clinic:clinics}"`.
+- **Its charts follow every filter, open or closed,** and choosing a name in one filters the rest of the page. Their numbers are always up to date, and they're drawn only when the card opens.
+- **Each card opens on its own,** so people can have several open at once.
+- **The 508 check covers what's showing,** and says when a card is closed. Open the cards that open under their row before you run it. It closes a pop-up first, so check a pop-up's charts with Check 508 in each one's menu.
+- **By keyboard,** the button works like any other, and a screen reader is told whether the card is open. A pop-up moves focus to Close, and back to the button afterward.
+- **On a phone,** the small charts go under the words, and each chart it opens gets a row of its own.
+- **The row has no Table, Info or Menu.** Each chart it opens has its own, and so does a small chart once it's clicked.
+- **It prints as it looks,** so open a card under its row first to print its charts.
+- **It's always as wide as the dashboard,** so it has no `width` or `height`. It can't hold another Expanding Card or a heading.
+
+`examples/expanding-cards.ts` is a complete one.
 
 ### Stacked bars: show the parts of a whole
 
@@ -821,7 +853,7 @@ table({
 
 ### Add tooltips and descriptions
 
-`tooltip` goes on every kind except `number`, `pill`, `gauge`, `level`, `table` and `multiples`, and says what opens when someone points at it. Small charts always have the `"one"` kind:
+`tooltip` goes on every kind except `number`, `pill`, `gauge`, `level`, `table`, `multiples` and `expand`, and says what opens when someone points at it. Small charts always have the `"one"` kind:
 
 | `tooltip` | What it shows |
 | --- | --- |
@@ -857,7 +889,7 @@ A title can follow the filters. A name in braces in a title follows that filter:
 - **`{dates}` is the dates that show,** such as "Jan 2026 to Dec 2026".
 - **It works anywhere in the title.** `{state} population` reads "New Hampshire population". In the middle of a sentence, "all" is lowercase: "Population of all states".
 - **The word for more than one comes from the column's label.** Write your own after a colon when that's wrong: `{person:people}`.
-- **It works in the dashboard's title too,** and in a heading among the charts. The charts after a heading go one heading level below it:
+- **It works in the dashboard's title too,** in the text of an Expanding Card, and in a heading among the charts. The charts after a heading go one heading level below it:
 
 ```js
 views: [{ kind: "title", title: "{state} at a glance" }, { kind: "number", title: "Population", value: "people" }]
@@ -915,7 +947,7 @@ const board = await dashboard(element, { title: "Permits", table: permits, each:
 
 ### Play through the dates
 
-Charts over time (`trend`, `lines` and `dual`, a `heat` table of dates, a `process` map with a row for each move, and small charts with a `trend` in them) have a play button at the lower right when there's more than one date showing. There's nothing to set up. Without one of these charts, there's no button.
+Charts over time (`trend`, `lines` and `dual`, a `heat` table of dates, a `process` map with a row for each move, and small charts with a `trend` in them) have a play button at the lower right when there's more than one date showing. There's nothing to set up. Without one of these charts, there's no button. The row of an Expanding Card has none, but the charts it opens do.
 
 - **A bar goes through the dates** on every chart over time together, with a dot on each line. In a heat table of dates, the column with that date is marked instead. If its dates are joined, it still has the numbers for all of them. The numbers beside the lines are for that date.
 - **Every other chart shows that date alone,** and says so under its title. Something counted at a moment, such as employees, is as of that date. Something added up over time, such as hires, is for that date only, and not a running total.
@@ -1009,10 +1041,12 @@ await board.dates("2026-01", "2026-12");
 | `clear()` | Turns every filter off, and shows all of the dates again if the play button was showing one |
 | `look(look)` | Changes only the settings you send, and keeps the filters. Send `accent: undefined` or `palette: undefined` to go back to Scrutable's own colors |
 | `check()` | Runs the 508 checker, and returns a list of results. Playing pauses, and a chart at full size goes back to its place first |
-| `showCheck()` | Runs it, and shows the results in a table above the charts, until someone closes it, the dates start playing, or the filters, dates or look change |
+| `showCheck()` | Runs it, and shows the results in a table above the charts, until someone closes it, the dates start playing, the filters, dates or look change, or an Expanding Card opens or closes |
 | `remove()` | Takes the dashboard away. **Call it before taking the element off the page,** or its worker keeps running |
 | `rows` | How many rows were sent, and how many were left after adding up |
 | `background` | Whether a worker is counting |
+
+**To reach the charts from a test or a script,** look in the element's `shadowRoot`, such as `element.shadowRoot.querySelectorAll("[data-view]")`. The page's own styles and searches don't go into it.
 
 One dashboard can split and filter by up to 8 columns. Making a second dashboard in the same place replaces the first. If an older call finishes after a newer one, the older one is refused with an `AbortError`.
 
@@ -1080,7 +1114,7 @@ A device's forced colors, such as Windows contrast themes, replace all of these 
 
 ## Table, Info and Menu
 
-Every chart has four buttons at its upper right: a grid for the table, two arrows for full size, an i for Info, and three dots for Menu. They're ordinary buttons. Escape closes Info and Menu.
+Every chart has four buttons at its upper right: a grid for the table, two arrows for full size, an i for Info, and three dots for Menu. The row of an Expanding Card has only the button that opens it. They're ordinary buttons. Escape closes Info and Menu.
 
 **While a filter is on, every chart also has a funnel,** so it's clear that a chart far down the page is filtered. Pointing at it, or moving to it with the keyboard, lists the filters, and the date that Play is on. Pressing it clears them all, for every chart. On a touch screen, the first tap lists them and the second clears them.
 

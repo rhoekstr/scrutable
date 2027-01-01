@@ -32,15 +32,19 @@ async function serve(all: Record<string, [type: string, text: string]>, asked?: 
   return { page, complaints, stop: async () => { await page.close(); server.close(); } };
 }
 
-for (const file of shown) test(`the example ${file} draws`, async () => {
+for (const file of shown) test(`the example ${file} draws`, async t => {
   const { page, complaints, stop } = await open(`import { show } from "./${file}"; window.done = show(document.getElementById("charts")).then(board => window.board = board);`), views = file === "dashboard-from-json.ts" ? JSON.parse(await readFile(`${FOLDER}/dashboard.json`, "utf8")).views.length : (await readFile(`${FOLDER}/${file}`, "utf8")).match(/^ {4,6}\{ kind: /gm)!.length;
+  t.after(stop); // Or a failure would keep the browser open.
   const bad = await page.evaluate(async () => (await (window as never as { done: Promise<typeof window.board> }).done).check().filter(r => r.result === "failed"));
   assert.deepEqual(bad, []); assert.deepEqual(complaints, []);
-  const charts = page.locator("#charts .view");
-  assert.equal(await charts.count(), views);
-  assert.deepEqual((await page.locator("#charts .view").allInnerTexts()).filter(text => !/\d/.test(text)), [], "every chart shows a number");
+  assert.equal(await page.locator("#charts .board > .views > .view").count(), views);
+  const isBlank = async (where: string) => (await page.locator(where).allInnerTexts()).filter(text => !/\d/.test(text));
+  for (const card of await page.locator("#charts .opens").all()) {
+    await card.click();
+    if (await card.getAttribute("aria-haspopup")) { assert.deepEqual(await isBlank("#charts dialog [data-view]"), []); assert.ok(await page.locator("#charts dialog [data-view]").count()); await page.keyboard.press("Escape"); }
+  }
+  assert.deepEqual((await page.locator("#charts [data-view]").allInnerTexts()).filter(text => !/\d/.test(text)), [], "every chart shows a number");
   assert.deepEqual(await failed(page), []);
-  await stop();
 });
 
 test("a page without a build step draws with the one file that has everything", async () => {

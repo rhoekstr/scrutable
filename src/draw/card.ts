@@ -90,9 +90,11 @@ export abstract class Card {
   private tableBox: HTMLElement;
   private tableIsOld = true;
   protected source: TableSpec;
-  private tools: Tools;
+  protected tools: Tools;
   private allowed?: Offers;
-  private heading: HTMLElement;
+  protected heading: HTMLElement;
+  /** What its marks are, and what would mislead people without it. */
+  protected notesBox: HTMLElement;
   /** Its title now, which can follow the filters. */
   title: string;
   /** Changes the title in each of its labels. */
@@ -146,8 +148,9 @@ export abstract class Card {
       ],
     });
     this.table.classList.toggle("dated", KINDS[spec.kind].eachDate);
+    this.notesBox = html("div", { class: "notes" }, key, this.summary, player?.(this.momentWords));
     this.element = html("section", { class: "view", "data-view": spec.kind, "data-width": spec.width, "aria-labelledby": id },
-      html("div", { class: "head" }, this.heading, this.tools.bar), this.tools.panels, this.about, drawn, this.tableBox, this.more, html("div", { class: "notes" }, key, this.summary, player?.(this.momentWords)), this.tip?.element);
+      html("div", { class: "head" }, this.heading, this.tools.bar), this.tools.panels, this.about, drawn, this.tableBox, this.more, this.notesBox, this.tip?.element);
     this.more.hidden = true;
     this.setTall(this.tall);
   }
@@ -277,6 +280,10 @@ export abstract class Card {
   /** Fills the table when it's open and its title or numbers have changed. */
   freshen() { if (this.showsTable) this.fillTable(); }
   setFull(on: boolean) { this.tools.setFull(on); }
+  /** For a card that holds others: whether one of them can be seen. */
+  shows(_: Card) { return true; }
+  /** For a card with words of its own that follow the filters. */
+  reword(_: string) {}
   setFilters(filters: FilterWords[]) { this.tools.setFilters(filters); }
   private setTall(tall: number) { this.tall = tall; this.element.style.setProperty("--tall", String(tall)); }
   /** Draws it as tall as it can be while `hasRoom` says yes, or at its usual height without it. */

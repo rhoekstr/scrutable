@@ -2,10 +2,13 @@
 import { html, remOf } from "./dom.ts";
 import type { Card } from "./card.ts";
 
+/** What it can show: a card, or a page of them. */
+export type Shows = Pick<Card, "element" | "title" | "fit" | "setFull"> & { /** It's as long as it is, and isn't drawn to fit. */ scrolls?: true };
+
 export class Full {
   readonly dialog = html("dialog", { class: "full" });
   /** `place` keeps its place on the page. A card that only shows here has `done` instead, which is called when it closes. Another card can be `under` it. */
-  private now?: { view: Card; place?: HTMLElement; done?(): void; under?: Full["now"] };
+  private now?: { view: Shows; place?: HTMLElement; done?(): void; under?: Full["now"] };
   /** Stays in sight, because people hear and read what a filter did there. */
   private status: HTMLElement;
   /** The window and text size it was last drawn for. The observer also calls once as it starts, when nothing has changed. A page can also hide the whole dashboard, such as in tabs, and an open dialog that nobody can see would keep the page from being used. */
@@ -22,19 +25,19 @@ export class Full {
     this.dialog.addEventListener("close", () => { if (!this.dialog.open) this.close(); });
   }
 
-  toggle(view: Card) { if (this.now) this.close(); else this.open(view); }
+  toggle(view: Card) { if (this.now?.view === view) this.close(); else this.open(view); }
 
-  private open(view: Card) {
+  private open(view: Shows) {
     const { element } = view, { offsetHeight } = element, place = html("div", { class: "view" });
     // Something the same size keeps its place, so the page doesn't jump.
     for (const name of ["data-width", "class"]) if (element.hasAttribute(name)) place.setAttribute(name, element.getAttribute(name)!);
     place.style.height = `${offsetHeight}px`; place.style.visibility = "hidden";
-    this.now = { view, place };
+    this.now = { view, place, under: this.now };
     element.replaceWith(place);
     this.fill();
   }
   /** Shows a card that isn't on the page, over whatever is here. */
-  visit(view: Card, done: () => void) { this.now = { view, done, under: this.now }; this.fill(); }
+  visit(view: Shows, done: () => void) { this.now = { view, done, under: this.now }; this.fill(); }
   /** Its title can follow the filters. */
   rename() { if (this.now) this.dialog.setAttribute("aria-label", this.now.view.title); }
   /** Puts the newest card in the dialog, and opens it. */
@@ -43,6 +46,7 @@ export class Full {
     this.rename();
     this.dialog.replaceChildren(view.element, this.status);
     if (!this.dialog.open) { this.dialog.showModal(); this.sizes.observe(this.dialog); document.addEventListener("keydown", this.onKey); }
+    this.size = "";
     this.fit();
     view.setFull(true);
   }
@@ -52,20 +56,26 @@ export class Full {
     if (!this.now) return;
     const { view, place, done, under } = this.now;
     this.now = under;
-    if (under) { this.fill(); done?.(); return; }
-    this.sizes.disconnect(); document.removeEventListener("keydown", this.onKey);
     place?.replaceWith(view.element);
-    this.dialog.before(this.status);
-    this.dialog.close();
-    if (done) { done(); return; }
-    view.fit();
-    view.setFull(false);
+    if (under) this.fill();
+    else {
+      this.sizes.disconnect(); document.removeEventListener("keydown", this.onKey);
+      this.dialog.before(this.status);
+      this.dialog.close();
+    }
+    if (done) done(); else { view.fit(); view.setFull(false); }
+    if (under) (done ? (this.dialog.getRootNode() as ShadowRoot).activeElement : view.element)?.scrollIntoView({ block: "nearest", behavior: "instant" });
   }
   closeAll() { while (this.now) this.close(); }
 
   private hasRoom = () => this.dialog.scrollHeight <= this.dialog.clientHeight;
-  private sizeNow = () => `${this.dialog.offsetWidth} ${this.dialog.offsetHeight} ${remOf()}`;
-  fit() { if (this.now) { this.size = this.sizeNow(); this.now.view.fit(this.hasRoom); } }
+  private sizeNow = () => `${this.dialog.offsetWidth} ${!this.now?.view.scrolls && this.dialog.offsetHeight} ${remOf()}`;
+  fit() {
+    if (!this.now) return;
+    const { view } = this.now, size = this.sizeNow();
+    if (view.scrolls && size === this.size) return;
+    this.size = size; view.fit(this.hasRoom);
+  }
   /** After a filter. A chart that still fits stays the size it is, so it can move to its new numbers. */
   update() { if (this.now && !this.hasRoom()) this.fit(); }
 }

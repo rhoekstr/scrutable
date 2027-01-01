@@ -36,12 +36,13 @@ Being accurate doesn't make up for a chart that takes five minutes to work out. 
 
 ## What's here now
 
-Bars, a stacked bar for shares, lines over time or along a number, single numbers, gauges, distributions, density, overlaps, surveys, heat tables, flows, maps and process maps, with linked filters, exports, a play button and a built-in 508 check. [How it works](HOW_IT_WORKS.md) has all of them, and [the changelog](../CHANGELOG.md) says when each one came.
+Bars, a stacked bar for shares, lines over time or along a number, single numbers, gauges, distributions, density, overlaps, surveys, heat tables, flows, maps, process maps and cards that open to more charts, with linked filters, exports, a play button and a built-in 508 check. [How it works](HOW_IT_WORKS.md) has all of them, and [the changelog](../CHANGELOG.md) says when each one came.
 
 ## What's next
 
-1. **An expanding card:** a row with text, or with small charts and numbers, that opens to a set of full charts.
-2. **A pause on new charts,** to make what's here solid.
+1. **Setup code for each chart:** a choice in its menu that shows how it was set up. It's off unless the app turns it on.
+2. **A real guide:** how exploring data works, how to set up maps, which chart to use and when, and good uses for each.
+3. **A pause on new charts,** to make what's here solid.
 
 ## Being considered
 

@@ -153,7 +153,9 @@ export class Checker {
     else report("More than color", alike, "Lines and shapes with their own colors have their own patterns too.");
     report("Nothing unreadable", all.filter(e => e.matches("canvas, img, video, object, embed, iframe, foreignObject, image")).map(e => `${describe(e)} can't be checked`), "Everything is drawn with real text and shapes.");
     const wordless = charts.flatMap(c => this.missingWords(c));
-    report("In words and as a table", charts.length ? wordless : ["There are no charts"], `${count(charts.length, "chart")} with a name, a summary and a table with headers.`, share(charts.length - wordless.length, charts.length), "included");
+    const closed = !view && this.shown(root, "[data-closed]").length ? " Charts in closed cards aren't checked. Open a card, then choose Check 508 in each chart's menu." : "";
+    if (!charts.length && closed) add("unknown", "In words and as a table", `No charts are showing.${closed}`);
+    else report("In words and as a table", charts.length ? wordless : ["There are no charts"], `${count(charts.length, "chart")} with a name, a summary and a table with headers.${closed}`, share(charts.length - wordless.length, charts.length), "included");
 
     // What people use.
     const plain = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();

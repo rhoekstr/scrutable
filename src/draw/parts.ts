@@ -13,7 +13,7 @@ import type { AnyView, Chart, Made, ViewSpec } from "./view.ts";
 export type Part = {
   /** Its styles. Two charts can share some, and the page gets those once. */
   styles: string[];
-  /** Builds the chart. The two kinds made of small charts have `grid` instead. */
+  /** Builds the chart. The kinds made of small charts have `grid` instead. */
   make?(spec: Made): Chart;
   /** Writes out a view's short forms, and adds what it can leave out. */
   fill?(view: AnyView): AnyView;
@@ -25,7 +25,7 @@ export type Part = {
   asks?(view: AnyView): Question[];
   /** How it's drawn in a table of charts, or beside others like it. */
   small?: Small;
-  /** For the two kinds made of small charts: a table of them, or one for each name. */
+  /** For the kinds made of small charts: a table of them, one for each name, or a row that opens. */
   grid?: { Grid: typeof Grid; only: typeof only };
   /** What only maps need from the dashboard. */
   map?: MapPart;

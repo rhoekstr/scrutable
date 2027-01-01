@@ -1,6 +1,6 @@
 {
   "name": "scrutable",
-  "version": "2.12.0",
+  "version": "2.13.0",
   "private": true,
   "description": "Accessible JavaScript charts that filter each other. Every chart works from the keyboard and has a real data table. No dependencies.",
   "homepage": "https://scrutable.awrylabs.com",

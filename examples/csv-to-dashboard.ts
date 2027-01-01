@@ -16,7 +16,8 @@ const file = `month,building,electricity_kwh,gas_therms,cost
 
 // This is enough for a file with no quotes in it. Use a CSV library for any other.
 // If the file writes dates like 12/31/2026, turn each one into 2026-12-31 here.
-const [header = [], ...lines] = file.split("\n").map(line => line.split(","));
+// Spreadsheets can add a hidden mark at the start (\ufeff), end lines with \r\n, and leave an empty line at the end.
+const [header = [], ...lines] = file.replace(/^\ufeff/, "").split(/\r?\n/).filter(Boolean).map(line => line.split(","));
 const rows = lines.map(line => Object.fromEntries(header.map((name, i) => {
   const text = line[i]!;
   if (name === "month" || name === "building") return [name, text];

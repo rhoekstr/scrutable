@@ -79,20 +79,20 @@ test("anyone can add a chart, check it all and start over, by keyboard", async (
   await page.locator("#kind").selectOption("overlap");
   await page.getByRole("button", { name: "Add it" }).click();
   await page.waitForFunction(() => /needs by: "...", a groups column/.test(document.querySelector("#said")!.textContent!));
-  assert.equal(await page.locator("#charts .view").count(), 23, "a chart that's refused leaves the others alone");
+  assert.equal(await page.locator("#charts .view").count(), 27, "a chart that's refused leaves the others alone");
   await page.locator("#by").selectOption({ label: "Courses" });
   await page.locator("#value").selectOption({ label: "Employees" });
   await page.getByRole("button", { name: "Add it" }).click();
   await page.locator("#charts .overlap").nth(1).waitFor();
   await page.getByRole("button", { name: "Start over" }).click();
-  await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelectorAll(".view").length === 22);
+  await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelectorAll(".view").length === 26);
   // Only numbers in the same unit can share a scale.
   await page.locator("#value").selectOption({ label: "Total pay" });
   await page.locator("#kind").selectOption("names"); await page.locator("#by").selectOption({ label: "Area" }); await page.locator("#then").selectOption({ label: "Department" });
   await page.getByRole("button", { name: "Add it" }).click();
   await page.locator("#charts h3", { hasText: "by area and department" }).waitFor();
   await page.getByRole("button", { name: "Start over" }).click();
-  await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelectorAll(".view").length === 22);
+  await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelectorAll(".view").length === 26);
   await page.locator("#kind").selectOption("lines");
   assert.deepEqual([await page.locator("#split").isVisible(), await page.locator("#along option:not([disabled])").allTextContents()], [false, ["Pay budget", "Average pay"]]);
   await page.getByRole("button", { name: "Add it" }).click();
@@ -105,7 +105,7 @@ test("anyone can add a chart, check it all and start over, by keyboard", async (
   assert.match((await page.locator("#code").textContent())!, /title: "Total pay and employees", values: \["pay","employees"\], zero: false/);
   await page.locator("#kind").selectOption("gauge"); assert.equal(await page.locator("#zero").isVisible(), false); await page.locator("#kind").selectOption("dual");
   for (let i = 0; i < 10; i++) { await page.getByRole("button", { name: "Add it" }).click(); await page.waitForTimeout(100); }
-  assert.match((await page.locator("#said").textContent())!, /26 charts, which is plenty/);
+  assert.match((await page.locator("#said").textContent())!, /28 charts, which is plenty/);
   assert.deepEqual(complaints, []);
   await page.close();
 });

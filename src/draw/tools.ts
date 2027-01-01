@@ -11,7 +11,7 @@ export const icon = (...parts: SVGElement[]) => svg("svg", { viewBox: "0 0 24 24
 /** A funnel, a grid, arrows to two corners, an i in a circle, and three dots. */
 const FUNNEL = () => icon(svg("path", { d: "M4 5h16l-6 7.25V19l-4-2.25v-4.5z" }));
 const GRID = () => icon(svg("rect", { x: 3.5, y: 5, width: 17, height: 14, rx: 2 }), svg("path", { d: "M3.5 10h17M3.5 14.5h17M9.5 10v9" }));
-const FULL = () => icon(svg("path", { d: "M14 4.5h5.5V10M19.5 4.5L14 10M10 19.5H4.5V14M4.5 19.5L10 14" }));
+export const FULL = () => icon(svg("path", { d: "M14 4.5h5.5V10M19.5 4.5L14 10M10 19.5H4.5V14M4.5 19.5L10 14" }));
 const INFO = () => icon(svg("circle", { cx: 12, cy: 12, r: 9 }), line(12, 11, 12, 16.5), line(12, 7.75)), DOTS = () => icon(line(5, 12), line(12, 12), line(19, 12));
 
 export type Needs = {
@@ -59,6 +59,8 @@ export class Tools {
   private filterButton: HTMLButtonElement;
   private filters: FilterWords[] = [];
   private filterTip: Tip;
+  /** Where focus goes when the funnel leaves. */
+  private next: HTMLElement;
   /** Whether the newest press was a finger's, and whether it's the first one, which only opens the list. A mouse opens it by pointing. */
   private touch = { isTouch: false, isFirst: false };
   private downloads: { item: HTMLElement; kind: "download" | "moving" }[] = [];
@@ -101,6 +103,7 @@ export class Tools {
       () => ({ title: "Filtered to", lines: this.filters.map((f, k, all) => ({ name: f.name, value: few(f.values), k, ...(k === all.length - 1 && { note: `${this.touch.isTouch ? "Tap again" : "Click"} to clear ${all.length > 1 ? "them all" : "it"}.` }) })), more: [] }));
     this.bar = html("div", { class: "tools" }, this.done, this.filterButton, this.filterTip.element, this.tableButton, this.fullButton, this.infoButton, this.menuButton, this.menu);
     this.panels = html("div", { class: "panels" }, this.info, this.results);
+    this.next = this.tableButton;
 
     for (const part of [this.bar, this.panels]) part.addEventListener("keydown", event => {
       if (event.key !== "Escape" || [this.info, this.menu, this.results].every(p => p.hidden)) return;
@@ -112,6 +115,9 @@ export class Tools {
       if (!this.menu.hidden && !this.bar.contains((this.bar.getRootNode() as ShadowRoot).activeElement)) this.open();
     }));
   }
+
+  /** Has only this button, after the funnel. */
+  shorten(only: HTMLElement) { this.next = only; this.bar.replaceChildren(this.done, this.filterButton, this.filterTip.element, only); }
 
   /** Shows only the choices the app and its page allow. */
   offer({ downloads, moving, check }: Offers) {
@@ -129,7 +135,7 @@ export class Tools {
     this.filters = filters;
     if (!filters.length) {
       this.filterTip.close();
-      if ((this.bar.getRootNode() as ShadowRoot).activeElement === this.filterButton) this.tableButton.focus({ preventScroll: true }); // It's about to go away.
+      if ((this.bar.getRootNode() as ShadowRoot).activeElement === this.filterButton) this.next.focus({ preventScroll: true }); // It's about to go away.
     }
     this.filterButton.hidden = !filters.length;
     this.rename();

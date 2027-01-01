@@ -5,7 +5,7 @@ import { COUNTIES, SAMPLES, TABS, type Sample } from "./samples.ts";
 import { showChecked } from "./checks.ts";
 import { showFacts } from "./facts.ts";
 
-const MOST_CHARTS = 26, PALE = "#ffe680";
+const MOST_CHARTS = 28, PALE = "#ffe680";
 const get = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
 const make = <T extends keyof HTMLElementTagNameMap>(tag: T, props: { value?: string; type?: string; name?: string } = {}, ...children: (Node | string)[]) => { const e = document.createElement(tag); Object.assign(e, props); e.append(...children); return e; };
 const form = get<HTMLFormElement>("setup"), adding = get<HTMLFormElement>("add"), accent = get<HTMLInputElement>("accent"), said = get("said");

@@ -75,7 +75,7 @@ export function partsThatMove() {
       /** Call it when the new ones are in the page. */
       go(now: SVGElement[], grows?: Keyframe[][]) {
         groups = now;
-        if (!moves) { before.forEach((old, i) => carryOn(old, now[i]!)); return; }
+        if (!moves) { before.forEach((old, i) => { if (now[i]) carryOn(old, now[i]); }); return; }
         const isLike = (name: string, part: SVGElement) => { const old = was.get(name); return !!old && (!old.d || steps(old.d) === steps(place(part).d!)); };
         const isSame = was.size > 0 && was.size === parts.size && [...parts].every(([name, part]) => isLike(name, part));
         if (grows && was.size) before.forEach((old, i) => { if (now[i]) carryOn(old, now[i]); });

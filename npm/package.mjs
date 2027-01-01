@@ -8,6 +8,8 @@ const TO = "dist/npm", TYPES = "dist/types", MODULES = "dist/modules";
 const IMPORTS = Object.entries({ index: "index", ...Object.fromEntries(PARTS.map(name => [name, `parts/${name}`])), ...Object.fromEntries(PLACES.map(name => [name, `places/${name}`])) });
 const { version, description, homepage, repository, bugs, author, license, keywords } = JSON.parse(await readFile("package.json", "utf8"));
 await rm(TO, { recursive: true, force: true });
+const copies = (await Promise.all([MODULES, TYPES, "examples"].map(async folder => (await readdir(folder, { recursive: true })).map(f => join(folder, f))))).flat().filter(f => / \d+(\.|\/|$)/.test(f));
+if (copies.length) throw new Error(`These look like copies that a synced folder made: ${copies.join(", ")}`);
 await mkdir(join(TO, "shared"), { recursive: true });
 
 // The build empties this folder first, so it only has this version's files.
@@ -49,7 +51,7 @@ const strange = made.filter(f => !["CHANGELOG.md", "GUIDE.md", "LICENSE", "READM
 if (strange.length) await stop(`These files don't belong in the package: ${strange.join(", ")}`);
 for (const file of made.filter(f => f.startsWith("examples/") && f !== "examples/README.md")) if (!listed.includes(`(${file.slice(9)})`)) await stop(`${file} isn't in the list in examples/README.md.`);
 for (const file of made) {
-  const found = (await readFile(join(TO, file), "utf8")).match(/\/Users\/|\/home\/|sourceMappingURL|CLAUDE\.md|[\w.+-]+@(?!awrylabs\b)[\w-]+\.(?:com|org|net|gov|edu|mil|us)\b/);
+  const found = (await readFile(join(TO, file), "utf8")).match(/\/Users\/|\/home\/|\/private\/|[A-Z]:\\Users|\b(?:gh[pousr]|npm)_\w{20,}|PRIVATE KEY|sourceMappingURL|CLAUDE\.md|[\w.+-]+@(?!awrylabs\b)[\w-]+\.(?:com|org|net|gov|edu|mil|us|io|dev|co)\b/);
   if (found) await stop(`${file} has "${found[0]}" in it, which shouldn't be public.`);
 }
 console.log(`${TO}: version ${version}, ${made.length} files`);

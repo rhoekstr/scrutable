@@ -14,6 +14,7 @@ import "./gauge.ts";
 import "./level.ts";
 import "./table.ts";
 import "./multiples.ts";
+import "./expand.ts";
 import "./inter.ts";
 export * from "../index.ts";
 export { placesFrom, readShapefile } from "./map.ts";

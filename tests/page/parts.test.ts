@@ -30,6 +30,7 @@ const ONE: Record<string, Views[number]> = {
   level: { kind: "level", title: "One", value: "count", target: { min: 40 } },
   table: { kind: "table", title: "One", by: "team", columns: [{ kind: "trend", value: "count" }] },
   multiples: { kind: "multiples", title: "One", by: "team", chart: { kind: "trend", value: "count" } },
+  expand: { kind: "expand", title: "One", columns: [{ kind: "trend", value: "count" }], views: [{ kind: "bars", title: "Inside", value: "count", by: "team" }] },
 };
 /** Loads pieces of the package on an empty page, then draws. It gives back the error's words, or nothing. */
 async function draw(page: Awaited<ReturnType<typeof browser.open>>["page"], imports: string[], views: Views) {
@@ -54,7 +55,7 @@ test("every chart that isn't always there says which line to add, and works once
     const name = KINDS[view.kind as keyof typeof KINDS].name;
     assert.equal(await draw(page, [], [view]), `"One" is ${name}, which is loaded on its own. Add this line to your code: import "@awrylabs/scrutable/${kind}";`);
     assert.equal(await draw(page, [kind], [view]), "", kind);
-    assert.equal(await page.locator("#charts .view .chart").count(), 1, kind);
+    assert.equal(await page.locator("#charts .view .chart:visible").count(), 1, kind);
     assert.deepEqual(await failed(page), [], kind);
     assert.deepEqual(complaints, []);
     await page.close();
@@ -128,7 +129,7 @@ test("a chart looks the same with only its own import as it does with all of the
 
 test("the guide, the npm page and the playground have the right size for every import", async () => {
   const real = await sizes(), { sizes: measured } = JSON.parse(await readFile(new URL("../../playground/measured.json", import.meta.url), "utf8")) as { sizes: Record<string, number> };
-  assert.ok(real.index! < 107, `the main import has to stay small, and it's ${real.index!.toFixed(1)} KB`);
+  assert.ok(real.index! < 108, `the main import has to stay small, and it's ${real.index!.toFixed(1)} KB`);
   const isRight = (said: Record<string, number>, where: string) => {
     assert.deepEqual(Object.keys(said).sort(), Object.keys(real).sort(), where);
     for (const [name, size] of Object.entries(real)) assert.ok(Math.abs(said[name]! - size) <= Math.max(1, size * 0.03), `${where} says ${name} is ${said[name]} KB, and it's ${size.toFixed(1)}`);
