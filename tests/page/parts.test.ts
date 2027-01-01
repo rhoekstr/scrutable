@@ -18,6 +18,7 @@ const ONE: Record<string, Views[number]> = {
   map: { kind: "map", title: "One", value: "count", by: "team", tiles: "hexagons" },
   distribution: { kind: "distribution", title: "One", value: "days" },
   density: { kind: "density", title: "One", value: "days", along: "count" },
+  curve: { kind: "curve", title: "One", value: "count", along: "days" },
   sankey: { kind: "sankey", title: "One", value: "count", stages: ["team", "answer"] },
   overlap: { kind: "overlap", title: "One", value: "count", by: "skills" },
   survey: { kind: "survey", title: "One", value: "count", by: "team", answers: { column: "answer", order: ["No", "Maybe", "Yes"] } },
@@ -126,7 +127,7 @@ test("a chart looks the same with only its own import as it does with all of the
 
 test("the guide, the npm page and the playground have the right size for every import", async () => {
   const real = await sizes(), { sizes: measured } = JSON.parse(await readFile(new URL("../../playground/measured.json", import.meta.url), "utf8")) as { sizes: Record<string, number> };
-  assert.ok(real.index! < 105, `the main import has to stay small, and it's ${real.index!.toFixed(1)} KB`);
+  assert.ok(real.index! < 106, `the main import has to stay small, and it's ${real.index!.toFixed(1)} KB`);
   const isRight = (said: Record<string, number>, where: string) => {
     assert.deepEqual(Object.keys(said).sort(), Object.keys(real).sort(), where);
     for (const [name, size] of Object.entries(real)) assert.ok(Math.abs(said[name]! - size) <= Math.max(1, size * 0.03), `${where} says ${name} is ${said[name]} KB, and it's ${size.toFixed(1)}`);

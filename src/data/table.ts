@@ -11,8 +11,8 @@ export type NumberSpec = {
   format: string;
   /** How rows combine on one date. It's "sum" without this. "none" is for a number about one thing, such as an age or a latitude, that means nothing when it's added up. */
   across?: "sum" | "none";
-  /** How dates combine. "last" is for things you count at a moment, such as employees. With across: "none", use "all" for things that happen, so every date counts. A distribution or a density field uses only the latest date when any of its columns is "last". "running" adds up everything from the first date in the table, whatever dates are showing, so with 1 for each arrival and -1 for each departure, it's how many are there. */
-  overTime: "sum" | "last" | "all" | "running";
+  /** How dates combine. A table with dates needs it, and one without them doesn't. "last" is for things you count at a moment, such as employees. With across: "none", use "all" for things that happen, so every date counts. A distribution or a density field uses only the latest date when any of its columns is "last". "running" adds up everything from the first date in the table, whatever dates are showing, so with 1 for each arrival and -1 for each departure, it's how many are there. */
+  overTime?: "sum" | "last" | "all" | "running";
   /** For the bottom of a rate with `once`: the columns whose names are counted once. @internal */
   once?: string[];
   /** And the column it counts. @internal */
@@ -53,8 +53,8 @@ export type TableSpec = {
   source: string;
   /** The date the data describes, as YYYY-MM-DD. With a projection, it's the last day with real numbers. */
   asOf: string;
-  /** The name of the date column. Every row needs a date, even when there's only one. */
-  date: string;
+  /** The name of the date column, and every row then needs a date. Leave it out when the data has no dates. Charts over time and comparisons with an earlier period are refused then. */
+  date?: string;
   /** What each column in the data means, by its name: a `date`, `category`, `groups`, `number`, `yesno` or `text`. */
   columns: Record<string, ColumnSpec>;
   /** Percents and averages. Each divides the total of one column by the total of another, so it's right for any filter. */
@@ -78,7 +78,7 @@ export type CodedColumn = {
 /** The names in each column, as numbers. */
 export type CodedColumns = Record<string, CodedColumn>;
 export type Table = {
-  spec: TableSpec;
+  spec: TableSpec & { date: string };
   rows: number;
   /** @internal */
   coded: CodedColumns;
@@ -102,14 +102,18 @@ const DATE = /^\d{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?$/;
 export const isDate = (value: unknown): value is string => typeof value === "string" && DATE.test(value)
   && (value.length === 7 || new Date(value).toISOString().startsWith(value));
 
-/** Most numbers add up, so `across` is "sum" without it. Percents don't. */
+/** Most numbers add up, so `across` is "sum" without it. Percents don't. Without dates, there's only one way to combine them, so nobody has to say it. */
 function withSums(spec: TableSpec): TableSpec {
   return !spec?.columns ? spec : { ...spec, columns: Object.fromEntries(Object.entries(spec.columns).map(([name, c]) => {
-    if (c?.type !== "number" || c.across !== undefined) return [name, c];
-    if (String(c.format).includes("%")) fail(`"${name}" is a percent, and percents can't be added up. Send its two halves as number columns, and divide them in rates. Or add across: "none".`);
-    return [name, { ...c, across: "sum" }];
+    if (c?.type !== "number") return [name, c];
+    const { across = "sum" } = c;
+    if (c.across === undefined && String(c.format).includes("%")) fail(`"${name}" is a percent, and percents can't be added up. Send its two halves as number columns, and divide them in rates. Or add across: "none".`);
+    return [name, { ...c, across, ...(spec.date === undefined && { overTime: across === "none" ? "all" : "sum" }) }];
   })) };
 }
+/** Stands in for the date column of a table without one, where every row has the same date. No chart says it. */
+const NO_DATES = "\0date";
+export const isDated = ({ date }: TableSpec) => date !== NO_DATES;
 /** One object for each row, with the same names as the columns. */
 export type Rows = readonly object[];
 function byColumn(rows: Rows, { columns }: TableSpec): Input {
@@ -136,6 +140,7 @@ export function table(given: TableSpec, data: Input | Rows): Table {
     else out.numbers[name] = readNumbers(name, data);
   }
   if (out.rows < 1) fail("The table has no rows.");
+  if (!isDated(spec)) { spec.columns[NO_DATES] = { type: "date", label: "Date" }; out.coded[NO_DATES] = { codes: new Uint8Array(out.rows), names: [spec.asOf] }; }
   countOnce(out);
   return out;
 }
@@ -158,7 +163,7 @@ function countAnswers(spec: TableSpec, input: Input) {
     delete columns[name]; delete more[name];
     rates[name] = { label, format: ".0%", divide: [top, bottom], answer: { yes, no, unknown } };
   }
-  return { spec: { ...spec, columns, ...(Object.keys(rates).length > 0 && { rates }) }, input: more };
+  return { spec: { ...spec, date: spec.date ?? NO_DATES, columns, ...(Object.keys(rates).length > 0 && { rates }) }, input: more };
 }
 
 /** Gives each rate with `once` a bottom of its own. It has the same numbers in it, and only how they're counted is different. */
@@ -179,7 +184,9 @@ function checkSpec(spec: TableSpec) {
   if (!isDate(spec.asOf)) fail(`Say what date the data describes. Add asOf: "2026-10-31".`);
   if (typeof spec.columns !== "object" || !spec.columns) fail(`Describe the table's columns. Add columns: { ... }.`);
   const { columns, rates = {} } = spec, column = (name: string) => Object.hasOwn(columns, name) ? columns[name] : undefined;
-  if (column(spec.date)?.type !== "date") fail(`date: "${spec.date}" must name a column with type "date".`);
+  const dates = Object.keys(columns).find(name => columns[name]?.type === "date");
+  if (spec.date === undefined) { if (dates !== undefined) fail(`"${dates}" is a date column. Add date: "${dates}" to the table.`); }
+  else if (column(spec.date)?.type !== "date") fail(`date: "${spec.date}" must name a column with type "date".${dates === undefined ? " If the data has no dates, leave date out." : ""}`);
 
   const label = (where: string, value: string) => { if (typeof value !== "string" || !value.trim()) fail(`${where} needs a label that people will read.`); };
   const number = (where: string, code: string) => { try { format(code); } catch (error) { fail(`${where}: ${(error as Error).message}`); } };
@@ -201,8 +208,8 @@ function checkSpec(spec: TableSpec) {
     if (c.type === "date" && name !== spec.date) fail(`Only one date column is supported, and "${name}" is a second one.`);
     if (c.type !== "number") continue;
     number(where, c.format);
-    if (c.across === "none" && !["all", "last"].includes(c.overTime)) fail(`"${name}" isn't added up, so say which dates count: overTime: "all" for things that happen, or "last" for things you count at a moment.`);
-    if (c.across !== "none" && (c.across !== "sum" || !["sum", "last", "running"].includes(c.overTime)))
+    if (c.across === "none" && !["all", "last"].includes(c.overTime!)) fail(`"${name}" isn't added up, so say which dates count: overTime: "all" for things that happen, or "last" for things you count at a moment.`);
+    if (c.across !== "none" && (c.across !== "sum" || !["sum", "last", "running"].includes(c.overTime!)))
       fail(`Say how "${name}" adds up: across: "sum", and overTime: "sum" for things that happen, "last" for things you count at a moment, or "running" for arrivals and departures.`);
   }
   for (const [name, rate] of Object.entries(rates)) {

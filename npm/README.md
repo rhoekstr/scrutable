@@ -55,11 +55,11 @@ The data can also be an object for each row, such as `[{ month: "2026-11", depar
 
 **What to get right.** The first four change a number, or leave one out, without an error:
 
-- **A percent or an average goes in `rates`,** as two totals to divide: `divide: ["answered", "calls"]`. A column of averages would be added up.
+- **A percent or an average goes in `rates`,** as two totals to divide: `divide: ["answered", "calls"]`. A column of averages would be added up. For a Curve with one row for each point, a score can stay as it is, with `across: "none"`.
 - **`overTime: "sum"` is for what happens,** such as sales. **`"last"` is for what you count at a moment,** such as employees. It uses only the latest date, so a name with no row there isn't shown.
 - **A missing number is `null`.** In JavaScript, `Number("")` is 0. When one half of a rate is missing, send `null` for both.
 - **For "per 1,000 people",** send the people in thousands.
-- **Every row needs a date,** as text without a time: `2026-10` or `2026-10-31`.
+- **A date is text without a time:** `2026-10` or `2026-10-31`. Every row needs one, unless none of the data has dates. Then leave out `date` and `overTime`.
 - **An ID or a code is text,** such as `"01001"`.
 - **`earlier: true` needs dates.** Every date shows at first, so nothing is earlier. Call `board.dates("2026-01", "2026-12")` after it loads.
 - **Each chart outside the main import needs its own line,** such as `import "@awrylabs/scrutable/gauge"`.
@@ -76,6 +76,8 @@ Each one is complete and uses made-up data. Copy the closest one, and change the
 | Orders from an API | `examples/orders-from-an-api.ts` |
 | A CSV file | `examples/csv-to-dashboard.ts` |
 | One percent and its target | `examples/kpi-against-target.ts` |
+| Data without dates | `examples/chart-without-dates.ts` |
+| A score as something else grows, such as learning curves | `examples/learning-curves.ts` |
 | This year against last year, and a forecast | `examples/year-over-year-and-forecast.ts` |
 | Averages before and after a change | `examples/before-and-after-dumbbell.ts` |
 | A process, and where it gets stuck | `examples/process-bottleneck.ts` |
@@ -110,6 +112,7 @@ They're in `node_modules/@awrylabs/scrutable`, and `GUIDE.md` there has every se
 | What changed, before and after? | Before/After | `change` | `/change` |
 | How are the numbers spread out? | Distribution | `distribution` | `/distribution` |
 | How do two numbers go together? | Density | `density` | `/density` |
+| How does a number change as another one grows? | Curve: add `along` | `curve` | `/curve` |
 | How does a total split from step to step? | Sankey | `sankey` | `/sankey` |
 | Where does a process get stuck? | Process Map | `process` | `/process` |
 | How much do 2 or 3 groups share? | Overlap | `overlap` | `/overlap` |
@@ -141,7 +144,7 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 
 | Import | Adds | Zipped |
 | --- | --- | --- |
-| `@awrylabs/scrutable` | Trend, Multi-Line, Dual Axis, Horizontal Bar, Vertical Bar, Card, Pill, filters, tables, exports and the 508 check | 105 KB |
+| `@awrylabs/scrutable` | Trend, Multi-Line, Dual Axis, Horizontal Bar, Vertical Bar, Card, Pill, filters, tables, exports and the 508 check | 106 KB |
 | `/gauge` | Gauge | 3 KB |
 | `/level` | Level | 3 KB |
 | `/change` | Before/After | 5 KB |
@@ -154,13 +157,14 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 | `/survey` | Survey | 8 KB |
 | `/distribution` | Distribution, with its box plot | 8 KB |
 | `/density` | Density | 10 KB |
+| `/curve` | Curve | 6 KB |
 | `/map` | Every type of map, and map stacks, with `placesFrom()` and `readShapefile()` | 34 KB |
 | `/inter` | The Inter font | 51 KB |
 | `/us-states` | The shapes of US states | 20 KB |
 | `/us-congress` | Congressional districts | 46 KB |
 | `/us-metro-areas` | Metro areas | 75 KB |
 | `/us-counties` | Counties | 291 KB |
-| `/all` | Every chart and the font, without the shapes | 249 KB in all |
+| `/all` | Every chart and the font, without the shapes | 255 KB in all |
 
 Two charts can share some code, and an app loads that once, so together they add less than this.
 
@@ -192,6 +196,7 @@ Give Scrutable a table and say which charts you want. You don't have to decide a
 ## What it does
 
 - **Charts:** line charts, dual-axis charts, bars across or upright, single numbers, gauges, levels, and an overlap donut, which works like a Venn diagram with numbers.
+- **How a number changes as another one grows:** lines along a number, such as learning curves, on a linear or logarithmic scale.
 - **How numbers are spread out:** density plots with box plots over them, and 2D density plots that keep the outliers as dots.
 - **How things flow:** Sankey diagrams.
 - **A process map:** a box for each phase of a process. Its height is how many are there now, and its width is how long the phase takes on average. `phasesFrom()` works both out from a list of when each item arrived in each phase. It can play, too, with bubbles that go from phase to phase.

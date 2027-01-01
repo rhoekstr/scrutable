@@ -11,23 +11,22 @@ const clinics = [
   { clinic: "Johnson City", state: "TN", lat: 36.313, lon: -82.353, visits: 1985, seen: 1900 },
 ];
 
-const degrees = { type: "number", format: ".2f", across: "none", overTime: "all" } as const; // "none" is for a number that means nothing when it's added up.
+const degrees = { type: "number", format: ".2f", across: "none" } as const; // "none" is for a number that means nothing when it's added up.
 
 export const show = (element: HTMLElement) => dashboard(element, {
   title: "Clinic visits",
   table: table({
-    source: "Clinic network", asOf: "2026-12-31", date: "month",
+    source: "Clinic network", asOf: "2026-12-31",
     columns: {
-      month: { type: "date", label: "Month" },
       clinic: { type: "category", label: "Clinic" },
       state: { type: "category", label: "State" },
       lat: { ...degrees, label: "Latitude" },
       lon: { ...degrees, label: "Longitude" },
-      visits: { type: "number", label: "Visits", format: ",.0f", overTime: "sum" },
-      seen: { type: "number", label: "Seen the same day", format: ",.0f", overTime: "sum" },
+      visits: { type: "number", label: "Visits", format: ",.0f" },
+      seen: { type: "number", label: "Seen the same day", format: ",.0f" },
     },
     rates: { sameDay: { label: "Seen the same day", format: ".0%", divide: ["seen", "visits"] } },
-  }, clinics.map(clinic => ({ ...clinic, month: "2026-12" }))),
+  }, clinics),
   views: [
     // Each clinic is in the state its location is in. Choose a state, and the map goes into it.
     { kind: "map", title: "Visits", value: "visits", by: "clinic", at: { latitude: "lat", longitude: "lon" }, layers: [{ places: usStates }, { dots: true }], width: "full" },

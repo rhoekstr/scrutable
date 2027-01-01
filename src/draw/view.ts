@@ -7,7 +7,7 @@ import type { Notes } from "../data/notes.ts";
 import type { Box, Places } from "../data/places.ts";
 import type { AskedScale, Scale } from "../data/shape.ts";
 import type { LocationColumns, Spots } from "../data/spots.ts";
-import { isUsable, type Table, type TableSpec } from "../data/table.ts";
+import { isDated, isUsable, type Table, type TableSpec } from "../data/table.ts";
 import { INSIDES } from "../look/theme.ts";
 import { bars } from "./bars.ts";
 import { Card, HEIGHTS, type Drawn, type Shell } from "./card.ts";
@@ -83,6 +83,14 @@ export type ViewSpec = {
       outline?: boolean;
       /** The same, for a line through the middle. High contrast doesn't change it. */
       middle?: boolean } & Pick<WordSpec, "tooltip"> & ZeroSpec
+  /** Lines that go along a number, such as a score at each share of the data, in place of dates. `value` goes up, and `along` goes across. */
+  | { kind: "curve";
+      /** The number column that goes across. Give it `across: "none"`, because it isn't added up. */
+      along: string;
+      /** A column with five names at most, with a line for each. */
+      by?: string;
+      /** Where the scale for `along` starts and ends, and whether each step multiplies. Without it, the numbers decide. */
+      alongScale?: Scale } & Pick<WordSpec, "tooltip"> & ZeroSpec
   /** How a total goes from the names in one column to the names in the next. `stages` is two to four category or groups columns, in order. */
   | { kind: "sankey"; by?: undefined; stages: string[] } & Pick<WordSpec, "tooltip">
   /** What people answered, with a row for each name in `by`, such as each question. `value` is how many people each row of the table stands for. */
@@ -252,7 +260,7 @@ export type Shown = {
   splits: Split[];
   /** What a question about shape counts. Without a column of its own, it has no name to use in a sentence. */
   counted?: { label: string; format: Format; isNamed: boolean; /** What each one is, when a number is added up for it first, such as an application. */ per?: string; /** Then it's left out when this is 0 for it. */ only?: string };
-  /** The number that goes across, in a density field. */
+  /** The number that goes across, in a density field or a curve. */
   along?: { label: string; format: Format };
   /** The number that shades a map's dots, when another one sets their size. */
   shade?: { label: string; format: Format };
@@ -336,7 +344,7 @@ const fill = (view: AnyView): AnyView => partOf(view?.kind)?.fill?.(view) ?? vie
 export function readView(view: ViewSpec, table: TableSpec): AnyView {
   const any = view as AnyView, small = any?.kind === "multiples" ? any.chart && [any.chart] : any?.kind === "table" ? any.columns : undefined;
   // A part makes columns with names like that, and only it can use them.
-  if ([any, ...(Array.isArray(small) ? small : [])].some(v => v && Object.values(v).some(name => typeof name === "string" && /^\0./.test(name)))) fail(`"${any.title}" uses a column that isn't in the table.`);
+  if ([any, ...(Array.isArray(small) ? small : [])].some(v => v && Object.values(v).flat().some(name => typeof name === "string" && /^\0./.test(name)))) fail(`"${any.title}" uses a column that isn't in the table.`);
   if (any?.steps !== undefined) fail(`"${any.title}" has "steps", which isn't a setting.`); // A map stack gets its own later.
   if (small && any.zero !== undefined) fail(`"${any.title}" has zero: ${any.zero}. Put it in ${any.columns ? "the column" : "chart"} instead, because the small charts are what have scales.`);
   if (any?.kind === "multiples" && any.columns !== undefined) fail(`"${any.title}" ${refuse("multiples", "columns")}`);
@@ -407,8 +415,9 @@ export function questionFor(view: AnyView, table: Table): Question {
   onlyThese(view, ["kind", "title", "value", "by", "width", "height", ...SETTINGS.filter(setting => takes.includes(setting) || setting in view)], `"${view.title}"`);
   for (const [name, sizes] of [["width", WIDTHS], ["height", Object.keys(HEIGHTS)]] as const) if (view[name] !== undefined && !sizes.includes(view[name] as never)) fail(`"${view.title}" has the ${name} "${view[name]}". Use ${listOf([...sizes])}.`);
   if (!["lines", "dual", "process", "table", "multiples"].includes(view.kind) && typeof view.value !== "string") fail(`"${view.title}" needs value: "...", the number column or rate to show.`);
+  if (!isDated(spec)) checkDateless(view);
   checkSettings(view);
-  checkSentence(view);
+  checkSentence(view, isDated(spec));
   if (takes.includes("values")) checkValues(view, spec);
   if (by === "always" && !view.by) {
     if (part?.grid) part.check?.(view, table); // Without its small charts either, those come first.
@@ -431,6 +440,17 @@ export function questionFor(view: AnyView, table: Table): Question {
   return { value: view.value, by: view.by, isCompared: view.kind === "bars" || view.kind === "process", eachDate: hasDates(view), most: columnsOf(view).length ? most : undefined, ...askFor(view), ...own, ...(view.kind === "pill" && { also: [...rate!.divide, rate!.answer!.unknown].map(value => ({ value })) }), ...(view.values && { also: view.values.slice(1).map(value => ({ value, isDrawn: true })) }), ...(view.shade && { also: [{ value: view.shade }] }), ...(takes.includes("count") && { shape: { ...(view.per === undefined ? { count: view.count } : { per: view.per, only: view.count }), scale: asked(view.scale), ...(view.along !== undefined && { along: { value: view.along, scale: asked(view.alongScale) } }) } }) };
 }
 
+/** Refuses what's only about dates, when the table has none. */
+function checkDateless(view: AnyView) {
+  const { title, kind, sentence } = view, none = "and the table has no dates", add = `If the data has dates, name their column: date: "...".`;
+  if (KINDS[kind].eachDate) fail(`"${title}" is ${KINDS[kind].name}, which goes from date to date, ${none}. ${add} Otherwise, use bars.`);
+  if (hasDates(view)) fail(`"${title}" would have a column for each date, ${none}. Add across: "...", a second category.`);
+  // A Before/After asks for an earlier period by itself.
+  if (kind === "change" && view.compare === undefined) fail(`"${title}" compares with an earlier period, ${none}. Add compare: "...", the number to compare with.`);
+  for (const setting of ["earlier", "projection"] as const) if (view[setting]) fail(`"${title}" has ${setting}, which is about dates, ${none}. ${add}`);
+  if (typeof sentence === "string" && sentence.includes("{dates}")) fail(`The sentence of "${title}" has {dates}, ${none}. Leave it out.`);
+}
+
 /** Checks the settings that need nothing from the data. */
 export function checkSettings({ kind, title, upright, list, boxplot, outline, middle, tooltip, count, per, scale: anyScale, alongScale, zero }: AnyView) {
   for (const [name, setting] of Object.entries({ upright, list, boxplot, outline, middle, zero })) if (setting !== undefined && typeof setting !== "boolean") fail(`"${title}" has ${name}: "${setting}". Use true or false.`);
@@ -443,7 +463,8 @@ export function checkSettings({ kind, title, upright, list, boxplot, outline, mi
     if (from >= (scale.to ?? Infinity)) fail(`The ${what} of "${title}" has to end above where it starts, which is ${from}.`);
     if (scale.log !== undefined && typeof scale.log !== "boolean") fail(`The ${what} of "${title}" has log: "${scale.log}". Use true or false.`);
     if (scale.log && from !== -Infinity && from <= 0) fail(`The ${what} of "${title}" can't be logarithmic and start at ${from}. Start above zero.`);
-    if (zero && (scale.log || scale.from! > 0 || scale.to! < 0)) fail(`"${title}" has zero: true, and its ${what} ${scale.log ? "is logarithmic, which can't show zero" : "leaves zero out"}. Leave out one of them.`);
+    // On a curve, zero is about the numbers that go up.
+    if (zero && kind !== "curve" && (scale.log || scale.from! > 0 || scale.to! < 0)) fail(`"${title}" has zero: true, and its ${what} ${scale.log ? "is logarithmic, which can't show zero" : "leaves zero out"}. Leave out one of them.`);
     if (scale.log && scale.to! <= 0) fail(`The ${what} of "${title}" can't be logarithmic and end at ${scale.to}. End above zero.`);
   }
   if (count !== undefined && typeof count !== "string") fail(`"${title}" has count: "${count}". Name the column that says how many each row stands for.`);

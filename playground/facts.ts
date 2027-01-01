@@ -4,14 +4,14 @@ import measured from "./measured.json" with { type: "json" };
 import { category } from "./samples/shared.ts";
 
 const { on, version, computer, browser, sizes, loads, filters } = measured as unknown as { on: string; version: string; computer: string; browser: string; sizes: Record<string, number>; loads: [rows: number, charts: string, ms: number, mb: number][]; filters: [rows: number, charts: string, what: string, ms: number][] };
-const at = (id: string) => document.getElementById(id)!, date = { type: "date", label: "Measured" } as const;
-const added = (label: string) => ({ type: "number", label, format: ",.0f", across: "sum", overTime: "last" }) as const, each = (label: string, format = ",.0f") => ({ type: "number", label, format, across: "none", overTime: "last" }) as const;
+const at = (id: string) => document.getElementById(id)!;
+const added = (label: string) => ({ type: "number", label, format: ",.0f" }) as const, each = (label: string, format = ",.0f") => ({ type: "number", label, format, across: "none" }) as const;
 /** What each filter took, whether it was measured before or on this device. */
 const TIMES = { ms: each("Milliseconds for each filter", ",.1f"), wait: added("Milliseconds, added up"), filtered: added("Filters changed") }, FILTER = { label: "Milliseconds for a filter", format: ",.0f", divide: ["wait", "filtered"] as [string, string] };
 const ROWS: Record<number, string> = { 1e5: "100,000 rows", 1e6: "1 million rows", 5e6: "5 million rows" };
 const CHARTS: Record<string, string> = { linked: "Bars and Trend", shapes: "Distribution and Density", flows: "Sankey", heats: "Heat Table", maps: "Maps" };
 /** What people see for each import, and which group it's in. */
-const NAMES: Record<string, string> = { index: "The main import", inter: "The Inter font", density: "Density", sankey: "Sankey", overlap: "Overlap", table: "Chart Table, Small Multiples", survey: "Survey", change: "Before/After", heat: "Heat Table", process: "Process Map", distribution: "Distribution", gauge: "Gauge", level: "Level", map: "Maps and map stacks", "us-states": "US states", "us-counties": "US counties", "us-metro-areas": "US metro areas", "us-congress": "US House districts" };
+const NAMES: Record<string, string> = { index: "The main import", inter: "The Inter font", density: "Density", curve: "Curve", sankey: "Sankey", overlap: "Overlap", table: "Chart Table, Small Multiples", survey: "Survey", change: "Before/After", heat: "Heat Table", process: "Process Map", distribution: "Distribution", gauge: "Gauge", level: "Level", map: "Maps and map stacks", "us-states": "US states", "us-counties": "US counties", "us-metro-areas": "US metro areas", "us-congress": "US House districts" };
 const nameOf = (id: string) => NAMES[id] ?? id;
 /** The main import, the font and the shapes. Everything else is a chart. */
 const isChart = (id: string) => id !== "index" && id !== "inter" && !id.startsWith("us-");
@@ -19,18 +19,18 @@ const isChart = (id: string) => id !== "index" && id !== "inter" && !id.startsWi
 /** What each chart adds, or what everything else does. Tables and small multiples share their code, so they count once, and `all` is the rest of them together. */
 function sizeTable(isCharts: boolean): Table {
   const ids = Object.keys(sizes).filter(id => id !== "all" && id !== "multiples" && isChart(id) === isCharts);
-  return table({ source: `Scrutable ${version}, minified and zipped as an app's own build would`, asOf: on, date: "day", columns: { day: date, part: category("Import"), size: { ...added("Size, in KB"), format: ",.1f" } } },
-    { day: ids.map(() => on), part: ids.map(nameOf), size: ids.map(id => sizes[id]!) });
+  return table({ source: `Scrutable ${version}, minified and zipped as an app's own build would`, asOf: on, columns: { part: category("Import"), size: { ...added("Size, in KB"), format: ",.1f" } } },
+    { part: ids.map(nameOf), size: ids.map(id => sizes[id]!) });
 }
 /** A row for each filter that was changed, and one for each time the charts were drawn. */
 function speedTable(): Table {
   const all = [...filters.map(([rows, charts, what, ms]) => ({ rows, charts, what, ms, load: 0, memory: 0, isFilter: 1 })), ...loads.map(([rows, charts, load, memory]) => ({ rows, charts, what: "Drawing them", ms: 0, load, memory, isFilter: 0 }))];
   const of = <T>(read: (row: typeof all[number]) => T) => all.map(read);
   return table({
-    source: `Scrutable ${version} in ${browser}, on an ${computer}`, asOf: on, date: "day",
-    columns: { day: date, rows: category("Rows"), charts: category("Charts"), ...TIMES, load: added("Milliseconds to draw, added up"), memory: added("Megabytes, added up"), drawn: added("Times drawn") },
+    source: `Scrutable ${version} in ${browser}, on an ${computer}`, asOf: on,
+    columns: { rows: category("Rows"), many: each("Rows of data"), charts: category("Charts"), ...TIMES, load: added("Milliseconds to draw, added up"), memory: added("Megabytes, added up"), drawn: added("Times drawn") },
     rates: { filter: FILTER, first: { label: "Milliseconds to draw", format: ",.0f", divide: ["load", "drawn"] }, held: { label: "Megabytes held", format: ",.0f", divide: ["memory", "drawn"] } },
-  }, { day: of(() => on), rows: of(r => ROWS[r.rows]!), charts: of(r => CHARTS[r.charts]!), ms: of(r => r.ms), wait: of(r => r.ms), filtered: of(r => r.isFilter), load: of(r => r.load), memory: of(r => r.memory), drawn: of(r => 1 - r.isFilter) });
+  }, { rows: of(r => ROWS[r.rows]!), many: of(r => r.rows), charts: of(r => CHARTS[r.charts]!), ms: of(r => r.ms), wait: of(r => r.ms), filtered: of(r => r.isFilter), load: of(r => r.load), memory: of(r => r.memory), drawn: of(r => 1 - r.isFilter) });
 }
 
 /** Draws the tab's charts. */
@@ -51,7 +51,7 @@ export async function showFacts(boards: Map<string, Dashboard>, jobs: Table, loo
       { kind: "bars", title: "Milliseconds for a filter, on average", value: "filter", by: "rows", width: "half" },
       { kind: "distribution", title: "Every filter that was timed, in milliseconds", value: "ms", by: "rows", count: "filtered", width: "half" },
       { kind: "heat", title: "Milliseconds for a filter, by kind of chart", value: "filter", by: "charts", across: "rows", order: Object.values(ROWS), width: "full" },
-      { kind: "bars", title: "Milliseconds to draw them the first time", value: "first", by: "rows", width: "half" },
+      { kind: "curve", title: "Milliseconds to draw them the first time", value: "first", along: "many", by: "charts", width: "half" },
       { kind: "bars", title: "Memory for the charts and their data, in megabytes", value: "held", by: "rows", width: "half" },
     ],
   }));
@@ -85,8 +85,8 @@ async function timeHere(boards: Map<string, Dashboard>, jobs: Table, look: () =>
     const day = new Date().toLocaleDateString("sv"), total = times.reduce((a, b) => a + b, 0);
     boards.set("timed", await dashboard(place, {
       title: "This device", look: look(),
-      table: table({ source: "Timed on this device just now", asOf: day, date: "day", columns: { day: date, ...TIMES, drawn: added("Milliseconds to draw") }, rates: { filter: FILTER } },
-        { day: times.map(() => day), ms: times, wait: times, filtered: times.map(() => 1), drawn: times.map((_, i) => i ? 0 : drawn) }),
+      table: table({ source: "Timed on this device just now", asOf: day, columns: { ...TIMES, drawn: added("Milliseconds to draw") }, rates: { filter: FILTER } },
+        { ms: times, wait: times, filtered: times.map(() => 1), drawn: times.map((_, i) => i ? 0 : drawn) }),
       views: [{ kind: "number", title: "Milliseconds for a filter, on average", value: "filter" }, { kind: "number", title: "Milliseconds to draw the first time", value: "drawn" }, { kind: "distribution", title: "Every filter, in milliseconds", value: "ms", width: "full" }],
     }));
     said.textContent = `On this device, a filter took ${(total / times.length).toFixed(0)} milliseconds on average, and the first drawing took ${drawn.toFixed(0)}.`;

@@ -12,14 +12,13 @@ export const show = (element: HTMLElement) => dashboard(element, {
   title: "Training",
   filters: ["office"],
   table: table({
-    source: "Training records", asOf: "2026-12-31", date: "month",
+    source: "Training records", asOf: "2026-12-31",
     columns: {
-      month: { type: "date", label: "Month" },
       courses: { type: "groups", label: "Courses" }, // "groups" is for a list of names in each row, so nobody is counted twice.
       office: { type: "category", label: "Office" },
-      people: { type: "number", label: "People", format: ",.0f", overTime: "last" },
+      people: { type: "number", label: "People", format: ",.0f" },
     },
-  }, staff.map(row => ({ ...row, month: "2026-12" }))),
+  }, staff),
   views: [
     { kind: "overlap", title: "Who took which courses", value: "people", by: "courses", list: true, width: "full" }, // It needs 2 or 3 groups. For more, use bars.
     { kind: "bars", title: "Every combination", value: "people", by: "courses" }, // A bar for each combination, such as "Safety only", and not for each course.

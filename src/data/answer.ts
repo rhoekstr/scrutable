@@ -1489,7 +1489,7 @@ function columnsFor({ spec, coded }: Table, questions: Question[], filters: stri
       for (const part of parts) {
         numbers.add(part);
         if (shape) continue;
-        if ((columns[part] as NumberSpec).across === "none") fail(`"${part}" can't be added up, so only a distribution or a density field can show it.`);
+        if ((columns[part] as NumberSpec).across === "none") fail(`"${part}" can't be added up, so only a distribution or a density field can show it, or a curve with one row for each point.`);
         added.add(part);
       }
     }

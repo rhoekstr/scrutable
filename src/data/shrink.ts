@@ -1,5 +1,5 @@
 // Keeps only what the views use: drops spare columns, sorts by date, and adds up rows that match.
-import { codesFor, type CodedColumn, type Table } from "./table.ts";
+import { codesFor, type CodedColumn, type Codes, type Table } from "./table.ts";
 
 export type SmallTable = {
   rows: number;
@@ -38,33 +38,48 @@ export function shrink(table: Table, categories: string[], numbers: string[], ex
   return small;
 }
 
-/** Finds which new row each row goes into. Rows with the same date and categories share one. */
-function match({ codes: days, names }: CodedColumn, columns: CodedColumn[]) {
-  const from = new Uint32Array(names.length + 1), starts = new Uint32Array(names.length + 1);
-  for (let i = 0; i < days.length; i++) from[days[i]! + 1]!++;
-  const most = from.reduce((a, b) => Math.max(a, b));
-  for (let d = 0; d < names.length; d++) from[d + 1]! += from[d]!;
+/** The most rows to look through at once. With more, the lookup is too large for the processor's cache. */
+const MOST = 65_536;
+/** Splits dates with many rows, such as the only one of a table without dates, into parts. Rows that match are always in the same part. */
+function inParts({ codes: days, names }: CodedColumn, columns: CodedColumn[], mixes: number): { groups: Codes; parts: number } {
+  const counts = new Uint32Array(names.length);
+  for (let i = 0; i < days.length; i++) counts[days[i]!]!++;
+  const parts = 2 ** Math.max(0, Math.ceil(Math.log2(Math.min(mixes, counts.reduce((a, b) => Math.max(a, b))) / MOST)));
+  if (parts === 1) return { groups: days, parts };
+  const groups = new Uint32Array(days.length), shift = 32 - Math.log2(parts);
+  for (const { codes, names } of columns) for (let i = 0; i < groups.length; i++) groups[i] = Math.imul(groups[i]!, names.length) + codes[i]!;
+  for (let i = 0; i < groups.length; i++) groups[i] = days[i]! * parts + (Math.imul(groups[i]!, 0x9E3779B1) >>> shift);
+  return { groups, parts };
+}
 
+/** Finds which new row each row goes into. Rows with the same date and categories share one. */
+function match(date: CodedColumn, columns: CodedColumn[]) {
+  const { codes: days, names } = date;
   // Each combination of categories gets one number, so rows can be matched quickly. The numbers are put in date order.
-  const canMatch = columns.reduce((n, c) => n * c.names.length, 1) <= Number.MAX_SAFE_INTEGER;
-  const keys = new Float64Array(days.length), next = from.slice(), slots = new Slots(most);
+  const mixes = columns.reduce((n, c) => n * c.names.length, 1), canMatch = mixes <= Number.MAX_SAFE_INTEGER;
+  const { groups, parts } = canMatch ? inParts(date, columns, mixes) : { groups: days, parts: 1 }, many = names.length * parts;
+  const from = new Uint32Array(many + 1), starts = new Uint32Array(names.length + 1);
+  for (let i = 0; i < groups.length; i++) from[groups[i]! + 1]!++;
+  const slots = new Slots(Math.min(mixes, from.reduce((a, b) => Math.max(a, b))));
+  for (let g = 0; g < many; g++) from[g + 1]! += from[g]!;
+  const keys = new Float64Array(days.length), next = from.slice();
   for (let i = 0; i < days.length; i++) {
     let key = 0;
     if (canMatch) for (const c of columns) key = key * c.names.length + c.codes[i]!;
-    keys[next[days[i]!]!++] = key;
+    keys[next[groups[i]!]!++] = key;
   }
   const found = new Uint32Array(days.length);
   let rows = 0;
-  for (let d = 0; d < names.length; d++) {
-    starts[d] = rows;
+  for (let g = 0; g < many; g++) {
+    if (g % parts === 0) starts[g / parts] = rows;
     slots.clear();
-    for (let at = from[d]!; at < from[d + 1]!; at++) if ((found[at] = canMatch ? slots.find(keys[at]!, rows) : rows) === rows) rows++;
+    for (let at = from[g]!; at < from[g + 1]!; at++) if ((found[at] = canMatch ? slots.find(keys[at]!, rows) : rows) === rows) rows++;
   }
   starts[names.length] = rows;
 
   const into = new Uint32Array(days.length);
   next.set(from);
-  for (let i = 0; i < days.length; i++) into[i] = found[next[days[i]!]!++]!;
+  for (let i = 0; i < days.length; i++) into[i] = found[next[groups[i]!]!++]!;
   return { rows, starts, into };
 }
 

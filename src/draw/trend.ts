@@ -315,7 +315,7 @@ export function lineOf({ color, inside }: LineLook, d: string, kind = "path") {
 }
 
 /** The line, broken where data is missing. A number with no neighbors becomes a dot. With one date, each is a short piece of its line, so the marks inside still tell them apart. */
-export function trace({ dates, items, values }: Answer, k: number, x: (d: number) => number, y: (v: number) => number, from = 0, to = dates.length) {
+export function trace({ dates, items, values }: { [part in "dates" | "items"]: ArrayLike<unknown> } & { values: ArrayLike<number> }, k: number, x: (d: number) => number, y: (v: number) => number, from = 0, to = dates.length) {
   const at = (d: number) => d < from || d >= to ? NaN : values[d * items.length + k]!, dots: [number, number][] = [];
   let path = "", area = "";
   for (let d = from; d < to; d++) {

@@ -11,15 +11,14 @@ const paths = [
 export const show = (element: HTMLElement) => dashboard(element, {
   title: "From hearing about us to staying",
   table: table({
-    source: "Sign-ups", asOf: "2026-12-31", date: "month",
+    source: "Sign-ups", asOf: "2026-12-31",
     columns: {
-      month: { type: "date", label: "Month" },
       heard: { type: "category", label: "Heard from" },
       plan: { type: "category", label: "Plan" },
       after: { type: "category", label: "After 90 days" },
-      people: { type: "number", label: "People", format: ",.0f", overTime: "sum" },
+      people: { type: "number", label: "People", format: ",.0f" },
     },
-  }, paths.map(path => ({ ...path, month: "2026-12" }))), // Every row needs a date, even when there's only one.
+  }, paths),
   views: [
     { kind: "sankey", title: "Where people came from, and who stayed", value: "people", stages: ["heard", "plan", "after"], width: "full" }, // A column for each step, and a name in every row.
     { kind: "bars", title: "People by plan", value: "people", by: "plan", width: "full" },

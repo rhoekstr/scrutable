@@ -1,3 +1,3 @@
 // What an app can import besides "@awrylabs/scrutable" itself, such as "@awrylabs/scrutable/map".
-export const PARTS = ["all", "inter", "map", "distribution", "density", "sankey", "overlap", "survey", "heat", "process", "change", "gauge", "level", "table", "multiples"];
+export const PARTS = ["all", "inter", "map", "distribution", "density", "curve", "sankey", "overlap", "survey", "heat", "process", "change", "gauge", "level", "table", "multiples"];
 export const PLACES = ["us-states", "us-counties", "us-metro-areas", "us-congress"];

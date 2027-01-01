@@ -193,7 +193,7 @@ test("charts that people read by size keep zero, and every refusal says why", as
   const { page } = await browser.open("/try"), bars = { kind: "bars", title: "B", value: "near", by: "town" }, ages = { kind: "distribution", title: "D", value: "age", zero: true };
   for (const [spec, why] of [
     [{ ...bars, zero: false }, /"B" is a Bar, which always starts at zero, because people read its size\. Leave out zero\./],
-    [{ kind: "gauge", title: "G", value: "near", zero: false }, /is a Gauge, which can't have a choice about zero\. Use trend, lines, dual, change, distribution or density\./],
+    [{ kind: "gauge", title: "G", value: "near", zero: false }, /is a Gauge, which can't have a choice about zero\. Use trend, lines, dual, change, distribution, density or curve\./],
     [{ ...TREND, zero: "no" }, /has zero: "no"\. Use true or false\./],
     [{ ...ages, scale: { from: 10 } }, /has zero: true, and its scale leaves zero out\. Leave out one of them\./],
     [{ ...ages, scale: { log: true } }, /its scale is logarithmic, which can't show zero/],

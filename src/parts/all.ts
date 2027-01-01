@@ -2,6 +2,7 @@
 import "./map.ts";
 import "./distribution.ts";
 import "./density.ts";
+import "./curve.ts";
 import "./sankey.ts";
 import "./overlap.ts";
 import "./survey.ts";

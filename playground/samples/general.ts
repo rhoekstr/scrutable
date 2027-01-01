@@ -1,4 +1,4 @@
-// Samples about anything that can be counted by group and over time.
+// Samples about anything that can be counted by group, over time or along a number.
 import type { Input } from "scrutable";
 import { usStates } from "../../src/places/us-states.ts";
 import { madeUp, months, random, spec as city } from "../../tests/made-up.ts";
@@ -86,6 +86,15 @@ function staff(): Input {
   });
   return { year: rows.map(r => dates[r[0]]!), office: rows.map(r => OFFICES[r[1]!]!), question: rows.map(r => ASKED[r[2]!]!), answer: rows.map(r => ANSWERS[r[3]!] ?? NONE), people,
     agreed: people.map((n, i) => rows[i]![3]! > 2 && rows[i]![3]! < 5 ? n : 0), answered: people.map((n, i) => rows[i]![3] === 5 ? 0 : n) };
+}
+
+const CROPS = ["Beans", "Carrots", "Peppers", "Tomatoes"], GARDENS = ["Hillside", "Riverbank", "School"], WATER = [5, 10, 15, 20, 30, 40, 60, 80];
+/** What each bed gave at the end of one summer, with a different amount of water for each. There are no dates in it. */
+function beds(): Input {
+  const next = random(41), best = [22, 15, 32, 46], most = [9, 12, 14, 24], rows = CROPS.flatMap((_, c) => GARDENS.flatMap((_, g) => WATER.flatMap(water => Array.from({ length: 3 }, () => [c, g, water] as const))));
+  // More water helps up to a point, and too much does harm.
+  const harvest = rows.map(([c, g, water]) => Math.round(10 * most[c]! * [0.85, 1.15, 1][g]! * Math.exp(-(Math.log(water / best[c]!) ** 2) / 1.1) * (0.9 + next() * 0.2)) / 10);
+  return { crop: rows.map(r => CROPS[r[0]]!), garden: rows.map(r => GARDENS[r[1]]!), water: rows.map(r => r[2]), harvest, hoped: rows.map(([c]) => most[c]! * 0.6), beds: rows.map(() => 1) };
 }
 
 const answers = { column: "answer", order: ANSWERS, none: [NONE] };
@@ -201,5 +210,21 @@ export const GENERAL: Sample[] = [
     ],
     ideas: ["Choose Crosstown in Buses on time by route. The gauge drops below its target, and the bubble shows how far riders are from that route's own plan.", "Choose Harbor. The projection gets its 80% and 95% ranges, which can't be added up across routes.", "Look at Share of buses on time. The line should be in the shaded area, which is 90% or more.",
       "See Every route at a glance for which route failed its inspection, and which result isn't known yet.", "Show Riders against the plan as a table to see the difference for each date."],
+  },
+  {
+    name: "Garden beds", title: "How much water the garden needs", data: beds, filters: ["garden"], hasPriorYear: false,
+    spec: {
+      source: "Made-up garden data", asOf: "2026-10-31",
+      columns: { crop: category("Crop"), garden: category("Garden"), harvest: { type: "number", label: "Harvest in kilograms", format: ",.1f" }, water: { type: "number", label: "Water for each bed, in liters a week", format: ",.0f", across: "none" }, hoped: { type: "number", label: "Hoped for", format: ",.1f" }, beds: { type: "number", label: "Beds", format: ",.0f" } },
+      rates: { each: { label: "Kilograms from each bed", format: ",.1f", divide: ["harvest", "beds"] } },
+    },
+    views: [
+      { kind: "curve", title: "Harvest by how much water each bed got", value: "each", along: "water", by: "crop", width: "full", height: "tall" },
+      { kind: "number", title: "Harvest in kilograms", value: "harvest" },
+      { kind: "bars", title: "Kilograms from each bed", value: "each", by: "crop" },
+      { kind: "change", title: "Harvest, against what was hoped for", value: "harvest", by: "crop", compare: "hoped", width: "full" },
+      { kind: "heat", title: "Kilograms from each bed, garden by garden", value: "each", by: "crop", across: "garden" },
+    ],
+    ideas: ["Follow the lines to see where each crop did best, and where more water did harm. With the keyboard, Tab to the chart and use the arrow keys.", "Choose Beans. The scale zooms in to its line, and the words say where it was highest.", "This data has no dates, so there's no Dates menu and no play button. Nothing on the charts says a date."],
   },
 ];

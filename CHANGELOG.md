@@ -2,6 +2,16 @@
 
 A change that breaks code already using Scrutable raises the first number, something new raises the middle one, and a fix raises the last.
 
+## 2.10.0, January 1, 2027
+
+**Data doesn't need dates, and lines can go along a number.**
+
+- **A table without a date column works.** Leave out `date` and every `overTime`. Charts then say no dates, and there's no Dates menu and no play button. What goes from date to date is refused, with a reason.
+- **A new chart, Curve,** draws lines along a number in place of dates, such as a learning curve or a harvest for each amount of water: `{ kind: "curve", value: "score", along: "share", by: "method" }`. Points are placed by value, on a linear or logarithmic scale. Tooltips, the table and the summary name the place.
+- **A curve can show a number that can't be added up,** such as a score, when there's one row for each point.
+- **Two more examples,** `chart-without-dates.ts` and `learning-curves.ts`, and seven others no longer need a made-up month.
+- **The main import is 106 KB zipped,** up from 105. Curve adds 6 when you use it.
+
 ## 2.9.0, December 31, 2026
 
 **Data is easier to send, mistakes are easier to fix, and there are complete examples to copy.**

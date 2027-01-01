@@ -7,7 +7,7 @@ import type { Found } from "../data/find.ts";
 import { readDate } from "../data/format.ts";
 import { INCREMENTS, lengthOf, periodOf, type Increment, type Joined } from "../data/periods.ts";
 import { readNotes, type Notes } from "../data/notes.ts";
-import { nameGroups, table, type CodedColumn, type Input, type Rows, type Table, type TableSpec } from "../data/table.ts";
+import { isDated, nameGroups, table, type CodedColumn, type Input, type Rows, type Table, type TableSpec } from "../data/table.ts";
 import { Checker, type Result } from "../check/check508.ts";
 import { STYLE } from "../look/style.ts";
 import { makeTheme, type Look, type Mode } from "../look/theme.ts";
@@ -95,6 +95,7 @@ export async function dashboard(element: HTMLElement, asked: DashboardSpec): Pro
   const { data, ...described } = { data: undefined, ...asked.table }, sent = data === undefined ? asked.table as Table : table(described as TableSpec, data);
   if (!Array.isArray(asked.views) || !asked.views.length) fail("The dashboard needs at least one view.");
   if (asked.filters !== undefined && !Array.isArray(asked.filters)) fail(`The dashboard's filters is "${asked.filters}". Use a list, such as filters: ["region"].`);
+  if (asked.filters?.some(name => String(name).startsWith("\0"))) fail("The dashboard's filters have a column that isn't in the table.");
   const { charts, heads } = headsIn(asked.views);
   let spec: Ready = { ...asked, table: sent, heads, views: charts.map(v => readView(v, sent.spec)) };
   if (spec.level !== undefined && ![1, 2, 3, 4, 5].includes(spec.level)) fail("The dashboard's level must be a whole number from 1 to 5.");
@@ -112,7 +113,7 @@ export async function dashboard(element: HTMLElement, asked: DashboardSpec): Pro
   spec = { ...spec, views: spec.views.map(v => partOf(v.kind)?.map?.withSpots(v, whole) ?? v), table: slimmed };
   /** What titles can ask about: everything people can filter by. */
   const tags = tagsFor([...new Set([...menus, ...spec.views.flatMap(splitBy)])].map(column => [column, whole.spec.columns[column]!.label]));
-  for (const { title } of [spec, ...heads, ...spec.views]) checkTitle(title, tags);
+  for (const { title } of [spec, ...heads, ...spec.views]) checkTitle(title, tags, isDated(whole.spec));
   const [counter] = await Promise.all([startCounter(spec.table, questions, menus, each, spec.worker), loadFont()]);
   try {
     if ((drawn.get(element) ?? 0) > call) throw new DOMException("A newer dashboard took this one's place.", "AbortError");
@@ -131,6 +132,7 @@ export async function dashboard(element: HTMLElement, asked: DashboardSpec): Pro
 /** How long the dates are joined, or nothing when the table's already are. */
 function checkEach({ each, table: { spec, coded }, views }: Ready): Joined | undefined {
   if (each !== undefined && !INCREMENTS.includes(each)) fail(`The dashboard's each is "${each}". Use ${listOf([...INCREMENTS])}.`);
+  if (each !== undefined && !isDated(spec)) fail(`The dashboard has each: "${each}", which joins dates, and the table has none. Leave it out.`);
   const own = lengthOf(coded[spec.date]!.names[0]!), least = each ?? own, isShort = (name: Increment, than: Increment) => INCREMENTS.indexOf(name) < INCREMENTS.indexOf(than);
   for (const [what, name] of [["The dashboard", each], ...views.map(view => [`"${view.title}"`, INCREMENTS.find(name => name === view.each)] as const)] as const) {
     if (!name) continue;
@@ -304,7 +306,7 @@ class Board {
 
     this.api = {
       filter: async (column, names) => this.keep(column, names),
-      dates: async (from, to) => this.pickDates(from, to),
+      dates: async (from, to) => isDated(this.spec.table.spec) ? this.pickDates(from, to) : fail("The table has no dates, so there are none to choose."),
       clear: async () => this.clear(),
       look: look => { const all = { ...this.spec.look, ...look }; checkLook(all, this.spec.table); this.spec = { ...this.spec, look: all }; recolor(); },
       check: () => { this.player.pause(); this.full.closeAll(); this.views.forEach(v => v.fillTable()); this.checker.repair(); return this.checker.inspect(); },

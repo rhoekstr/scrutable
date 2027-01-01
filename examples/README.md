@@ -14,7 +14,7 @@ The `.ts` files import from `@awrylabs/scrutable`, so they need a build tool tha
 </script>
 ```
 
-In plain JavaScript, take out the types: `: HTMLElement`, `as const` and a `!` after a value. The two `.html` files need no build tool. Each one says which files to put beside it.
+In plain JavaScript, take out the types: what comes after a colon in `element: HTMLElement`, `label: string` or `scores: Record<...>`, then `as const`, and a `!` after a value. The two `.html` files need no build tool. Each one says which files to put beside it.
 
 ## Choose one
 
@@ -24,6 +24,8 @@ In plain JavaScript, take out the types: `: HTMLElement`, `as const` and a `!` a
 | Orders from an API | [orders-from-an-api.ts](orders-from-an-api.ts) | A total, a line chart, bars, and a yes or no answer |
 | A CSV file | [csv-to-dashboard.ts](csv-to-dashboard.ts) | Two numbers on two scales, bars, a heat table, and a table of sparklines |
 | One percent and its target | [kpi-against-target.ts](kpi-against-target.ts) | A gauge, and the same percent for each day |
+| Data without dates | [chart-without-dates.ts](chart-without-dates.ts) | A total, bars with a target, and each number against its goal |
+| A score as something else grows, such as learning curves | [learning-curves.ts](learning-curves.ts) | A line for each method along a number, on a logarithmic scale |
 | This year against last year, and a forecast | [year-over-year-and-forecast.ts](year-over-year-and-forecast.ts) | The change from last year, and a forecast with a 95% range |
 | Averages before and after a change | [before-and-after-dumbbell.ts](before-and-after-dumbbell.ts) | Where each average was, and where it is |
 | A process, and where it gets stuck | [process-bottleneck.ts](process-bottleneck.ts) | A process map that plays, how long each item took, and the average in each step |
@@ -52,7 +54,7 @@ Each chart outside the main import has a line of its own, such as `import "@awry
 ## Mistakes that change the numbers
 
 - **Send a percent or an average as two totals.** Put them in `rates`, as `divide: ["answered", "calls"]`. Then it's right for any filter. If a file has only the percent and the whole, multiply them for each row to get the other half.
-- **Say how dates add up.** `overTime: "sum"` is for things that happen, such as sales. `overTime: "last"` is for things you count at a moment, such as employees. It uses only the latest date showing, so a name with no row on that date isn't there.
+- **If the data has dates, say how they add up.** `overTime: "sum"` is for things that happen, such as sales. `overTime: "last"` is for things you count at a moment, such as employees. It uses only the latest date showing, so a name with no row on that date isn't there.
 - **Send `null` for a number nobody knows.** In JavaScript, `Number("")` is 0, which says something else. When one half of a rate is missing, send `null` for both, or the other half still counts.
 - **For "per 1,000 people", send the people in thousands.** A rate only divides.
 - **Take the day from a time with care.** `toISOString()` gives the day in UTC, which can be tomorrow in the evening.

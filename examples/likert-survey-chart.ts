@@ -13,20 +13,19 @@ const answers = [
 ];
 const questions = ["I have the tools I need", "My work is recognized", "I'd recommend working here"] as const;
 // The table needs a row for each answer, in place of a column for each question.
-const rows = answers.flatMap(person => questions.map(question => ({ month: "2026-10", team: person.team, question, answer: person[question] || "No response", people: 1 })));
+const rows = answers.flatMap(person => questions.map(question => ({ team: person.team, question, answer: person[question] || "No response", people: 1 })));
 const scale = { column: "answer", order: ["Strongly disagree", "Disagree", "Neutral", "Agree", "Strongly agree"], none: ["No response"] };
 
 export const show = (element: HTMLElement) => dashboard(element, {
   title: "Staff survey",
   filters: ["team"],
   table: table({
-    source: "Staff survey", asOf: "2026-10-31", date: "month",
+    source: "Staff survey", asOf: "2026-10-31",
     columns: {
-      month: { type: "date", label: "Month" },
       team: { type: "category", label: "Team" },
       question: { type: "category", label: "Question" },
       answer: { type: "category", label: "Answer" },
-      people: { type: "number", label: "People", format: ",.0f", overTime: "last" },
+      people: { type: "number", label: "People", format: ",.0f" },
     },
   }, rows),
   views: [

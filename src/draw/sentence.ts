@@ -17,10 +17,10 @@ function namesFor({ kind, target, compare, earlier }: AnyView): string[] {
 }
 
 /** Refuses a sentence that couldn't be filled in. */
-export function checkSentence(view: AnyView) {
+export function checkSentence(view: AnyView, isDated = true) {
   const { title } = view, sentence = (view as { sentence?: string | false | null }).sentence ?? false;
   if (sentence === false) return; // One that's off does no harm.
-  const names = namesFor(view), use = `Use ${listOf(names.map(n => `{${n}}`))}`;
+  const names = namesFor(view).filter(name => isDated || name !== "dates"), use = `Use ${listOf(names.map(n => `{${n}}`))}`;
   if (typeof sentence !== "string" || !sentence.trim()) fail(`"${title}" has the sentence "${sentence}". Use words, or leave it out.`);
   const asked = [...sentence.matchAll(IN_BRACES)].map(m => m[1]!), strange = asked.find(name => !names.includes(name));
   if (strange !== undefined) fail(`The sentence of "${title}" has {${strange}}, which this chart doesn't have. ${use}.`);

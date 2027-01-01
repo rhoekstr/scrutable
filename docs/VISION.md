@@ -36,14 +36,12 @@ Being accurate doesn't make up for a chart that takes five minutes to work out. 
 
 ## What's here now
 
-Bars, lines, single numbers, gauges, distributions, density, overlaps, surveys, heat tables, flows, maps and process maps, with linked filters, exports, a play button and a built-in 508 check. [How it works](HOW_IT_WORKS.md) has all of them, and [the changelog](../CHANGELOG.md) says when each one came.
+Bars, lines over time or along a number, single numbers, gauges, distributions, density, overlaps, surveys, heat tables, flows, maps and process maps, with linked filters, exports, a play button and a built-in 508 check. [How it works](HOW_IT_WORKS.md) has all of them, and [the changelog](../CHANGELOG.md) says when each one came.
 
 ## What's next
 
-1. **Tables without dates.** Today, every table needs a date column.
-2. **Line charts along a number,** such as a score at each percent, and not only over time.
-3. **The npm package,** `@awrylabs/scrutable`.
-4. **A pause on new charts,** to make what's here solid.
+1. **The npm package,** `@awrylabs/scrutable`.
+2. **A pause on new charts,** to make what's here solid.
 
 ## Being considered
 

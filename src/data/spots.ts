@@ -52,7 +52,7 @@ export function readSpots(title: string, table: Table, by: string, at: LocationC
   if (!spots.size) fail(`"${title}" has no dots on its map. Check that "${latitude}" and "${longitude}" are the right way around, and that its places are the right ones. The data has ${list(names.slice(0, 3))}.`);
   return spots;
 }
-export function checkAt(title: string, at: unknown, { columns }: Table["spec"]): asserts at is LocationColumns {
+export function checkAt(title: string, at: unknown, { columns }: Pick<Table["spec"], "columns">): asserts at is LocationColumns {
   const { latitude, longitude } = (at ?? {}) as Partial<LocationColumns>;
   if (typeof latitude !== "string" || typeof longitude !== "string" || Object.keys(at as LocationColumns).length > 2) return fail(`"${title}" needs at: { latitude: "...", longitude: "..." }, the two number columns that say where each dot goes.`);
   for (const name of [latitude, longitude]) if (!Object.hasOwn(columns, name) || columns[name]!.type !== "number") fail(`"${title}" uses "${name}" to say where its dots go, and it isn't a number column.`);

@@ -2,7 +2,7 @@
 import { inOrder, MOST, overTimeOf, partsOf } from "../data/answer.ts";
 import { fail } from "../data/error.ts";
 import { ARRIVED, AVERAGE, HERE, LEFT, NEXT } from "../data/own.ts";
-import type { NumberSpec, Table } from "../data/table.ts";
+import { isDated, type NumberSpec, type Table } from "../data/table.ts";
 import { addPart } from "../draw/parts.ts";
 import { CHANGE, process } from "../draw/process.ts";
 import { RIM } from "../draw/texture.ts";
@@ -56,6 +56,7 @@ function derive(view: AnyView, table: Table) {
     const name = view[setting]!, how = view[as];
     if (how === undefined) continue;
     if (!Object.hasOwn(RUNNING, how)) fail(`"${title}" has ${as}: "${how}". Use most or change.`);
+    if (!isDated(table.spec)) fail(`"${title}" has ${as}: "${how}", which is about dates, and the table has none. Leave it out.`);
     if (overTimeOf(table.spec, name) !== "running") fail(`"${title}" has ${as}: "${how}", and "${name}" isn't a running number. Use a column with overTime: "running", such as the one phasesFrom() makes with dates: "moved".`);
     const { columns } = table.spec, own = columns[name] as NumberSpec, { start, label } = RUNNING[how], column = start + name;
     table = { ...table, spec: { ...table.spec, columns: { ...columns, [column]: { ...own, label, ...(how === "most" ? {} : { overTime: "sum", format: `+${own.format.replace("+", "")}` }) } } }, numbers: { ...table.numbers, [column]: table.numbers[name]! } };

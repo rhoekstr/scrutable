@@ -13,9 +13,9 @@ const permits = [{ district: "Hillside", permits: 84 }, { district: "Riverbend",
 export const show = (element: HTMLElement) => dashboard(element, {
   title: "Building permits",
   table: table({
-    source: "Permit office", asOf: "2026-12-31", date: "month",
-    columns: { month: { type: "date", label: "Month" }, district: { type: "category", label: "District" }, permits: { type: "number", label: "Permits", format: ",.0f", overTime: "sum" } },
-  }, permits.map(row => ({ ...row, month: "2026-12" }))),
+    source: "Permit office", asOf: "2026-12-31",
+    columns: { district: { type: "category", label: "District" }, permits: { type: "number", label: "Permits", format: ",.0f" } },
+  }, permits),
   views: [
     { kind: "map", title: "Permits in each district", value: "permits", by: "district", places: districts },
     { kind: "bars", title: "Largest first", value: "permits", by: "district" },

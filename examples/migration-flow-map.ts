@@ -12,14 +12,13 @@ const moves = [
 export const show = (element: HTMLElement) => dashboard(element, {
   title: "Where people moved",
   table: table({
-    source: "Address changes", asOf: "2026-12-31", date: "month",
+    source: "Address changes", asOf: "2026-12-31",
     columns: {
-      month: { type: "date", label: "Month" },
       from: { type: "category", label: "Moved from" },
       to: { type: "category", label: "Moved to" },
-      people: { type: "number", label: "People", format: ",.0f", overTime: "sum" },
+      people: { type: "number", label: "People", format: ",.0f" },
     },
-  }, moves.map(move => ({ ...move, month: "2026-12" }))),
+  }, moves),
   views: [
     { kind: "map", title: "Largest moves", value: "people", by: "from", to: "to", places: usStates, width: "full" }, // Each state is shaded by who came in, minus who left.
     { kind: "bars", title: "Where people left", value: "people", by: "from" },

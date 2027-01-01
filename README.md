@@ -65,11 +65,11 @@ The data can also be an object for each row, such as `[{ month: "2026-11", depar
 
 **What to get right.** The first four change a number, or leave one out, without an error:
 
-- **A percent or an average goes in `rates`,** as two totals to divide: `divide: ["answered", "calls"]`. A column of averages would be added up.
+- **A percent or an average goes in `rates`,** as two totals to divide: `divide: ["answered", "calls"]`. A column of averages would be added up. For a Curve with one row for each point, a score can stay as it is, with `across: "none"`.
 - **`overTime: "sum"` is for what happens,** such as sales. **`"last"` is for what you count at a moment,** such as employees. It uses only the latest date, so a name with no row there isn't shown.
 - **A missing number is `null`.** In JavaScript, `Number("")` is 0. When one half of a rate is missing, send `null` for both.
 - **For "per 1,000 people",** send the people in thousands.
-- **Every row needs a date,** as text without a time: `2026-10` or `2026-10-31`.
+- **A date is text without a time:** `2026-10` or `2026-10-31`. Every row needs one, unless none of the data has dates. Then leave out `date` and `overTime`.
 - **An ID or a code is text,** such as `"01001"`.
 - **`earlier: true` needs dates.** Every date shows at first, so nothing is earlier. Call `board.dates("2026-01", "2026-12")` after it loads.
 - **Each chart outside the main import needs its own line,** such as `import "@awrylabs/scrutable/gauge"`.
@@ -86,6 +86,8 @@ Each one is complete and uses made-up data. Copy the closest one, and change the
 | Orders from an API | [orders-from-an-api.ts](examples/orders-from-an-api.ts) |
 | A CSV file | [csv-to-dashboard.ts](examples/csv-to-dashboard.ts) |
 | One percent and its target | [kpi-against-target.ts](examples/kpi-against-target.ts) |
+| Data without dates | [chart-without-dates.ts](examples/chart-without-dates.ts) |
+| A score as something else grows, such as learning curves | [learning-curves.ts](examples/learning-curves.ts) |
 | This year against last year, and a forecast | [year-over-year-and-forecast.ts](examples/year-over-year-and-forecast.ts) |
 | Averages before and after a change | [before-and-after-dumbbell.ts](examples/before-and-after-dumbbell.ts) |
 | A process, and where it gets stuck | [process-bottleneck.ts](examples/process-bottleneck.ts) |
@@ -120,6 +122,7 @@ Each one is complete and uses made-up data. Copy the closest one, and change the
 | What changed, before and after? | Before/After | `change` | `/change` |
 | How are the numbers spread out? | Distribution | `distribution` | `/distribution` |
 | How do two numbers go together? | Density | `density` | `/density` |
+| How does a number change as another one grows? | Curve: add `along` | `curve` | `/curve` |
 | How does a total split from step to step? | Sankey | `sankey` | `/sankey` |
 | Where does a process get stuck? | Process Map | `process` | `/process` |
 | How much do 2 or 3 groups share? | Overlap | `overlap` | `/overlap` |
@@ -163,6 +166,7 @@ Give Scrutable a table and say which charts you want. You don't have to decide a
 - **Before/After:** a dumbbell chart (also called a dumbbell plot or a connected dot plot), with two dots for each name, a line between them and every number beside it.
 - **Overlap:** an overlap donut, which works like a Venn diagram with numbers.
 - **Distribution:** how numbers are spread out (a density plot), instead of a histogram, with a box plot (box-and-whisker plot) over it if you like.
+- **Curve:** lines along a number in place of dates (an XY line chart), such as a learning curve, a dose and its response, or a score at each setting. Points are placed by value, on a linear or logarithmic scale.
 - **Density:** a density field, which is a 2D density plot that keeps the outliers as dots. It's for when a scatter plot would have too many points to read (overplotting). It also describes its shape in words and in a table.
 - **Sankey:** a Sankey diagram (also called a flow diagram, and close to an alluvial diagram). It follows a total from the names in one column to the names in the next. Choosing a name leaves only what goes to and from it, all the way across.
 - **Process Map:** a process flow with a box for each phase, in order. Its height is how many are there now, and its width is how long the phase takes on average, so a bottleneck is easy to see. Scrutable can work both out from a list of when each item arrived in each phase. It can play, too, with bubbles that go from phase to phase.
@@ -219,7 +223,7 @@ Give Scrutable a table and say which charts you want. You don't have to decide a
 
 ## Load only the charts you use
 
-The npm package comes in pieces. The main import is 105 KB zipped, and has bars, line charts, single numbers, pills, filters, tables, exports and the 508 check. Each other chart is one more line, such as `import "@awrylabs/scrutable/map"`, and most add 3 to 10 KB. Everything together is 249 KB. [Every import and its size](docs/HOW_IT_WORKS.md#add-the-charts-you-need).
+The npm package comes in pieces. The main import is 106 KB zipped, and has bars, line charts, single numbers, pills, filters, tables, exports and the 508 check. Each other chart is one more line, such as `import "@awrylabs/scrutable/map"`, and most add 3 to 10 KB. Everything together is 255 KB. [Every import and its size](docs/HOW_IT_WORKS.md#add-the-charts-you-need).
 
 ## Run the sample page and the playground
 
@@ -231,7 +235,7 @@ Then open http://127.0.0.1:8010 for a sample dashboard, or http://127.0.0.1:8010
 
 ## Version and testing
 
-**Version 2.9.0.** [What changed in each version](CHANGELOG.md). [Vision and plan](docs/VISION.md). The goal is a chart you can read in five seconds. The charts are tested in Chromium (the browser behind Chrome and Edge), Firefox and WebKit (the engine behind Safari), and version 2.1.0 was checked in Safari on a simulated iPhone. Testing with people, including those who use a screen reader every day, is still to come.
+**Version 2.10.0.** [What changed in each version](CHANGELOG.md). [Vision and plan](docs/VISION.md). The goal is a chart you can read in five seconds. The charts are tested in Chromium (the browser behind Chrome and Edge), Firefox and WebKit (the engine behind Safari), and version 2.1.0 was checked in Safari on a simulated iPhone. Testing with people, including those who use a screen reader every day, is still to come.
 
 ## License
 

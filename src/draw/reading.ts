@@ -4,7 +4,7 @@ import { fitted, format, LONGEST, readDate, type Format } from "../data/format.t
 import { lengthOf } from "../data/periods.ts";
 import { fill, fillAll } from "./sentence.ts";
 import type { Notes } from "../data/notes.ts";
-import type { NumberSpec, TableSpec } from "../data/table.ts";
+import { isDated, type NumberSpec, type TableSpec } from "../data/table.ts";
 import type { Cell } from "./export.ts";
 import { extraColumns, othersIn, readExtras, sayAhead, sayChange, sayCount, sayDates, sayNow, type Column } from "./extras.ts";
 import { hasLeaders, KINDS, type Kind } from "./kinds.ts";
@@ -109,12 +109,13 @@ export class Reading {
   shows(isExact: boolean) {
     const { unit } = isExact ? this.meaning.format : this.short;
     const { label, along, formats } = this.meaning, units = formats && (isExact ? formats : this.shorts!).map(f => f.unit);
-    if (this.shown.answer.survey) return `Share of ${lower(label)}. ${this.period}`;
+    const when = this.isDated ? `. ${this.period}` : "";
+    if (this.shown.answer.survey) return `Share of ${lower(label)}${when}`;
     // Each number says its own unit, unless they share one.
-    const sayAll = (names: string[], units: string[]) => `${listAll(names.map((name, k) => name + (units[k] && ` in ${units[k]}`)))}. ${this.period}`;
+    const sayAll = (names: string[], units: string[]) => listAll(names.map((name, k) => name + (units[k] && ` in ${units[k]}`))) + when;
     if (units && new Set(units).size > 1) return sayAll(this.labels!, units);
     if (this.spec.wide) { const { label: wide, format } = this.meaning.shade!; return sayAll([label, wide], [unit, format.unit]); }
-    return `${label}${unit && `, in ${unit}`}${along ? `${unit && ","} by ${lower(along.label)}${along.format.unit && `, in ${along.format.unit}`}` : ""}. ${this.period}${this.explain()}`;
+    return `${label}${unit && `, in ${unit}`}${along ? `${unit && ","} by ${lower(along.label)}${along.format.unit && `, in ${along.format.unit}`}` : ""}${when}${this.explain()}`;
   }
 
   /** What the tooltip says. It reads like the table, so the two always agree. */
@@ -197,6 +198,8 @@ export class Reading {
 
   private labelOf = (name: string) => specOf(this.source, name).label;
   private read = (name: string) => { const { label, format: code } = specOf(this.source, name); return { label, format: format(code) }; };
+  /** Whether the data has dates. Without any, nothing says one but the source. */
+  private get isDated() { return isDated(this.source); }
   private get period() { const said = readPeriod(this.shown.answer, this.labelOf); return this.isMoment(this.shown.answer) ? `As of ${said}` : said; }
   /** True for a number at one moment, such as how many people there are, however many dates are chosen. */
   private isMoment({ covers }: Answer) { return covers.every(({ from, to }) => from === to) && (this.spec.values ?? covers.map(c => c.column)).every(name => partsOf(this.source, name)!.every(p => isAtMoment(this.source, p))); }
@@ -227,9 +230,9 @@ export class Reading {
     const all = spec.values ?? [spec.value, spec.shade ?? spec.wide].filter(name => name !== undefined), counted = [...all.flatMap(name => partsOf(source, name)!), ...(spec.along ? partsOf(source, spec.along)! : []), ...(spec.count ? [spec.count] : [])], isLast = counted.some(p => (source.columns[p] as NumberSpec).overTime === "last");
     const others = answer.items.find(isOthers), shown = answer.items.length - (others ? 1 : 0), isShare = (!!answer.survey || hasLeaders(spec)) && splits.at(-1)!.kept.size > 0, isCompared = ["bars", "process"].includes(spec.kind) && splits[0]!.kept.size > 0;
     const isRunning = (part: string) => overTimeOf(source, part) === "running";
-    const making = (name: string) => { if (name.startsWith(MOST)) return `${this.labelOf(name)} is the most on any date showing.`; const parts = partsOf(source, name)!, answer = source.rates?.[name]?.answer; return answer ? `The share of known answers that are "${answer.yes}".` : parts.length > 1 ? `${this.labelOf(parts[0]!)} divided by ${this.labelOf(parts[1]!)}. Each is added up first.` : `${this.labelOf(name)}, added up from the rows that match${isRunning(name) ? ", from the first date there is to the last one showing" : ""}.`; };
+    const making = (name: string) => { if (name.startsWith(MOST)) return `${this.labelOf(name)} is the most on any date showing.`; const parts = partsOf(source, name)!, answer = source.rates?.[name]?.answer; return answer ? `The share of known answers that are "${answer.yes}".` : parts.length > 1 ? `${this.labelOf(parts[0]!)} divided by ${this.labelOf(parts[1]!)}. Each is added up first.` : (source.columns[name] as NumberSpec).across === "none" ? `${this.labelOf(name)}, as it was sent in each row.` : `${this.labelOf(name)}, added up from the rows that match${isRunning(name) ? ", from the first date there is to the last one showing" : ""}.`; };
     const made = all.length > 1 ? all.map(v => partsOf(source, v)!.length > 1 ? `${this.labelOf(v)} is ${lower(making(v))}` : making(v)).join(" ") : making(spec.value);
-    const each = answer.grid?.each, when = each ? ` There's one for each ${each}.${isLast && each !== "date" ? LAST_IN : ""}` : KINDS[spec.kind].eachDate ? ` There's one for each ${answer.until === undefined ? "date" : lengthOf(answer.dates[0]!)}.${isLast && answer.until !== undefined ? LAST_IN : ""}` : isLast ? " Things counted at a moment use only the latest date." : counted.every(isRunning) ? "" : " Every date showing is included.";
+    const each = answer.grid?.each, when = !this.isDated ? "" : each ? ` There's one for each ${each}.${isLast && each !== "date" ? LAST_IN : ""}` : KINDS[spec.kind].eachDate ? ` There's one for each ${answer.until === undefined ? "date" : lengthOf(answer.dates[0]!)}.${isLast && answer.until !== undefined ? LAST_IN : ""}` : isLast ? " Things counted at a moment use only the latest date." : counted.every(isRunning) ? "" : " Every date showing is included.";
     const { regions = [] } = this.chart, { points } = this, about = this.chart.own ? this.chart.own.about(this.shown) : this.chart.about?.(this.shown);
     return ([
       ["In short", points],
@@ -238,7 +241,7 @@ export class Reading {
       ["Map shapes", spec.places?.source && `${spec.places.source}.${regions.length ? ` Its regions are pulled apart: ${listAll(regions, true)}. Each one keeps its shape, and they all have one scale.` : ""}`],
       ["How it's made", (this.chart.own?.made?.(this.shown) ?? made) + when],
       ["Rounding", this.shorts?.some((s, k) => s !== this.meaning.formats![k]) ? "The chart shortens its numbers so they fit. The table has them in full." : !this.shorts && this.short !== this.meaning.format && `The chart ${this.short.unit === this.meaning.format.unit ? "leaves out some decimals" : `counts in ${this.short.unit}`}, so its numbers fit. The table has them in full.`],
-      ["Dates", `${this.period}.`],
+      ["Dates", this.isDated && `${this.period}.`],
       ["Projections", spec.projection && `Dates after ${readDate(this.lastReal)} are projected. They come with the data, from "${this.labelOf(spec.projection.value)}". Scrutable doesn't work them out.`],
       ["Compared with", this.shown.extras.before && `The same dates ${answer.earlier!.years === 1 ? "a year" : `${answer.earlier!.years} years`} earlier: ${readRange(answer.earlier!.from, answer.earlier!.to)}.`],
       ["Filters in use", `${this.filters.join("; ") || "None"}.${isShare ? " The shares are still of everything, so a choice doesn't make its own share 100%." : isCompared ? ` The other ${spec.kind === "bars" ? "bars" : "phases"} stay, to compare with.` : ""}`],
@@ -265,7 +268,8 @@ export class Reading {
     const { answer, label } = this.shown, { dates, items, projected } = answer, { by } = this.spec, width = items.length, { eachDate } = this.kind;
     const day = isFile ? (date: string) => date : readDate, own = this.chart.own?.rows(this.shown, isFile, most);
     // Without a name, the one row says its dates.
-    if (own) return by || !this.kind.isOne ? own : own.map(([, ...rest], i) => [i ? readPeriod(answer, this.labelOf, day) : "Dates", ...rest]);
+    const head = this.isDated ? "Dates" : "Rows", all = () => this.isDated ? readPeriod(answer, this.labelOf, day) : this.filters.length ? "The ones that match" : "All";
+    if (own) return by || !this.kind.isOne ? own : own.map(([, ...rest], i) => [i ? all() : head, ...rest]);
     const cell = (at: number) => this.cell(at, isFile), extra = (c: Column, at: number) => this.readColumn(c, at, isFile);
     const more = this.columns(eachDate && width > 1);
     if (isFile && projected < dates.length) more.push({ label: "Projected", cell: at => at >= projected * width ? "Yes" : "No" });
@@ -277,8 +281,8 @@ export class Reading {
     if (eachDate) return [["Date", ...items.map(i => nameItem(i) || label), ...more.map(c => c.label)],
       ...dates.slice(0, most).map((date, d) => [day(date) + (d >= projected && !isFile ? " (projected)" : ""), ...items.map((_, k) => cell(d * width + k)), ...more.map(c => extra(c, d * width))])];
     // A number can include many dates, so its row says all of them.
-    return [[by ? this.labelOf(by) : "Dates", label, ...more.map(c => c.label)],
-      ...items.slice(0, most).map((item, k) => [nameItem(item) || readPeriod(answer, this.labelOf, day), cell(k), ...more.map(c => isOthers(item) ? "" : extra(c, k))])];
+    return [[by ? this.labelOf(by) : head, label, ...more.map(c => c.label)],
+      ...items.slice(0, most).map((item, k) => [nameItem(item) || all(), cell(k), ...more.map(c => isOthers(item) ? "" : extra(c, k))])];
   }
 }
 

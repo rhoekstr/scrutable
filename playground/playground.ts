@@ -93,15 +93,20 @@ function showSample() {
   const splits = () => all.filter(([, c]) => c.type === "category" || c.type === "groups").map(option);
   by.replaceChildren(...splits()); then.replaceChildren(...splits());
   then.selectedIndex = Math.min(1, then.length - 1); // The same column twice would be refused.
+  const isDated = sample.spec.date !== undefined, offer = (kinds: string[], isHere: boolean) => { for (const option of kind.options) if (kinds.includes(option.value)) option.hidden = option.disabled = !isHere; };
   // These need two columns to split by, or two numbers.
-  for (const option of kind.options) if (PAIRS.includes(option.value)) option.hidden = option.disabled = then.length < 2; else if (TWO.includes(option.value)) option.hidden = option.disabled = along.length < 2;
-  for (const option of kind.options) if (option.value === "map") option.hidden = option.disabled = !Object.hasOwn(columns, "state"); else if (option.value === "overlap") option.hidden = option.disabled = !all.some(([, c]) => c.type === "groups"); else if (option.value === "change") option.hidden = option.disabled = sample.hasPriorYear === false;
+  offer(PAIRS, then.length > 1); offer(["density"], along.length > 1);
+  offer(["map"], Object.hasOwn(columns, "state")); offer(["overlap"], all.some(([, c]) => c.type === "groups"));
+  // Its lines need few names, and a number with few values, such as the amounts someone tried.
+  offer(["curve"], sample.views.some(view => view.kind === "curve"));
+  // Without dates, there's nothing over time, and no year before.
+  offer(["change"], isDated && sample.hasPriorYear !== false); offer(["dual", "lines"], isDated && along.length > 1); offer(["trend", "heat", "multiples", "level"], isDated);
   if (kind.selectedOptions[0]!.disabled) kind.value = "bars";
   showFields();
   // Dates can be joined, and not split. The choice stays for the next sample when that one can have it too.
   const { value: chosen } = each, [own, ...longer] = STEPS.slice(STEPS.indexOf(sample.dates ?? "month"));
   each.replaceChildren(make("option", { value: "" }, upper(own!)), ...longer.map(name => make("option", { value: name }, upper(name))));
-  each.value = sample.each ?? (longer.some(name => name === chosen) ? chosen : ""); each.disabled = !longer.length;
+  each.value = isDated ? sample.each ?? (longer.some(name => name === chosen) ? chosen : "") : ""; each.disabled = !longer.length; get("step").hidden = !isDated;
   get("ideas").replaceChildren(...[...sample.ideas, "Choose the grid at the top of a chart to see its table, then again for the chart.", "Put the mouse away. Tab moves (Option and Tab in Safari on a Mac), Space and Enter choose, and Escape closes a menu."].map(idea => make("li", {}, idea)));
 }
 
@@ -191,14 +196,14 @@ get("pale").addEventListener("click", () => {
 });
 
 /** Kinds that show whole numbers, so there's nothing to split. */
-const WHOLE = ["number", "gauge", "level", "dual", "lines"], TWO = ["density", "dual", "lines"], PAIRS = ["sankey", "names"], TILED = ["hexagons", "circles", "squares"], GROUNDED = ["trend", "dual", "lines", "change", "multiples", "distribution", "density"];
+const WHOLE = ["number", "gauge", "level", "dual", "lines"], TWO = ["density", "curve", "dual", "lines"], PAIRS = ["sankey", "names"], TILED = ["hexagons", "circles", "squares"], GROUNDED = ["trend", "dual", "lines", "change", "multiples", "distribution", "density", "curve"];
 function showFields() {
   get("split").hidden = [...WHOLE, "map"].includes(kind.value); get("across").hidden = !TWO.includes(kind.value); get("next").hidden = !PAIRS.includes(kind.value); get("ground").hidden = !GROUNDED.includes(kind.value);
   get("beside").textContent = kind.value === "names" ? "Across" : "Then by";
-  get("joined").textContent = kind.value === "density" ? "Against" : "And";
+  get("joined").textContent = kind.value === "density" ? "Against" : kind.value === "curve" ? "Along" : "And";
   // One scale can't hold dollars and people, so only what fits beside the first number can be chosen.
   const { columns, rates = {} } = sample.spec, unit = (name: string) => (("format" in (columns[name] ?? {}) ? (columns[name] as { format: string }) : rates[name])?.format ?? "").replace(/[^$%]/g, "");
-  for (const option of along.options) option.hidden = option.disabled = option.value === value.value || kind.value === "lines" && unit(option.value) !== unit(value.value);
+  for (const option of along.options) option.hidden = option.disabled = option.value === value.value || kind.value === "curve" && Object.hasOwn(rates, option.value) || kind.value === "lines" && unit(option.value) !== unit(value.value);
   if (along.selectedOptions[0]?.disabled !== false) along.selectedIndex = [...along.options].findIndex(o => !o.disabled);
 }
 kind.addEventListener("change", showFields); value.addEventListener("change", showFields);
@@ -207,9 +212,9 @@ adding.addEventListener("submit", event => {
   if (wanted.length >= MOST_CHARTS) { said.textContent = `That's ${MOST_CHARTS} charts, which is plenty for one page. Choose Start over to clear them.`; return; }
   if (kind.value === "lines" && !along.value) { said.textContent = `Nothing else here is in the same unit as ${value.selectedOptions[0]!.text}.`; return; }
   const name = (select: HTMLSelectElement) => select.selectedOptions[0]?.text ?? "", plain = name(value);
-  const split = { trend: `${plain} over time by ${name(by).toLowerCase()}`, bars: `${plain} by ${name(by).toLowerCase()}`, upright: `${plain} by ${name(by).toLowerCase()}`, change: `${plain}, before and after`, multiples: `${plain} over time, for each ${name(by).toLowerCase()}`, number: plain, gauge: plain, level: `${plain} against the prior year`, overlap: `How ${name(by).toLowerCase()} overlap, by ${plain.toLowerCase()}`, distribution: `${plain}, spread out by ${name(by).toLowerCase()}`, density: `${plain} against ${name(along).toLowerCase()}`, dual: `${plain} and ${name(along).toLowerCase()}`, lines: `${plain} and ${name(along).toLowerCase()} on one scale`, sankey: `${plain}, from ${name(by).toLowerCase()} to ${name(then).toLowerCase()}`, heat: `${plain} in each ${name(by).toLowerCase()}`, map: `${plain} on a map`, names: `${plain}, by ${name(by).toLowerCase()} and ${name(then).toLowerCase()}`, tiles: `${plain}, a tile for each ${name(by).toLowerCase()}` };
+  const split = { trend: `${plain} over time by ${name(by).toLowerCase()}`, bars: `${plain} by ${name(by).toLowerCase()}`, upright: `${plain} by ${name(by).toLowerCase()}`, change: `${plain}, before and after`, multiples: `${plain} over time, for each ${name(by).toLowerCase()}`, number: plain, gauge: plain, level: `${plain} against the prior year`, overlap: `How ${name(by).toLowerCase()} overlap, by ${plain.toLowerCase()}`, distribution: `${plain}, spread out by ${name(by).toLowerCase()}`, density: `${plain} against ${name(along).toLowerCase()}`, curve: `${plain} by ${name(along).toLowerCase()}`, dual: `${plain} and ${name(along).toLowerCase()}`, lines: `${plain} and ${name(along).toLowerCase()} on one scale`, sankey: `${plain}, from ${name(by).toLowerCase()} to ${name(then).toLowerCase()}`, heat: `${plain} in each ${name(by).toLowerCase()}`, map: `${plain} on a map`, names: `${plain}, by ${name(by).toLowerCase()} and ${name(then).toLowerCase()}`, tiles: `${plain}, a tile for each ${name(by).toLowerCase()}` };
   const tiles = TILED.includes(kind.value) && kind.value, chosen = (tiles ? "tiles" : kind.value) as keyof typeof split, onMap = chosen === "map" || tiles && by.value === "state", asked = get<HTMLSelectElement>("zero").value, zero = GROUNDED.includes(chosen) && asked ? { zero: asked === "true" } : {};
-  const chart = { kind: chosen === "upright" ? "bars" : chosen === "names" ? "heat" : tiles ? "map" : chosen, title: split[chosen], ...(chosen === "dual" || chosen === "lines" ? { values: [value.value, along.value] } : chosen === "multiples" ? { chart: { kind: "trend", value: value.value, ...zero } } : { value: value.value }), ...(chosen !== "multiples" && zero), ...(chosen === "sankey" ? { stages: [by.value, then.value] } : !WHOLE.includes(chosen) && { by: chosen === "map" ? "state" : by.value }), ...(onMap && { places: usStates }), ...(tiles && { tiles }), ...(chosen === "upright" && { upright: true }), ...(chosen === "names" && { across: then.value }), ...(chosen === "density" && { along: along.value }), ...(chosen === "level" && { earlier: true }), ...size("width", "half"), ...size("height", "medium") } as DashboardSpec["views"][number];
+  const chart = { kind: chosen === "upright" ? "bars" : chosen === "names" ? "heat" : tiles ? "map" : chosen, title: split[chosen], ...(chosen === "dual" || chosen === "lines" ? { values: [value.value, along.value] } : chosen === "multiples" ? { chart: { kind: "trend", value: value.value, ...zero } } : { value: value.value }), ...(chosen !== "multiples" && zero), ...(chosen === "sankey" ? { stages: [by.value, then.value] } : !WHOLE.includes(chosen) && { by: chosen === "map" ? "state" : by.value }), ...(onMap && { places: usStates }), ...(tiles && { tiles }), ...(chosen === "upright" && { upright: true }), ...(chosen === "names" && { across: then.value }), ...((chosen === "density" || chosen === "curve") && { along: along.value }), ...(chosen === "level" && { earlier: true }), ...size("width", "half"), ...size("height", "medium") } as DashboardSpec["views"][number];
   void draw([...wanted, chart], () => `Added ${split[chosen]}, at the end. The filters are off again.${chosen === "level" ? " If it has nothing to compare with, choose a later From date." : ""}${chosen === "upright" && !get("charts").shadowRoot!.querySelector(".view:last-child .upright") ? " There isn't room here for every name under its own bar, so the bars lie across. Try a wider window, or split by something with fewer or shorter names." : ""}`);
 });
 get("reset").addEventListener("click", () => { void draw([...sample.views], "The sample is back to how it started."); });

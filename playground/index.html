@@ -53,7 +53,7 @@
   <div class="top">
     <section id="general" aria-labelledby="about-general">
       <h2 id="about-general">Charts that filter each other</h2>
-      <p>Counts and amounts, by group and over time: city jobs, a staff survey, library visits, trail repairs and bus service.</p>
+      <p>Counts and amounts, by group, over time or along a number: city jobs, a staff survey, library visits, trail repairs, bus service and garden beds.</p>
       <fieldset><legend>Pick a sample</legend><div class="choices"></div></fieldset>
     </section>
     <section id="geographies" aria-labelledby="about-geographies">
@@ -126,7 +126,7 @@
     <fieldset>
       <legend>Add a chart</legend>
       <div class="row">
-        <label class="field">Kind <select id="kind"><option value="bars">Horizontal Bar</option><option value="upright">Vertical Bar</option><option value="change">Before/After</option><option value="trend">Trend</option><option value="dual">Dual Axis</option><option value="lines">Multi-Line</option><option value="distribution">Distribution</option><option value="density">Density</option><option value="overlap">Overlap</option><option value="sankey">Sankey</option><option value="heat">Heat Timeline</option><option value="names">Heat Table</option><option value="map">Filled Map</option><option value="hexagons">Hex Map</option><option value="circles">Circle Map</option><option value="squares">Square Map</option><option value="multiples">Small Multiples</option><option value="number">Card</option><option value="gauge">Gauge</option><option value="level">Level</option></select></label>
+        <label class="field">Kind <select id="kind"><option value="bars">Horizontal Bar</option><option value="upright">Vertical Bar</option><option value="change">Before/After</option><option value="trend">Trend</option><option value="dual">Dual Axis</option><option value="lines">Multi-Line</option><option value="distribution">Distribution</option><option value="density">Density</option><option value="curve">Curve</option><option value="overlap">Overlap</option><option value="sankey">Sankey</option><option value="heat">Heat Timeline</option><option value="names">Heat Table</option><option value="map">Filled Map</option><option value="hexagons">Hex Map</option><option value="circles">Circle Map</option><option value="squares">Square Map</option><option value="multiples">Small Multiples</option><option value="number">Card</option><option value="gauge">Gauge</option><option value="level">Level</option></select></label>
         <label class="field">Showing <select id="value"></select></label>
         <label class="field" id="across" hidden><span id="joined">Against</span> <select id="along"></select></label>
         <label class="field" id="split">Split by <select id="by"></select></label>
@@ -243,8 +243,13 @@ import { usStates } from "@awrylabs/scrutable/us-states";</code></pre>
   <section aria-labelledby="new">
     <details>
       <summary><h3 id="new">What's new</h3></summary>
-      <p>This is version 2.9.0. More is on the way.</p>
+      <p>This is version 2.10.0. More is on the way.</p>
       <ul>
+        <li><time datetime="2027-01-01">January 1, 2027</time>:
+          <ul>
+            <li>Data doesn't need dates, and a new chart, Curve, draws lines along a number. Pick Garden beds, under General data, to see both.</li>
+          </ul>
+        </li>
         <li><time datetime="2026-12-31">December 31, 2026</time>:
           <ul>
             <li>A process map can play, with bubbles that go from phase to phase. Open Processes, and press the play button under the first chart.</li>

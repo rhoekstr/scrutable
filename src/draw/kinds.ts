@@ -39,6 +39,7 @@ export const KINDS: Kinds = {
   overlap: { ...SPLIT, name: "an Overlap", most: undefined, tellsApart: true, takes: ["list", ...POINTED] },
   distribution: { ...SPLIT, name: "a Distribution", isSmall: true, most: INSIDES.length, by: "maybe", tellsApart: true, takes: ["count", "per", "scale", "boxplot", "tooltip", "zero"] },
   density: { ...SPLIT, name: "a Density", most: 3, by: "maybe", tellsApart: true, takes: ["along", "count", "scale", "alongScale", "outline", "middle", "tooltip", "zero"] },
+  curve: { ...SPLIT, name: "a Curve", most: undefined, by: "maybe", tellsApart: true, takes: ["along", "alongScale", "tooltip", "zero"] },
   sankey: { ...SPLIT, name: "a Sankey", most: INSIDES.length + 1, by: "never", tellsApart: true, takes: ["stages", "tooltip"] },
   survey: { ...SPLIT, name: "a Survey", isSmall: true, most: undefined, takes: ["answers", "sides", "questions", "tooltip"] },
   heat: { ...SPLIT, name: "a Heat Table", moves: false, most: undefined, takes: ["across", "order", "each", "scale", "tooltip"] },

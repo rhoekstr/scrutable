@@ -44,13 +44,25 @@ test("light, dark and accent change at once, and keep the filters", async () => 
   await page.close();
 });
 
+test("a sample without dates offers only what works without them, and a curve", async () => {
+  const { page, complaints } = await browser.open("/playground/"), offered = () => page.locator("#kind option:not([disabled])").evaluateAll(all => all.map(o => (o as HTMLOptionElement).value));
+  assert.ok(!(await offered()).includes("curve")); assert.equal(await page.locator("#step").isVisible(), true);
+  await page.getByLabel("Garden beds").check();
+  assert.deepEqual(await offered(), ["bars", "upright", "distribution", "density", "curve", "sankey", "names", "hexagons", "circles", "squares", "number", "gauge"]);
+  assert.equal(await page.locator("#step").isVisible(), false);
+  await page.locator("#kind").selectOption("curve"); await page.locator("#by").selectOption({ label: "Garden" }); await page.getByRole("button", { name: "Add it" }).click();
+  await view(page, "Harvest in kilograms by water for each bed, in liters a week").locator(".line-name").nth(2).waitFor();
+  assert.deepEqual(await failed(page), []); assert.deepEqual(complaints, []);
+  await page.close();
+});
+
 test("anyone can add a chart, check it all and start over, by keyboard", async () => {
   const { page, complaints } = await browser.open("/playground/");
   // A sample with one column to split by can't have a Sankey chart.
   const flow = page.locator("#kind [value=sankey]"), samples = page.locator("#general input");
   assert.equal(await flow.isDisabled(), false);
   await page.locator("#kind").selectOption("sankey");
-  await samples.last().check();
+  await page.getByLabel("Bus service").check();
   assert.deepEqual([await flow.isDisabled(), await page.locator("#kind").inputValue(), await page.locator("#next").isVisible()], [true, "bars", false]);
   await samples.first().check();
   await page.locator("#kind").selectOption("trend");
