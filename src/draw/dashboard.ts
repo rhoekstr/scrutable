@@ -24,7 +24,7 @@ import type { Grid } from "./grid.ts";
 import { Inks, MAIN } from "./inks.ts";
 import { hasLeaders, KINDS, listOf } from "./kinds.ts";
 import { Moves, settle } from "./motion.ts";
-import { loadFont, mapPart, partOf, partStyles } from "./parts.ts";
+import { loadFont, mapPart, partOf, partStyles, sayAlone, setupPart, type Setup } from "./parts.ts";
 import { Player } from "./player.ts";
 import type { Filtered } from "./reading.ts";
 import type { Where } from "./stack.ts";
@@ -48,8 +48,10 @@ export type DashboardSpec = {
   each?: Increment;
   /** Light or dark, the accent color, the palette, patterns, contrast and movement. */
   look?: Look;
-  /** What every chart's Menu leaves out. The page can leave these out too, with data-downloads="off" or data-check="off". */
-  menu?: { downloads?: boolean; check?: boolean };
+  /** What every chart's Menu has. Downloads and the 508 check are there unless you say false. The page can leave these out too, with data-downloads="off" or data-check="off". */
+  menu?: { downloads?: boolean; check?: boolean;
+    /** The setup code for each chart, so people can make one like it. It's off without this, and needs `import "@awrylabs/scrutable/setup"` unless you import `/all`. The page can turn it off with data-setup="off". */
+    setup?: boolean };
   /** The address of scrutable-worker.js. Without it, the counting runs in the page. */
   worker?: string;
   /** The heading level for the title, from 1 to 5. It's 2 without this. */
@@ -86,7 +88,7 @@ const MOST_CHOICES = 10_000;
 const MANY = 20;
 
 /** The settings once every view has been read. */
-type Ready = Omit<DashboardSpec, "views" | "table"> & { table: Table; views: AnyView[]; /** Headings, and how many charts are before each. */ heads: { title: string; at: number }[]; /** For each view, the place of the Expanding Card it's in. */ inside: (number | undefined)[] };
+type Ready = Omit<DashboardSpec, "views" | "table"> & { table: Table; views: AnyView[]; /** Headings, and how many charts are before each. */ heads: { title: string; at: number }[]; /** For each view, the place of the Expanding Card it's in. */ inside: (number | undefined)[]; setup?: ReturnType<Setup["make"]> };
 
 export async function dashboard(element: HTMLElement, asked: DashboardSpec): Promise<Dashboard> {
   if (typeof element?.attachShadow !== "function") fail("The dashboard needs an element that's on the page to go in.");
@@ -101,8 +103,9 @@ export async function dashboard(element: HTMLElement, asked: DashboardSpec): Pro
   let spec: Ready = { ...asked, table: sent, heads, inside, views: charts.map(v => readView(v, sent.spec)) };
   if (spec.level !== undefined && ![1, 2, 3, 4, 5].includes(spec.level)) fail("The dashboard's level must be a whole number from 1 to 5.");
   if (spec.find !== undefined && typeof spec.find !== "boolean") fail(`The dashboard's find is "${spec.find}". Use true or false.`);
-  onlyThese(spec.menu ?? {}, ["downloads", "check"], "The dashboard's menu");
+  onlyThese(spec.menu ?? {}, ["downloads", "check", "setup"], "The dashboard's menu");
   for (const [name, on] of Object.entries(spec.menu ?? {})) if (on !== undefined && typeof on !== "boolean") fail(`The menu's ${name} is "${on}". Use true or false.`);
+  if (spec.menu?.setup) spec.setup = (setupPart() ?? fail(`The menu's setup is ${sayAlone("setup")}`)).make({ ...spec, views: charts });
   const each = checkEach(spec);
   checkLook(spec.look, spec.table); // Finds mistakes before anything is drawn.
   if (spec.views.some(v => v?.layers)) spec = { ...spec, ...partOf("map")?.map!.withLayers(spec.views, spec.table) };
@@ -257,7 +260,7 @@ class Board {
     this.nothing.textContent = `Showing all.${spec.views.some(v => columnsOf(v).length) ? " Choose a name in a chart to filter." : ""}`;
 
     this.views = spec.views.map((v, i) => {
-      const shell = this.shellFor(() => this.views[i]?.title ?? v.title, v.kind !== "expand" && isOverTime(v), Number(spec.heads.some(h => h.at <= i)) + Number(spec.inside[i] !== undefined)), splits = (v.steps ?? [v]).flatMap(columnsOf).map(column => this.splitFor(column, i));
+      const shell = this.shellFor(i, () => this.views[i]?.title ?? v.title, v.kind !== "expand" && isOverTime(v), Number(spec.heads.some(h => h.at <= i)) + Number(spec.inside[i] !== undefined)), splits = (v.steps ?? [v]).flatMap(columnsOf).map(column => this.splitFor(column, i));
       if (v.columns) return new (partOf(v.kind)!.grid!.Grid)(v, spec.table.spec, { ...shell, split: splits[0]!, row: { full: this.full, draw: isStill => this.show(false, i, isStill), changed: () => { this.closeReport(); this.player.leave(); this.repairSoon(); } }, splitOf: name => ({ ...this.splitFor(name, i), label: columns[name]!.label, kept: this.keptIn(name) }), open: (column, name) => this.open(i, column, name) });
       return new View(v, spec.table.spec, { ...shell, ...(KINDS[v.kind].grows && { showNames: most => { this.closeReport(); return this.change({ kind: "most", question: this.firstOf(i), most }); } }), notes: notes[i], splits, goTo: step => this.quietly(this.goUp(v.steps!, step)), ink: item => v.values ? this.numberInks.of(item, i) : MAIN });
     });
@@ -299,7 +302,7 @@ class Board {
     // The device and the page can both change their minds while the charts are showing.
     const asked = Object.values(this.device), page = new MutationObserver(recolor);
     asked.forEach(a => a.addEventListener("change", recolor));
-    page.observe(document.documentElement, { attributeFilter: ["data-contrast", "data-motion", "data-textures", "data-downloads", "data-check"] });
+    page.observe(document.documentElement, { attributeFilter: ["data-contrast", "data-motion", "data-textures", "data-downloads", "data-check", "data-setup"] });
     // The page's own font can arrive after the charts are drawn, and its letters aren't the same width.
     let fontSoon = 0;
     const drawFont = () => { if (this.spec.look?.font && !this.removed) { this.cards.forEach(v => v.redraw()); this.full.fit(); this.repairSoon(); } }, newFont = () => { clearTimeout(fontSoon); fontSoon = window.setTimeout(drawFont); };
@@ -354,10 +357,11 @@ class Board {
   }
 
   /** What every card gets, whatever is in it. */
-  private shellFor(title: () => string, isOverTime: boolean, under = 0): Shell {
+  private shellFor(i: number, title: () => string, isOverTime: boolean, under = 0, small?: string): Shell {
+    const say = (text: string) => this.announce(`${title()}: ${text}.`);
     return {
       level: Math.min(6, (this.spec.level ?? 2) + 1 + under), lastReal: this.counter.dates.at(-1)!, player: isOverTime ? words => this.player.buttonsFor(title, words) : undefined,
-      check: card => { this.player.pause(); this.checker.repair(); const found = this.checker.inspect(card.element); this.tell(...sayChecks(found)); return found; }, checkAll: () => this.api.showCheck(), say: text => this.announce(`${title()}: ${text}.`),
+      check: card => { this.player.pause(); this.checker.repair(); const found = this.checker.inspect(card.element); this.tell(...sayChecks(found)); return found; }, checkAll: () => this.api.showCheck(), say, setup: () => this.spec.setup!(i, say, small),
       changed: () => { this.full.fit(); this.repairSoon(); }, clearFilters: () => this.quietly(this.clear()), toggleFull: card => { this.full.toggle(card); this.repairSoon(); },
     };
   }
@@ -384,7 +388,7 @@ class Board {
   private open(i: number, c: number, name: string) {
     const { spec: { table: { spec: table }, views } } = this, { by, columns } = views[i]!, column = columns![c]!, isWhole = KINDS[column.kind].by === "always" || !by, label = by ? table.columns[by]!.label : "";
     const spec = (this.views[i] as Grid).withZero(c, { ...column, by: isWhole ? by : undefined, title: !by ? column.title! : isWhole ? `${column.title} by ${lower(label)}` : `${name}: ${column.title}` });
-    const own = columnsOf(spec), view = new View(spec, table, { ...this.shellFor(() => spec.title, isOverTime(spec)), about: isWhole ? undefined : name, splits: own.map(column => this.splitFor(column, i)), ink: () => by ? this.inks.get(by)!.of({ name }, i) : MAIN });
+    const own = columnsOf(spec), view = new View(spec, table, { ...this.shellFor(i, () => spec.title, isOverTime(spec), 0, column.title), about: isWhole ? undefined : name, splits: own.map(column => this.splitFor(column, i)), ink: () => by ? this.inks.get(by)!.of({ name }, i) : MAIN });
     const show = (moves?: Moves) => {
       const answer = this.answers[i]![c]!, grid = this.views[i] as Grid, others = this.filtersOn.filter(f => f.column !== by).map(f => f.words);
       view.show([partOf(this.spec.views[i]!.kind)!.grid!.only(answer, isWhole ? grid.shownNames : [name], !isWhole)], own.map(column => this.keptIn(column)), this.filtered(isWhole ? own : [by!], isWhole ? this.filtersOn.map(f => f.words) : [`${label}: ${name}`, ...others]), moves).draw();
@@ -431,8 +435,8 @@ class Board {
 
   /** The app and its page can each leave a choice out of every Menu. Neither can bring back what the other left out. */
   private offer() {
-    const { menu = {} } = this.spec, page = document.documentElement.dataset;
-    const offers = { moving: !this.board.hasAttribute("data-still"), downloads: menu.downloads !== false && page.downloads !== "off", check: menu.check !== false && page.check !== "off" };
+    const { menu = {} } = this.spec, page = document.documentElement.dataset, download = menu.downloads !== false && page.downloads !== "off";
+    const offers = { download, moving: download && !this.board.hasAttribute("data-still"), check: menu.check !== false && page.check !== "off", setup: !!menu.setup && page.setup !== "off" };
     for (const card of this.all) card.offer(offers);
   }
 

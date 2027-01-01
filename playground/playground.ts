@@ -29,7 +29,7 @@ function look(): Look {
 const step = () => each.value ? { each: each.value as NonNullable<DashboardSpec["each"]> } : {};
 const tableOf = (sample: Sample, counties = COUNTIES) => tables.get(sample) ?? tables.set(sample, table(sample.spec, sample.data(counties))).get(sample)!;
 function settings(sample: Sample, views: DashboardSpec["views"], counties?: Places): DashboardSpec {
-  return { title: sample.title, table: tableOf(sample, counties), filters: sample.filters, ...step(), look: look(), worker: "scrutable-worker.js", views };
+  return { title: sample.title, table: tableOf(sample, counties), filters: sample.filters, ...step(), look: look(), menu: { setup: true }, worker: "scrutable-worker.js", views };
 }
 
 /** Everyone waits for the same load, so charts are drawn in the order people asked. Two imports of one file can finish in either order. */

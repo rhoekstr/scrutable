@@ -115,7 +115,7 @@ export function sayCrowds(shown: Settled): string {
   const { answer, label, along, format } = shown, { items } = answer, field = answer.field!, crowds = crowdsOf(answer), run = runOf(crowds, field, shown), up = lower(label), across = lower(along!.label);
   return items.flatMap((item, k) => {
     const crowd = crowds[k], who = nameItem(item);
-    if (!crowd) return [];
+    if (!crowd?.outline.loops.length) return [];
     const { outline: { loops, x, y }, trend } = crowd, slope = slopeOf(crowd, run, format), about = field.isEven ? "about " : "";
     const where = `${who ? `${who}: the` : "The"} outline ${loops.length > 1 ? `has ${loops.length} parts and ` : ""}holds ${about}${readInside(crowd)}, with ${across} from ${readReach(field.x, x, along!.format, true)} and ${up} from ${readReach(field.y, y, format, true)}.`;
     const way = slope && (slope.isUp ? "goes up" : "goes down"), by = slope?.amount ? ` by about ${format.gap(Math.abs(slope.amount), true)} for each ${readRun(run, along!, true)} more in ${across}` : ` as ${across} goes up`;

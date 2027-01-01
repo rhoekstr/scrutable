@@ -5,7 +5,7 @@ import { usStates } from "scrutable/us-states";
 /** Draws the tab's charts. */
 export async function showChecked(boards: Map<string, Dashboard>, table: Table, look: () => Look) {
   const board = await dashboard(document.getElementById("checked")!, {
-    title: "Four charts to check", table, look: look(), worker: "scrutable-worker.js",
+    title: "Four charts to check", table, look: look(), menu: { setup: true }, worker: "scrutable-worker.js",
     views: [
       { kind: "gauge", title: "Jobs filled now", value: "filled", target: { min: 0.9 } },
       { kind: "bars", title: "Largest departments", value: "employees", by: "department" },

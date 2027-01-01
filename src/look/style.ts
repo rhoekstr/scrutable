@@ -65,7 +65,7 @@ button { cursor: pointer; text-align: start; } button:hover { background-color: 
 .menu button { width: 100%; border-color: transparent; }
 .panel { margin-top: .5rem; padding: .75rem 1rem; background: var(--ground); border-radius: .5rem; font-size: .9375rem; overflow-wrap: anywhere; }
 .panel dl { margin: 0 0 .5rem; display: grid; gap: .5rem; } .panel dt { font-weight: 600; } .panel dd { margin: 0; }
-.panel > button { margin-top: .5rem; } .board > .panel { margin-block: 0 1.25rem; }
+.panel > button { margin-top: .5rem; } .panel > button + button { margin-inline-start: .5rem; } .board > .panel { margin-block: 0 1.25rem; }
 .number { font-size: calc(2.5rem * var(--big, 1)); line-height: 1.2; font-weight: 500; letter-spacing: -.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 /* Yes is tinted, no is solid, and not known is only an outline of dashes, so they differ without their colors. */
 .verdict { display: flex; justify-content: center; font-size: calc(1.5rem * var(--big, 1)); } .pill { display: inline-flex; align-items: center; gap: .375em; max-width: 100%; padding: .1875em .75em .1875em .5em; border: 1.5px solid var(--ink); border-radius: 1em; font-size: .875em; line-height: 1.35; font-weight: 600; text-align: start; white-space: normal; overflow-wrap: anywhere; } .pill > svg { flex: none; width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }

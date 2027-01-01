@@ -2,6 +2,15 @@
 
 A change that breaks code already using Scrutable raises the first number, something new raises the middle one, and a fix raises the last.
 
+## 2.14.0, January 1, 2027
+
+**A chart can show how it's made.**
+
+- **Setup code is a new choice in every chart's Menu.** It shows that chart's settings, then complete code for a chart like it, with a few made-up rows. It's off unless you add `import "@awrylabs/scrutable/setup"` and `menu: { setup: true }`. It adds 4 KB.
+- **It's on in the playground,** so any chart there can be a starting point.
+- **The 508 check says what can settle "More than color"** when it isn't known: turning patterns on, for most charts.
+- **Fixed:** a Curve with every point off its scale drew broken lines. It's empty now.
+
 ## 2.13.0, January 1, 2027
 
 **A row can open to a set of charts.**

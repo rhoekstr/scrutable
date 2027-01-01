@@ -149,7 +149,7 @@ export class Checker {
     if (hairs) add("unknown", "Shape contrast", `${count(hairs, "shape")} ${hairs === 1 ? "has a border" : "have borders"} under half a pixel wide, which can look paler than ${hairs === 1 ? "its" : "their"} color. Borders are wider when the chart is larger, or shows fewer places.`);
     else report("Shape contrast", pale, `${shapes.length} shapes and borders pass.`, closest(shapes));
     const alike = charts.flatMap(sameLines), colorful = charts.filter(manyFills);
-    if (!alike.length && colorful.length) add("unknown", "More than color", `${some(colorful.map(describe))} Shapes there differ in color and not in pattern, and it can't tell whether labels set them apart.`);
+    if (!alike.length && colorful.length) add("unknown", "More than color", `${some(colorful.map(describe))} Shapes there differ in color and not in pattern, and it can't tell whether labels set them apart. Turning patterns on settles this for most charts. For the rest, look at them yourself.`);
     else report("More than color", alike, "Lines and shapes with their own colors have their own patterns too.");
     report("Nothing unreadable", all.filter(e => e.matches("canvas, img, video, object, embed, iframe, foreignObject, image")).map(e => `${describe(e)} can't be checked`), "Everything is drawn with real text and shapes.");
     const wordless = charts.flatMap(c => this.missingWords(c));

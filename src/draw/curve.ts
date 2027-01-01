@@ -52,7 +52,8 @@ export function curve({ title, alongScale, zero }: { title: string; alongScale?:
     const { values, places } = points(now), within = now.moment === undefined ? undefined : now.within, held = within !== undefined && last?.within === within ? last : { up: [], over: [] };
     return last = { within, up: lowHigh([...held.up, ...lowHigh(values)]), over: lowHigh([...held.over, ...lowHigh(places)]) };
   };
-  const stepsOf = (now: Settled, format: Format) => roundsFor(Float64Array.from(endsFor(now).up), format, !floats(now));
+  // With every point off the scale, there's nothing to fit.
+  const stepsOf = (now: Settled, format: Format) => { const { up } = endsFor(now); return roundsFor(Float64Array.from(up.every(Number.isFinite) && up.length ? up : [0, 1]), format, !floats(now)); };
   let plot: { points: Points; x(d: number): number; y(v: number): number; look: LineLook[]; wide: number; top: number; bottom: number } | undefined, guide: SVGElement | undefined, off = "";
   const sorted = (shown: Shown): Shown => ({ ...shown, answer: { ...shown.answer, items: points(shown).items } });
 

@@ -79,12 +79,13 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 | `/density` | Density | 10 KB |
 | `/curve` | Curve | 6 KB |
 | `/map` | Every type of map, and map stacks, with `placesFrom()` and `readShapefile()` | 35 KB |
+| `/setup` | Setup code in every chart's Menu | 4 KB |
 | `/inter` | The Inter font | 51 KB |
 | `/us-states` | The shapes of US states | 20 KB |
 | `/us-congress` | Congressional districts | 46 KB |
 | `/us-metro-areas` | Metro areas | 75 KB |
 | `/us-counties` | Counties | 291 KB |
-| `/all` | Every chart and the font, without the shapes | 261 KB in all |
+| `/all` | Every chart, the font and Setup code, without the shapes | 265 KB in all |
 
 **What comes from where:** `dashboard`, `table`, `SpecError` and `PALETTES` are in `@awrylabs/scrutable`, `placesFrom` and `readShapefile` are in `/map`, and `phasesFrom` is in `/process`.
 
@@ -200,7 +201,7 @@ Something too small to show reads "less than $0.1M", not "$0.0M".
 | `find` | A search through every name that charts can be filtered to. It shows when there are more than 20, unless you say `true` or `false` |
 | `look` | `palette`, the colors for lines, bars and pieces: see "Colors". `colors`, the color for each name. `accent`, one color such as `#185FA5`, in place of the palette's first. `font`, one already on the page. `mode`: `light`, `dark` or `auto`, which follows the system. `auto` unless you say otherwise. `contrast`, `motion` and `textures` are under "Settings for the reader" |
 | `worker` | The address of `scrutable-worker.js`, which comes with Scrutable. It has to be on the page's own site. Without it, counting runs in the page, which is fine for small tables |
-| `menu` | What every chart's Menu leaves out, such as `{ downloads: false }`. See "Table, Info and Menu" |
+| `menu` | What every chart's Menu has, such as `{ downloads: false }` or `{ setup: true }`. See "Table, Info and Menu" |
 | `level` | The heading level of the title, from 1 to 5. 2 unless you say otherwise. Chart titles are one level below it, or two after a heading among the charts. Charts in an Expanding Card are one more below that, and none go below 6 |
 
 Each kind of chart has a short name, for people, and a word in code, for `kind`:
@@ -1125,7 +1126,28 @@ An app can leave choices out of every chart's Menu:
 | Downloads: PNG, SVG, GIF and CSV | `menu: { downloads: false }` | `data-downloads="off"` |
 | Check 508 | `menu: { check: false }` | `data-check="off"` |
 
+**Setup code is the other way around.** It's off unless the app adds it, as below, and `data-setup="off"` takes it out of one page.
+
 Either one is enough, and the Menus change as soon as an attribute does. Copying stays, and so does the table. The numbers are still in the page. The app can still run `board.check()`, and Scrutable still fixes what it can.
+
+### Let people see how a chart is made
+
+Setup code is one more choice in every chart's Menu. It shows the code for a chart like that one, so people can learn from a chart they already understand. It's off until you turn it on:
+
+```js
+import "@awrylabs/scrutable/setup";
+
+await dashboard(place, { title: "Visits", table: visits, views, menu: { setup: true } });
+```
+
+- **The chart's own settings come first,** with a list of the settings it doesn't use. Then there's all of the code, with a few made-up rows. It works once the package is installed and the page has an empty `<div id="charts"></div>`.
+- **It's made from the chart's settings,** and never from your app's code. Each part has a button that copies it.
+- **The names and numbers in its rows are made up,** such as "Department 1". What you wrote in the settings shows as it is: column names, labels, your source, targets, and any names in a list such as `order`. It uses your latest dates, and only the columns that chart needs.
+- **It's for one chart,** so your colors, your font and the filters over the charts aren't in it.
+- **One page can turn it off** with `data-setup="off"` on `<html>`.
+- **Your own map shapes aren't written out.** The code calls them `myPlaces`, and it needs yours before it works. For a map, the rows have the names of two places on it.
+
+### What each button does
 
 **Table** puts the chart's numbers in its place, and the same button brings the chart back. Filters keep working either way. A long table starts with 10 rows, and a button under it shows 50 more at a time. The table for bars has the same names as the chart, and the same button.
 

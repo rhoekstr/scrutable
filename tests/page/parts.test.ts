@@ -49,7 +49,7 @@ async function draw(page: Awaited<ReturnType<typeof browser.open>>["page"], impo
 }
 
 test("every chart that isn't always there says which line to add, and works once it's added", async () => {
-  assert.deepEqual(Object.keys(ONE).sort(), PARTS.filter(name => name !== "all" && name !== "inter").sort(), "each has an example here");
+  assert.deepEqual(Object.keys(ONE).sort(), PARTS.filter(name => !["all", "inter", "setup"].includes(name)).sort(), "each has an example here");
   await Promise.all(Object.entries(ONE).map(async ([kind, view]) => {
     const { page, complaints } = await browser.open("/try");
     const name = KINDS[view.kind as keyof typeof KINDS].name;

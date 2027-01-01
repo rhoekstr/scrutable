@@ -165,14 +165,25 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 | `/density` | Density | 10 KB |
 | `/curve` | Curve | 6 KB |
 | `/map` | Every type of map, and map stacks, with `placesFrom()` and `readShapefile()` | 35 KB |
+| `/setup` | Setup code in every chart's Menu | 4 KB |
 | `/inter` | The Inter font | 51 KB |
 | `/us-states` | The shapes of US states | 20 KB |
 | `/us-congress` | Congressional districts | 46 KB |
 | `/us-metro-areas` | Metro areas | 75 KB |
 | `/us-counties` | Counties | 291 KB |
-| `/all` | Every chart and the font, without the shapes | 261 KB in all |
+| `/all` | Every chart, the font and Setup code, without the shapes | 265 KB in all |
 
 Two charts can share some code, and an app loads that once, so together they add less than this.
+
+### Setup code
+
+Each chart's Menu can show the code to make one like it. It's off until you turn it on:
+
+```js
+import "@awrylabs/scrutable/setup";
+
+await dashboard(place, { title: "Visits", table: visits, views, menu: { setup: true } });
+```
 
 ### Without a build tool
 
@@ -225,7 +236,7 @@ Give Scrutable a table and say which charts you want. You don't have to decide a
 - **Dates by day, week, month, quarter or year.** One setting joins them for the date filter, the play button and charts over time.
 - **Comparisons:** targets, plans, year-over-year, and projections with confidence ranges.
 - **A zero baseline when it helps:** a line chart's scale starts at zero unless that would flatten the changes. The chart says when zero is left out (a truncated y-axis), and you can choose.
-- **For every chart:** a table, a summary in words, tooltips by keyboard, mouse or touch, and exports as PNG, SVG, animated GIF or CSV.
+- **For every chart:** a table, a summary in words, tooltips by keyboard, mouse or touch, and exports as PNG, SVG, animated GIF or CSV. If you turn it on, its menu can also show the code to make a chart like it.
 - **Your look:** seven color palettes or your own colors, and the device's font, Inter or your own. Load your font on the page, and name it with `look: { font: "Your Font" }`.
 - **For the reader:** light and dark, high contrast, patterns on colors, and less movement.
 

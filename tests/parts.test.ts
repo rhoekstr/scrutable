@@ -10,12 +10,12 @@ import { smallOf } from "../src/draw/small.ts";
 type Kind = keyof typeof KINDS;
 /** The ones that the main import has. */
 const CORE: Kind[] = ["trend", "lines", "dual", "bars", "number", "pill"];
-const OWN = PARTS.filter(name => name !== "all" && name !== "inter") as Kind[];
+const OWN = PARTS.filter(name => !["all", "inter", "setup"].includes(name)) as Kind[];
 
 test("every kind of chart is always there or has an import, and the import with everything has them all", async () => {
   assert.deepEqual([...CORE, ...OWN].sort(), Object.keys(KINDS).sort());
   const all = await readFile(new URL("../src/parts/all.ts", import.meta.url), "utf8");
-  assert.deepEqual([...all.matchAll(/^import "\.\/([\w-]+)\.ts";$/gm)].map(([, name]) => name).sort(), [...OWN, "inter"].sort());
+  assert.deepEqual([...all.matchAll(/^import "\.\/([\w-]+)\.ts";$/gm)].map(([, name]) => name).sort(), [...OWN, "inter", "setup"].sort());
 });
 
 test("each import adds its own kind, with a way to draw it, and a small version when the kind has one", async () => {

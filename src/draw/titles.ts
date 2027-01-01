@@ -3,7 +3,7 @@ import { fail, isGiven } from "../data/error.ts";
 import { listOf } from "./kinds.ts";
 import { lower, several } from "./words.ts";
 
-const TAG = /\{([^{}:]*)(?::([^{}]*))?\}/g;
+export const TAG = /\{([^{}:]*)(?::([^{}]*))?\}/g;
 /** What a title can ask about: a column people can filter by, or the places on a layer of a map, by what one of them is called. */
 export type Tags = Map<string, { columns: string[]; label: string }>;
 

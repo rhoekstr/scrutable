@@ -39,9 +39,22 @@ export const partOf = (kind: Kind) => PARTS.get(kind);
 /** Only maps ask for this, and they've been checked by then. */
 export const mapPart = () => PARTS.get("map")!.map!;
 /** The styles of every part, always in the same order, whichever was loaded first. */
-export const partStyles = () => [...new Set((Object.keys(KINDS) as Kind[]).flatMap(kind => PARTS.get(kind)?.styles ?? []))];
+export const partStyles = () => [...new Set((Object.keys(KINDS) as Kind[]).flatMap(kind => PARTS.get(kind)?.styles ?? [])), setup?.style ?? ""];
+/** What to do about something that isn't there until it's imported. */
+export const sayAlone = (name: string) => `loaded on its own. Add this line to your code: import "@awrylabs/scrutable/${name}";`;
 /** Such as: is a map, which is loaded on its own. */
-export const sayMissing = (kind: Kind) => `is ${KINDS[kind].name}, which is loaded on its own. Add this line to your code: import "@awrylabs/scrutable/${kind}";`;
+export const sayMissing = (kind: Kind) => `is ${KINDS[kind].name}, which is ${sayAlone(kind)}`;
+
+/** What the setup code is made from: the settings as the app sent them. */
+export type Asked = { table: Table; views: ViewSpec[]; inside: (number | undefined)[]; each?: string | undefined };
+export type Setup = {
+  style: string;
+  /** Gives back what a chart's Menu shows, from the chart's place in `views`. `small` is the title of a small chart in it that someone opened. */
+  make(asked: Asked): (view: number, say: (text: string) => void, small?: string) => HTMLElement[];
+};
+let setup: Setup | undefined;
+export const addSetup = (made: Setup) => { setup = made; };
+export const setupPart = () => setup;
 
 let font: (() => Promise<void>) | undefined;
 export const addFont = (load: () => Promise<void>) => { font = load; };

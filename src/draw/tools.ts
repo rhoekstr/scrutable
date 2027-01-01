@@ -20,7 +20,7 @@ export type Needs = {
   /** What the Info panel says, as names and text. */
   info(): [string, string][];
   /** Menu choices. Each one returns what happened, in words. */
-  actions: [name: string, act: () => string | Promise<string>, kind?: "download" | "moving"][];
+  actions: [name: string, act: () => string | Promise<string>, kind?: keyof Offers][];
   /** Shows the table in place of the chart, or the chart again. */
   showTable(on: boolean): void;
   /** Takes every filter off the dashboard. */
@@ -30,6 +30,8 @@ export type Needs = {
   check(): Result[];
   /** Checks the whole dashboard, with what one chart can't: zoom, wider text and announcements. */
   checkAll(): void;
+  /** The setup code for this chart, when the app lets people see it. */
+  setup(): HTMLElement[];
   /** Says something in the dashboard's one status line. */
   say(text: string): void;
 };
@@ -40,7 +42,7 @@ export type FilterWords = { name: string; values: string[] };
 const few = (values: string[], most = 5) => values.length > most + 1 ? `${values.slice(0, most).join(", ")} and ${values.length - most} more` : values.join(", ");
 
 /** What the Menu may offer. Copying is always there. */
-export type Offers = { downloads: boolean; /** Pictures that move, where there's a chart that does. */ moving: boolean; check: boolean };
+export type Offers = { download: boolean; /** Pictures that move, where there's a chart that does. */ moving: boolean; check: boolean; setup: boolean };
 
 export class Tools {
   /** Goes beside the title. */
@@ -63,8 +65,8 @@ export class Tools {
   private next: HTMLElement;
   /** Whether the newest press was a finger's, and whether it's the first one, which only opens the list. A mouse opens it by pointing. */
   private touch = { isTouch: false, isFirst: false };
-  private downloads: { item: HTMLElement; kind: "download" | "moving" }[] = [];
-  private checkItem: HTMLElement;
+  /** The Menu's choices that an app or its page can leave out. */
+  private optional: { item: HTMLElement; kind: keyof Offers }[] = [];
   private done = html("span", { class: "soft", "aria-hidden": "true" });
 
   constructor(needs: Needs) {
@@ -72,14 +74,15 @@ export class Tools {
     const { actions } = needs, title = needs.title(), ids = [newId(), newId()] as const;
     // Clicking a panel's text puts focus in it, so Escape still closes it.
     this.info = html("div", { class: "panel", id: ids[0], role: "region", tabindex: -1, "aria-label": `Info: ${title}`, hidden: true });
-    this.results = html("div", { class: "panel", role: "region", tabindex: -1, "aria-label": `508 check: ${title}`, hidden: true });
-    const items = actions.map(([name, act, kind]) => {
-      const item = html("li", {}, button(() => void this.run(act), {}, name));
-      if (kind) this.downloads.push({ item, kind });
+    this.results = html("div", { class: "panel", role: "region", tabindex: -1, hidden: true });
+    const choice = (name: string, act: () => void, kind?: keyof Offers) => {
+      const item = html("li", {}, button(act, {}, name));
+      if (kind) this.optional.push({ item, kind });
       return item;
-    });
-    this.checkItem = html("li", {}, button(() => this.showCheck(), {}, "Check 508"));
-    this.menu = html("ul", { class: "menu", id: ids[1], "aria-label": `Menu: ${title}`, hidden: true }, ...items, this.checkItem);
+    };
+    this.menu = html("ul", { class: "menu", id: ids[1], "aria-label": `Menu: ${title}`, hidden: true }, ...actions.map(([name, act, kind]) => choice(name, () => void this.run(act), kind)),
+      choice("Check 508", () => this.showResult("508 check", () => [...checkTable(needs.check(), `508 check of ${needs.title()}`), button(() => { this.open(); needs.checkAll(); }, { class: "small" }, "Check every chart, and zoom")]), "check"),
+      choice("Setup code", () => this.showResult("Setup code", needs.setup), "setup"));
     const opens = (word: string, picture: Element, id: string, act: () => void) => button(act, { class: "icon", title: word, "aria-label": `${word}: ${title}`, "aria-expanded": "false", "aria-controls": id }, picture);
     this.infoButton = opens("Info", INFO(), ids[0], () => this.open(this.info.hidden ? this.info : undefined));
     this.menuButton = opens("Menu", DOTS(), ids[1], () => this.open(this.menu.hidden ? this.menu : undefined));
@@ -120,11 +123,10 @@ export class Tools {
   shorten(only: HTMLElement) { this.next = only; this.bar.replaceChildren(this.done, this.filterButton, this.filterTip.element, only); }
 
   /** Shows only the choices the app and its page allow. */
-  offer({ downloads, moving, check }: Offers) {
-    const items = [{ item: this.checkItem, on: check }, ...this.downloads.map(({ item, kind }) => ({ item, on: downloads && (kind === "download" || moving) }))];
-    if (items.every(({ item, on }) => item.hidden === !on)) return;
+  offer(offers: Offers) {
+    if (this.optional.every(({ item, kind }) => item.hidden !== offers[kind])) return;
     this.open(); // Focus can't stay on a choice that's going away.
-    for (const { item, on } of items) item.hidden = !on;
+    for (const { item, kind } of this.optional) item.hidden = !offers[kind];
   }
 
   private get filterWords() { return `Filtered to ${this.filters.map(f => `${f.name}: ${few(f.values)}`).join("; ")}`; }
@@ -150,10 +152,10 @@ export class Tools {
     this.fullButton.focus({ preventScroll: true });
   }
 
-  /** Keeps the Info panel in step with the chart. An old 508 check goes away, because the chart has changed. */
+  /** Keeps the Info panel in step with the chart. An old 508 check goes away, because the chart has changed. Setup code is still right. */
   update() {
     this.done.textContent = "";
-    if (!this.results.hidden) this.open();
+    if (!this.results.hidden && !this.results.querySelector(".code")) this.open();
     if (!this.info.hidden) this.fillInfo();
   }
 
@@ -182,9 +184,11 @@ export class Tools {
     this.done.textContent = said;
   }
 
-  private showCheck() {
+  /** Closes what's open first, because the 508 check looks at the whole card. */
+  private showResult(what: string, make: () => HTMLElement[]) {
     this.open();
-    this.results.replaceChildren(...checkTable(this.needs.check(), `508 check of ${this.needs.title()}`), button(() => { this.open(); this.needs.checkAll(); }, { class: "small" }, "Check every chart, and zoom"), this.closeButton());
+    this.results.setAttribute("aria-label", `${what}: ${this.needs.title()}`);
+    this.results.replaceChildren(...make(), this.closeButton());
     this.open(this.results);
     this.results.focus({ preventScroll: true });
     this.results.scrollIntoView({ block: "nearest", behavior: "instant" });
