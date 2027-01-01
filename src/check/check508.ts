@@ -257,7 +257,7 @@ export class Checker {
         // Tables are meant to scroll, so they don't count. Hiding them saves laying out every cell.
         extra.replaceSync(".scroll > * { display: none !important; }" + (width ? `:host { width: ${width}px !important; min-width: 0 !important; max-width: none !important; }`
           : isSpaced ? "* { letter-spacing: .12em !important; word-spacing: .16em !important; line-height: 1.5 !important; }" : ""));
-        larger.replaceSync(text ? `html { font-size: ${text * rem}px !important; }` : "");
+        larger.replaceSync(`* { overflow-anchor: none !important; }${text ? ` html { font-size: ${text * rem}px !important; }` : ""}`); // The browser would scroll to follow every size.
         this.redraw();
         const wide = host.scrollWidth - host.clientWidth, edge = host.getBoundingClientRect().right;
         const cut = this.shown(root).filter(e => {
@@ -287,7 +287,7 @@ export class Checker {
   }
 
   private missingWords(chart: Element) {
-    const tables = [...chart.querySelectorAll("table")], rows = tables.flatMap(t => [...t.tBodies].flatMap(b => [...b.rows]));
+    const own = (e: Element) => e.closest("[data-view]") === chart, tables = [...chart.querySelectorAll("table")].filter(own), rows = tables.flatMap(t => [...t.tBodies].flatMap(b => [...b.rows])).filter(r => !r.matches("[data-aside]")); // A chart can have others in a row that opens.
     const lacks = [
       !this.nameOf(chart) && "a name",
       ![...chart.querySelectorAll("[data-summary]")].some(s => s.textContent!.trim()) && "a summary",

@@ -2,6 +2,22 @@
 
 A change that breaks code already using Scrutable raises the first number, something new raises the middle one, and a fix raises the last.
 
+## 2.16.0, January 1, 2027
+
+**An Expanding Card can have a row for each name.**
+
+- **Add `by`, such as `by: "department"`,** and every department gets a row with its own small charts and numbers, and a button that opens whole charts about that department. Nobody has to set up each row, and new names in the data get one too. [How to use it](docs/charts.md#a-row-for-each-name).
+- **One row is open at a time,** under its row or as a pop-up, and opening it filters nothing else on the page.
+
+**A process that plays shows things moving into and out of each box.**
+
+- **Bubbles leave one box and drop into the next,** while the boxes empty and fill at the same pace. Before, they waited between two boxes until the next date.
+- **Every box is the same width and has the same floor,** so only its height changes. The average time, or the number you set with `wide`, is written with the box. A process map that doesn't play still shows it as the width.
+- **After Pause, that date's bubbles wait between the boxes,** so people can read them. With less motion, they wait there on every date.
+- **On a phone, each phase keeps its height** as the dates play.
+
+**Fixed:** each Escape closes one thing at full size. Two quick ones in a row could close everything that was open.
+
 ## 2.15.2, January 1, 2027
 
 - **A process map's boxes stay side by side while it plays.** At some widths, they went into one column on some dates and came back on the next.

@@ -272,6 +272,9 @@ export const CHART_TYPES: Sample[] = [
       ] },
       { kind: "multiples", title: "Jobs filled, in each area", by: "area", width: "full", chart: { kind: "trend", value: "filled" } },
       { kind: "title", title: "How can it start short?" },
+      { kind: "expand", title: "Look into a department", by: "department", columns: [{ kind: "trend", value: "employees" }, { kind: "gauge", value: "filled", target: { min: 0.9 } }, { kind: "number", value: "averagePay" }], views: [
+        { kind: "trend", title: "Employees, over time", value: "employees" }, { kind: "bars", title: "Employees, by job", value: "employees", by: "job" }, { kind: "bars", title: "Employees, by area", value: "employees", by: "area" }, { kind: "distribution", title: "Years worked here", value: "years", count: "employees" },
+      ] },
       { kind: "expand", title: "Pay", text: "What people earn, and how that has changed.", columns: [{ kind: "number", title: "Average pay", value: "averagePay" }, { kind: "trend", title: "Total pay", value: "pay" }], views: [
         { kind: "trend", title: "Total pay, over time", value: "pay" }, { kind: "bars", title: "Average pay, by job", value: "averagePay", by: "job" },
       ] },
@@ -281,6 +284,7 @@ export const CHART_TYPES: Sample[] = [
     ],
     steps: ["Choose a department in any chart that lists them. Every chart changes to match.", "Choose a state on the map to zoom in to it, and see only the people who grew up there.", "Scroll down after you filter. The funnel on each chart lists the filters, and pressing it clears them."],
     ideas: [...CITY_IDEAS,
+      "Press the button at the end of a row in Look into a department. The charts that open are only about that one.",
       "Choose The military in Where people came from. The bands show only those people, through their departments to their hours.",
       "Click a dot in Pay and years worked to read its numbers. Each one is a team far from the rest. With the keyboard, Tab to the chart and hold the right arrow key.",
       "Press Play under a chart over time, and watch the other charts follow. Press it again to stop on a date.",

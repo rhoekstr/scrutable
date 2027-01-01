@@ -14,12 +14,12 @@ export class Full {
   /** The window and text size it was last drawn for. The observer also calls once as it starts, when nothing has changed. A page can also hide the whole dashboard, such as in tabs, and an open dialog that nobody can see would keep the page from being used. */
   private size = "";
   private sizes = new ResizeObserver(() => { if (this.dialog.isConnected && !this.dialog.checkVisibility()) this.closeAll(); else if (this.size !== this.sizeNow()) this.fit(); });
-  /** A page that takes the dashboard out and puts it back leaves the dialog open, but Escape no longer closes it. */
-  private onKey = (event: KeyboardEvent) => { if (event.key === "Escape" && !this.dialog.matches(":modal")) this.close(); };
+  /** Each Escape closes one. Left to the browser, a second one right after the first would close everything, and none would close it after a page took the dashboard out and put it back. */
+  private onKey = (event: KeyboardEvent) => { if (event.key === "Escape" && !event.defaultPrevented && !event.isComposing) { event.preventDefault(); this.close(); } };
 
   constructor(status: HTMLElement) {
     this.status = status;
-    // Escape puts the chart back before the dialog closes, so focus is never lost on the way.
+    // Another way to go back, such as a phone's own button, puts the chart back before the dialog closes, so focus is never lost on the way.
     this.dialog.addEventListener("cancel", event => { event.preventDefault(); this.close(); });
     // The browser says so a moment later, when another chart may already be open.
     this.dialog.addEventListener("close", () => { if (!this.dialog.open) this.close(); });
@@ -67,6 +67,12 @@ export class Full {
     if (under) (done ? (this.dialog.getRootNode() as ShadowRoot).activeElement : view.element)?.scrollIntoView({ block: "nearest", behavior: "instant" });
   }
   closeAll() { while (this.now) this.close(); }
+  /** Closes any of these, and whatever was opened from them. */
+  closeFrom(elements: Element[]) {
+    const has = () => { for (let { now } = this; now; now = now.under) if (elements.includes(now.view.element)) return true; return false; }, had = has();
+    while (has()) this.close();
+    return had;
+  }
 
   private hasRoom = () => this.dialog.scrollHeight <= this.dialog.clientHeight;
   private sizeNow = () => `${this.dialog.offsetWidth} ${!this.now?.view.scrolls && this.dialog.offsetHeight} ${remOf()}`;

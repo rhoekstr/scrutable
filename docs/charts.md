@@ -353,7 +353,7 @@ courses: { type: "groups", label: "Courses" },
 
 ## Process Map: how many are in each phase, and how long it takes
 
-A process map has a box for each phase, in order, with an arrow from each one to the next. By default, a box is as tall as the number of items there now, and as wide as the average time it takes.
+A process map has a box for each phase, in order, with an arrow from each one to the next. By default, a box is as tall as the number of items there now, and as wide as the average time it takes. With `dates: "moved"`, it can [play](#watch-a-process-move). Then every box is one width, and fills and empties as things move through.
 
 It can start from a plain list of actions, one for each time an item arrived in a phase:
 
@@ -396,7 +396,7 @@ If your data has a row for each item and a column for each step's date, turn it 
 - **`asOf`** is the last day the actions cover. **`unit`** is `"days"`, or `"hours"`. A time without a zone is read as UTC.
 - **`also`** adds more to filter by, such as `{ office: { label: "Office", names: [...] } }`, with one name for each action. With rows, leave out `names`, and it's what each row has under `office`. An item's first action decides.
 - **`dates: "moved"`** gives a row for each move, so the map can play. See [Watch a process move](#watch-a-process-move).
-- **Other numbers can set the size.** `value` is the height, and `wide` is the width. Each is a number column that adds up, or a rate. With both, any table works, and not only one from `phasesFrom()`. A missing or hidden number gets a dashed outline.
+- **Other numbers can set the size.** `value` is the height, and `wide` is the width. In a map that plays, `wide` is only written. Each is a number column that adds up, or a rate. With both, any table works, and not only one from `phasesFrom()`. A missing or hidden number gets a dashed outline.
 - **`order`** lists the phases from first to last. Any that it leaves out come after those, in order by name.
 - **Choosing a phase** filters the other charts, and every box stays here.
 
@@ -417,16 +417,18 @@ await dashboard(document.querySelector("#charts"), {
 });
 ```
 
-- **While one date shows, bubbles stand for what moved then.** They wait between two phases, and on the next date they go into the second one. What skips a phase, or leaves for good before the last one, goes over the boxes, and what goes back goes under them. When the boxes are in one column, such as on a phone, over is on the left and under is on the right.
+- **While it plays, bubbles leave one box and drop into the next,** and the boxes empty and fill at the same pace. What skips a phase, or leaves for good before the last one, goes over the boxes, and what goes back goes under them. When the boxes are in one column, such as on a phone, over is on the left and under is on the right.
+- **Every box is the same width and has the same floor,** so only its height changes. The average time is written under it, or beside it when the boxes are in one column.
+- **After Pause, that date's bubbles wait between the boxes,** so people can see what moved and where. With less motion, they wait there on every date.
 - **A bubble is a round number of moves,** such as 1, 5 or 20, and the key says which. It stays the same for every phase and every date, until a filter changes. The last bubble in a group is smaller when it stands for less.
-- **While one date shows, a box** is as tall as the number of items there at the end of that date, and as wide as the average time of those that left during it.
+- **While one date shows, a box** is as tall as the number of items there at the end of that date, and the average time is for those that left during it.
 - **The table has the same numbers in words:** how many arrived, how many left, and where they went.
 - **An average adds up each item's visits to a phase.** One that was in review for 10 days and came back for 5 counts as 15 days. Only visits that ended on the dates showing are in it. `left` counts each visit, and so do the bubbles. Arriving in the phase it's in already isn't a move.
 - **For a distribution of times, add `count: "left"`.** Then only finished visits count. With `per`, an item that finished nothing on the dates showing is left out. One that's still in a phase has no total yet.
 
 ### Show how a number changed
 
-A box can show how a running number went up or down. `valueAs` is for the height. `wideAs` is for the width, and needs a running number there, such as `wide: "here", wideAs: "most"`. Both take the same two words:
+A box can show how a running number went up or down. `valueAs` is for the height. `wideAs` is for `wide`, and needs a running number there, such as `wide: "here", wideAs: "most"`. Both take the same two words:
 
 | Setting | What it shows |
 | --- | --- |
@@ -500,13 +502,34 @@ import "@awrylabs/scrutable/expand";
 - **`columns` are small charts in the row,** six at most: `trend`, `distribution`, `number`, `pill`, `gauge` and `level`. They take the same settings as in a Chart Table, and two that show the same number each need a `title`. Each is about everything the filters keep, and opens as a whole chart when someone clicks it, apart from a `number` or a `pill`. The other small charts compare several names, so they go in `views`. Without `columns`, the row has only words.
 - **`text` and the title can follow the filters,** such as `"Visits to {clinic:clinics}"`.
 - **Its charts follow every filter, open or closed,** and choosing a name in one filters the rest of the page. They're drawn only when the card opens.
-- **Each card opens on its own,** so people can have several open at once.
+- **Each card opens on its own,** so people can have several open at once. In a card with `by`, one row is open at a time.
 - **By keyboard,** a screen reader is told whether the card is open. A pop-up moves focus to Close, and back to the button afterward.
+
+### A row for each name
+
+Add `by`, and there's a row for each name in that column, such as every clinic. New names in the data get a row too:
+
+```js
+{ kind: "expand", title: "Each clinic", by: "clinic",
+  columns: [{ kind: "trend", value: "visits" }, { kind: "number", value: "punctual" }],
+  views: [
+    { kind: "trend", title: "Visits to {clinic}", value: "visits" },
+    { kind: "bars", title: "Why people came", value: "visits", by: "reason" },
+  ] }
+```
+
+- **The charts it opens are only about that row's name.** They follow the other filters too. Opening a row filters nothing else on the page.
+- **`columns` is needed here,** with one to six small charts. They're the same kinds as in a [Chart Table](#chart-table-and-small-multiples-small-charts-side-by-side), and `scales` works the same way.
+- **`{clinic}` in a title becomes the name of the open row.** A pop-up has that name in its title anyway.
+- **The button at the end of a row opens its charts.** Choosing the name filters the page, as in any chart. If a filter takes the open row away, it closes.
+- **It has Table, Full size, Info and Menu,** as a Chart Table does. Its pictures and files have the rows, and not the charts that are open. The first 10 names show, and a button adds more.
+- **Split its charts by something else.** A chart in `views` with the same `by` as the card is refused, because each row is about one name.
 
 **Good to know**
 
-- **The 508 check covers what's showing,** and says when a card is closed. Open the cards that open under their row before you run it. It closes a pop-up first, so check a pop-up's charts with Check 508 in each one's menu.
-- **The row has no Table, Info or Menu.** Each chart it opens has its own.
+- **The 508 check covers what's showing,** and says when a card or its rows are closed. Open the ones that open under their row before you run it. It closes a pop-up first, so check a pop-up's charts with Check 508 in each one's menu.
+- **With `hide`, a row's number can be hidden only because of another name's,** and the charts it opens may show it, as a filter on that name would.
+- **Without `by`, the row has no Table, Info or Menu.** Each chart it opens has its own.
 - **It prints as it looks,** so open a card under its row first to print its charts.
 - **It's always as wide as the dashboard,** so it has no `width` or `height`. It can't hold another Expanding Card or a heading.
 
@@ -547,7 +570,7 @@ Each kind has a short name, for people, and a word in code, for `kind`:
 | **[Before/After](#beforeafter-a-dumbbell-chart)** | `change` | `title`, `value`, `by`, and `compare` to use another column or rate instead of the prior year | Two dots for each name, with a line between them. Up to 12 names. With more than that, the 11 largest, and a note with the number for all of the others together |
 | **[Overlap](#overlap-what-groups-share)** | `overlap` | `title`, `value`, and `by`, a groups column with 2 or 3 groups. `value` can't be a rate. `list: true` adds a list beside it, with every combination in words | A ring with a piece for each group alone and each combination |
 | **[Distribution](#distribution-and-density-how-numbers-are-spread-out)** | `distribution` | `title`, `value`, and `by` for a curve for each name | A smooth curve, highest where most of the numbers are, with a line at the middle. Up to 5 curves. With more names than that, the 4 largest and "Others" |
-| **[Process Map](#process-map-how-many-are-in-each-phase-and-how-long-it-takes)** | `process` | `title` and `by`, the phases. `order` lists them. `value` and `wide` set the height and width of each box, and `valueAs` and `wideAs` show how a running number changed. `to`, `moves` and `arrivals` say what moved, for a table that isn't from `phasesFrom()` | A box for each phase, in order, with arrows between them. Up to 12 phases |
+| **[Process Map](#process-map-how-many-are-in-each-phase-and-how-long-it-takes)** | `process` | `title` and `by`, the phases. `order` lists them. `value` sets the height of each box, and `wide` the width, or only a number with it in a map that plays, and `valueAs` and `wideAs` show how a running number changed. `to`, `moves` and `arrivals` say what moved, for a table that isn't from `phasesFrom()` | A box for each phase, in order, with arrows between them. Up to 12 phases |
 | **[Curve](#curve-lines-along-a-number)** | `curve` | `title`, `value`, `along`, a number column to go across, and `by` for a line for each name | Lines along a number in place of dates. Up to 5 lines. More are refused, and there's no "Others" |
 | **[Density](#distribution-and-density-how-numbers-are-spread-out)** | `density` | `title`, `value`, `along`, a number to go across, and `by` for a color for each name | Shading that gets stronger where there are more rows, and dots for the ones farthest away. Up to 3 colors. With more names than that, the 2 largest and "Others" |
 | **[Sankey](#sankey-follow-a-total-from-one-column-to-the-next)** | `sankey` | `title`, `value`, and `stages`, two to four category or groups columns in order. `value` can't be a rate | A column of names for each stage, with bands between them. Up to 6 names in each. With more names than that, the 5 largest and "Others" |
@@ -560,7 +583,7 @@ Each kind has a short name, for people, and a word in code, for `kind`:
 | **[Pill](#pill-pass-or-fail-yes-or-no)** | `pill` | `title`, and `value`, a yesno column | An icon and a word, such as "Pass", and how many when there are several answers |
 | **[Chart Table](#chart-table-and-small-multiples-small-charts-side-by-side)** | `table` | `title`, `by`, and `columns`, one to six small charts | A row for each name, with a small chart in each column |
 | **[Small Multiples](#chart-table-and-small-multiples-small-charts-side-by-side)** | `multiples` | `title`, `by`, and `chart`, the small chart to repeat | The same small chart once for each name |
-| **[Expanding Card](#expanding-card-open-a-row-to-a-set-of-charts)** | `expand` | `title`, and `views`, the charts it opens to. `text`, `columns` for small charts in the row, and `opens` | A row as wide as the dashboard, with a button that opens its charts |
+| **[Expanding Card](#expanding-card-open-a-row-to-a-set-of-charts)** | `expand` | `title`, and `views`, the charts it opens to. `text`, `columns` for small charts in the row, and `opens`. `by` gives a row for each name, and then `scales` works too | A row as wide as the dashboard, or one for each name, with a button that opens its charts |
 
 **Some settings work only on some kinds.** The others refuse them, and say which kinds can have them:
 

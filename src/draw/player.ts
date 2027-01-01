@@ -29,6 +29,8 @@ export class Player {
   isPlaying = false;
 
   constructor(needs: Needs) { this.needs = needs; }
+  /** How many milliseconds each date shows. */
+  get pace() { return Math.min(SLOWEST, Math.max(FASTEST, WHOLE / this.needs.dates().length)); }
 
   /** The buttons for one chart. They all do the same thing. `words` says the date, just before them. */
   buttonsFor(title: () => string, words: HTMLElement) {
@@ -86,7 +88,7 @@ export class Player {
     for (let date: string | undefined = this.next ?? this.needs.dates()[0]; date; date = this.next) {
       await this.go(date);
       // Counted from when it shows, so a slow step never brings the next one closer.
-      await new Promise(done => setTimeout(done, Math.min(SLOWEST, Math.max(FASTEST, WHOLE / this.needs.dates().length))));
+      await new Promise(done => setTimeout(done, this.pace));
       if (turn !== this.turn) return;
     }
     this.pause();

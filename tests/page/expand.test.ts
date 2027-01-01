@@ -270,7 +270,6 @@ test("mistakes say what to change", async () => {
     [{ ...ROW, width: "third" }, /always as wide as the dashboard/],
     [{ ...ROW, columns: [{ kind: "bars", value: "people" }] }, /can't have a Bar in its row.*or use trend, distribution, number, pill, gauge or level\./],
     [{ ...ROW, columns: Array.from({ length: 7 }, (_, i) => ({ kind: "number", value: "people", title: `N${i}` })) }, /can have up to 6 small charts/],
-    [{ ...ROW, value: "people", by: "area" }, /can't be split by "area"/],
     [{ ...AREAS, text: "Words" }, /is a Bar, which can't have text\. Use expand\./],
   ] as const) assert.match(await show(page, [view]), words);
   await page.close();

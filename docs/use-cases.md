@@ -44,7 +44,7 @@ rates: { agreeing: { label: "Share who agree", format: ".0%", divide: ["agreed",
 
 ## A process: where it gets stuck
 
-Permits, tickets, claims and hiring all work the same way. Things arrive, go through phases, and wait. A process map has a box for each phase. A tall one has a lot waiting in it, and a wide one takes a long time.
+Permits, tickets, claims and hiring all work the same way. Things arrive, go through phases, and wait. A process map has a box for each phase. A tall one has a lot waiting in it, and its average time is written with it.
 
 ```js
 import "@awrylabs/scrutable/distribution";
@@ -145,6 +145,7 @@ views: [
 ```
 
 - **Closed rows still follow the filters,** so a page of them works as a summary for one clinic.
+- **Add `by: "clinic"`** to get [a row for each clinic](charts.md#a-row-for-each-name), each with its own charts.
 - **`opens: "popup"`** shows the charts over the page, in place of under the row.
 
 [Complete example](../examples/expanding-cards.ts). [Every setting](charts.md#expanding-card-open-a-row-to-a-set-of-charts).

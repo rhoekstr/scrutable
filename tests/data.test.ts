@@ -4,7 +4,7 @@ import { Answers, isOthers, STATUS, type Answer, type Question } from "../src/da
 import { fitted, format, readDate } from "../src/data/format.ts";
 import { readValue, whyEmpty } from "../src/draw/words.ts";
 import { table, type Input, type TableSpec } from "../src/data/table.ts";
-import { madeUp, spec } from "./made-up.ts";
+import { madeUp, random, spec } from "./made-up.ts";
 
 const people = { type: "number", label: "People", format: ",.0f", across: "sum", overTime: "last" } as const;
 const small: TableSpec = {
@@ -436,4 +436,29 @@ test("with numbers below zero, both ends show, and the ones closest to zero are 
   const change = { A: 19, B: 11, C: 3, D: 1, E: -2, F: -14, G: -27 }, columns = { month: small.columns.month!, team: small.columns.team!, people: { ...people, label: "Change" } };
   const [answer] = new Answers(table({ ...small, columns }, { month: Object.keys(change).map(() => "2026-10"), team: Object.keys(change), people: Object.values(change) }), [{ value: "people", by: "team", most: 5 }]).all();
   assert.deepEqual([answer!.items.map(item => "name" in item ? item.name : item.others), [...answer!.values], answer!.largerInOthers], [["A", "B", "F", "G", 3], [19, 11, -14, -27, 2], false]);
+});
+
+test("a card's open row counts exactly what a filter on its name does, and only for the charts in the card", () => {
+  const within = { key: "\0row 0", by: "team" }, other = { key: "\0row 1", by: "spare" }, ask = (within?: Question["within"]): Question[] => [{ value: "people", by: "spare", ...(within && { within }) }, { value: "people", eachDate: true, ...(within && { within }) }];
+  const t = table(small, input), rows = new Answers(t, [...ask(within), ...ask(), ...ask(other)], ["team"]), plain = new Answers(t, ask(), ["team"]), say = (all: (Answer | null)[]) => all.map(a => a && [a.items.map(item => isOthers(item) ? "" : item.name), [...a.values], [...a.status]]);
+  const whole = rows.all(); plain.all();
+  for (const name of ["A", "B", "A"]) {
+    const found = rows.filter({ kind: "keep", column: within.key, names: [name] });
+    assert.deepEqual(say(found.slice(0, 2)), say(plain.filter({ kind: "keep", column: "team", names: [name] })));
+    assert.deepEqual(found.slice(2), [null, null, null, null]);
+  }
+  // A filter still reaches all of them, and the row stays open.
+  const both = rows.filter({ kind: "keep", column: "team", names: ["A", "B"] });
+  assert.deepEqual(say(both.slice(0, 2)), say(plain.filter({ kind: "keep", column: "team", names: ["A"] }))); assert.notDeepEqual(say(both.slice(2, 4)), say(whole.slice(2, 4)));
+  assert.throws(() => new Answers(t, Array.from({ length: 31 }, (_, i): Question => ({ value: "people", within: { key: `\0row ${i}`, by: "team" } }))), /room for 31 filters/);
+});
+
+test("with small counts hidden, a card's open row and the charts outside it have the same ranges", () => {
+  for (let seed = 1; seed < 60; seed++) {
+    const next = random(seed), pick = (many: number) => Math.floor(next() * many), many = 60 + pick(200), column = (names: string) => Array.from({ length: many }, () => names[Math.floor(next() ** 1.2 * 3)]!);
+    const t = table({ source: "Test", asOf: "2026-12-31", hide: { below: 5 }, columns: { clinic: { type: "category", label: "Clinic" }, role: { type: "category", label: "Role" }, pay: { type: "number", label: "Pay", format: ",.0f", across: "none" } } }, { clinic: column("ABC"), role: column("xyz"), pay: Array.from({ length: many }, () => pick(100)) });
+    const within = { key: "\0row 0", by: "clinic" }, answers = new Answers(t, [{ value: "pay", by: "clinic", shape: {} }, { value: "pay", by: "role", shape: {}, within }], ["clinic"]);
+    let all: (Answer | null)[] = answers.all();
+    for (const name of "ABC") { all = answers.filter({ kind: "keep", column: within.key, names: [name] }).map((a, i) => a ?? all[i]!); assert.deepEqual([...all[0]!.spread!.starts], [...all[1]!.spread!.starts], `${seed} ${name}`); }
+  }
 });

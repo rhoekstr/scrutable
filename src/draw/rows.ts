@@ -68,10 +68,11 @@ type Place = Record<string, string>;
 export function mover() {
   const ends = new WeakMap<Element, Place>();
   return {
-    move(part: HTMLElement, goal: Place, none: Place, moves?: Moves) {
+    /** With `isLive`, it takes the whole time until the next date, at one speed, while dates play. */
+    move(part: HTMLElement, goal: Place, none: Place, moves?: Moves, isLive = false) {
       const was = ends.get(part), from = was ? Object.fromEntries(Object.entries(was).map(([side, at]) => [side, moves?.midway(part, side) || at])) : none;
       Object.assign(part.style, goal); ends.set(part, goal);
-      if (!was || Object.entries(goal).some(([side, at]) => was[side] !== at)) moves?.add(() => () => moveFrom(part, from, was ? SHIFT : GROW));
+      if (!was || Object.entries(goal).some(([side, at]) => was[side] !== at)) { const live = isLive && was ? moves?.pace : undefined; moves?.add(() => () => moveFrom(part, from, live ?? (was ? SHIFT : GROW), live ? "linear" : undefined)); }
     },
     /** For parts that can't get to their new shape from the old one. All the asking comes before any change, or the browser would lay out the page again for each part. */
     forget(parts: HTMLElement[]) {

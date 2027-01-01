@@ -1,4 +1,4 @@
-// A short page with the detail a click away: rows that open to sets of charts, one in place and one over the page.
+// A short page with the detail a click away: rows that open to sets of charts, in place or over the page, and a row for each clinic.
 import "@awrylabs/scrutable/expand";
 import "@awrylabs/scrutable/gauge";
 import { dashboard, table } from "@awrylabs/scrutable";
@@ -37,6 +37,13 @@ export const show = (element: HTMLElement) => dashboard(element, {
       views: [
         { kind: "trend", title: "Started on time, by month", value: "punctual", target: { min: 0.8 } },
         { kind: "bars", title: "Started on time, by clinic", value: "punctual", by: "clinic" },
+      ] },
+    // A row for every clinic in the data. One is open at a time, and its charts are only about that clinic.
+    { kind: "expand", title: "Each clinic", by: "clinic",
+      columns: [{ kind: "trend", value: "visits" }, { kind: "number", value: "punctual" }],
+      views: [
+        { kind: "trend", title: "{clinic}, started on time", value: "punctual", target: { min: 0.8 } },
+        { kind: "bars", title: "Why people came", value: "visits", by: "reason" },
       ] },
     // Only words in the row.
     { kind: "expand", title: "More about {clinic}", text: "Every chart follows the filters, open or closed.", views: [{ kind: "bars", title: "Visits by clinic", value: "visits", by: "clinic" }] },

@@ -59,12 +59,12 @@ const board = await dashboard(element, { title: "Permits", table: permits, each:
 
 ## Play through the dates
 
-Charts over time (`trend`, `lines` and `dual`, a `heat` table of dates, a `process` map with a row for each move, and small charts with a `trend` in them) have a play button at the lower right when there's more than one date showing. There's nothing to set up. Without one of these charts, there's no button. The row of an Expanding Card has none, but the charts it opens do.
+Charts over time (`trend`, `lines` and `dual`, a `heat` table of dates, a `process` map with a row for each move, and small charts with a `trend` in them) have a play button at the lower right when there's more than one date showing. There's nothing to set up. Without one of these charts, there's no button. An Expanding Card has one only when it has a row for each name and a `trend` in its `columns`. The charts over time that it opens have their own.
 
 - **A bar goes through the dates** on every chart over time together, with a dot on each line. In a heat table of dates, the column with that date is marked instead. If its dates are joined, it still has the numbers for all of them. The numbers beside the lines are for that date.
 - **Every other chart shows that date alone,** and says so under its title. Something counted at a moment, such as employees, is as of that date. Something added up over time, such as hires, is for that date only, and not a running total.
 - **Scales hold still as it plays,** so a longer bar always means a larger number. A stacked bar, a distribution, a density chart, an Overlap and a Sankey always fill their space, so read their numbers to compare totals.
-- **On a process map, bubbles show what moved** on that date.
+- **On a process map, bubbles go from box to box** as the boxes fill and empty.
 - **Pause holds a date,** and filters still work there. The date is beside the play button, and not in the list of filters. The ✕ shows all of the dates again, and so does reaching the end or choosing dates that leave that one out.
 - **With less movement,** nothing plays by itself. Each press goes forward one date, and after the last one, the next press shows all of the dates again. The status line says the date, and up to two numbers from any `number`, `pill`, `gauge` or `level` charts.
 - **By keyboard,** Tab to the button, then Space or Enter. While it plays, the status line says only that it started, to keep a screen reader from being interrupted at every date. It says the date when it's paused.

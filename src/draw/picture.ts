@@ -27,7 +27,8 @@ export function copyPicture(blocks: Element[], background: string, title: string
   for (const block of shown) {
     const box = block.getBoundingClientRect();
     const x = left - EDGE * scale, top = box.top - y * scale, growing = new Map<Element, Grow>();
-    for (const element of [block, ...block.querySelectorAll("*")]) if (isShown(element)) {
+    // Buttons, and the charts that a row opens, are left out.
+    for (const element of [block, ...block.querySelectorAll(":not(:scope [data-aside], :scope [data-aside] *)")]) if (isShown(element)) {
       const whole = element.closest("[data-grow]"), copied = copy(element, x, top, scale);
       if (whole && !growing.has(whole)) { const b = whole.getBoundingClientRect(); growing.set(whole, { way: whole.getAttribute("data-grow") as "across", by: number(whole, "data-by") * ((whole as SVGGraphicsElement).getScreenCTM?.()?.a ?? 1) / scale, x: (b.left - x) / scale, y: (b.top - top) / scale, width: b.width / scale, height: b.height / scale }); }
       marks.push(...whole ? copied.map(mark => ({ ...mark, grow: growing.get(whole)! })) : copied);

@@ -8,7 +8,9 @@ const { version } = JSON.parse(await readFile("package.json", "utf8"));
 // The same source always gets the same stamp.
 const stamp = createHash("sha256");
 for (const file of (await readdir("src", { recursive: true })).filter(f => f.endsWith(".ts")).sort()) stamp.update(await readFile(`src/${file}`));
-const shared = { bundle: true, format: "esm", target: "es2023", minify: true, logLevel: "warning", banner: { js: `/*! Scrutable ${version}. MIT license, copyright (c) 2026 Robert Hoekstra (Awry Labs). */` }, metafile: true, loader: { ".woff2": "base64" }, define: { SCRUTABLE_BUILD: JSON.stringify(stamp.digest("hex").slice(0, 12)) } };
+// The notes in the styles are only for whoever reads the source, and minifying leaves them in, because to it they're part of a string.
+const notes = { name: "notes", setup: build => build.onLoad({ filter: /\/src\/(look|parts)\/[\w-]+\.ts$/ }, async ({ path }) => ({ loader: "ts", contents: (await readFile(path, "utf8")).replace(/^\/\* .* \*\/\n/gm, "") })) };
+const shared = { plugins: [notes], bundle: true, format: "esm", target: "es2023", minify: true, logLevel: "warning", banner: { js: `/*! Scrutable ${version}. MIT license, copyright (c) 2026 Robert Hoekstra (Awry Labs). */` }, metafile: true, loader: { ".woff2": "base64" }, define: { SCRUTABLE_BUILD: JSON.stringify(stamp.digest("hex").slice(0, 12)) } };
 const places = Object.fromEntries(PLACES.map(name => [name, `src/places/${name}.ts`]));
 // One file with everything, for pages without a build step. The proof pages are made the same way.
 const made = await build({ ...shared, outdir: "dist", entryPoints: {

@@ -28,11 +28,11 @@ export type AroundGrid = Shell & {
   splitOf(column: string): Split;
   /** Shows one of them as a whole chart, in the full-size window. */
   open(column: number, name: string): void;
-  /** For a card that expands: where it opens as a pop-up, how to draw its charts, and what to do after it opens or closes. */
-  row: { full: Full; draw(isStill: boolean): void; changed(): void };
+  /** For a card that expands: how to count the charts for a row and then open it, where that's a pop-up, how to draw its charts, and what to do after it opens or closes. */
+  row: { count(name: string): void; full: Full; draw(isStill: boolean): void; changed(): void };
 };
 type Column = { title: string; reading: Reading; /** The place of each name in its answer. */ places: Map<string, number>; /** Undefined when each name has its own scale. */ shared?: Ends | undefined; /** What it says about zero. */ off: string; /** The place of the date it shows. */ at: number; wide: number };
-type Row = { element: HTMLElement; /** The button with its name, unless the card has only one row. */ name?: HTMLElement; cells: { element: HTMLElement; picture: SVGSVGElement; amount: HTMLElement; words: HTMLElement; mark: SVGElement }[] };
+export type Row = { element: HTMLElement; /** The button with its name, unless the card has only one row. */ name?: HTMLElement; cells: { element: HTMLElement; picture: SVGSVGElement; amount: HTMLElement; words: HTMLElement; mark: SVGElement }[] };
 
 /** In rem: how tall a chart is, in a table and on its own, and the least room for a column. With less than two of them, a chart goes under its column's name. */
 const TALL = { table: 2.75, multiples: 5, expand: 2.75 }, ROOM = 8;
@@ -42,6 +42,8 @@ const NARROW = 48;
 const EDGES = 1.625;
 
 export class Grid extends Card {
+  /** Whether it's a table, with a row for each name. */
+  private isTable: boolean;
   protected contents: Contents;
   private columns: Column[];
   private names: string[] = [];
@@ -59,7 +61,7 @@ export class Grid extends Card {
   private laid = "";
 
   constructor(spec: AnyView, table: TableSpec, around: AroundGrid) {
-    const isTable = spec.kind === "table", label = spec.by ? specOf(table, spec.by).label : "", key = keyList();
+    const isTable = spec.kind === "table" || spec.kind === "expand" && !!spec.by, label = spec.by ? specOf(table, spec.by).label : "", key = keyList();
     const columns = spec.columns!.map((column): Column => {
       // The table's own summary is about every column, so it's always the built-in one.
       const whole = { ...column, by: spec.by, sentence: undefined } as AnyView;
@@ -69,7 +71,7 @@ export class Grid extends Card {
     const body = isTable ? html("tbody", { role: "rowgroup" }) : spec.by ? html("ul", { class: "tiles" }) : html("div");
     const element = html("div", {}, isTable ? html("table", { class: "cells", role: "table" }, html("caption", {}, spec.title), html("thead", { role: "rowgroup" }, html("tr", { role: "row" }, html("th", { scope: "col", role: "columnheader" }, label), ...heads)), body) : body);
     super(spec, table, around, { element, key: key.list, pointed: { find: (...all) => this.find(...all), mark: spot => this.mark(spot) }, read: spot => this.read(spot), hasFirst: false });
-    this.columns = columns; this.heads = heads; this.body = body; this.marks = key; this.around = around; this.label = label;
+    this.isTable = isTable; this.columns = columns; this.heads = heads; this.body = body; this.marks = key; this.around = around; this.label = label;
     this.contents = this.say();
   }
 
@@ -112,7 +114,7 @@ export class Grid extends Card {
     this.drawn.classList.toggle("stacked", wide > 0 && (isCrowded || wide < (columns.length + 1) * ROOM * rem));
     this.drawn.classList.toggle("tight", wide > 0 && wide < 2 * ROOM * rem);
     const rows = reuse(this.lines, names, name => this.build(name), this.names);
-    arrange(this.body, rows.map(r => r.element));
+    arrange(this.body, this.inBody(rows.map(r => r.element)));
     rows.forEach((row, i) => row.name?.setAttribute("aria-pressed", String(this.kept.has(names[i]!))));
     columns.forEach((column, c) => {
       const { reading, places, title } = column;
@@ -148,12 +150,16 @@ export class Grid extends Card {
     go(groups, groups.map(() => REVEAL));
     const separate = columns.filter(({ reading: { spec }, shared }) => smallOf(spec.kind)?.ends && !shared);
     // It's said where people compare: in the column's heading, or at the bottom when there isn't one.
-    const isTable = this.spec.kind === "table", hasHeads = isTable && !this.drawn.classList.contains("stacked");
+    const { isTable } = this, hasHeads = isTable && !this.drawn.classList.contains("stacked");
     if (isTable) columns.forEach((column, c) => { this.heads[c]!.lastElementChild!.textContent = `${this.aboutColumn(column)}${hasHeads && separate.includes(column) ? ". Each row has its own scale" : ""}`; });
     const scales = !separate.length || hasHeads ? "" : `Each ${columns.length > 1 ? "row" : "chart"} has its own scale${separate.length < columns.length ? `: ${listAll(separate.map(c => c.title))}` : ""}`;
     // Every mark on a small chart is a target or something it's compared with.
     this.marks.draw([...columns.flatMap(({ title, reading: { shown, short, spec } }) => smallOf(spec.kind) ? wordsOf({ ...shown, format: short }).map(words => ({ words: columns.length > 1 ? `${title}, ${lower(words)}` : words, icon: smallOf(spec.kind)!.icon?.() ?? markIcon(false, spec.kind === "trend") })) : []), ...(scales ? [{ words: scales }] : [])]);
   }
+  /** What else Info says. */
+  protected get alsoInfo(): [string, string][] { return []; }
+  /** Everything in the table's body, in order. */
+  protected inBody(rows: HTMLElement[]) { return rows; }
   /** A small chart's settings, with whether its scale has zero. The whole chart that it opens gets the same. */
   withZero(c: number, spec: AnyView): AnyView { const { hasZero } = this.columns[c]!.reading; return hasZero === undefined ? spec : { ...spec, zero: hasZero }; }
   /** One scale for every name, when the app asks for it or all of them can be read on it. Names that aren't showing yet count too, so showing more never changes it. */
@@ -164,14 +170,14 @@ export class Grid extends Card {
     return isShared ? together(own, format) : undefined;
   }
 
-  private build(name: string): Row {
+  protected build(name: string): Row {
     const cells = this.columns.map((column, c) => {
       const picture = svg("svg", { "aria-hidden": "true" }), amount = html("span", { class: "amount", "aria-hidden": "true" }), words = html("span", { class: "said" }), mark = svg("g");
       const hasChart = !!smallOf(column.reading.spec.kind);
       return { element: hasChart ? button(() => this.around.open(c, name), { class: "cell", "aria-haspopup": "dialog", "data-column": c, "data-name": name }, picture, amount, words) : html("span", { class: "cell plain" }, amount, words), picture, amount, words, mark };
     });
     if (!this.spec.by) return { element: html("ul", { class: "glance" }, ...cells.map((cell, c) => html("li", {}, html("span", { class: "soft column", "aria-hidden": "true" }, this.columns[c]!.title), cell.element))), cells };
-    const title = choice("cell-name", () => this.around.split.pick?.(name), tick(), name), isTable = this.spec.kind === "table";
+    const title = choice("cell-name", () => this.around.split.pick?.(name), tick(), name), { isTable } = this;
     // A narrow table is laid out as blocks, and browsers forget what its parts are without these roles.
     const element = isTable ? html("tr", { role: "row" }, html("th", { scope: "row", role: "rowheader" }, title), ...cells.map((cell, c) => html("td", { role: "cell" }, html("span", { class: "soft column", "aria-hidden": "true" }, this.columns[c]!.title), cell.element))) : html("li", {}, title, cells[0]!.element);
     return { element, name: title, cells };
@@ -192,7 +198,7 @@ export class Grid extends Card {
 
   private find: Pointed["find"] = (target, place) => {
     const cell = target.closest<HTMLElement>("button.cell"), { column, name } = cell?.dataset ?? {};
-    if (!cell || name === undefined) return;
+    if (!cell || name === undefined || this.lines.get(name)?.cells[Number(column)]?.element !== cell) return; // A card can have other small charts in a row that's open.
     const c = Number(column), { reading, places, wide, at } = this.columns[c]!, k = places.get(name), dates = smallOf(reading.spec.kind)?.places?.(reading.shown, wide), picture = this.lines.get(name)!.cells[c]!.picture.getBoundingClientRect();
     if (k === undefined) return;
     const { spread, survey } = reading.shown.answer, d = spread || survey ? WHOLE : !dates ? 0 : place ? nearest(dates.length, d => Math.abs(dates[d]! * picture.width / wide - (place.x - picture.left))) : at;
@@ -231,6 +237,7 @@ export class Grid extends Card {
       info: () => {
         const all = columns.map(c => new Map(c.reading.info())), about = all[0]!, one = (name: string): [string, string][] => about.has(name) ? [[name, about.get(name)!]] : [], shared = columns.filter(c => c.shared);
         return [...(this.contents.points ? [["In short", this.contents.points] as [string, string]] : []), ["To see more", "Click a small chart, or press Enter on it, to open the whole chart."], ...one("Source"),
+          ...this.alsoInfo,
           ...columns.flatMap(({ title }, c): [string, string][] => [[title, [whyOff(columns[c]!.off) || all[c]!.get("How to read it"), all[c]!.get("How it's made"), all[c]!.get("Dates") && `Dates: ${all[c]!.get("Dates")}`].filter(Boolean).join(" ")]]),
           ...(shared.length ? [["One scale", `Every ${lower(this.label)} is on the same scale${shared.length < columns.length ? ` in ${listAll(shared.map(c => c.title))}` : ""}, so sizes can be compared.`] as [string, string]] : []),
           ...(new Set(all.map(a => a.get("Filters in use"))).size > 1 ? columns.map(({ title }, c): [string, string] => [`Filters in use for ${lower(title)}`, all[c]!.get("Filters in use")!]) : one("Filters in use")), ...one("Small counts"), ["Missing numbers", join(all.map(a => a.get("Missing numbers")!).filter(text => text !== "None.")) || "None."]];

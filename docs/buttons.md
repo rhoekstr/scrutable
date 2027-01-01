@@ -4,7 +4,7 @@ People can read any chart as a table, make it as large as the window, ask where 
 
 ## Table, Info and Menu
 
-Every chart has four buttons at its upper right: a grid for the table, two arrows for full size, an i for Info, and three dots for Menu. The row of an Expanding Card has only the button that opens it. Escape closes Info and Menu.
+Every chart has four buttons at its upper right: a grid for the table, two arrows for full size, an i for Info, and three dots for Menu. An Expanding Card has only the button that opens it. With a row for each name, it has all four, and a button at the end of each row. Escape closes Info and Menu.
 
 **While a filter is on, every chart also has a funnel.** Pointing at it, or moving to it with the keyboard, lists the filters, and the date that Play is on. Pressing it clears them all, for every chart. On a touch screen, the first tap lists them and the second clears them.
 

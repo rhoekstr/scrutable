@@ -1,4 +1,4 @@
-// The process map: a box for each phase, as tall and as wide as its two numbers, and how it works with the charts around it.
+// The process map: a box for each phase, as tall and as wide as its two numbers, how one plays, and how it works with the charts around it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -240,7 +240,7 @@ test("a box can show the most there at once, or whether its phase is filling or 
   const { page } = await browser.open("/try", { viewport: { width: 1100, height: 900 } });
   assert.equal(await showMoving(page, [{ ...MAP, valueAs: "change", wide: "here", wideAs: "most", width: "full" }]), "");
   const map = view(page, "Map"), signs = new Set<string>(); let most = [0, 0, 0, 0];
-  assert.match(await map.innerText(), /Height: filling or emptying\s+Width: most at once/);
+  assert.match(await map.innerText(), /Height: filling or emptying\s+Most at once/);
   const high = await map.locator(".phase .track").first().evaluate(e => e.clientHeight);
   for (let i = 0; i < 9; i++) {
     await step(page);
@@ -279,15 +279,75 @@ for (const [name, options] of SCREENS) test(`with its bubbles it passes both che
   await page.close();
 });
 
-test("bubbles go into the next phase as new ones come out, and none are left behind", async () => {
-  const { page } = await browser.open("/try", { viewport: { width: 1100, height: 900 }, reducedMotion: "no-preference" });
+/** Where every bubble that's on its way starts and ends, each from its own animation, and the boxes they go between. */
+const flights = (page: Page) => page.waitForFunction(() => {
+  const ol = document.querySelector("#charts")!.shadowRoot!.querySelector(".process")!, { left, top } = ol.getBoundingClientRect(), all = [...ol.querySelectorAll(".bubbles.live circle")].flatMap(c => c.getAnimations());
+  if (all.length < 5) return;
+  const at = (frame: Keyframe) => /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(String(frame.transform))!.slice(1).map(Number) as [number, number];
+  return { width: ol.clientWidth, boxes: [...ol.querySelectorAll(".well")].map(e => { const box = e.getBoundingClientRect(); return [box.left - left, box.right - left, box.top - top, box.bottom - top] as const; }),
+    all: all.map(a => { const frames = (a.effect as KeyframeEffect).getKeyframes(), { duration, delay } = a.effect!.getTiming(); return { from: at(frames[0]!), to: at(frames.at(-1)!), ends: Number(duration) + delay! }; }) };
+}, undefined, { polling: "raf", timeout: 8000 }).then(found => found.jsonValue()) as Promise<{ width: number; boxes: [number, number, number, number][]; all: { from: [number, number]; to: [number, number]; ends: number }[] }>;
+
+for (const width of [1100, 390]) test(`while dates play at ${width} pixels, bubbles leave one box and go into the next, and wait halfway after Pause`, async () => {
+  const { page, complaints } = await browser.open("/try", { viewport: { width, height: 1400 }, reducedMotion: "no-preference" });
   assert.equal(await showMoving(page, [{ ...MAP, width: "full" }], {}, {}), "");
   const map = view(page, "Map"); await page.waitForTimeout(900);
   await map.getByRole("button", { name: /^Play/ }).click();
-  await page.waitForFunction(() => { const root = document.querySelector("#charts")!.shadowRoot!, all = [...root.querySelectorAll(".bubbles")]; return all.length > 5 && all.some(e => e.getAnimations().some(a => (a.effect!.getTiming().duration as number) <= 1000)); });
-  await map.getByRole("button", { name: /^Pause/ }).click(); await page.waitForTimeout(1100);
-  const [groups, ways] = await map.evaluate(card => [card.querySelectorAll(".bubbles").length, new Set([...card.querySelectorAll<SVGElement>(".bubbles")].map(e => `${e.parentElement!.parentElement!.textContent} ${e.style.left} ${e.style.top}`)).size]);
-  assert.ok(groups > 2); assert.equal(groups, ways);
+  const { width: whole, boxes: wells, all } = await flights(page), inside = ([x, y]: [number, number]) => wells.findIndex(([left, right, top, bottom]) => x >= left && x <= right && y >= top - 1 && y <= bottom + 6), pairs = new Set(all.map(({ from, to }) => `${inside(from)} ${inside(to)}`));
+  // What's new comes from outside, and each other one comes out of a box. Every one goes into a box, unless it left for good.
+  assert.ok(all.every(({ from, to }) => inside(from) >= 0 || inside(to) >= 0), [...pairs].join(", "));
+  assert.ok(pairs.has("-1 0"), [...pairs].join(", ")); assert.ok(pairs.has("0 1") || pairs.has("1 2"), [...pairs].join(", "));
+  assert.ok(all.every(({ from, to }) => [from, to].every(([x]) => x > 0 && x < whole)), "none leaves the card");
+  assert.ok(all.every(({ ends }) => ends <= 901), "they're all in before the next date");
+  await map.getByRole("button", { name: /^Pause/ }).click(); await map.locator(".sky .bubbles").first().waitFor({ state: "attached" });
+  const [live, groups, ways] = await map.evaluate(card => { const all = [...card.querySelectorAll<SVGElement>(".sky .bubbles")]; return [card.querySelectorAll(".live").length, all.length, new Set(all.map(e => `${e.parentElement!.parentElement!.textContent} ${e.style.left} ${e.style.top}`)).size]; });
+  assert.equal(live, 0); assert.ok(groups > 1); assert.equal(groups, ways); assert.deepEqual(complaints, []);
+  await page.close();
+});
+
+test("Pause in the moment a date appears still leaves its bubbles waiting", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 1100, height: 900 }, reducedMotion: "no-preference" });
+  assert.equal(await showMoving(page, [{ ...MAP, width: "full" }], {}, {}), "");
+  const map = view(page, "Map"); await map.getByRole("button", { name: /^Play/ }).click(); await flights(page);
+  // Before the browser draws the next date, which is when bubbles set off.
+  const [waiting, live] = await map.evaluate(card => new Promise<[number, number]>(done => {
+    const pause = card.querySelector<HTMLElement>("[aria-label^=Pause]")!, before = card.querySelector(".player")!.textContent;
+    const watch = new MutationObserver(() => {
+      if (card.querySelector(".player")!.textContent === before) return;
+      watch.disconnect(); pause.click();
+      setTimeout(() => done([card.querySelectorAll(".sky .bubbles").length, card.querySelectorAll(".live").length]), 200);
+    });
+    watch.observe(card, { childList: true, characterData: true, subtree: true });
+  }));
+  assert.ok(waiting > 0); assert.equal(live, 0);
+  await page.close();
+});
+
+test("boxes that play are all one width, stand on one floor, and only their height says how many are there", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 1100, height: 900 } });
+  assert.equal(await showMoving(page, [{ ...MAP, width: "full" }]), "");
+  const map = view(page, "Map"), places = new Set<string>(), ratios: number[] = [];
+  assert.match(await map.locator(".notes").innerText(), /Height: there now\s+Average days/); assert.doesNotMatch(await map.locator(".notes").innerText(), /Width/);
+  for (let i = 0; i < 9; i++) {
+    await step(page);
+    const all = await boxes(page), words = await rows(page);
+    assert.equal(new Set(all.map(b => Math.round(b.width))).size, 1); assert.equal(new Set(all.map(b => Math.round(b.y + b.height))).size, 1);
+    places.add(all.map(b => [Math.round(b.x), Math.round(b.width), Math.round(b.y + b.height)].join()).join(" "));
+    all.forEach((b, k) => { if (b.height > 12) ratios.push(b.height / Number(words[k]![1])); });
+  }
+  assert.equal(places.size, 1); assert.ok(ratios.length > 8); assert.ok(Math.max(...ratios) / Math.min(...ratios) < 1.05, String(ratios));
+  await map.getByRole("button", { name: "Info: Map" }).click(); assert.match(await map.innerText(), /The other number is average days/);
+  // One that can't play still says how long with its width.
+  await show(page, [{ ...MAP, width: "full" }]); assert.match(await view(page, "Map").innerText(), /Width: average days/); assert.ok(new Set((await boxes(page)).map(b => Math.round(b.width))).size > 1);
+  await page.close();
+});
+
+test("on a phone, every row of a process that plays stays where it is", async () => {
+  const { page } = await browser.open("/try", { viewport: { width: 390, height: 1200 } });
+  assert.equal(await showMoving(page, [{ ...MAP, width: "full" }]), "");
+  const seen = new Set<string>();
+  for (let i = 0; i < 8; i++) { await step(page); seen.add(await view(page, "Map").locator(".process > li").evaluateAll(all => all.map(e => Math.round(e.getBoundingClientRect().height)).join())); }
+  assert.equal(await view(page, "Map").locator(".process.stacked").count(), 1); assert.equal(seen.size, 1, [...seen].join(" | "));
   await page.close();
 });
 

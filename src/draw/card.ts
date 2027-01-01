@@ -243,7 +243,7 @@ export abstract class Card {
 
   private rows(most?: number) { return this.contents.rows(false, most) as string[][]; }
 
-  private showTable(on: boolean) {
+  protected showTable(on: boolean) {
     this.tableBox.hidden = !on;
     if (this.allowed) this.offer(this.allowed);
     this.write();

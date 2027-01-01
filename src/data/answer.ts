@@ -17,6 +17,8 @@ export type Question = {
   by?: string;
   /** Follow it through these columns, from each name in one to each name in the next. In place of `by`. */
   stages?: string[];
+  /** For a chart in a card with a row for each name in `by`: count only the row that's open. `key` is the card's own, and a filter on it opens a row. */
+  within?: { key: string; by: string };
   /** Split each name in `by` again, by what people answered. */
   answers?: AnswerSpec & { /** The names in `by` that come first, in order. */ rows?: string[] };
   /** Split each name in `by` again, by the names in this column. It needs `grid` too. */
@@ -224,8 +226,10 @@ export class Answers {
   private spec: TableSpec;
   private questions: Question[];
   private bits = new Map<string, number>();
+  /** The bits of the cards with a row for each name. Only the charts in a card heed its own. */
+  private rowBits = 0;
   /** For each row, one bit for every filter it fails. */
-  private fails: Uint8Array;
+  private fails: Fails;
   /** One bit for every filter that's on. */
   private active = 0;
   private chosen = new Map<string, Set<string>>();
@@ -336,7 +340,12 @@ export class Answers {
     const ahead = questions.filter(q => q.ahead), last = dates.findLastIndex((date, d) => isPast(date) || questions.some((q, i) => (!ahead.length || q.ahead) && this.hasNumber(q, i, d)));
     this.real = last < 0 && !ahead.length ? dates.length : last + 1;
     if (!this.real) fail(`Every date is after ${table.spec.asOf}, the day the data describes, so there's nothing but projections. Check asOf.`);
-    this.fails = new Uint8Array(this.small.rows);
+    for (const { within } of questions) if (within && !this.bits.has(within.key)) {
+      if (this.bits.size > 30) fail("One dashboard has room for 31 filters, counting one for each Expanding Card with a row for each name. Use fewer of those.");
+      const bit = 1 << this.bits.size;
+      this.bits.set(within.key, bit); this.rowBits |= bit; this.small.coded[within.key] = this.small.coded[within.by]!;
+    }
+    this.fails = new (this.bits.size > 8 ? Uint32Array : Uint8Array)(this.small.rows);
     this.to = this.real - 1;
     // Projections start after the last real one, even when that isn't over.
     const now = periodsIn(dates, 0, this.real, each);
@@ -372,11 +381,14 @@ export class Answers {
   /** `wasMoment` says that charts were showing one date, so what they kept is only for that one. The ones in `resized` show more names or fewer, and aren't counted again for that. */
   private answerAll(changed: Set<string>, wasMoment: boolean, resized: Set<number>): (Answer | null)[] {
     this.extents = undefined;
-    const isStale = this.questions.map(q => wasMoment && !q.eachDate || [...changed].some(column => column !== wholeOf(q)));
+    /** Another card's open row changes nothing for it. */
+    const heard = this.questions.map(({ within }) => [...changed].filter(column => !(this.rowBits & this.bits.get(column)!) || column === within?.key));
+    const isStale = this.questions.map((q, i) => wasMoment && !q.eachDate || heard[i]!.some(column => column !== wholeOf(q)));
     this.count(isStale.map((stale, i) => stale || !this.totals[i]));
     this.joinRanges();
     // A filter on a column like that changes which names a chart shows, but not what it counted.
-    return this.questions.map((q, i) => isStale[i] || changed.size || resized.has(i) ? this.answer(q, i) : null);
+    // With small counts hidden, charts of the same number share their ranges, and a row can change those for all of them.
+    return this.questions.map((q, i) => isStale[i] || heard[i]!.length || resized.has(i) || this.floor && q.shape ? this.answer(q, i) : null);
   }
 
   /** What each chart that isn't over time shows for one date. Only that date's rows are counted, so it's quick. */
@@ -438,8 +450,8 @@ export class Answers {
     // The old marks can stay, because nothing reads the bit of a filter that's off.
     if (!wanted.size) { this.chosen.delete(column); this.active &= ~bit; return; }
     this.chosen.set(column, wanted); this.active |= bit;
-    const failing = Uint8Array.from(keeps(data, wanted), kept => kept ? 0 : bit);
-    const { codes } = data, { fails } = this, others = 255 ^ bit;
+    const failing = Uint32Array.from(keeps(data, wanted), kept => kept ? 0 : bit);
+    const { codes } = data, { fails } = this, others = ~bit;
     for (let i = 0; i < codes.length; i++) fails[i] = fails[i]! & others | failing[codes[i]!]!;
   }
 
@@ -491,7 +503,7 @@ export class Answers {
     const pairs = this.pairs[index]!, pair = Math.min(stage, pairs.length - 1), codes = pairs[pair]![pair === stage ? "from" : "to"];
     const q = this.questions[index]!, { names, codes: own } = this.small.coded[stagesOf(q)![stage]!]!, kept = this.totals[index]!;
     // One that's in two pairs still counts once.
-    if (this.once.has(part)) return this.countOnce(part, own, names.length, [{ first: this.from, last: this.to }], kept.pairs === kept.every ? this.without(stagesOf(q)!) : this.heeds(q));
+    if (this.once.has(part)) return this.countOnce(part, own, names.length, [{ first: this.from, last: this.to }], kept.pairs === kept.every ? this.without(q, stagesOf(q)!) : this.heeds(q));
     return regroup(kept.pairs![pair]!.get(part)!, names.length, at => codes[at]!);
   }
   private answerFlow(q: Question, stages: string[], index: number): Answer {
@@ -832,12 +844,12 @@ export class Answers {
   /** The filters a question counts by: all that are on, but the one on what its shares are of. */
   private heeds(q: Question) {
     const whole = wholeOf(q);
-    if (whole !== undefined) return this.without([whole]);
+    if (whole !== undefined) return this.without(q, [whole]);
     // With small counts hidden, the names someone left out can still decide what else is hidden, but they never show. Next to shares of everything, taking the shown ones away would leave theirs. A distribution's ranges stay the same, or two sets of them would show what's between.
-    return this.without(this.floor && q.by && !stagesOf(q) && (q.shape || this.questions.some(o => wholeOf(o) === q.by)) ? [q.by] : []);
+    return this.without(q, this.floor && q.by && !stagesOf(q) && (q.shape || this.questions.some(o => wholeOf(o) === q.by)) ? [q.by] : []);
   }
-  /** The filters that are on, but the ones on these columns. */
-  private without(columns: string[]) { return columns.reduce((heeds, column) => heeds & ~this.bits.get(column)!, this.active); }
+  /** The filters that are on for a question, but the ones on these columns. */
+  private without({ within }: Question, columns: string[]) { return columns.reduce((heeds, column) => heeds & ~this.bits.get(column)!, this.active & (~this.rowBits | (within ? this.bits.get(within.key)! : 0))); }
   /** Whether a name passes its column's own filter, by its code, when that's on. */
   private isIn(column: string) {
     const chosen = this.chosen.get(column), kept = chosen && keeps(this.small.coded[column]!, chosen);
@@ -1206,7 +1218,7 @@ export class Answers {
   /** What there is to add up for a question with stages. */
   private countFlow(q: Question, index: number, lists: Map<number, List>, made: Map<string, Totals>, claim: (cells: number) => void): Job[] {
     const { value } = q, own = partsOf(this.spec, value)!, stages = stagesOf(q)!, kept = this.totals[index] ??= { now: new Map(), before: new Map() }, pairs = this.pairs[index]!, heeds = this.heeds(q), floor = this.floorOf(q), columns = [...new Set([...own, ...(floor ? [floor] : [])])];
-    const isTwice = this.floor && !q.stages, empty = () => pairs.map(() => new Map<string, Totals>()), wide = this.without(stages);
+    const isTwice = this.floor && !q.stages, empty = () => pairs.map(() => new Map<string, Totals>()), wide = this.without(q, stages);
     // Room for both is claimed even when no filter is on yet, so a dashboard that loads never runs out when someone chooses a name.
     claim(pairs.reduce((sum, { width }) => sum + width, 0) * columns.length * (isTwice ? 2 : 1));
     kept.pairs = empty(); kept.every = isTwice && wide !== heeds ? empty() : undefined;
@@ -1487,7 +1499,7 @@ function columnsFor({ spec, coded }: Table, questions: Question[], filters: stri
   const { columns, rates = {} } = spec, given = [...Object.keys(columns).filter(c => columns[c]!.type === "number" && isGiven(c)), ...Object.keys(rates)], categories = new Set(filters), numbers = new Set<string>(), added = new Set<string>(), apart = new Set<string>();
   for (const q of questions) {
     const { value, also = [], ahead, shape } = q;
-    for (const column of columnsOf(q)) categories.add(column);
+    for (const column of [...columnsOf(q), ...(q.within ? [q.within.by] : [])]) categories.add(column);
     for (const name of [value, ...also.map(a => a.value), ...(ahead === undefined ? [] : [ahead]), ...(shape?.along ? [shape.along.value] : [])]) {
       const parts = partsOf(spec, name) ?? fail(`"${name}" isn't a number column or a rate.${near(name, given)} Choose one of: ${list(given)}.`);
       for (const part of parts) {
@@ -1525,14 +1537,16 @@ function columnsFor({ spec, coded }: Table, questions: Question[], filters: stri
   return { categories: [...categories], numbers: [...numbers], added: [...added], apart: [...apart].filter(name => !categories.has(name)) };
 }
 
+/** With more than 8 filters, a byte hasn't got the room. */
+type Fails = Uint8Array | Uint32Array;
 /** The next row that passes and is where its crowd is thin. It's a function of its own because the same loop beside the sorting ran at a fifth of the speed. */
-function nextThin(codes: Codes, isThin: Uint8Array, fails: Uint8Array, heeds: number, r: number, end: number) {
+function nextThin(codes: Codes, isThin: Uint8Array, fails: Fails, heeds: number, r: number, end: number) {
   while (r < end && (!isThin[codes[r]!] || fails[r]! & heeds)) r++;
   return r;
 }
 
 /** Lists the rows that pass. Every row is written, but the place only moves on after one that passes, so there's no branch to guess wrong. */
-function passing(fails: Uint8Array, heeds: number, start: number, end: number, rows: Uint32Array) {
+function passing(fails: Fails, heeds: number, start: number, end: number, rows: Uint32Array) {
   let length = 0;
   for (let i = start; i < end; i++) { rows[length] = i; length += (fails[i]! & heeds) - 1 >>> 31; }
   return length;
@@ -1545,7 +1559,7 @@ const addNothing: Add = () => {};
 type List = { rows: Uint32Array; length: number };
 type Job = { list: List; codes?: Codes; values: Float64Array; marks?: Uint8Array; totals: Totals; step: number; start: number; first: number; last: number; /** Which row each date goes in, or -1, instead of counting from `start`. */ rowOf?: Int32Array | undefined; add: Add; also?: Job };
 /** Goes through the rows once, one date at a time. It's apart from the code that sets the jobs up, because Chromium sometimes made the two together run at half the speed. */
-function addUp(starts: Uint32Array, fails: Uint8Array, lists: Map<number, List>, jobs: Job[]) {
+function addUp(starts: Uint32Array, fails: Fails, lists: Map<number, List>, jobs: Job[]) {
   if (!jobs.length) return;
   const from = Math.min(...jobs.map(j => j.first)), to = Math.max(...jobs.map(j => j.last));
   // Chromium copies a function into this loop when it only ever sees one, and that made eight bar charts take twice as long. So it always sees two.
@@ -1602,7 +1616,7 @@ const addMarkedSplit: Add = (rows, length, values, base, { sum, marks }, codes, 
   for (let k = 0; k < length; k++) { const i = rows[k]!, at = base + codes![i]!; sum[at]! += values[i]!; marks[at]! |= rowMarks![i]!; }
 };
 /** Counts each one once in the same place and dates: only when no row before it there passes. `before` is from `beforeIn`, and every base has dates of its own. */
-const addOnce = (before: Int32Array, fails: Uint8Array, heeds: number): Add => {
+const addOnce = (before: Int32Array, fails: Fails, heeds: number): Add => {
   let now = -1, start = 0;
   return (rows, length, values, base, { sum, marks }, codes, rowMarks) => {
     if (length && base !== now) { now = base; start = rows[0]!; }

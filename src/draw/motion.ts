@@ -18,7 +18,10 @@ export class Moves {
   /** Where everything that's still moving is right now. It's read once, because asking about each part makes the browser lay out the page again each time. */
   private places: Map<Element, Record<string, string>>;
   private waiting: (() => void | (() => void))[] = [];
-  constructor(root: DocumentOrShadowRoot) {
+  /** While dates play, how many milliseconds there are until the next one. */
+  readonly pace: number | undefined;
+  constructor(root: DocumentOrShadowRoot, pace?: number) {
+    this.pace = pace;
     this.places = new Map(ours(root.getAnimations()).map(a => {
       const { target, getKeyframes } = a.effect as KeyframeEffect, style = getComputedStyle(target!);
       return [target!, Object.fromEntries(Object.keys(getKeyframes.call(a.effect)[0]!).map(name => [name, style[name as "width"]]))];
@@ -31,9 +34,9 @@ export class Moves {
 }
 
 /** Starts an element from these values, and lets it settle where it really is. More frames can come between. */
-export function moveFrom(element: Element, from: Keyframe | Keyframe[], duration: number) {
+export function moveFrom(element: Element, from: Keyframe | Keyframe[], duration: number, easing = duration === GROW ? GROWING : SHIFTING) {
   running.get(element)?.cancel();
-  const animation = element.animate(Array.isArray(from) ? from : [{ offset: 0, ...from }], { id: OURS, duration, easing: duration === GROW ? GROWING : SHIFTING });
+  const animation = element.animate(Array.isArray(from) ? from : [{ offset: 0, ...from }], { id: OURS, duration, easing });
   running.set(element, animation);
   return animation;
 }

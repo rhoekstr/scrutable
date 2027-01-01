@@ -31,7 +31,7 @@ In plain JavaScript, take out the types: what comes after a colon in `element: H
 | A process, and where it gets stuck | [process-bottleneck.ts](process-bottleneck.ts) | A process map that plays, how long each item took, and the average in each step |
 | Answers to a survey | [likert-survey-chart.ts](likert-survey-chart.ts) | What people said, and a small chart for each team |
 | What share of the total each one is | [stacked-bar-of-shares.ts](stacked-bar-of-shares.ts) | One bar split by category, and one that stands up with its names in order |
-| A short page that opens to more charts | [expanding-cards.ts](expanding-cards.ts) | Rows with small charts, numbers or words that open to whole charts, in place or as a pop-up |
+| A short page that opens to more charts | [expanding-cards.ts](expanding-cards.ts) | Rows with small charts, numbers or words that open to whole charts, in place or as a pop-up, and a row for each clinic |
 | A path through several steps | [sankey-diagram.ts](sankey-diagram.ts) | How many went from each step to the next |
 | People in several groups at once | [venn-diagram-of-overlapping-groups.ts](venn-diagram-of-overlapping-groups.ts) | How many are in each group alone, and in each combination |
 | How numbers are spread out, and how two go together | [distribution-box-plot-and-density.ts](distribution-box-plot-and-density.ts) | A smooth curve with a box plot, and a shaded field with outliers |

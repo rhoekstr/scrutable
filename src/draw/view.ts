@@ -119,9 +119,9 @@ export type ViewSpec = {
     | { kind: "gauge" } & Pick<OneSpec, "scale">
     /** A builder's level. Its bubble shows how far the number is from its target, or from what it's compared with. */
     | { kind: "level" } & Pick<OneSpec, "reach">)))
-  /** A process, with a box for each phase in `by`, from left to right. `value` sets how tall a box is, and `wide` how wide. Without them, that's how many are in the phase now, and the average time in it, from the columns that `phasesFrom()` makes. With `dates: "moved"` there, it gets a play button, and bubbles go from phase to phase. */
+  /** A process, with a box for each phase in `by`, from left to right. `value` sets how tall a box is, and `wide` how wide. Without them, that's how many are in the phase now, and the average time in it, from the columns that `phasesFrom()` makes. With `dates: "moved"` there, it gets a play button, and bubbles go from box to box as they fill and empty. Then every box is one width, and the number from `wide` is only written. */
   | { kind: "process"; by: string; value?: string;
-      /** A number column or a rate, for how wide each box is. */
+      /** A number column or a rate, for how wide each box is. In a process that plays, it's only written, and every box is one width. */
       wide?: string;
       /** The phases in order. Without it, they're in order by name. Any that are left out go last. */
       order?: string[] } & ProcessSpec & WordSpec
@@ -144,15 +144,22 @@ export type SmallSpec = { title?: string; value: string } & (
   | { kind: "distribution"; count?: string; scale?: Scale; boxplot?: boolean } & ZeroSpec
   | { kind: "survey" } & SurveySpec);
 /** A row with a button that opens a set of whole charts. They follow the same filters as every other chart. It's always as wide as the dashboard. */
-type ExpandSpec = { kind: "expand"; by?: undefined; width?: undefined; height?: undefined;
+type ExpandSpec = { kind: "expand"; width?: undefined; height?: undefined;
       /** A line of words under the title. It can have tags, as a title can. */
       text?: string;
-      /** Small charts and numbers in the row, six at most. Each is about everything the filters keep. Two that show the same number each need a title. Without any, the row has only words. */
-      columns?: Exclude<SmallSpec, { kind: "bars" | "change" | "survey" }>[];
-      /** The charts it opens to, with the same settings as anywhere else. They can't be headings or other Expanding Cards. */
+      /** The charts it opens to, with the same settings as anywhere else. They can't be headings or other Expanding Cards. With `by`, they're about the row that's open. */
       views: Exclude<ViewSpec, { kind: "expand" }>[];
       /** `down` opens under the row and pushes the rest of the page down. `popup` opens over the page. It's `down` without this. */
-      opens?: "down" | "popup" };
+      opens?: "down" | "popup" } & ({ by?: undefined; scales?: undefined;
+      /** Small charts and numbers in the row, six at most. Each is about everything the filters keep. Two that show the same number each need a title. Without any, the row has only words. */
+      columns?: Exclude<SmallSpec, { kind: "bars" | "change" | "survey" }>[];
+    } | {
+      /** A row for each name in this category, such as every department. One is open at a time. */
+      by: string;
+      /** The small charts and numbers in each row, one to six, as in a Chart Table. */
+      columns: SmallSpec[];
+      /** As in a Chart Table. */
+      scales?: "shared" | "separate" });
 /** A heading of its own among the charts, for the ones after it. */
 export type TitleSpec = { kind: "title";
       /** It can have tags, as a chart's title can. */
@@ -401,7 +408,7 @@ export function questionsFor(view: AnyView, table: Table): Question[] {
   return columns.map(column => {
     if (hasTags(column.title)) fail(`"${title}" has a small chart titled "${column.title}", and only a whole chart's title can follow the filters. Leave out the braces.`);
     const name = column.title, small = { ...column, title: `${title}: ${name}`, by: KINDS[column.kind].by === "always" ? by : undefined };
-    for (const setting of ["by", "width", "height", "tooltip", "description", "upright", "questions"] as const) if (column[setting] !== undefined) fail(`"${title}" has ${setting} for "${name}". ${setting === "by" ? by ? `Every small chart is split by the ${kind}'s own by, so leave it out` : "A row has no names to split by, so leave it out" : "Small charts can't have that, so leave it out"}.`);
+    for (const setting of ["by", "width", "height", "tooltip", "description", "upright", "questions"] as const) if (column[setting] !== undefined) fail(`"${title}" has ${setting} for "${name}". ${setting === "by" ? by ? `Every small chart is split by the ${kind === "expand" ? "card" : kind}'s own by, so leave it out` : "A row has no names to split by, so leave it out" : "Small charts can't have that, so leave it out"}.`);
     if (["bars", "change", "distribution"].includes(column.kind) && (column.sentence ?? false) !== false) fail(`"${title}" has a sentence for "${name}", and ${KINDS[column.kind].name} can't have one when it's small. Leave it out, or use trend, gauge${kind === "table" ? ", level or number" : " or level"}.`);
     return { ...questionFor(small, table), by, isCompared: false, most: undefined };
   });

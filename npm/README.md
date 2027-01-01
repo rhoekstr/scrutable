@@ -209,12 +209,12 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 | `/stacked` | Stacked Bar | 3 KB |
 | `/change` | Before/After | 5 KB |
 | `/heat` | Heat Table | 5 KB |
-| `/process` | Process Map, and `phasesFrom()` | 10 KB |
+| `/process` | Process Map, and `phasesFrom()` | 11 KB |
 | `/overlap` | Overlap | 6 KB |
 | `/sankey` | Sankey | 6 KB |
 | `/table` | Chart Table | 7 KB |
 | `/multiples` | Small Multiples | 7 KB |
-| `/expand` | Expanding Card | 9 KB |
+| `/expand` | Expanding Card | 10 KB |
 | `/survey` | Survey | 8 KB |
 | `/distribution` | Distribution, with its box plot | 8 KB |
 | `/density` | Density | 10 KB |
@@ -226,7 +226,7 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 | `/us-congress` | Congressional districts | 46 KB |
 | `/us-metro-areas` | Metro areas | 75 KB |
 | `/us-counties` | Counties | 291 KB |
-| `/all` | Every chart, the font and Setup code, without the shapes | 265 KB in all |
+| `/all` | Every chart, the font and Setup code, without the shapes | 267 KB in all |
 
 Two charts can share some code, and an app loads that once, so together they add less than this.
 

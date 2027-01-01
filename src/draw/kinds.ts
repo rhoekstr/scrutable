@@ -59,7 +59,7 @@ export const KINDS: Kinds = {
   level: { ...ONE, name: "a Level", moves: true, saysDistance: true, takes: ["target", "compare", "earlier", "reach", "sentence"] },
   table: { ...SPLIT, name: "a Chart Table", most: undefined, takes: ["columns", "scales"] },
   multiples: { ...SPLIT, name: "Small Multiples", most: undefined, takes: ["chart", "scales"] },
-  expand: { ...SPLIT, name: "an Expanding Card", moves: false, most: undefined, by: "never", takes: ["text", "columns", "views", "opens"] },
+  expand: { ...SPLIT, name: "an Expanding Card", moves: false, most: undefined, by: "maybe", takes: ["text", "columns", "scales", "views", "opens"] },
 };
 /** The kinds that can do something, for a message. */
 export const kindsThat = (can: (kind: Kind) => boolean) => listOf(Object.entries(KINDS).filter(([, kind]) => can(kind)).map(([name]) => name));

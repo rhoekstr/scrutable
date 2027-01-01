@@ -97,14 +97,14 @@ test("anyone can add a chart, check it all and start over, by keyboard", async (
   await page.getByRole("button", { name: "Add it" }).click();
   await page.locator("#charts .overlap").nth(1).waitFor();
   await page.getByRole("button", { name: "Start over" }).click();
-  await counted(page, 26);
+  await counted(page, 27);
   // Only numbers in the same unit can share a scale.
   await page.locator("#value").selectOption({ label: "Total pay" });
   await page.locator("#kind").selectOption("names"); await page.locator("#by").selectOption({ label: "Area" }); await page.locator("#then").selectOption({ label: "Department" });
   await page.getByRole("button", { name: "Add it" }).click();
   await page.locator("#charts .name", { hasText: "by area and department" }).waitFor();
   await page.getByRole("button", { name: "Start over" }).click();
-  await counted(page, 26);
+  await counted(page, 27);
   await page.locator("#kind").selectOption("lines");
   assert.deepEqual([await page.locator("#split").isVisible(), await page.locator("#along option:not([disabled])").allTextContents()], [false, ["Pay budget", "Average pay"]]);
   await page.getByRole("button", { name: "Add it" }).click();
