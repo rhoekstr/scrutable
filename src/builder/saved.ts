@@ -3,7 +3,7 @@ import { fail, isAny, onlyThese } from "../data/error.ts";
 import { ARRIVED, HERE, LEFT, NEXT } from "../data/own.ts";
 import { phasesFrom, takenBy } from "../data/phases.ts";
 import type { Places } from "../data/places.ts";
-import { checkSpec, table, type ColumnSpec, type Input, type RateSpec, type Table, type TableSpec } from "../data/table.ts";
+import { checkSpec, isSecond, table, type ColumnSpec, type Input, type RateSpec, type Table, type TableSpec } from "../data/table.ts";
 import type { DashboardSpec } from "../draw/dashboard.ts";
 import type { Look } from "../look/theme.ts";
 import { cleaned, labelFor, NOT_GIVEN, rawFrom, type Row } from "./read.ts";
@@ -34,7 +34,7 @@ export type Shapes = Record<string, Places>;
 
 export const tableOf = ({ source, asOf, date, columns, rates, hide }: Setup): TableSpec => ({ source, asOf, ...(date && { date }), columns, ...(rates && Object.keys(rates).length && { rates }), ...(hide && { hide }) });
 /** What `readRows()` needs to know. A column that isn't a date anymore has no day to put first. */
-export const readOf = ({ dayFirst: given, count, columns, steps, date }: Setup, dayFirst = given?.filter(name => columns[name]?.type === "date")) => ({ ...(dayFirst?.length && { dayFirst }), ...(steps && date ? { times: [date] } : count && { count }) });
+export const readOf = ({ dayFirst: given, count, columns, steps, date }: Setup, dayFirst = given?.filter(name => steps ? name === date : columns[name]?.type === "date")) => ({ ...(dayFirst?.length && { dayFirst }), ...(steps && date ? { times: [date] } : count && { count }) });
 /** The charts inside an Expanding Card. Other charts have none. */
 export const chartsIn = (view: Draft) => view.kind === "expand" ? view.views! : [];
 /** The columns that a log of steps becomes, in the order that charts choose from. */
@@ -54,7 +54,17 @@ export function logOf({ steps, columns, date, asOf }: Setup) {
   };
 }
 /** The file's own rows. In a log of steps, the date has its time, and a row that doesn't say what moved is left out. */
-export const rowsFor = (setup: Setup, raw: Row[]) => setup.steps ? cleaned(raw, logOf(setup).columns, readOf(setup)).filter(row => row[setup.steps!.item] !== NOT_GIVEN) : cleaned(raw, setup.columns, readOf(setup));
+export function rowsFor(setup: Setup, raw: Row[]): Row[] {
+  const { steps } = setup, columns = steps ? logOf(setup).columns : setup.columns, read = readOf(setup);
+  // A label, a format or a chart doesn't change what the cells say.
+  const key = JSON.stringify([Object.entries(columns).map(([name, c]) => [name, c.type, c.type === "yesno" && [c.yes, c.no], isSecond(c)]), read, steps?.item]), was = kept.get(raw);
+  if (was?.key === key) return was.rows;
+  const all = cleaned(raw, columns, read), rows = steps ? all.filter(row => row[steps.item] !== NOT_GIVEN) : all;
+  kept.set(raw, { key, rows });
+  return rows;
+}
+/** The last rows made from each file. */
+const kept = new WeakMap<Row[], { key: string; rows: Row[] }>();
 /** A Process Map with a box for each of these steps. The ones it has keep the order that someone gave them, and a new one goes after the step before it. */
 export function withOrder(view: Draft, names: string[]): Draft {
   if (view.kind === "expand") return { ...view, views: chartsIn(view).map(inside => withOrder(inside, names)) };

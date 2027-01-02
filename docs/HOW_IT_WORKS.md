@@ -15,11 +15,12 @@ This page used to hold all of Scrutable's documentation. Each part has a page of
 | Change the colors, the font or the movement | [looks.md](looks.md) |
 | Make charts accessible, and check them | [accessibility.md](accessibility.md) |
 | Save a chart as a picture or a file, or leave choices out of its Menu | [buttons.md](buttons.md) |
-| Make a dashboard without code, or read a CSV file | [builder.md](builder.md) |
+| Make a dashboard without code, or read a CSV file | [builder.md](builder.md), an early beta |
 | Look up a setting, an import or what `dashboard()` gives back | [options.md](options.md) |
+| Have an AI coding agent make a dashboard | [ai-agents.md](ai-agents.md) |
 | Work on Scrutable itself | [code.md](code.md) |
 
-The npm package has all of these in one file, `GUIDE.md`, apart from the last.
+The npm package has these in one file, `GUIDE.md`, apart from the README and the last one. The guide for AI coding agents is a file of its own, `AI_AGENTS.md`.
 
 The headings below are for links that people already have.
 

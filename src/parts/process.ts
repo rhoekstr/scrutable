@@ -2,7 +2,7 @@
 import { inOrder, MOST, overTimeOf, partsOf } from "../data/answer.ts";
 import { fail } from "../data/error.ts";
 import { ARRIVED, AVERAGE, HERE, LEFT, NEXT } from "../data/own.ts";
-import { isDated, type NumberSpec, type Table } from "../data/table.ts";
+import { isSecond, isDated, type NumberSpec, type Table } from "../data/table.ts";
 import { addPart } from "../draw/parts.ts";
 import { CHANGE, process } from "../draw/process.ts";
 import { RIM } from "../draw/texture.ts";
@@ -40,7 +40,7 @@ function checkPhases(view: AnyView, table: Table) {
   checkOrder(view, "phases", by!, type === "category" ? names : undefined);
   if (!names || type !== "category") return; // It's refused later, with the ones to choose from.
   if (names.length > MOST_PHASES) fail(`"${title}" would have ${names.length} phases, and there's room for ${MOST_PHASES}. Join some of them in the data.`);
-  return [...new Set([...order, ...names.toSorted(inOrder)])];
+  return [...new Set([...order, ...isSecond(spec.columns[by!]) ? names : names.toSorted(inOrder)])];
 }
 
 /** The most names that rows can go to next: every phase, and the ways to finish. */

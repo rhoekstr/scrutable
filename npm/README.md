@@ -18,6 +18,8 @@ It has no dependencies, and its types are included. This needs a build tool that
 
 ## Your first dashboard
 
+**Using an AI coding agent?** Have it read [Make a dashboard with an AI coding agent](https://github.com/rhoekstr/scrutable/blob/main/docs/ai-agents.md), also in the package at `node_modules/@awrylabs/scrutable/AI_AGENTS.md`. It goes from a CSV or JSON file to a checked dashboard, with complete examples.
+
 **Send only data you're willing to show.** Anyone who can open the page can get all of it.
 
 The page needs an empty `<div id="charts"></div>`, and this in a module script:
@@ -175,6 +177,7 @@ Each row needs the name of a state. With a latitude and a longitude for each row
 
 | To | Read |
 | --- | --- |
+| Have an AI coding agent make one | [Make a dashboard with an AI coding agent](https://github.com/rhoekstr/scrutable/blob/main/docs/ai-agents.md) |
 | Get your data ready | [Your data](https://github.com/rhoekstr/scrutable/blob/main/docs/your-data.md) |
 | Put charts together for a survey, a process, a target and more | [Use cases](https://github.com/rhoekstr/scrutable/blob/main/docs/use-cases.md) |
 | Make each type of chart | [Charts](https://github.com/rhoekstr/scrutable/blob/main/docs/charts.md) |
@@ -205,7 +208,7 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 
 | Import | Adds | Zipped |
 | --- | --- | --- |
-| `@awrylabs/scrutable` | Trend, Multi-Line, Dual Axis, Horizontal Bar, Vertical Bar, Card, Pill, filters, tables, exports and the 508 check | 110 KB |
+| `@awrylabs/scrutable` | Trend, Multi-Line, Dual Axis, Horizontal Bar, Vertical Bar, Card, Pill, filters, tables, exports and the 508 check | 112 KB |
 | `/gauge` | Gauge | 3 KB |
 | `/level` | Level | 3 KB |
 | `/stacked` | Stacked Bar | 3 KB |
@@ -222,15 +225,15 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 | `/density` | Density | 10 KB |
 | `/curve` | Curve | 6 KB |
 | `/map` | Every type of map, and map stacks, with `placesFrom()` and `readShapefile()` | 36 KB |
-| `/setup` | Setup code in every chart's Menu | 4 KB |
-| `/read` | `readRows()` for CSV and JSON files, and `fromSaved()` for a dashboard from the builder | 7 KB |
-| `/builder` | The dashboard builder, an early beta | 36 KB |
+| `/setup` | Setup code in every chart's Menu | 5 KB |
+| `/read` | `readRows()` for CSV and JSON files, `describeData()` to see what's in one, and `fromSaved()` for a dashboard from the builder | 10 KB |
+| `/builder` | The dashboard builder, an early beta | 40 KB |
 | `/inter` | The Inter font | 50 KB |
 | `/us-states` | The shapes of US states | 20 KB |
 | `/us-congress` | Congressional districts | 46 KB |
 | `/us-metro-areas` | Metro areas | 75 KB |
 | `/us-counties` | Counties | 291 KB |
-| `/all` | Every chart, the font and Setup code, without the shapes, `/read` or `/builder` | 270 KB in all |
+| `/all` | Every chart, the font and Setup code, without the shapes, `/read` or `/builder` | 272 KB in all |
 
 Two charts can share some code, and an app loads that once, so together they add less than this.
 

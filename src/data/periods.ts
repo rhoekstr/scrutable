@@ -37,5 +37,13 @@ export const periodOf = (date: string, each: Increment) => {
   const day = startOf(date), time = Date.parse(day);
   return each === "week" ? `${dayAt(time - (new Date(time).getUTCDay() + 6) % 7 * DAY)}w` : each === "month" ? day.slice(0, 7) : each === "quarter" ? `${day.slice(0, 4)}-Q${Math.ceil(Number(day.slice(5, 7)) / 3)}` : day.slice(0, 4);
 };
+/** More of these than this are hard to compare as names. */
+const MOST_NAMES = 24;
+/** The shortest way to join these dates that leaves few enough to compare. */
+export function eachFor(dates: string[]): Increment {
+  const days = [...new Set(dates)], isMonths = days.some(day => day.length === 7);
+  return INCREMENTS.slice(isMonths ? 2 : 0).find(each => new Set(days.map(day => periodOf(day, each))).size <= MOST_NAMES) ?? "year";
+}
+
 /** Whether it's a real day or month, or the name of a joined date. */
 export const isPeriod = (date: unknown) => isDate(date) || typeof date === "string" && isDate(startOf(date)) && periodOf(startOf(date), lengthOf(date)) === date;

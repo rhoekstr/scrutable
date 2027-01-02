@@ -7,7 +7,7 @@ import { format } from "./format.ts";
 import { smoothField } from "./field.ts";
 import { ABOVE, axisFor, BELOW, endsIn, EXTRA, joinSmall, MISSING, placesOn, stepOf, stepsIn, tidySums, type AskedScale, type Axis } from "./shape.ts";
 import { dayAt, EACH, endOf, periodOf, startOf, timeOf, type Each, type Increment, type Joined } from "./periods.ts";
-import { codesFor, type CodedColumn, type Codes, type NumberSpec, type RateSpec, type Table, type TableSpec } from "./table.ts";
+import { codesFor, isSecond, type CodedColumn, type Codes, type NumberSpec, type RateSpec, type Table, type TableSpec } from "./table.ts";
 
 /** What a view needs to know. */
 export type Question = {
@@ -570,8 +570,8 @@ export class Answers {
     const placeOf = this.small.coded[column]!.names.map(name => answers.indexOf(name)), all = this.pairCells(index, value, names.length, across, code => placeOf[code]!), codeOf = answers.map((_, a) => placeOf.indexOf(a)), grid = (part: string) => this.pairCells(index, part, names.length, placeOf.length), apart = placeOf.map(a => a >= order.length), thin = this.floor && this.thinTwice(index, seeds => this.thinCells(this.goneIn(q, index), [grid(value)], grid(this.floor!).sum, apart, seeds));
     const isHidden = (code: number, a: number) => !!thin && codeOf[a]! >= 0 && !!thin[code * placeOf.length + codeOf[a]!];
     if (!this.isStepping) {
-      const rank = new Map(rows.map((name, i) => [name, i])), rankOf = (code: number) => rank.get(names[code]!) ?? Infinity;
-      const present = names.flatMap((_, code) => all.marks.subarray(code * across, (code + 1) * across).some(Boolean) ? [code] : []).sort((a, b) => rankOf(a) === rankOf(b) ? inOrder(names[a]!, names[b]!) : rankOf(a) - rankOf(b));
+      const isTime = isSecond(this.spec.columns[q.by!]), rank = new Map(rows.map((name, i) => [name, i])), rankOf = (code: number) => rank.get(names[code]!) ?? Infinity;
+      const present = names.flatMap((_, code) => all.marks.subarray(code * across, (code + 1) * across).some(Boolean) ? [code] : []).sort((a, b) => rankOf(a) === rankOf(b) ? isTime ? a - b : inOrder(names[a]!, names[b]!) : rankOf(a) - rankOf(b));
       this.picked.set(key, this.named(q.by!, present, []));
     }
     const { items, codes } = this.picked.get(key)!, places = answers.map((_, a) => a), scale = places.slice(0, order.length);
@@ -614,7 +614,7 @@ export class Answers {
     const { items, codes, largerInOthers } = this.choose(rows, whole, names, 1, [], 1, gone, `${index}`), totals = numbersOf(codes.map(group => read(whole, group, 0)));
     if (gone) this.hideSmall(rows, [totals], gone, counts!, [0], codes, names.length, [whole]);
     // Only a filter on the columns changes which ones there are, so each one stays in the same place.
-    const places = all.map((_, a) => a), asked = joined ? places : order ? order.map(name => all.indexOf(name)) : places.sort((a, b) => inOrder(all[a]!, all[b]!)), isIn = across && !isWhole ? this.isIn(across) : undefined, shown = isIn ? asked.filter(isIn) : asked;
+    const places = all.map((_, a) => a), asked = joined ? places : order ? order.map(name => all.indexOf(name)) : isSecond(this.spec.columns[across!]) ? places : places.sort((a, b) => inOrder(all[a]!, all[b]!)), isIn = across && !isWhole ? this.isIn(across) : undefined, shown = isIn ? asked.filter(isIn) : asked;
     return {
       dates: [this.periodAt(this.to).name], items, ...totals, largerInOthers, also: [], projected: 1, covers: this.coversOf(q),
       grid: {
@@ -1275,10 +1275,10 @@ export class Answers {
     return [...add(heeds, kept.pairs), ...(kept.every ? add(wide, kept.every) : [])];
   }
 
-  /** The names around the chosen ones, when those are further down the list than it shows. `all` has the largest first. Chosen names that are far apart don't fit in one part of the list. */
-  private nearTo({ most, around, above }: Question, all: number[], isIn: (code: number) => boolean) {
+  /** The names around the chosen ones, when those are further down the list than it shows. `all` has the largest first, or the earliest when it's dates, and then the last ones are the ones that show. Chosen names that are far apart don't fit in one part of the list. */
+  private nearTo({ most, around, above }: Question, all: number[], isIn: (code: number) => boolean, isTime: boolean) {
     const at = all.flatMap((code, i) => isIn(code) ? [i] : []), first = at[0], last = at.at(-1);
-    if (!around || !last || last < (above === undefined ? most! - 1 : around) || last - first! >= around) return;
+    if (!around || last === undefined || (isTime ? all.length - 1 - first! : last) < (above === undefined ? most! - 1 : around) || last - first! >= around) return;
     const start = Math.min(all.length - around, Math.round((first! + last - around + 1) / 2)), before = Math.max(0, start - (above ?? 0)), end = start + most! - 1;
     if (before + Math.max(0, all.length - end) === 1) return { shown: all, rest: [], before: 0 }; // "Others" never stands for a single name.
     return { shown: all.slice(before, end), rest: [...all.slice(0, before), ...all.slice(end)], before };
@@ -1297,9 +1297,11 @@ export class Answers {
       const picked = this.picked.get(key)!, { items, codes } = picked, most = Math.max(...codes.flatMap((group, k) => isOthers(items[k]!) ? [] : group.map(code => rank[code]!)));
       return { ...picked, largerInOthers: codes.some((group, k) => isOthers(items[k]!) && (canHide || group.some(code => rank[code]! > most))) };
     }
-    const bySize = (a: number, b: number) => rank[a] === rank[b] ? a - b : rank[b]! - rank[a]!;
+    // A second date's are in order by time, and the latest have the first places.
+    const isTime = isSecond(this.spec.columns[q.by]);
+    const bySize = (a: number, b: number) => isTime ? b - a : rank[a] === rank[b] ? a - b : rank[b]! - rank[a]!;
     // With some below zero, the ones closest to zero are joined, and both ends show.
-    const isSigned = rank.some(n => n < 0 && n > -Infinity), far = (code: number) => isSigned ? rank[code] === -Infinity ? -1 : Math.abs(rank[code]!) : 0;
+    const isSigned = !isTime && rank.some(n => n < 0 && n > -Infinity), far = (code: number) => isSigned ? rank[code] === -Infinity ? -1 : Math.abs(rank[code]!) : 0;
     const hasRows = (code: number) => {
       for (let at = code; at < dates * width; at += width) if (parts.some(p => p.marks[at])) return true;
       // Something new can have projections and nothing else yet.
@@ -1313,10 +1315,10 @@ export class Answers {
     const places = q.most && found.length > q.most ? q.most - 1 : found.length, isCut = places < found.length;
     // Sorting thousands of names to show 11 of them would take most of the time.
     const sorted = isSigned ? found.sort((a, b) => far(b) - far(a) || bySize(a, b)) : isCut && !isIn ? largestFirst(found, places, bySize) : found.sort(bySize);
-    const present = isIn ? [...sorted.filter(isIn), ...sorted.filter(code => !isIn(code))] : sorted, near = isIn && !isSigned && (isCut || q.above !== undefined) && this.nearTo(q, sorted, isIn);
-    const { shown, rest, before } = near || { shown: present.slice(0, places).sort(bySize), rest: present.slice(places), before: 0 }, picked = { ...this.named(q.by, shown, rest), before };
+    const present = isIn ? [...sorted.filter(isIn), ...sorted.filter(code => !isIn(code))] : sorted, near = isIn && !isSigned && (isCut || q.above !== undefined) && this.nearTo(q, isTime ? sorted.toReversed() : sorted, isIn, isTime);
+    const { shown, rest, before } = near || { shown: present.slice(0, places).sort(isTime ? (a, b) => a - b : bySize), rest: present.slice(places), before: 0 }, picked = { ...this.named(q.by, shown, rest), before };
     this.picked.set(key, picked);
-    return { ...picked, largerInOthers: rest.some(code => canHide || rank[code]! > rank[shown[0]!]!) };
+    return { ...picked, largerInOthers: rest.some(code => canHide || shown.every(other => rank[code]! > rank[other]!)) };
   }
 }
 

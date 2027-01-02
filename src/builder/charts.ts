@@ -1,11 +1,11 @@
 // The charts people can add: the question each one answers, what it needs, how it starts, and what it asks for.
 import type { Places } from "../data/places.ts";
-import type { ColumnSpec, Input, RateSpec } from "../data/table.ts";
+import { asCategory, isSecond, readPeriods, type ColumnSpec, type Input, type RateSpec } from "../data/table.ts";
 import { AVERAGE, HERE, LEFT, NEXT } from "../data/own.ts";
 import { partOf } from "../draw/parts.ts";
 import { CORE, type ViewSpec } from "../draw/view.ts";
 import { lower } from "../draw/words.ts";
-import type { Row } from "./read.ts";
+import { valuesIn, type Row } from "./read.ts";
 import { chartsIn, type Draft } from "./saved.ts";
 
 /** Whether a page has imported a kind of chart. */
@@ -36,12 +36,21 @@ export type Known = {
 /** As many tiles as a map has room for, and as many boxes as a Process Map has. */
 const MOST_TILES = 300, MOST_BOXES = 12;
 const letters = (name: string) => name.trim().normalize().toLowerCase();
-export function know(columns: Record<string, ColumnSpec>, rates: Record<string, RateSpec>, data: Row[] | Input, shapes: Record<string, Places>, count: string | undefined, waiting?: string[]): Known {
-  const values = (name: string) => Array.isArray(data) ? data.map(row => row[name]) : Array.from(data[name] as ArrayLike<unknown>);
-  const names: Known["names"] = Object.create(null), listed: Known["listed"] = Object.create(null), placesIn: Known["placesIn"] = Object.create(null), all = Object.entries(columns), date = all.find(([, { type }]) => type === "date")?.[0];
+export function know(columns: Record<string, ColumnSpec>, rates: Record<string, RateSpec>, data: Row[] | Input, shapes: Record<string, Places>, count: string | undefined, waiting?: string[], /** From the same rows, before this change. */ was?: Known): Known {
+  const values = (name: string) => valuesIn(data, name);
+  const names: Known["names"] = Object.create(null), listed: Known["listed"] = Object.create(null), placesIn: Known["placesIn"] = Object.create(null); columns = { ...columns };
+  const isSame = was?.shapes.join() === Object.keys(shapes).join();
+  /** What a column's names are doesn't change with its label. */
+  const again = (name: string, { type, each }: { type: string; each?: string }) => {
+    const old = was?.columns[name] as { type: string; each?: string } | undefined; if (!isSame || !was!.names[name] || old?.type !== type || old.each !== each) return false;
+    names[name] = was!.names[name]; if (was!.listed[name]) listed[name] = was!.listed[name]; if (was!.placesIn[name]) placesIn[name] = was!.placesIn[name]; return true;
+  };
+  // Charts use a second date like a category.
+  for (const [name, c] of Object.entries(columns)) if (c.type === "date" && c.each) { const now = columns[name] = asCategory(c); if (again(name, now as { type: string; each?: string })) continue; const all = names[name] = readPeriods(name, values(name), c.each).names; if (all.length <= MOST_BOXES) listed[name] = [...all]; }
+  const all = Object.entries(columns), date = all.find(([, { type }]) => type === "date")?.[0];
   // A short name that several places have, such as Dallas, doesn't say which one it is.
   const known = Object.entries(shapes).map(([name, { places }]) => { const codes = new Map<string | undefined, number>(); for (const { code } of places) codes.set(code, (codes.get(code) ?? 0) + 1); return [name, new Set(places.flatMap(p => [p.name, ...(p.code && codes.get(p.code) === 1 ? [p.code] : []), ...p.also ?? []].map(letters)))] as const; });
-  for (const [name, { type }] of all) if (type === "category" || type === "groups") {
+  for (const [name, { type }] of all) if ((type === "category" || type === "groups") && !names[name] && !again(name, { type })) {
     const all = [...new Set(values(name).flat() as string[])];
     if (type === "category" && all.length <= MOST_BOXES) listed[name] = [...all];
     names[name] = all.sort();
@@ -58,11 +67,11 @@ export function know(columns: Record<string, ColumnSpec>, rates: Record<string, 
 
 /** Which columns a setting can take. */
 export type Takes = "total" | "sum" | "number" | "split" | "category" | "groups" | "yesno" | "words" | "boxes";
-/** The columns and rates for a setting, best first: the row count is last, and a column with a few names comes before one with one or hundreds. */
+/** The columns and rates for a setting, best first: the row count is last, and a column with a few names comes before one with one or hundreds, and before a second date. */
 export function choicesFor(takes: Takes, { columns, rates, names, count, at, listed, waiting }: Known): string[] {
   const all = Object.entries(columns), numbers = all.filter(([name, c]) => c.type === "number" && name !== at?.latitude && name !== at?.longitude && name !== count), of = (...types: string[]) => all.filter(([, { type }]) => types.includes(type)).map(([name]) => name);
   const last = count && columns[count] ? [count] : [], sums = [...numbers.filter(([, c]) => c.type === "number" && c.across !== "none").map(([name]) => name), ...last];
-  const few = (found: string[]) => { const rank = (name: string) => { const many = names[name]?.length ?? 0; return waiting && name === NEXT ? 3 : many < 2 ? 2 : many <= 12 ? 0 : 1; }; return found.toSorted((a, b) => rank(a) - rank(b)); };
+  const few = (found: string[]) => { const rank = (name: string) => { const many = names[name]?.length ?? 0; return waiting && name === NEXT ? 4 : isSecond(columns[name]) ? 3 : many < 2 ? 2 : many <= 12 ? 0 : 1; }; return found.toSorted((a, b) => rank(a) - rank(b)); };
   switch (takes) {
     case "total": return [...sums.slice(0, sums.length - last.length), ...Object.keys(rates), ...of("yesno"), ...last];
     case "sum": return sums;

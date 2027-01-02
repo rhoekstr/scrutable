@@ -5,7 +5,7 @@
 | Setting | What it is |
 | --- | --- |
 | `title`, `table`, `views` | Required. `table` is what `table()` made, or the same settings with `data` beside them. A title can follow the filters, and a heading can go among the charts. See [Dynamic titles: name what's chosen](titles-and-words.md#dynamic-titles-name-whats-chosen) |
-| `filters` | Category or groups columns that get their own menu. Dates are there whenever the data has more than one |
+| `filters` | Category or groups columns, or a [second date](your-data.md#several-dates), that get their own menu. Dates are there whenever the data has more than one |
 | `each` | What each date is: `day`, `week`, `month`, `quarter` or `year`. The same as in the table unless you say otherwise. See [Date increment: days, weeks, months, quarters or years](filters-and-dates.md#date-increment-days-weeks-months-quarters-or-years) |
 | `find` | A search through every name that charts can be filtered to. It shows when there are more than 20, unless you say `true` or `false` |
 | `look` | `palette`, the colors for lines, bars and pieces: see [Colors](looks.md#colors). `colors`, the color for each name. `accent`, one color such as `#185FA5`, in place of the palette's first. `font`, one already on the page. `mode`: `light`, `dark` or `auto`, which follows the system. `auto` unless you say otherwise. `contrast`, `motion` and `textures` are under [Settings for the reader](looks.md#settings-for-the-reader) |
@@ -38,7 +38,7 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 
 | Import | Adds | Zipped |
 | --- | --- | --- |
-| `@awrylabs/scrutable` | Trend, Multi-Line, Dual Axis, Horizontal Bar, Vertical Bar, Card, Pill, filters, tables, exports and the 508 check | 110 KB |
+| `@awrylabs/scrutable` | Trend, Multi-Line, Dual Axis, Horizontal Bar, Vertical Bar, Card, Pill, filters, tables, exports and the 508 check | 112 KB |
 | `/gauge` | Gauge | 3 KB |
 | `/level` | Level | 3 KB |
 | `/stacked` | Stacked Bar | 3 KB |
@@ -55,19 +55,19 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 | `/density` | Density | 10 KB |
 | `/curve` | Curve | 6 KB |
 | `/map` | Every type of map, and map stacks, with `placesFrom()` and `readShapefile()` | 36 KB |
-| `/setup` | Setup code in every chart's Menu | 4 KB |
-| `/read` | `readRows()` for CSV and JSON files, and `fromSaved()` for a dashboard from the builder. See [The dashboard builder](builder.md) | 7 KB |
-| `/builder` | [The dashboard builder](builder.md), an early beta | 36 KB |
+| `/setup` | Setup code in every chart's Menu | 5 KB |
+| `/read` | `readRows()` for CSV and JSON files, [`describeData()`](your-data.md#see-whats-in-a-file) to see what's in one, and `fromSaved()` for a dashboard from the builder. See [The dashboard builder](builder.md) | 10 KB |
+| `/builder` | [The dashboard builder](builder.md), an early beta | 40 KB |
 | `/inter` | The Inter font | 50 KB |
 | `/us-states` | The shapes of US states | 20 KB |
 | `/us-congress` | Congressional districts | 46 KB |
 | `/us-metro-areas` | Metro areas | 75 KB |
 | `/us-counties` | Counties | 291 KB |
-| `/all` | Every chart, the font and Setup code, without the shapes, `/read` or `/builder` | 270 KB in all |
+| `/all` | Every chart, the font and Setup code, without the shapes, `/read` or `/builder` | 272 KB in all |
 
 Two charts can share some code, and an app loads that once, so together they add less than this. The order of the lines makes no difference. A dashboard can use what was loaded before it was made.
 
-**What comes from where:** `dashboard`, `table`, `SpecError` and `PALETTES` are in `@awrylabs/scrutable`, `placesFrom` and `readShapefile` are in `/map`, `phasesFrom` is in `/process`, `readRows` and `fromSaved` are in `/read`, and `builder` is in `/builder`.
+**What comes from where:** `dashboard`, `table`, `SpecError` and `PALETTES` are in `@awrylabs/scrutable`, `placesFrom` and `readShapefile` are in `/map`, `phasesFrom` is in `/process`, `readRows`, `describeData` and `fromSaved` are in `/read`, and `builder` is in `/builder`.
 
 **Without a build step,** copy files from the package to your site, and load them from a module script:
 

@@ -1,7 +1,7 @@
 // Puts the npm package in dist/npm: the built pieces, and the files listed here. Anything unexpected stops it.
 import { copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { guide } from "./guide.ts";
+import { agentGuide, guide } from "./guide.ts";
 import { PARTS, PLACES } from "./parts.ts";
 
 const TO = "dist/npm", TYPES = "dist/types", MODULES = "dist/modules";
@@ -21,7 +21,7 @@ for (const [from, to] of [["dist/scrutable.js", "scrutable.js"], ["dist/scrutabl
 await mkdir(join(TO, "examples"));
 for (const file of (await readdir("examples")).filter(f => f !== "tsconfig.json")) await copyFile(join("examples", file), join(TO, "examples", file));
 
-await writeFile(join(TO, "GUIDE.md"), await guide());
+await Promise.all([["GUIDE.md", guide], ["AI_AGENTS.md", agentGuide]].map(async ([file, make]) => writeFile(join(TO, file), await make())));
 
 // Only the types that people can reach from these.
 const files = new Set(IMPORTS.map(([, types]) => `${types}.d.ts`));
@@ -45,7 +45,7 @@ await writeFile(join(TO, "package.json"), `${JSON.stringify({
   files: made.map(f => `/${f}`),
 }, null, 2)}\n`);
 made.push("package.json");
-const strange = made.filter(f => !["CHANGELOG.md", "GUIDE.md", "LICENSE", "README.md", "inter-license.txt", "package.json", "scrutable-worker.js", "scrutable.js", ...IMPORTS.map(([name]) => `${name}.js`)].includes(f) && !/^shared\/[A-Z0-9]+\.js$/.test(f) && !/^examples\/[\w-]+\.(ts|json|html|md)$/.test(f) && !/^types\/[\w/-]+\.d\.ts$/.test(f));
+const strange = made.filter(f => !["AI_AGENTS.md", "CHANGELOG.md", "GUIDE.md", "LICENSE", "README.md", "inter-license.txt", "package.json", "scrutable-worker.js", "scrutable.js", ...IMPORTS.map(([name]) => `${name}.js`)].includes(f) && !/^shared\/[A-Z0-9]+\.js$/.test(f) && !/^examples\/[\w-]+\.(ts|json|html|md)$/.test(f) && !/^types\/[\w/-]+\.d\.ts$/.test(f));
 if (strange.length) await stop(`These files don't belong in the package: ${strange.join(", ")}`);
 for (const file of made.filter(f => f.startsWith("examples/") && f !== "examples/README.md")) if (!listed.includes(`(${file.slice(9)})`)) await stop(`${file} isn't in the list in examples/README.md.`);
 for (const file of made) {

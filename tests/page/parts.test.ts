@@ -99,7 +99,7 @@ test("the main import loads no file that it doesn't use", async () => {
 
 test("each import gives an app only what the guide says it does", async () => {
   const { page } = await browser.open("/try"), given = await page.evaluate(async names => Object.fromEntries(await Promise.all(names.map(async name => [name, Object.keys(await import(`/modules/${name}.js`))] as const))), ["index", ...PARTS]);
-  const main = ["PALETTES", "SpecError", "dashboard", "table"], maps = ["placesFrom", "readShapefile"], phases = ["phasesFrom"], files = ["fromSaved", "readRows"];
+  const main = ["PALETTES", "SpecError", "dashboard", "table"], maps = ["placesFrom", "readShapefile"], phases = ["phasesFrom"], files = ["describeData", "fromSaved", "readRows"];
   assert.deepEqual(given, { ...Object.fromEntries(PARTS.map(name => [name, []])), index: main, map: maps, process: phases, read: files, builder: ["builder"], all: [...main, ...maps, ...phases].sort() });
   await page.close();
 });
@@ -129,7 +129,7 @@ test("a chart looks the same with only its own import as it does with all of the
 
 test("the guide, the npm page and the playground have the right size for every import", async () => {
   const real = await sizes(), { sizes: measured } = JSON.parse(await readFile(new URL("../../playground/measured.json", import.meta.url), "utf8")) as { sizes: Record<string, number> };
-  assert.ok(real.index! < 111, `the main import has to stay small, and it's ${real.index!.toFixed(1)} KB`);
+  assert.ok(real.index! < 112, `the main import has to stay small, and it's ${real.index!.toFixed(1)} KB`);
   const isRight = (said: Record<string, number>, where: string) => {
     assert.deepEqual(Object.keys(said).sort(), Object.keys(real).sort(), where);
     for (const [name, size] of Object.entries(real)) assert.ok(Math.abs(said[name]! - size) <= Math.max(1, size * 0.03), `${where} says ${name} is ${said[name]} KB, and it's ${size.toFixed(1)}`);

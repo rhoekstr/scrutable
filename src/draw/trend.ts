@@ -173,8 +173,9 @@ export function trend({ title, kind, zero, isEach }: { title: string; kind: stri
     caveat(now, drawn) { const all = isEach ? [] : scalesOf(drawn), which = all.flatMap((ticks, k) => isOff(ticks) ? [k] : []); return off = sayOff(which.length, all.length, isDual ? nameItem(now.answer.items[which[0] ?? 0]!) : ""); },
     about: () => whyOff(off),
     summary({ answer, format, formats, label }) {
-      // Of several names, the largest comes first. Several numbers each have their own sentence.
-      return formats ? formats.map((f, k) => `${nameItem(answer.items[k]!)}: ${sayLine(answer, k, f)}`).join(" ") : sayLine(answer, 0, format, nameItem(answer.items[0]!) || label);
+      // Several numbers each have their own sentence. Of several names, it's about the largest, which isn't always the first: the dates in a second date are in order.
+      const { items, values, projected } = answer, size = (k: number) => { const n = values[(projected - 1) * items.length + k]!; return isOthers(items[k]!) || Number.isNaN(n) ? -Infinity : n; }, top = items.reduce((best, _, k) => size(k) > size(best) ? k : best, 0);
+      return formats ? formats.map((f, k) => `${nameItem(answer.items[k]!)}: ${sayLine(answer, k, f)}`).join(" ") : sayLine(answer, top, format, nameItem(items[top]!) || label);
     },
   };
 }

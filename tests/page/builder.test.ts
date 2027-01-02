@@ -29,8 +29,10 @@ const setup = (page: Page) => page.evaluate(() => window.ed.setup) as Promise<Sa
 const until = async (page: Page, test: (setup: Saved) => boolean, what: string) => { for (let i = 0; i < 100; i++) { if (test(await setup(page))) return; await page.waitForTimeout(40); } assert.fail(`${what}: it says "${await said(page)}", and has ${JSON.stringify((await setup(page)).views)}`); };
 /** Types in a box, and presses Enter. */
 const type = async (box: Locator, text: string) => { await box.fill(text); await box.press("Enter"); };
+/** Goes to the list of charts. */
+const pickOne = async (page: Page) => { await press(page, "Build"); await press(page, "Choose a chart"); };
 /** Lets the builder make the first charts. */
-const few = async (page: Page, least = 4) => { await press(page, "Start with a few charts"); await until(page, ({ views }) => views.length >= least, "a few charts"); };
+const few = async (page: Page, least = 4) => { await press(page, "Build"); await press(page, "Start with a few charts"); await until(page, ({ views }) => views.length >= least, "a few charts"); };
 /** Every title on the dashboard, without the ones inside an Expanding Card. */
 const TITLES = `[document.querySelector("#charts").shadowRoot].flatMap(root => [root, root.querySelector(".ed-stage > div")?.shadowRoot]).flatMap(root => [...root?.querySelectorAll(".views :is(.view .name, .heading)") ?? []]).filter(name => !name.closest(".opened")).map(name => name.textContent)`;
 const titles = (page: Page): Promise<string[]> => page.evaluate(TITLES), said = (page: Page) => ed(page).locator(".ed > [role=status]").innerText();
@@ -40,7 +42,7 @@ for (const [name, text] of Object.entries(FILES)) test(`${name} gets every chart
   const { page, complaints } = await start();
   await ed(page).getByRole("button", { name: new RegExp(`^${name.replace(/\.\w+$/, "").replace(/_/g, " ")}$`, "i") }).click();
   await few(page, 2);
-  await press(page, "Add charts");
+  await press(page, "Build");
   const all = await side(page).locator(".ed-list button").evaluateAll(all => all.map(b => b.getAttribute("data-key")!)); let many = (await setup(page)).views.length;
   for (const key of all) {
     if (await side(page).getByRole("button", { name: "Done" }).count()) await press(page, "Done");
@@ -61,7 +63,7 @@ for (const [name, text] of Object.entries(FILES)) test(`${name} gets every chart
 
 test("settings change the chart, a wrong one says so beside it, and Undo goes back", async () => {
   const { page, complaints } = await sample("employees_by_month.csv");
-  await press(page, "Choose a chart"); await side(page).getByRole("button", { name: /^Horizontal Bar/ }).click();
+  await pickOne(page); await side(page).getByRole("button", { name: /^Horizontal Bar/ }).click();
   await until(page, ({ views }) => views.length === 1, "a bar chart");
   const panel = side(page);
   assert.equal(await panel.getByLabel("Title").inputValue(), "Employees by department");
@@ -123,27 +125,25 @@ test("charts can be dragged from the list and on the dashboard, and Escape puts 
 
 test("a column can be something else, and one that a chart needs can't be left out", async () => {
   const { page } = await sample("inspections.csv");
-  await few(page, 2); await press(page, "Data");
-  const panel = side(page), open = (name: string) => panel.locator("summary", { hasText: name }).click();
-  await open("Inspector");
-  const inspector = panel.locator('details[data-key="column Inspector all"]'), minutes = panel.locator('details[data-key="column Minutes all"]');
-  assert.match(await inspector.innerText(), /Such as Lee, Ortiz, Patel/);
+  await few(page, 2); await press(page, "Setup");
+  const panel = side(page), one = (name: string) => panel.locator(".ed-one", { has: page.locator("legend", { hasText: new RegExp(`^${name}$`) }) }), inspector = panel.locator(".ed-one", { has: page.locator('[data-key="column Inspector type"]') }), minutes = one("Minutes");
+  assert.match(await inspector.innerText(), /Such as "Lee", "Ortiz", "Patel"\. 3 names\./);
   await type(inspector.getByLabel("What to call it"), "Who went");
   await until(page, ({ views }) => views.some(({ title }) => /by who went/.test(title)), "a new name in the titles");
   await inspector.getByLabel("It's a").selectOption({ label: "Leave it out" });
   await inspector.getByText(/^".*" uses? this column\. Change or remove (it|them) first\.$/).waitFor(); assert.ok((await setup(page)).columns && "Inspector" in ((await setup(page)).columns as object));
-  await open("Minutes"); await minutes.getByLabel("How it adds up").selectOption({ label: "It doesn't add up, such as an age" });
+  await minutes.getByLabel("How it adds up").selectOption({ label: "It doesn't add up, such as an age" });
   await minutes.getByText(/^".*minutes.*" uses? this column\. Change or remove/i).waitFor(); assert.equal(((await setup(page)).columns as Record<string, { across?: string }>).Minutes!.across, "sum");
-  await open("Add one"); await panel.getByRole("button", { name: "Add it" }).click(); await panel.getByText("Choose a column.").waitFor();
+  await panel.locator("summary", { hasText: "Add one" }).click(); await panel.getByRole("button", { name: "Add it" }).click(); await panel.getByText("Choose a column.").waitFor();
   await panel.getByLabel("Divide", { exact: true }).selectOption({ label: "Rows" }); await panel.getByLabel("By", { exact: true }).selectOption({ label: "Rows" }); await panel.getByLabel("What to call it").last().fill("All of them");
   await panel.getByRole("button", { name: "Add it" }).focus(); await page.keyboard.press("Enter"); await until(page, ({ rates }) => !!rates && "All of them" in (rates as object), "a percent"); assert.equal(await focused(page), "rate add");
-  await panel.getByRole("button", { name: "Remove: All of them" }).focus(); await page.keyboard.press("Enter"); await until(page, ({ rates }) => !rates, "without it"); assert.equal(await focused(page), "the start of Data");
+  await panel.getByRole("button", { name: "Remove: All of them" }).focus(); await page.keyboard.press("Enter"); await until(page, ({ rates }) => !rates, "without it"); assert.equal(await focused(page), "the start of Setup");
   await page.close();
 });
 
 test("a saved dashboard has no rows, and opens again with the same columns or says which are missing", async () => {
   const { page } = await sample("homes_by_county.csv");
-  await few(page, 2); await press(page, "Save");
+  await few(page, 2); await press(page, "Preview");
   const [file] = await Promise.all([page.waitForEvent("download"), press(page, "Download the dashboard")]), saved = await readFile(await file.path(), "utf8");
   assert.match(file.suggestedFilename(), /^homes-by-county-.*\.json$/); assert.doesNotMatch(saved, /Wake County|480/);
   assert.deepEqual(await page.evaluate(() => window.saved.at(-1)), JSON.parse(saved), "an app gets the same thing");
@@ -153,7 +153,7 @@ test("a saved dashboard has no rows, and opens again with the same columns or sa
   await give("moves.csv"); await ed(other).getByText("needs columns this data doesn't have: County, State, Homes, Offline.").waitFor();
   await give("homes_by_county.csv"); await ed(other).locator(".ed-bar").first().waitFor(); assert.deepEqual(await titles(other), shown);
   // A file that isn't one says so, and the dashboard stays.
-  await press(other, "Save"); await side(other).locator("summary", { hasText: "Open one you saved" }).click();
+  await press(other, "Preview"); await side(other).locator("summary", { hasText: "Open one you saved" }).click();
   await side(other).locator("input[type=file]").setInputFiles({ name: "x.json", mimeType: "application/json", buffer: Buffer.from("{}") });
   await side(other).getByText("This isn't a saved dashboard.").waitFor(); assert.deepEqual(await titles(other), shown);
   await page.close(); await other.close();
@@ -164,15 +164,16 @@ test("people can paste rows, and a file that can't be read says why", async () =
   await ed(page).locator("summary", { hasText: "Paste rows" }).click();
   await ed(page).getByLabel(/^Rows from a spreadsheet/).fill("only one line"); await press(page, "Use these rows"); await ed(page).getByText("There are no rows here.").waitFor();
   await ed(page).getByLabel(/^Rows from a spreadsheet/).fill("Team\tPoints\nRed\t5\nBlue\t7"); await press(page, "Use these rows");
-  await press(page, "Start with a few charts"); await until(page, ({ views }) => views.some(({ kind }) => kind === "bars"), "bars"); assert.ok((await titles(page)).includes("Points by team"));
+  await few(page, 1); await until(page, ({ views }) => views.some(({ kind }) => kind === "bars"), "bars"); assert.ok((await titles(page)).includes("Points by team"));
   await page.close();
 });
 
 test("only a keyboard is enough, and focus is never lost", async () => {
   const { page } = await sample("sites.csv"), key = (name: string) => page.keyboard.press(name);
-  await ed(page).getByRole("button", { name: "Start with a few charts" }).focus(); await key("Enter"); await until(page, ({ views }) => views.length > 1, "a few charts"); assert.equal(await focused(page), "the start of Add charts");
+  await ed(page).getByRole("button", { name: "Build", exact: true }).focus(); await key("Enter"); assert.equal(await focused(page), "the start of Build");
+  await ed(page).getByRole("button", { name: "Start with a few charts" }).focus(); await key("Enter"); await until(page, ({ views }) => views.length > 1, "a few charts"); assert.equal(await focused(page), "the start of Build");
   await press(page, "Undo"); await until(page, ({ views }) => !views.length, "none of them");
-  await press(page, "Choose a chart"); assert.equal(await focused(page), "the start of Add charts");
+  await pickOne(page); assert.equal(await focused(page), "the start of Build");
   await side(page).getByRole("button").first().focus(); await key("Enter"); await until(page, ({ views }) => views.length === 1, "a heading"); assert.equal(await focused(page), "the start of Edit: Heading", "its settings are open, and people are at their start");
   await press(page, "Done"); await side(page).getByRole("button", { name: /^Map Stack/ }).focus(); await key("Enter"); await until(page, ({ views }) => views.length === 2, "a map");
   await side(page).getByLabel("Number", { exact: true }).focus(); await side(page).getByLabel("Number", { exact: true }).selectOption({ label: "Rows" }); await until(page, ({ views }) => views[1]!.value === "rows", "another number"); assert.equal(await focused(page), "value");
@@ -182,33 +183,68 @@ test("only a keyboard is enough, and focus is never lost", async () => {
   await page.close();
 });
 
-test("trying it takes the builder away, and the dashboard settings reach it", async () => {
+test("the preview has nothing to edit, and the dashboard settings reach it", async () => {
   const { page } = await sample("employees_by_month.csv", { viewport: { width: 1280, height: 900 }, reducedMotion: "no-preference" });
-  await few(page); await press(page, "Dashboard");
-  const panel = side(page);
+  await few(page);
+  const panel = side(page); await panel.locator("summary", { hasText: "Filters: none yet" }).click();
+  await panel.getByLabel("Department", { exact: true }).check(); await until(page, ({ filters }) => String(filters) === "department", "a menu"); await ed(page).locator(".board .filters").getByText("Department").waitFor(); await panel.locator("summary", { hasText: "Filters: Department" }).waitFor();
+  await press(page, "Setup");
   await type(panel.getByLabel("Title"), "Our people"); await until(page, ({ title }) => title === "Our people", "a title");
-  await panel.getByLabel("Department", { exact: true }).check(); await until(page, ({ filters }) => String(filters) === "department", "a menu"); await ed(page).locator(".board .filters").getByText("Department").waitFor();
-  await panel.getByLabel("Each date is").selectOption("quarter"); await until(page, ({ each }) => each === "quarter", "quarters");
-  await panel.getByLabel("Colors", { exact: true }).selectOption({ label: "Landscape" }); await panel.getByLabel("Light or dark").selectOption({ label: "Dark" }); await until(page, ({ look }) => JSON.stringify(look) === '{"palette":"landscape","mode":"dark"}', "a look");
+  await panel.getByLabel("Show it by").selectOption("quarter"); await until(page, ({ each }) => each === "quarter", "quarters");
+  await panel.getByLabel("Colors", { exact: true }).selectOption({ label: "Landscape" }); await panel.getByLabel("Light or dark, for everyone").selectOption({ label: "Dark" }); await until(page, ({ look }) => JSON.stringify(look) === '{"palette":"landscape","mode":"dark"}', "a look");
   assert.deepEqual(await axe(page), []);
-  await press(page, "Try it"); await ed(page).locator(".ed-bar").first().waitFor({ state: "detached" }); assert.equal(await panel.isVisible(), false); assert.equal(await ed(page).locator(".board").getAttribute("data-still"), null);
-  await press(page, "Try it"); await ed(page).locator(".ed-bar").first().waitFor(); assert.ok(await panel.isVisible());
+  await press(page, "Preview"); await ed(page).locator(".ed-bar").first().waitFor({ state: "detached" }); await ed(page).locator(".board:not([data-still])").waitFor();
+  await press(page, "Build"); await ed(page).locator(".ed-bar").first().waitFor();
   await page.close();
+});
+
+test("after loading, every column is there with what it is, and levels are found", async () => {
+  const head = "opened,closed,region,state,county,cost,passed", day = (i: number) => `2026-${String(i % 12 + 1).padStart(2, "0")}-${String(i % 28 + 1).padStart(2, "0")}`, places = [["South", "North Carolina", "Wake County, North Carolina"], ["South", "North Carolina", "Jackson County, North Carolina"], ["South", "Texas", "Harris County, Texas"], ["Midwest", "Ohio", "Franklin County, Ohio"], ["Midwest", "Ohio", "Athens County, Ohio"]];
+  const text = [head, ...Array.from({ length: 200 }, (_, i) => { const [region, state, county] = places[i % 5]!; return `${day(i)},${i % 4 ? day(i + 1) : ""},${region},${state},"${county}",$${i}.50,${i % 3 ? "yes" : "no"}`; })].join("\n");
+  const { page, complaints } = await start({ data: text, file: "cases.csv" }), panel = side(page), one = (name: string) => panel.getByRole("group", { name, exact: true });
+  assert.deepEqual(await panel.locator("h3").allInnerTexts(), ["Dates", "Measures", "Dimensions", "Levels", "Steps in a process", "Percents and averages", "The whole dashboard"]);
+  assert.match(await one("Cost").innerText(), /Such as "\$0\.50"/); assert.equal(await one("Cost").getByLabel("How it reads").inputValue(), "$,.2f"); await one("State").getByText("3 names, and they're states.").waitFor();
+  assert.match(await panel.locator(".ed-levels").innerText(), /Region › State › County/); await one("Opened").getByText("Days from Jan 1, 2026 to Dec 28, 2026.").waitFor(); await one("Closed").getByText('50 rows have "No date".').waitFor();
+  // Words can't be a date, and it says why.
+  await one("Region").getByLabel("It's a").selectOption("date"); await one("Region").getByText(/No row has a date that can be read in "region"\. It has "South"/).waitFor(); assert.match(JSON.stringify((await setup(page)).columns), /"region":\{"type":"category"/); await one("Region").getByLabel("It's a").selectOption("category");
+  // Each date has a length of its own, and either one can be what charts go over.
+  await one("Closed").getByLabel("Show it by").selectOption("quarter"); await one("Opened").getByLabel("Show it by").selectOption("week"); await until(page, ({ each, columns }) => each === "week" && JSON.stringify(columns).includes('"each":"quarter"'), "two lengths");
+  await pickOne(page); await panel.getByRole("button", { name: /^Horizontal Bar/ }).click(); await until(page, ({ views }) => views.length === 1, "bars"); assert.equal((await setup(page)).views[0]!.by, "region", "a category comes before a second date"); await panel.getByLabel("A bar for each").selectOption({ label: "Closed" }); await until(page, ({ views }) => views[0]!.by === "closed", "by quarter");
+  const bars = (await ed(page).locator(".views .view").first().innerText()).split("\n").filter(line => /^Q\d 2026$|^No date$/.test(line)); assert.deepEqual(bars, ["Q1 2026", "Q2 2026", "Q3 2026", "Q4 2026", "No date"]);
+  await press(page, "Setup"); await panel.getByLabel("Charts go over time by").selectOption({ label: "Closed" }); await panel.getByText(/uses this column\. Change or remove it first/).waitFor();
+  await press(page, "Undo"); await press(page, "Undo"); await until(page, ({ views }) => !views.length, "no chart"); await press(page, "Setup"); await panel.getByLabel("Charts go over time by").selectOption({ label: "Closed" }); await until(page, ({ date, each, columns }) => date === "closed" && each === "quarter" && JSON.stringify(columns).includes('"label":"Opened","each":"week"'), "the other one");
+  assert.deepEqual(complaints, []); await page.close();
+});
+
+test("people can see it in dark, in high contrast and with patterns, and none of that is saved", async () => {
+  const { page, complaints } = await sample("employees_by_month.csv", { viewport: { width: 1280, height: 900 }, reducedMotion: "no-preference" }), strip = ed(page).getByRole("group", { name: "How you see it" }); await few(page); const many = await page.evaluate(() => window.saved.length);
+  const color = () => ed(page).locator(".ed").evaluate(frame => [frame.style.colorScheme, frame.style.getPropertyValue("--background")]), was = await color(); assert.equal(was[0], "light");
+  await strip.getByLabel("Light or dark").selectOption("dark"); await strip.getByLabel("High contrast").check(); await strip.getByLabel("Patterns").check(); await ed(page).locator(".board[data-textures], .board pattern").first().waitFor({ state: "attached" }); const now = await color(); assert.equal(now[0], "dark"); assert.notEqual(now[1], was[1]);
+  // Nobody gets to the charts from Setup, where they can't be seen.
+  await press(page, "Setup"); await ed(page).getByRole("button", { name: "Undo", exact: true }).focus(); const seen = new Set<string>(); for (let i = 0; i < 60; i++) { await page.keyboard.press("Tab"); seen.add(await page.evaluate(() => document.querySelector("#charts")?.shadowRoot?.activeElement?.parentElement?.className ?? "")); } assert.ok(!seen.has("ed-stage"), [...seen].join());
+  for (const part of ["Setup", "Build", "Preview"]) { await press(page, part); assert.deepEqual(await axe(page), [], part); }
+  await ed(page).locator(".board:not([data-still])").waitFor(); await strip.getByLabel("No movement").check(); await ed(page).locator(".board[data-still]").waitFor();
+  // What someone chose in a chart stays, however they then look at it.
+  const kept = () => ed(page).getByRole("button", { name: /^Clear filters: .*Parks/ }).count(); await page.evaluate(() => window.ed.dashboard!.filter("department", ["Parks"])); await strip.getByLabel("Patterns").uncheck(); await strip.getByLabel("Light or dark").selectOption("light");
+  await strip.getByLabel("Width").selectOption("phone"); await page.waitForFunction(() => document.querySelector("#charts")!.shadowRoot!.querySelector(".ed-stage > div")!.clientWidth <= 384);
+  await ed(page).locator(".board:not([data-textures])").waitFor(); assert.ok(await kept()); await page.evaluate(() => window.ed.dashboard!.filter("department", []));
+  assert.equal((await setup(page)).look, undefined); assert.equal(await page.evaluate(() => window.saved.length), many); assert.doesNotMatch(await page.evaluate(() => window.ed.code()), /contrast|textures|mode:/); await page.evaluate(() => { window.board = window.ed.dashboard!; }); assert.deepEqual(await failed(page), []); assert.deepEqual(complaints, []); await page.close();
 });
 
 test("every part of it passes the checks, on every screen", async () => {
   for (const [, options] of SCREENS) {
     const { page, complaints } = await start({}, { viewport: { width: 1280, height: 900 }, ...options }), wide = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     assert.deepEqual(await axe(page), [], "the start"); assert.ok(await wide() <= 0);
-    await press(page, "Homes by county"); await ed(page).getByText("What each column is").waitFor();
+    await press(page, "Homes by county"); await ed(page).getByRole("heading", { name: "Dimensions" }).waitFor();
     for (const summary of await side(page).locator("summary").all()) await summary.click();
     assert.deepEqual(await axe(page), [], "the data"); assert.ok(await wide() <= 0, "the data fits");
     await few(page, 3); assert.deepEqual(await axe(page), [], "the list of charts");
-    for (const part of ["Dashboard", "Save"]) { await press(page, part); for (const summary of await side(page).locator("summary").all()) await summary.click(); assert.deepEqual(await axe(page), [], part); assert.ok(await wide() <= 0, `${part} fits`); }
+    for (const part of ["Setup", "Preview"]) { await press(page, part); for (const summary of await side(page).locator("summary").all()) await summary.click(); assert.deepEqual(await axe(page), [], part); assert.ok(await wide() <= 0, `${part} fits`); }
+    await press(page, "Build");
     for (const button of await ed(page).getByRole("button", { name: /^Edit: / }).all()) { await button.click(); for (const summary of await side(page).locator("summary").all()) await summary.click(); assert.deepEqual(await axe(page), []); assert.ok(await wide() <= 0, "the settings fit"); }
     await page.evaluate(() => { window.board = window.ed.dashboard!; }); assert.deepEqual(await failed(page), [], "the dashboard's own check"); assert.deepEqual(complaints, []);
     // The steps of a process, and a card with charts in it.
-    await press(page, "Data"); await press(page, "Use other data"); await press(page, "Permit log"); await ed(page).getByText("Steps in a process").waitFor(); assert.deepEqual(await axe(page), [], "a log"); assert.ok(await wide() <= 0, "the log fits");
+    await press(page, "Setup"); await press(page, "Use other data"); await press(page, "Permit log"); await ed(page).getByText("Steps in a process").waitFor(); assert.deepEqual(await axe(page), [], "a log"); assert.ok(await wide() <= 0, "the log fits");
     await few(page, 3); await side(page).locator('[data-key="add expand"]').click(); await ed(page).locator(".opened .view .ed-bar").nth(1).waitFor(); assert.deepEqual(await axe(page), [], "a card"); assert.ok(await wide() <= 0, "the card fits");
     await side(page).locator(".ed-list button").first().click(); assert.deepEqual(await axe(page), [], "a chart in it"); assert.ok(await wide() <= 0);
     await page.evaluate(() => { window.board = window.ed.dashboard!; }); assert.deepEqual(await failed(page), [], "the check with both"); assert.deepEqual(complaints, []);
@@ -220,11 +256,12 @@ test("a log of steps becomes a process, and turning that off takes its charts al
   const { page, complaints } = await sample("permit_log.csv"), panel = side(page), box = panel.getByLabel("Each row is something arriving in a step"), ends = (name: string) => panel.getByRole("group", { name: "Steps that end it" }).getByLabel(name, { exact: true });
   await box.waitFor(); assert.ok(await box.isChecked(), "it's found by itself"); assert.ok(await ends("Issued").isChecked()); assert.equal(await ends("Review").isChecked(), false);
   await few(page, 3); assert.deepEqual(await titles(page), ["How many are in each step", "Days for each permit", "How many are waiting over time"]);
-  const steps = () => ed(page).locator(".process .phase .label").allInnerTexts(); assert.deepEqual(await steps(), ["Intake", "Review"]);
+  // Setup hides the charts, so this reads what's in them, without the mark for a chosen one.
+  const steps = async () => (await ed(page).locator(".process .phase .label").allTextContents()).map(text => text.replace("✓", "").trim()); assert.deepEqual(await steps(), ["Intake", "Review"]);
   await press(page, "Edit: How many are in each step"); await panel.getByLabel("When that is").selectOption({ label: "The most at once" }); await until(page, ({ views }) => views[0]!.valueAs === "most", "the most");
   // The average time is what's under the box, so choosing it for the height swaps them.
   await panel.getByLabel("Height", { exact: true }).first().selectOption({ label: "Average days" }); await until(page, ({ views }) => views[0]!.value === "average" && views[0]!.wide === "here" && !views[0]!.valueAs, "the average");
-  await press(page, "Data"); await ends("Denied").uncheck(); await until(page, ({ steps, views }) => JSON.stringify(steps).includes('["Issued"]') && String(views[0]!.order) === "Intake,Review,Denied", "one more step"); assert.deepEqual(await steps(), ["Intake", "Review", "Denied"]);
+  await press(page, "Setup"); await ends("Denied").uncheck(); await until(page, ({ steps, views }) => JSON.stringify(steps).includes('["Issued"]') && String(views[0]!.order) === "Intake,Review,Denied", "one more step"); assert.deepEqual(await steps(), ["Intake", "Review", "Denied"]);
   await panel.getByLabel("Time is in").selectOption("hours"); await until(page, ({ views }) => views[1]!.title === "Hours for each permit", "hours");
   await box.uncheck(); await until(page, ({ steps, views }) => !steps && !views.length, "no charts"); assert.match(await said(page), /^3 charts used columns that aren't there now, and are gone\. Undo brings them back\.$/);
   await press(page, "Undo"); await until(page, ({ steps, views }) => !!steps && views.length === 3, "all of them again"); assert.ok(await box.isChecked());
@@ -236,7 +273,7 @@ test("a log of steps becomes a process, and turning that off takes its charts al
 test("the charts inside an Expanding Card have settings of their own, and can go in and out of it", async () => {
   const { page, complaints } = await sample("employees_by_month.csv"), panel = side(page), inner = async () => (await setup(page)).views.find(({ kind }) => kind === "expand")?.views as { kind: string; title: string; by?: string; value?: string }[] | undefined, rows = ed(page).locator(".opens");
   const card = (test: (views: NonNullable<Awaited<ReturnType<typeof inner>>>) => boolean, what: string) => until(page, ({ views }) => test((views.find(({ kind }) => kind === "expand")?.views ?? []) as never), what);
-  await press(page, "Choose a chart"); await panel.locator('[data-key="add bars"]').click(); await until(page, ({ views }) => views.length === 1, "bars"); await press(page, "Done");
+  await pickOne(page); await panel.locator('[data-key="add bars"]').click(); await until(page, ({ views }) => views.length === 1, "bars"); await press(page, "Done");
   await panel.locator('[data-key="add expand"]').click(); await until(page, ({ views }) => views.length === 2, "a card"); await ed(page).locator(".opened .view").nth(1).waitFor(); assert.equal(await rows.first().getAttribute("aria-expanded"), "true", "it's open while it's edited");
   assert.deepEqual((await inner())!.map(({ title }) => title), ["Employees over time", "Employees by department (2)"]);
   // From its own Edit button, and back.
@@ -255,20 +292,29 @@ test("the charts inside an Expanding Card have settings of their own, and can go
   await panel.getByLabel("Title", { exact: true }).fill("Everyone"); await panel.getByLabel("Title", { exact: true }).press("Enter"); await until(page, ({ views }) => views.some(({ title }) => title === "Everyone"), "a title"); await ed(page).locator(".opens[aria-expanded=true]").waitFor(); assert.equal(await ed(page).locator(".opens[aria-expanded=true]").getAttribute("aria-label"), name);
   // Over the page only when people try it.
   await panel.getByLabel("Its charts open").selectOption("popup"); await until(page, ({ views }) => views.some(({ opens }) => opens === "popup"), "a pop-up"); await ed(page).locator(".opens[aria-expanded=true]").waitFor();
-  await press(page, "Try it"); await ed(page).locator(".ed-bar").first().waitFor({ state: "detached" }); await rows.first().click(); await ed(page).getByRole("button", { name: /^Close: / }).waitFor(); assert.equal(await ed(page).locator(".opened .ed-bar").count(), 0); await page.keyboard.press("Escape");
-  await press(page, "Try it"); await ed(page).locator(".opened .ed-bar").first().waitFor();
+  await press(page, "Preview"); await ed(page).locator(".ed-bar").first().waitFor({ state: "detached" }); await rows.first().click(); await ed(page).getByRole("button", { name: /^Close: / }).waitFor(); assert.equal(await ed(page).locator(".opened .ed-bar").count(), 0); await page.keyboard.press("Escape");
+  await press(page, "Build"); await ed(page).locator(".opened .ed-bar").first().waitFor();
   assert.deepEqual(complaints, []); await page.close();
 });
 
 test("each card keeps its own row open, and Save says which names are in the files", async () => {
   const { page, complaints } = await sample("employees_by_month.csv"), panel = side(page), cards = ed(page).locator(".view").filter({ has: page.locator(".opens") }), openIn = (at: number) => cards.nth(at).locator(".opens[aria-expanded=true]").getAttribute("aria-label");
-  await press(page, "Choose a chart"); await panel.locator('[data-key="add expand"]').click(); await until(page, ({ views }) => views.length === 1, "a card");
+  await pickOne(page); await panel.locator('[data-key="add expand"]').click(); await until(page, ({ views }) => views.length === 1, "a card");
   await panel.getByLabel("A row for each").selectOption({ label: "Department" }); await until(page, ({ views }) => views[0]!.by === "department", "rows"); await press(page, "Copy"); await until(page, ({ views }) => views.length === 2, "a copy"); await press(page, "Done");
   for (const [at, name] of [[0, "Parks"], [1, "Library"]] as const) { const row = cards.nth(at).getByRole("button", { name: `Charts: ${name}` }); if (await row.getAttribute("aria-expanded") !== "true") await row.click(); }
-  await press(page, "Dashboard"); await panel.getByLabel("Patterns as well as colors").check(); await until(page, setup => !!(setup.look as { textures?: boolean } | undefined)?.textures, "patterns"); await ed(page).locator(".opens[aria-expanded=true]").nth(1).waitFor();
+  await press(page, "Setup"); await panel.getByLabel("Patterns as well as colors, for everyone").check(); await until(page, setup => !!(setup.look as { textures?: boolean } | undefined)?.textures, "patterns"); await press(page, "Build"); await ed(page).locator(".opens[aria-expanded=true]").nth(1).waitFor();
   assert.deepEqual([await openIn(0), await openIn(1)], ["Charts: Parks", "Charts: Library"]);
-  await press(page, "Save"); await panel.getByText("Your rows aren't in any of these files.", { exact: true }).waitFor(); assert.deepEqual(complaints, []); await page.close();
-  const log = await sample("permit_log.csv"); await few(log.page, 3); await press(log.page, "Save"); await side(log.page).getByText("These names from your data are, because a chart puts them in order: Issued, Denied, Intake, Review.").waitFor(); await log.page.close();
+  await press(page, "Preview"); await panel.getByText("Your rows aren't in any of these files.", { exact: true }).waitFor(); assert.deepEqual(complaints, []); await page.close();
+  const log = await sample("permit_log.csv"); await few(log.page, 3); await press(log.page, "Preview"); await side(log.page).getByText("These names from your data are: Issued, Denied, Intake, Review.").waitFor(); await log.page.close();
+});
+test("every name from the data that's in the code is listed in Preview, also after Undo and Redo", async () => {
+  const data = "question,answer,people\nFirst one,Agree,4\nFirst one,Neutral,3\nFirst one,Disagree,3\nSecond one,Agree,5\nSecond one,Neutral,1\nSecond one,Disagree,2";
+  const { page, complaints } = await start({ data, file: "survey.csv" }), panel = side(page); await pickOne(page); await panel.locator('[data-key="add survey"]').click(); await until(page, ({ views }) => views.length === 1, "a survey");
+  await panel.getByText("More settings").click(); const box = panel.getByLabel("Questions in order"); await box.fill("Second one\nFirst one"); await box.blur(); await until(page, ({ views }) => !!views[0]!.questions, "in order");
+  const listed = async () => { const [said, code] = [await panel.innerText(), await page.evaluate(() => window.ed.code())]; return ["Second one", "First one"].map(name => [said.split("See the code")[0]!.includes(name), code.includes(name)]); };
+  await press(page, "Preview"); assert.deepEqual(await listed(), [[true, true], [true, true]]);
+  await press(page, "Undo"); await until(page, ({ views }) => !views[0]!.questions, "undone"); await press(page, "Preview"); assert.deepEqual(await listed(), [[false, false], [false, false]]);
+  await press(page, "Redo"); await until(page, ({ views }) => !!views[0]!.questions, "again"); assert.deepEqual(await listed(), [[true, true], [true, true]]); assert.deepEqual(complaints, []); await page.close();
 });
 
 test("an app gets a clear message for a mistake, and can take the builder away", async () => {
@@ -280,7 +326,7 @@ test("an app gets a clear message for a mistake, and can take the builder away",
 });
 
 test("other data with the same columns keeps the charts, and Undo goes back to the data before it", async () => {
-  const { page } = await sample("budget.txt"), give = async (name: string, text: string) => { await press(page, "Data"); await press(page, "Use other data"); await ed(page).locator("input[type=file]").first().setInputFiles({ name, mimeType: "text/csv", buffer: Buffer.from(text) }); await ed(page).locator(".ed-side").waitFor(); };
+  const { page } = await sample("budget.txt"), give = async (name: string, text: string) => { await press(page, "Setup"); await press(page, "Use other data"); await ed(page).locator("input[type=file]").first().setInputFiles({ name, mimeType: "text/csv", buffer: Buffer.from(text) }); await ed(page).locator(".ed-side").waitFor(); };
   await few(page, 2); const shown = await titles(page), text = FILES["budget.txt"]!;
   await give("next.csv", text); await page.waitForFunction(() => window.ed.code().includes("next.csv")); assert.deepEqual(await titles(page), shown);
   await give("other.csv", "Team,Points\nRed,5\nBlue,7"); await until(page, ({ columns }) => "Points" in (columns as object), "a new dashboard"); assert.match(await said(page), /2 rows are in\. The columns aren't the same, so this is a new dashboard\. Undo brings back the last one\./);
@@ -303,7 +349,7 @@ test("data that doesn't fit waits for a file, for an app too, and a second build
   const { page: other } = await start({ setup: saved, data: FILES["moves.csv"]!, file: "moves.csv" }); await ed(other).getByText("The saved dashboard needs columns this data doesn't have").waitFor(); await ed(other).getByText(/^It needs these columns/).waitFor();
   assert.equal(await first.evaluate(async setup => window.ed.open(setup as never), saved as object), true);
   await first.evaluate(async () => { const was = window.ed, { builder } = window.scrutable; window.ed = await builder(document.getElementById("charts")!, { data: "a,b\nx,1" }); was.remove(); });
-  await side(first).getByRole("heading", { name: "Data", exact: true }).waitFor(); assert.ok((await setup(first)).columns);
+  await side(first).getByRole("heading", { name: "Setup", exact: true }).waitFor(); assert.ok((await setup(first)).columns);
   await first.close(); await other.close();
 });
 
@@ -314,7 +360,7 @@ test("quick changes all land on the chart they were for", async () => {
   const quickly = (...names: string[]) => page.evaluate(names => { const root = document.querySelector("#charts")!.shadowRoot!, all = [root, root.querySelector(".ed-stage > div")!.shadowRoot!]; for (const name of names) { const found = all.flatMap(part => [...part.querySelectorAll("button")]).find(b => (b.getAttribute("aria-label") ?? b.textContent) === name); if (!found) throw new Error(`No ${name}`); found.click(); } }, names);
   await press(page, `Edit: ${first}`); await quickly("Later", "Later"); await until(page, ({ views }) => views[2]!.title === first, "moved two places");
   await press(page, "Undo"); await press(page, "Undo"); await until(page, ({ views }) => views[0]!.title === first, "back again"); assert.equal(await panel.getByLabel("Title").inputValue(), first, "the same chart's settings are open");
-  await quickly("Remove", "Remove"); await until(page, ({ views }) => views.length === 3, "one is gone"); await press(page, "Data"); await press(page, "Undo"); await until(page, ({ views }) => views.length === 4, "only one was");
+  await quickly("Remove", "Remove"); await until(page, ({ views }) => views.length === 3, "one is gone"); await press(page, "Setup"); await press(page, "Undo"); await until(page, ({ views }) => views.length === 4, "only one was"); await press(page, "Build");
   // A title that's typed, and then another chart's settings or Done.
   await press(page, `Edit: ${first}`); await panel.getByLabel("Title").fill("Typed"); await press(page, `Edit: ${second}`); await until(page, ({ views }) => views[0]!.title === "Typed", "its own title"); assert.deepEqual(await titles(page), ["Typed", second, third, fourth]); assert.equal(await panel.getByLabel("Title").inputValue(), second);
   // A click takes people a moment, and the title before it is drawn only once it's over.
@@ -336,7 +382,7 @@ test("a saved dashboard that doesn't fit can be put away, and a date is one chan
   if (process.env.BROWSER === "webkit") await day.fill("2027-03-15"); else { await day.focus(); await page.keyboard.type("03152027"); }
   await day.press("Enter");
   await until(page, ({ asOf }) => asOf === "2027-03-15", "the date"); assert.equal(await page.evaluate(() => window.saved.length), many + 1, "not one for each digit"); await press(page, "Undo"); await until(page, ({ asOf }) => asOf === "2026-05-04", "the last date");
-  await side(page).locator("summary", { hasText: "day" }).click(); await side(page).getByLabel(/^The day comes before/).check(); await until(page, ({ asOf }) => asOf === "2026-04-05", "the last date, read the other way");
+  await side(page).getByLabel(/^The day comes before/).check(); await until(page, ({ asOf }) => asOf === "2026-04-05", "the last date, read the other way");
   await page.close();
 });
 
@@ -364,9 +410,9 @@ test("the builder's own page works under its own rules, with each example file",
   assert.match(await (await page.request.get(new URL("../robots.txt", page.url()).href)).text(), /^Allow: \/$[^]*^Sitemap: https:\/\/scrutable\.awrylabs\.com\/sitemap\.xml$/m);
   const names = await ed.locator(".ed-start .ed-row button").allInnerTexts(); assert.ok(names.length > 3);
   for (const name of names) {
-    await ed.getByRole("button", { name, exact: true }).click(); await ed.getByRole("button", { name: "Start with a few charts" }).click(); await ed.locator(".ed-bar").nth(2).waitFor();
+    await ed.getByRole("button", { name, exact: true }).click(); await ed.getByRole("button", { name: "Build", exact: true }).click(); await ed.getByRole("button", { name: "Start with a few charts" }).click(); await ed.locator(".ed-bar").nth(2).waitFor();
     assert.equal(await ed.locator(".ed-bar").count(), /steps/.test(name) ? 3 : 4, `${name} has enough for a first dashboard`); assert.deepEqual(await axe(page, "body"), [], name);
-    await ed.getByRole("button", { name: "Data", exact: true }).click(); await ed.getByRole("button", { name: "Use other data" }).click();
+    await ed.getByRole("button", { name: "Setup", exact: true }).click(); await ed.getByRole("button", { name: "Use other data" }).click();
   }
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.deepEqual(complaints, []);
   await page.getByRole("link", { name: "the playground" }).click(); await page.getByRole("link", { name: "the dashboard builder" }).click(); await ed.getByText("Start with your data").waitFor();

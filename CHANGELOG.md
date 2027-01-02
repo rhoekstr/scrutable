@@ -2,6 +2,18 @@
 
 A change that breaks code already using Scrutable raises the first number, something new raises the middle one, and a fix raises the last. The dashboard builder is an early beta, so it can change in any version.
 
+## 2.20.0, January 1, 2027
+
+**A guide for AI agents, and a clearer dashboard builder.** The builder is still an early beta.
+
+- **[A guide for AI coding agents](docs/ai-agents.md)** goes from a CSV or JSON file to a checked page: what each column means, which charts to use, and how to check the result. It has complete programs, and each one is tested. It's in the package as `AI_AGENTS.md`.
+- **`describeData()` says what's in a CSV or JSON file:** what each column seems to be, how much is missing, and which columns are inside others, such as counties in states. It's in `@awrylabs/scrutable/read`, and works without a browser. [How to use it](docs/your-data.md#see-whats-in-a-file).
+- **A table can have several dates.** Charts go over one of them, and the others split and filter like a category, by week, month, quarter or year: `{ type: "date", label: "Closed", each: "quarter" }`. [Several dates](docs/your-data.md#several-dates).
+- **The builder has three tabs:** Setup, Build and Preview. Setup lists every date, measure and dimension, with what the builder found in it, and says which columns are inside others.
+- **The builder can show a dashboard as other people see it:** in light or dark, high contrast, with patterns, without movement, and as wide as a tablet or a phone.
+- **The builder answers changes faster in large files,** because it reads the rows again only when a change needs it. Renaming a column with 100,000 rows takes about a quarter of the time.
+- **The builder's Save part lists every name from your data that's in the code,** including the questions in a Survey, and keeps the list right after Undo and Redo.
+
 ## 2.19.0, January 1, 2027
 
 **The dashboard builder makes Process Maps and Expanding Cards,** so it now has every kind of chart. It's still an early beta, and now says so. **Percents and averages can change** if your data has blanks.

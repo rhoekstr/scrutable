@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { anchor, guide, PAGES } from "../npm/guide.ts";
+import { agentGuide, anchor, guide, PAGES } from "../npm/guide.ts";
 
 /** Without its code, where # and ]( can mean something else. */
 const words = (text: string) => text.replace(/^```[^]*?^```$/gm, "").replace(/`[^`\n]*`/g, code => code.slice(1, -1).replace(/[[\]#]/g, ""));
@@ -26,9 +26,14 @@ test("every link between the docs goes to a page and a heading that are there", 
 
 test("the guide in the npm package has every page, and its links stay inside the package", async () => {
   const text = await guide(), here = headings(text);
-  assert.deepEqual([...PAGES, "HOW_IT_WORKS", "VISION", "code"].map(name => `docs/${name}.md`).sort(), docs.sort(), "a new page needs a place in the guide, or here");
+  assert.deepEqual([...PAGES, "HOW_IT_WORKS", "VISION", "ai-agents", "code"].map(name => `docs/${name}.md`).sort(), docs.sort(), "a new page needs a place in the guide, or here");
   assert.equal(new Set(here).size, here.length, "two headings are the same, so a link could go to the wrong one");
   for (const link of links(text)) assert.ok(link.startsWith("#") ? here.includes(link.slice(1)) : link.startsWith("examples/") || link.startsWith("README.md"), link);
+});
+
+test("the guide for AI agents links to parts of the other guide that are there", async () => {
+  const text = await agentGuide(), here = headings(text), all = headings(await guide());
+  for (const link of links(text)) assert.ok(link.startsWith("#") ? here.includes(link.slice(1)) : link.startsWith("GUIDE.md#") ? all.includes(link.slice(9)) : existsSync(link), link);
 });
 
 test("each old heading is still there, with a link to where its part went", async () => {

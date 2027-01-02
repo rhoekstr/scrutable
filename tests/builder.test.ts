@@ -22,14 +22,15 @@ import type { Table } from "../src/data/table.ts";
 import { checkColumns } from "../src/data/answer.ts";
 import { partOf } from "../src/draw/parts.ts";
 import { CORE, questionsFor, readView, type ViewSpec } from "../src/draw/view.ts";
-import { chartOf, CHARTS, choicesFor, FIELDS, hasKind, know, LEFT_TO_CODE, titleFor } from "../src/builder/charts.ts";
-import { rawFrom, rawRows } from "../src/builder/read.ts";
+import { chartOf, CHARTS, choicesFor, FIELDS, hasKind, know, type Known, LEFT_TO_CODE, titleFor } from "../src/builder/charts.ts";
+import { rawFrom, rawRows, type Row } from "../src/builder/read.ts";
 import { importOf, PLACES } from "../src/parts/code.ts";
 import { PARTS, PLACES as FILES_WITH_PLACES } from "../npm/parts.ts";
 import { fromSaved, readSetup, readyFrom, rowsFor, type Draft, type Setup, specFor, tableFor } from "../src/builder/saved.ts";
 import { changed, fieldsOf } from "../src/builder/fields.ts";
+import { levelsIn } from "../src/builder/levels.ts";
 import { likely, stepsFrom, stepsIn, waitingIn, withData, withSteps } from "../src/builder/steps.ts";
-import { codeFor, setupFor, withType } from "../src/builder/setup.ts";
+import { withDate, codeFor, setupFor, withType } from "../src/builder/setup.ts";
 import { usCounties } from "../src/places/us-counties.ts";
 import { usStates } from "../src/places/us-states.ts";
 import { FILES } from "./files.ts";
@@ -98,11 +99,28 @@ test("the code for a dashboard has everything except the rows, and a saved one o
   assert.throws(() => specFor({ ...whole, views: [{ kind: "map", title: "A", places: "constructor" }] }, null as never, SHAPES), /needs the shapes "constructor"/);
 });
 
-test("a column can be something else, or left out, and there's only ever one date", () => {
-  const { setup } = load("employees_by_month.csv"), words = withType(setup, "hired", "category", "Hired"), dated = withType({ ...setup, filters: ["department"] }, "department", "date", "Department"), none = withType(setup, "month", "", "");
+test("a column can be something else, or left out, and a second date is grouped", () => {
+  const { setup, raw } = load("employees_by_month.csv"), words = withType(setup, "hired", "category", "Hired", raw), dated = withType({ ...setup, filters: ["department"] }, "department", "date", "Department", raw), over = withDate({ ...dated, each: "quarter" }, "department", raw), none = withType(setup, "month", "", "", raw);
   assert.deepEqual(Object.keys(words.columns), Object.keys(setup.columns)); assert.deepEqual(words.columns.hired, { type: "category", label: "Hired" });
-  assert.equal(dated.date, "department"); assert.equal(dated.columns.month!.type, "category"); assert.deepEqual(dated.filters, []);
-  assert.equal(none.date, undefined); assert.ok(!("month" in none.columns)); assert.equal(withType(none, "month", "date", "Month").date, "month");
+  assert.equal(dated.date, "month"); assert.deepEqual(dated.columns.department, { type: "date", label: "Department", each: "month" }); assert.deepEqual(dated.filters, ["department"]);
+  // Charts can go over the other one.
+  assert.equal(over.date, "department"); assert.deepEqual([over.columns.month, over.columns.department], [{ type: "date", label: "Month", each: "quarter" }, { type: "date", label: "Department" }]); assert.equal(over.each, undefined, "nobody chose months for it"); assert.deepEqual(over.filters, []);
+  const no = withDate(setup, undefined, raw); assert.equal(no.date, undefined); assert.equal((no.columns.month as { each?: string }).each, "month");
+  assert.equal(none.date, undefined); assert.ok(!("month" in none.columns)); assert.equal(withType(none, "month", "date", "Month", raw).date, "month");
+});
+
+test("columns inside others are found, and IDs, chance and blanks don't count", () => {
+  const rows = Array.from({ length: 120 }, (_, i) => { const county = i % 12, state = Math.floor(county / 3); return { region: state < 2 ? "East" : "West", state: `State ${state}`, code: `S${state}`, county: i === 7 ? "" : `County ${county}`, team: `Team ${i % 5}`, ticket: `T-${i}` }; }), raw = rawRows(JSON.stringify(rows)), { setup } = setupFor(raw, "a.json"), { setup: ready, data } = readyFrom(setup, raw);
+  const levels = levelsIn(know(ready.columns, {}, data, SHAPES, ready.count), data);
+  assert.deepEqual(levels, { same: [["state", "code"]], chains: [["region", "state", "county"]] });
+  // One row for each county is enough when they're places.
+  const homes = load("homes_by_county.csv"); assert.deepEqual(levelsIn(homes.known, homes.rows).chains, [["State", "County"]]);
+});
+test("a second date gets a length that leaves few enough to compare, and its code runs", () => {
+  const day = (i: number) => new Date(Date.UTC(2024, 0, 1 + i)).toISOString().slice(0, 10), raw = rawRows(["opened,closed,paid,n", ...Array.from({ length: 700 }, (_, i) => `${day(i)},${i % 9 ? day(i + 20) : ""},${day(i % 10)},1`)].join("\n")), { setup } = setupFor(raw, "a.csv");
+  assert.equal(setup.date, "opened"); assert.deepEqual(setup.columns.closed, { type: "date", label: "Closed", each: "month" }); assert.equal((setup.columns.paid as { each?: string }).each, "day");
+  const { setup: ready, data } = readyFrom(setup, raw), known = know(ready.columns, {}, data, {}, ready.count); assert.equal(rowsIn(data).length, 700); assert.ok(choicesFor("split", known).includes("closed")); assert.deepEqual([known.names.closed![0], known.names.closed!.at(-1)], ["Jan 2024", "No date"]);
+  assert.equal(tableFor(ready, data).coded.closed!.names.length, known.names.closed!.length); assert.match(codeFor({ ...setup, views: [] }, "a.csv"), /needs version 2\.20\.0/);
 });
 
 test("many days start as months, and a few stay as days", () => {
@@ -146,7 +164,7 @@ test("a list of rows is read the same way as a file", () => {
 test("columns can have names that JavaScript has too, and \"Long\" isn't always a place", () => {
   const raw = rawRows("constructor,toString,Lat,Long\nA,x,10,400\nB,y,20,500"), { setup, notes } = setupFor(raw, "a.csv"), known = know(setup.columns, {}, rowsFor(setup, raw), SHAPES, setup.count);
   assert.equal(known.at, undefined); assert.deepEqual(notes, {}); assert.equal(known.placesIn.constructor, undefined);
-  const back = withType(withType(setup, "constructor", "", ""), "constructor", "category", "C"); assert.deepEqual(back.columns.constructor, { type: "category", label: "C" });
+  const back = withType(withType(setup, "constructor", "", "", raw), "constructor", "category", "C", raw); assert.deepEqual(back.columns.constructor, { type: "category", label: "C" });
 });
 test("the builder knows which charts the main import has, and the names of all our shapes", () => {
   for (const kind of Object.keys(CORE)) assert.ok(hasKind(kind) && !PARTS.includes(kind), kind);
@@ -154,7 +172,7 @@ test("the builder knows which charts the main import has, and the names of all o
 });
 
 test("leaving out the date takes what joins dates with it", () => {
-  const { setup } = load("employees_by_month.csv"), none = withType({ ...setup, each: "quarter" }, "month", "", ""); assert.equal(none.each, undefined); assert.equal(withType({ ...setup, each: "quarter" }, "hired", "", "").each, "quarter");
+  const { setup, raw } = load("employees_by_month.csv"), none = withType({ ...setup, each: "quarter" }, "month", "", "", raw); assert.equal(none.each, undefined); assert.equal(withType({ ...setup, each: "quarter" }, "hired", "", "", raw).each, "quarter");
 });
 /** Checks a chart the way a dashboard does, up to counting. */
 function checkChart(setup: Setup, view: Draft, table: Table) {
@@ -264,4 +282,19 @@ test("an Expanding Card with a row for each name has nothing that compares those
   assert.deepEqual(inside(other), [["bars", "to_state"]]); assert.deepEqual(other.columns, [{ kind: "number", value: "people" }]); assert.equal((other.views as Draft[])[0]!.title, "People by to state");
   const one = changed({ ...other, scales: "shared", columns: [{ kind: "bars", value: "people", by: "to_state" }] }, "by", undefined, moves); assert.equal(one.columns, undefined); assert.equal(one.scales, undefined);
   for (const inner of [undefined, [{ kind: "title", title: "A" }], [{ kind: "expand", title: "A", views: [] }]]) assert.throws(() => readSetup({ ...load("moves.csv").setup, views: [{ kind: "expand", title: "A", views: inner }] }), /isn't a saved dashboard/);
+});
+
+test("trying another date and going back changes nothing, and a length that someone chose goes along", () => {
+  const raw = rawRows(`opened,closed,n\n${Array.from({ length: 30 }, (_, i) => `2026-01-${String(i + 1).padStart(2, "0")},2026-0${i % 5 + 2}-11,1`).join("\n")}`), { setup } = setupFor(raw, "a.csv"), there = withDate(setup, "closed", raw);
+  assert.equal(setup.date, "opened"); assert.equal(setup.each, undefined); assert.equal((there.columns.opened as { each?: string }).each, "week"); assert.deepEqual(withDate(there, "opened", raw), setup);
+  const chosen = withDate({ ...setup, columns: { ...setup.columns, closed: { type: "date", label: "Closed", each: "quarter" } } }, "closed", raw); assert.equal(chosen.each, "quarter");
+});
+
+test("a change that leaves the cells as they are reads nothing again, and gives the same answers as reading it all", () => {
+  const { setup, raw } = load("employees_by_month.csv"), rows = rowsFor(setup, raw), named = { ...setup, columns: { ...setup.columns, department: { ...setup.columns.department!, label: "Team" } } };
+  assert.equal(rowsFor(named, raw), rows); const learn = (now: typeof setup, data: Row[], was?: Known) => know(now.columns, {}, data, SHAPES, now.count, undefined, was), before = learn(setup, rows), after = learn(named, rows, before);
+  assert.equal(after.names.department, before.names.department); assert.deepEqual(after, learn(named, rows));
+  const words = withType(setup, "hired", "category", "Hired", raw), other = rowsFor(words, raw); assert.notEqual(other, rows); assert.deepEqual(other, rowsFor(words, [...raw])); assert.deepEqual(learn(words, other, before).names.hired, learn(words, other).names.hired);
+  // Shapes can get there later, and then a column can have places in it.
+  const states = [{ state: "Ohio", n: 1 }, { state: "Utah", n: 2 }], columns = { state: { type: "category", label: "State" }, n: { type: "number", label: "N", format: ",.0f" } } as const, without = know(columns, {}, states, {}, undefined); assert.equal(without.placesIn.state, undefined); assert.ok(know(columns, {}, states, SHAPES, undefined, undefined, without).placesIn.state);
 });

@@ -35,7 +35,7 @@ A chart can then show `calls`, `answered` or `share`, split by `region`.
 | --- | --- |
 | `source` | Where the data comes from. Shown under the charts |
 | `asOf` | The date the data describes, such as `2026-10-31`. Shown under the charts |
-| `date` | The name of the date column. There can be one. [Leave it out](#data-without-dates) when the data has no dates |
+| `date` | The name of the date that charts go over. [Others](#several-dates) work like categories. [Leave it out](#data-without-dates) when the data has no dates |
 | `columns` | What each column is, with a `label` people will read |
 | `rates` | One total divided by another: `{ averagePay: { label: "Average pay", format: "$,.0f", divide: ["pay", "employees"] } }`. Use the name as a view's `value`. With `once: ["item", "phase"]`, the bottom number counts each item once in each phase, however many rows it has |
 | `hide` | [Hides numbers that come from too few](#hide-small-counts): `{ below: 5, count: "employees" }` |
@@ -49,13 +49,13 @@ table(spec, { month: ["2026-12", "2026-12"], region: ["North", "South"], sales: 
 
 With lists, every column needs the same number of rows.
 
-**From a CSV file,** [`readRows()`](builder.md#read-a-csv-file-in-code) makes the rows from the same `columns`. To do it without code, try [the dashboard builder](builder.md), an early beta.
+**From a CSV file,** [`readRows()`](builder.md#read-a-csv-file-in-code) makes the rows from the same `columns`, and [`describeData()`](#see-whats-in-a-file) works out what the columns are. To do it without code, try [the dashboard builder](builder.md), an early beta.
 
 **A whole dashboard can be JSON.** In place of what `table()` makes, a dashboard's `table` can have the same settings with `data` beside them: `{ source, asOf, date, columns, rates, data }`. `table()` saves work when two dashboards share one table. JSON can't hold the shapes of a map, so add `places` in code.
 
 | Column type | Values |
 | --- | --- |
-| `date` | Text without a time: `2026-10` or `2026-10-31`, the same kind throughout. If there's a date column, every row needs a date. For years, send `2026-12`, with `each: "year"` on the dashboard |
+| `date` | Text without a time: `2026-10` or `2026-10-31`, the same kind throughout. Every row needs the table's `date`, and [another date](#several-dates) can be blank. For years, send `2026-12`, with `each: "year"` on the dashboard |
 | `category` | Text, one for each row. It can't be empty, so send something like "Not stated". Send an ID as text too, such as `"01001"` |
 | `groups` | A list of names for each row, such as `["Safety", "Training"]`. This is how overlapping categories work: each row is one intersection. Bars have one for each combination, such as "Safety only" and "Safety + Training", and not one for each group |
 | `yesno` | `true`, `false`, or `null` for not known, such as whether an inspection passed. `yes` and `no` are the words for them, such as "Pass" and "Fail". `overTime` is `"last"` unless you say `"sum"`. [Pills](charts.md#pill-pass-or-fail-yes-or-no) show them |
@@ -65,6 +65,25 @@ With lists, every column needs the same number of rows.
 **`overTime`** says what several dates come to. `"sum"` adds them all up, such as hires. `"last"` uses the latest date, such as employees, so a name with no row on that date isn't in bars. `"running"` adds up everything until the latest date showing, whatever the first one is. It's for a table of changes, with 1 for each thing that arrived and -1 for each that left, so it says how many are there.
 
 **`across`** says how the rows on one date combine. It's `"sum"` when it's left out, which adds them up. A percent without it is refused, because percents don't add up, but **an average that isn't a percent can't be caught.** Send either one as two totals, in `rates`. **`across: "none"`** is for numbers that mean nothing added up, such as ages. Their `overTime` is `"last"`, or `"all"` to count every row. Only a distribution or a density chart can show them, or a curve with one row for each point. A map can also use two of them, a latitude and a longitude, to say where its dots go.
+
+## Several dates
+
+A case can have a day it opened and a day it closed. Charts go over one of them, which is the table's `date`. Any other date column says how long each name is, in `each`, and then it works like a category:
+
+```js
+table({
+  source: "Case system", asOf: "2026-12-31", date: "opened",
+  columns: {
+    opened: { type: "date", label: "Opened" },
+    closed: { type: "date", label: "Closed", each: "quarter" },
+    cases: { type: "number", label: "Cases", format: ",.0f", overTime: "sum" },
+  },
+}, [{ opened: "2026-08-03", closed: "2026-10-12", cases: 1 }, { opened: "2026-12-01", closed: null, cases: 1 }])
+```
+
+- **`by: "closed"` gives a bar for each quarter,** in order of time, such as "Q4 2026". A heat table can go `across` it, and `filters: ["closed"]` gives it a menu.
+- **`each` is `"day"`, `"week"`, `"month"`, `"quarter"` or `"year"`.** Each date column can have its own.
+- **A blank is fine here.** It's "No date", which comes last. Only the table's `date` needs one in every row.
 
 ## Data without dates
 
@@ -99,6 +118,27 @@ table({
 **A percent or an average leaves out a row when either of its two numbers is missing.** Otherwise, a room's seats would count against nobody. Under the chart, it says how many rows that is in all of the data, such as "This leaves out 7 of the 600 rows in the data, because a number is missing." Each column's own total still has every number. There are two exceptions, where every number counts: when no row has both, and when the two have a different `overTime`, such as a year's visits and the people at its end.
 
 **A chart with nothing to show says why:** the filters match nothing, the numbers are missing or hidden, everything counts as zero, or it would divide by zero. A rate of zero out of zero says "No data", such as an average time when nothing has finished yet.
+
+## See what's in a file
+
+`describeData()` reads a CSV or JSON file and says what each column seems to be, so you don't have to write `columns` from nothing. It works without a browser too:
+
+```js
+import { table } from "@awrylabs/scrutable";
+import { describeData, readRows } from "@awrylabs/scrutable/read";
+
+const text = await (await fetch("cases.csv")).text(), { date, each, columns, dayFirst, found, levels } = describeData(text);
+console.log(found, levels); // This has real values in it. Leave them out with { examples: 0 }.
+
+const cases = table({ source: "Case system", asOf: "2026-12-31", date, columns }, readRows(text, columns, { dayFirst }));
+```
+
+- **`found`** has how many different values each column has, how many cells are missing or can't be read, a few examples, the first and last date, and a note about anything odd.
+- **`each`** goes in the dashboard, beside its `title`. It's there when the file has years or quarters, or too many days to compare.
+- **`levels`** has columns inside others, such as `["region", "state", "county"]`, when each name in one is always with the same name in the one before. Use them for a [Map Stack](maps.md#maps-one-layer-or-a-stack-of-them) or an [Expanding Card](charts.md#a-row-for-each-name).
+- **`same`** has pairs that always go together, such as a state and its code. Charts need only one.
+
+**Check `overTime` and `across` yourself.** It guesses them from the column's name, and a wrong one changes the numbers without an error.
 
 ## Hide small counts
 

@@ -1,10 +1,12 @@
 // The Setup code choice in every Menu: what an app would write to get that chart, with its own columns. It's made from the chart's settings, and never from the app's code.
 import { isAny, type Any } from "../data/error.ts";
 import { ARRIVED, AVERAGE, HERE, LEFT, NEXT } from "../data/own.ts";
-import type { ColumnSpec, Table, TableSpec } from "../data/table.ts";
+import { isSecond, type ColumnSpec, type Table, type TableSpec } from "../data/table.ts";
 import { isDated } from "../data/table.ts";
 import { button, html } from "../draw/dom.ts";
 import { KINDS } from "../draw/kinds.ts";
+import { periodOf, type Increment } from "../data/periods.ts";
+import { readDate } from "../data/format.ts";
 import { addSetup, partOf } from "../draw/parts.ts";
 import { fillTitle, TAG, tagsFor } from "../draw/titles.ts";
 import type { AnyView, ViewSpec } from "../draw/view.ts";
@@ -70,7 +72,7 @@ function plain(made: Table["spec"]): Data["spec"] {
   const { source, asOf, hide } = made, date = isDated(made) ? made.date : undefined, columns: Record<string, Column> = {}, rates: Record<string, Rate> = {};
   for (const [name, column] of Object.entries(made.columns)) {
     if (name.startsWith("\0")) continue;
-    if (column.type !== "number") { columns[name] = column; continue; }
+    if (column.type !== "number") { columns[name] = isSecond(column) ? { ...column, type: "date" } as Column : column; continue; }
     const { across, overTime, ...rest } = column;
     columns[name] = { ...rest, across: across === "none" ? across : undefined, overTime: date && overTime };
   }
@@ -179,6 +181,12 @@ type Examples = {
   /** Numbers under this are hidden. */
   least: number;
 };
+/** A day in a date that's written for people, such as "Q4 2026", or null for "No date". */
+function dayIn(text: string, each: Increment) {
+  const year = Number(/\d{4}/.exec(text)?.[0]);
+  if (year) for (let time = Date.UTC(year - 1, 11, 25); time < Date.UTC(year + 1, 0, 8); time += 864e5) { const day = new Date(time).toISOString().slice(0, 10); if (readDate(periodOf(day, each)) === text) return day; }
+  return null;
+}
 /** Made-up rows for these columns. The names that the chart lists have to be in them, and the ones on a map have to be places. */
 function examples({ own, columns, rates, names, spots, dates, next, rounds, least }: Examples) {
   const order = Object.keys(columns), { to, toAt, projection } = own, ends = Object.values<string>(toAt ?? {});
@@ -190,7 +198,8 @@ function examples({ own, columns, rates, names, spots, dates, next, rounds, leas
     return [...real, ...Array.from({ length: Math.max(0, 2 - real.length) }, (_, n) => `${columns[name]!.label} ${real.length + n + 1}`)];
   };
   const pools = new Map(order.filter(name => ["category", "groups"].includes(columns[name]!.type)).map(name => [name, namesOf(name === to ? own.by! : name)]));
-  const each = Math.max(2, ...[...pools].map(([name, { length }]) => columns[name]!.type === "groups" ? length + 1 : length)), many = each * rounds;
+  const listed = new Map(order.filter(name => isSecond(columns[name] as ColumnSpec) && names[name]?.length).map(name => [name, names[name]!.map(text => dayIn(text, columns[name]!.each as Increment))]));
+  const each = Math.max(2, ...[...listed.values()].map(({ length }) => length), ...[...pools].map(([name, { length }]) => columns[name]!.type === "groups" ? length + 1 : length)), many = each * rounds;
   const isPercent = (format: unknown) => String(format).endsWith("%"), tops = new Map(Object.values(rates).filter(({ divide: [top, bottom] }) => top !== bottom).map(({ divide: [top, bottom], format }) => [top!, { bottom: bottom!, times: isPercent(format) ? 0.8 : 25 }]));
   /** Where some numbers have to be, such as on a scale that the chart sets. */
   const scales = new Map([[own.value, own.scale], [own.along, own.alongScale]]), total = (dates.length + 1) * many;
@@ -220,7 +229,7 @@ function examples({ own, columns, rates, names, spots, dates, next, rounds, leas
     // The last phase has nowhere to go but out.
     if (pool) return name === to && own.kind === "process" && goes % each === 0 ? "Done" : pool[goes % pool.length];
     switch (columns[name]!.type) {
-      case "date": return [...dates, next][d];
+      case "date": if (listed.has(name)) return listed.get(name)![k % listed.get(name)!.length]; return columns[name]!.each ? `${(dates[0] ?? "2026").slice(0, 4)}-${String(k % 12 + 1).padStart(2, "0")}-15` : [...dates, next][d];
       case "yesno": return k % 2 === 0;
       case "text": return "A note";
       // Lines along a number have points at the same places.

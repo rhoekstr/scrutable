@@ -24,6 +24,8 @@ Or [see how it works in the playground](https://scrutable.awrylabs.com), a guide
 
 ## Your first dashboard
 
+**Using an AI coding agent?** Have it read [Make a dashboard with an AI coding agent](https://github.com/rhoekstr/scrutable/blob/main/docs/ai-agents.md), also in the package at `node_modules/@awrylabs/scrutable/AI_AGENTS.md`. It goes from a CSV or JSON file to a checked dashboard, with complete examples.
+
 **Send only data you're willing to show.** Anyone who can open the page can get all of it.
 
 The page needs an empty `<div id="charts"></div>`, and this in a module script:
@@ -183,6 +185,7 @@ Each row needs the name of a state. With a latitude and a longitude for each row
 
 | To | Read |
 | --- | --- |
+| Have an AI coding agent make one | [Make a dashboard with an AI coding agent](docs/ai-agents.md) |
 | Get your data ready | [Your data](docs/your-data.md) |
 | Put charts together for a survey, a process, a target and more | [Use cases](docs/use-cases.md) |
 | Make each type of chart | [Charts](docs/charts.md) |
@@ -198,7 +201,7 @@ Each row needs the name of a state. With a latitude and a longitude for each row
 
 ## Load only the charts you use
 
-The npm package comes in pieces. The main import is 110 KB zipped, and has bars, line charts, single numbers, pills, filters, tables, exports and the 508 check. Each other chart is one more line, such as `import "@awrylabs/scrutable/map"`, and most add 3 to 10 KB. Every chart together, with the font, is 270 KB. [Every import and its size](docs/options.md#add-the-charts-you-need).
+The npm package comes in pieces. The main import is 112 KB zipped, and has bars, line charts, single numbers, pills, filters, tables, exports and the 508 check. Each other chart is one more line, such as `import "@awrylabs/scrutable/map"`, and most add 3 to 10 KB. Every chart together, with the font, is 270 KB. [Every import and its size](docs/options.md#add-the-charts-you-need).
 
 ## Run the sample page and the playground
 
@@ -210,7 +213,7 @@ Then open http://127.0.0.1:8010 for a sample dashboard, http://127.0.0.1:8010/pl
 
 ## Version and testing
 
-**Version 2.19.0.** [What changed in each version](CHANGELOG.md). [Vision and plan](docs/VISION.md). The charts are tested in Chromium (the browser behind Chrome and Edge), Firefox and WebKit (the engine behind Safari), and version 2.1.0 was checked in Safari on a simulated iPhone. Testing with people, including those who use a screen reader every day, is still to come.
+**Version 2.20.0.** [What changed in each version](CHANGELOG.md). [Vision and plan](docs/VISION.md). The charts are tested in Chromium (the browser behind Chrome and Edge), Firefox and WebKit (the engine behind Safari), and version 2.1.0 was checked in Safari on a simulated iPhone. Testing with people, including those who use a screen reader every day, is still to come.
 
 ## License
 

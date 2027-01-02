@@ -1,6 +1,7 @@
 // Reads a CSV or JSON file, and turns what's in it into what `table()` takes: real numbers, dates like 2026-10-31, and null for what's missing.
-import { fail, isAny, list, onlyThese } from "../data/error.ts";
-import { isDate, type ColumnSpec } from "../data/table.ts";
+import { brief, fail, isAny, list, onlyThese } from "../data/error.ts";
+import { eachFor, type Increment } from "../data/periods.ts";
+import { isDate, isSecond, type ColumnSpec, type Input } from "../data/table.ts";
 
 export type Row = Record<string, unknown>;
 export type ReadSpec = {
@@ -13,7 +14,8 @@ export type ReadSpec = {
 };
 
 const MISSING = new Set(["", "-", "--", "—", "–", ".", "na", "n/a", "nan", "null", "none", "#n/a"]);
-const isMissing = (value: unknown) => value === null || value === undefined || typeof value === "string" && MISSING.has(value.trim().toLowerCase());
+/** Whether a cell says that there's nothing, such as "N/A". */
+export const isMissing = (value: unknown) => value === null || value === undefined || typeof value === "string" && MISSING.has(value.trim().toLowerCase());
 /** What a cell says, even when it's an object that can't say it itself. */
 export const textOf = (value: unknown): string => Array.isArray(value) ? value.map(textOf).join("; ") : isAny(value) ? JSON.stringify(value) : String(value ?? "");
 /** For a name that's missing, because a category can't be empty. */
@@ -69,6 +71,8 @@ function namesOf(head: string[]) {
     return name;
   });
 }
+/** A short row gets every column too, so a small file with many columns could take seconds to read, and a lot of memory. */
+const checkSize = (rows: number, columns: number, cells: number) => { if (rows * columns > 1e6 && rows * columns > 10 * cells) fail(`There are ${columns.toLocaleString("en")} columns here, and most rows have only a few of them. Take out the columns that are empty.`); };
 /** What a file says, before anything is changed. */
 export function rawRows(text: string): Row[] {
   text = text.replace(/^\ufeff/, "");
@@ -81,6 +85,7 @@ export function rawRows(text: string): Row[] {
     const rows = Array.isArray(read) ? read : Object.values(read as object).find(Array.isArray);
     if (!rows?.length || !rows.every((row: unknown) => isAny(row) && !Array.isArray(row))) fail("The JSON needs a list with an object for each row, such as [{ \"month\": \"2026-10\", \"visits\": 12 }].");
     const keys = [...new Set((rows as object[]).flatMap(Object.keys))], names = namesOf(keys);
+    checkSize(rows!.length, keys.length, (rows as object[]).reduce((sum: number, row) => sum + Object.keys(row).length, 0));
     return (rows as Row[]).map(row => Object.fromEntries(keys.map((key, i) => [names[i]!, Object.hasOwn(row, key) ? row[key] : null])));
   }
   const cells = cellsOf(text), wide = Math.max(0, ...cells.slice(0, 50).map(row => row.length));
@@ -88,6 +93,7 @@ export function rawRows(text: string): Row[] {
   const start = wide < 2 ? 0 : cells.findIndex(row => row.filter(cell => cell.trim()).length > 1 || wide === 2 && row.length === 2 && !row[0]!.trim()), [head, ...rows] = cells.slice(Math.max(0, start));
   if (!head || !rows.length) fail("There are no rows here. The first line needs the names of the columns, with the rows under it.");
   const names = namesOf(Array.from({ length: wide }, (_, i) => head[i] ?? ""));
+  checkSize(rows.length, wide, rows.reduce((sum, row) => sum + row.length, 0));
   return rows.map(row => Object.fromEntries(names.map((name, i) => [name, row[i] ?? ""])));
 }
 
@@ -155,6 +161,24 @@ const groupsIn = (value: unknown) => isMissing(value) ? [] : (Array.isArray(valu
 const once = <T>(read: (value: unknown) => T) => { const seen = new Map<unknown, T>(); return (value: unknown) => { let made = seen.get(value); if (made === undefined && !seen.has(value)) seen.set(value, made = read(value)); return made as T; }; };
 /** Whether the numbers in a column can only be a day, then a month. */
 const isDayFirst = (values: unknown[]) => values.some(value => Number(NUMBERS.exec(textOf(value).trim())?.[1]) > 12);
+/** Whether they could be, going by another column. */
+const canBeDayFirst = (values: unknown[]) => { const all = values.flatMap(value => NUMBERS.exec(textOf(value).trim()) ?? []); return all.length > 0 && !values.some(value => Number(NUMBERS.exec(textOf(value).trim())?.[2]) > 12); };
+/** What's in a column, from rows or from a list for each column. */
+export const valuesIn = (data: Row[] | Input, name: string) => Array.isArray(data) ? data.map(row => row[name]) : Array.from(data[name] as ArrayLike<unknown>);
+/** The first and last date in a column, unless it has none. */
+export function endsOf(rows: Row[], name: string): [string, string] | undefined {
+  let first = "", last = "";
+  for (const { [name]: day } of rows) if (typeof day === "string") { if (!first || day < first) first = day; if (day > last) last = day; }
+  return last ? [first, last] : undefined;
+}
+/** More days than this are hard to read one by one, so they start as months. */
+const MOST_DAYS = 60;
+/** How to group the dates in a column. `main` is for charts that go over it, when they need it, and `other` is for a second date. A file can say so itself, with years or quarters. */
+export function lengthsFor(raw: Row[], name: string, dayFirst?: boolean): { main: Increment | undefined; other: Increment } {
+  const cells = [...new Set(raw.map(row => row[name]))].filter(cell => !isMissing(cell)), first = dayFirst || isDayFirst(cells), texts = cells.map(cell => textOf(cell).trim());
+  const days = [...new Set(cells.map(cell => dateIn(cell, first)).filter(day => typeof day === "string"))], written = texts.every(text => /^\d{4}$/.test(text)) ? "year" : texts.every(text => /q[1-4]/i.test(text)) ? "quarter" : undefined;
+  return days.length ? { main: written ?? (days.length > MOST_DAYS && days.every(day => day.length === 10) ? "month" : undefined), other: written ?? eachFor(days) } : { main: undefined, other: "month" };
+}
 /** A reader for each column. What can't be read is null, or "Not given" for a category. */
 function readerFor(column: ColumnSpec, values: () => unknown[], dayFirst: boolean | undefined, hasTime?: boolean): (value: unknown) => unknown {
   switch (column.type) {
@@ -172,31 +196,37 @@ function readerFor(column: ColumnSpec, values: () => unknown[], dayFirst: boolea
     }
   }
 }
-/** The columns as `table()` takes them. A row without a date is left out, because every row needs one. */
+/** Whether it's the date that charts go over. Another one says what it's grouped by. */
+const isMain = (column: ColumnSpec) => column.type === "date" && !isSecond(column);
+/** The columns as `table()` takes them. A row without the table's date is left out, because every row needs one. */
 export function cleaned(raw: Row[], columns: Record<string, ColumnSpec>, { dayFirst, count, times }: ReadSpec = {}): Row[] {
   const names = Object.keys(columns).filter(name => name !== count);
   for (const name of names) if (!raw.some(row => Object.hasOwn(row, name))) fail(`The file has no column called "${name}". It has: ${Object.keys(raw[0] ?? {}).join(", ")}.`);
-  const readers = names.map(name => [name, readerFor(columns[name]!, () => raw.map(row => row[name]), dayFirst?.includes(name) || undefined, times?.includes(name))] as const), dates = names.filter(name => columns[name]!.type === "date");
+  const readers = names.map(name => [name, readerFor(columns[name]!, () => raw.map(row => row[name]), dayFirst?.includes(name) || undefined, times?.includes(name))] as const), dates = names.filter(name => isMain(columns[name]!));
   const rows = raw.map(row => { const made: Row = {}; for (const [name, read] of readers) made[name] = read(row[name]); if (count) made[count] = 1; return made; });
+  const unread = (name: string): never => { const found = raw.find(row => !isMissing(row[name]))?.[name]; return fail(`No row has a date that can be read in "${name}"${found === undefined ? "" : `. It has "${brief(textOf(found))}"`}.`); };
+  // A second date can be blank in every row, such as when no case is closed yet, but not full of something else.
+  for (const name of names) if (columns[name]!.type === "date" && !dates.includes(name) && rows.every(row => row[name] === null) && raw.some(row => !isMissing(row[name]))) unread(name);
   if (!dates.length) return rows;
   const dated = rows.filter(row => dates.every(name => row[name] !== null)), none = dates.find(name => rows.every(row => row[name] === null));
   if (dated.length) return dated;
-  const found = none === undefined ? undefined : raw.find(row => !isMissing(row[none]))?.[none];
-  return fail(none === undefined ? "No row has all of its dates." : `No row has a date that can be read in "${none}"${found === undefined ? "" : `. It has "${textOf(found)}"`}.`);
+  return none === undefined ? fail("No row has all of its dates.") : unread(none);
 }
-/** Reads the text of a CSV or JSON file into rows for `table()`. `columns` are the same ones that `table()` gets, and a column that isn't in them is left out. */
-export function readRows(text: string, columns: Record<string, ColumnSpec>, spec: ReadSpec = {}): Row[] {
+/** Reads the text of a CSV or JSON file, or a list with an object for each row, into rows for `table()`. `columns` are the same ones that `table()` gets, and a column that isn't in them is left out. */
+export function readRows(data: string | Row[], columns: Record<string, ColumnSpec>, spec: ReadSpec = {}): Row[] {
   onlyThese(spec, ["dayFirst", "count", "times"], "readRows()");
   const dates = Object.keys(columns).filter(name => columns[name]!.type === "date");
   for (const key of ["dayFirst", "times"] as const) if (spec[key] !== undefined && !(Array.isArray(spec[key]) && spec[key].every(name => dates.includes(name)))) fail(`${key} is a list of date columns, such as ["${dates[0] ?? "month"}"]. The dates here are: ${list(dates)}.`);
-  return cleaned(rawRows(text), columns, spec);
+  return cleaned(rawFrom(data), columns, spec);
 }
 
 /** What's in a file, as far as the values can say. */
 export type Guess = {
   columns: Record<string, ColumnSpec>;
   date: string | undefined;
-  /** The date, when its numbers can only be a day and then a month. */
+  /** What to group that date by, when there are too many days to compare, or the file has years or quarters. */
+  each: Increment | undefined;
+  /** The dates with the day before the month. */
   dayFirst: string[] | undefined;
   /** Something to know about a column, such as cells that aren't numbers. */
   notes: Record<string, string>;
@@ -242,11 +272,13 @@ export function guess(raw: Row[]): Guess {
     const empty = raw.length - filled;
     if (empty && columns[name].type === "category") notes[name] = `${empty.toLocaleString("en")} empty ${empty === 1 ? "cell is" : "cells are"} "${NOT_GIVEN}".`;
   }
-  // A table has one date, so the others are left out. One with a date in every row is best, then one that's called that.
-  const isFirst = (name: string) => isDayFirst([...new Set(raw.map(row => row[name]))]), gaps = (name: string) => { const first = isFirst(name), read = once(value => dateIn(value, first)); return raw.filter(row => !read(row[name])).length; }, found = dates.map(name => ({ name, gaps: gaps(name), called: /date|month|week|quarter|period/i.test(name) ? 0 : 1 })).sort((a, b) => a.gaps - b.gaps || a.called - b.called);
-  const rest = [...found]; let date = rest.shift();
+  // When one date can only have the day first, the others in the file most likely do too.
+  const cellsIn = (name: string) => [...new Set(raw.map(row => row[name]))], sure = dates.filter(name => isDayFirst(cellsIn(name))), dayFirst = dates.filter(name => sure.includes(name) || sure.length && canBeDayFirst(cellsIn(name)));
+  for (const name of dayFirst) if (!sure.includes(name)) notes[name] = `The day is read before the month, as in "${columns[sure[0]!]!.label}".`;
+  // Charts go over one date, and the others are grouped, such as by month. One with a date in every row is best, then one that's called that.
+  const found = dates.map(name => { const read = once(value => dateIn(value, dayFirst.includes(name))); return { name, gaps: raw.filter(row => !read(row[name])).length, called: /date|month|week|quarter|period/i.test(name) ? 0 : 1 }; }).sort((a, b) => a.gaps - b.gaps || a.called - b.called);
   // Every row needs one, so a date that most rows don't have, such as when a case closed, would leave most of them out.
-  if (date && date.gaps > raw.length / 2) { rest.unshift(date); date = undefined; }
-  for (const { name } of rest) { delete columns[name]; notes[name] = date ? `A table has one date, and it's ${labelFor(date.name)}.` : "Most rows don't have one, so it's left out. Make it a date to use only the rows that do."; }
-  return { columns, date: date?.name, dayFirst: date && isFirst(date.name) ? [date.name] : undefined, notes };
+  const date = found[0] && found[0].gaps <= raw.length / 2 ? found[0].name : undefined, lengthsOf = (name: string) => lengthsFor(raw, name, dayFirst.includes(name));
+  for (const { name } of found) if (name !== date) columns[name] = { type: "date", label: labelFor(name), each: lengthsOf(name).other };
+  return { columns, date, each: date ? lengthsOf(date).main : undefined, dayFirst: dayFirst.length ? dayFirst : undefined, notes };
 }

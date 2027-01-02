@@ -1,44 +1,49 @@
 // What the builder starts with, how a column becomes something else, and the code for a whole dashboard.
 import { fail, isAny } from "../data/error.ts";
-import type { ColumnSpec, NumberSpec } from "../data/table.ts";
+import { isSecond, type ColumnSpec, type NumberSpec } from "../data/table.ts";
 import { partOf } from "../draw/parts.ts";
 import type { ViewSpec } from "../draw/view.ts";
 import { FROM, importOf, note, placeNames, PLACES, safe, START, write } from "../parts/code.ts";
 import { hasKind } from "./charts.ts";
-import { cleaned, guess, labelFor, NOT_GIVEN, type Row } from "./read.ts";
+import { cleaned, guess, labelFor, lengthsFor, NOT_GIVEN, type Row } from "./read.ts";
 import { hideOf, logOf, readOf, TAKEN, tableOf, withShapes, type Setup } from "./saved.ts";
 import { findSteps } from "./steps.ts";
 
-/** More days than this are hard to read one by one, so they start as months. */
-const MOST_DAYS = 60;
-const today = () => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`; };
+/** Today, where the person is. */
+export const today = () => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`; };
 /** A first setup for some data: what each column is, and no charts yet. */
 export function setupFor(raw: Row[], file: string): { setup: Setup; notes: Record<string, string> } {
-  const { columns, date, dayFirst, notes } = guess(raw), name = labelFor(file.replace(/\.\w+$/, "").trim() || "My data");
+  const { columns, date, each, dayFirst, notes } = guess(raw), name = labelFor(file.replace(/\.\w+$/, "").trim() || "My data");
   if (!Object.keys(columns).length) fail("Every column here is empty, so there's nothing to chart.");
   // So that a list of people, or of visits, can be counted.
   let count = "rows"; while (Object.hasOwn(raw[0]!, count)) count += "_";
   const all: Setup["columns"] = { ...columns, [count]: { type: "number", label: "Rows", format: ",.0f", across: "sum", overTime: "sum" } };
-  const dates = date ? [...new Set(cleaned(raw, { [date]: columns[date]! }).map(row => String(row[date])))].sort() : [], last = dates.at(-1);
-  const setup: Setup = { version: 1, title: name, source: file.trim() || "My data", asOf: last || today(), columns: all, ...(date && { date }), ...(dayFirst && { dayFirst }), ...(dates.length > MOST_DAYS && last!.length === 10 && { each: "month" }), count, views: [] }, steps = hasKind("process") ? findSteps(setup, raw) : undefined;
+  const dates = date ? [...new Set(cleaned(raw, { [date]: columns[date]! }, dayFirst && { dayFirst }).map(row => String(row[date])))].sort() : [], last = dates.at(-1);
+  const setup: Setup = { version: 1, title: name, source: file.trim() || "My data", asOf: last || today(), columns: all, ...(date && { date }), ...(dayFirst && { dayFirst }), ...(each && { each }), count, views: [] }, steps = hasKind("process") ? findSteps(setup, raw) : undefined;
   // A process moves faster than that.
-  return { setup: steps ? { ...setup, ...(setup.each && Date.parse(last!) - Date.parse(dates[0]!) < 400 * 864e5 && { each: "week" }), steps } : setup, notes };
+  return { setup: steps ? { ...setup, ...(each === "month" && Date.parse(last!) - Date.parse(dates[0]!) < 400 * 864e5 && { each: "week" }), steps } : setup, notes };
 }
 
 /** How a number combines, in words people can choose between. */
 export const SUMS = { sum: { across: "sum", overTime: "sum" }, last: { across: "sum", overTime: "last" }, none: { across: "none", overTime: "all" } } as const;
 export const sumOf = ({ across, overTime }: NumberSpec): keyof typeof SUMS => across === "none" ? "none" : overTime === "last" ? "last" : "sum";
-/** The same setup with a column as something else, or without it. A table has one date, so another one becomes a category. */
-export function withType(setup: Setup, name: string, type: ColumnSpec["type"] | "", label: string): Setup {
-  const { date, each, ...rest } = setup, { [name]: _, ...others } = setup.columns, was = Object.hasOwn(setup.columns, name), next: Setup = { ...rest, columns: others };
-  if (type) {
-    const order = Object.keys(setup.columns), made: ColumnSpec = type === "number" ? { type, label, format: ",.0f", ...SUMS.sum } : { type, label };
-    next.columns = was ? Object.fromEntries(order.map(key => [key, key === name ? made : setup.columns[key]!])) : { ...others, [name]: made };
-    if (type === "date" && date && date !== name) next.columns[date] = { type: "category", label: next.columns[date]!.label };
-  }
+/** The same setup with charts that go over this date, or over none. The others are grouped. */
+export function withDate(setup: Setup, name: string | undefined, raw: Row[]): Setup {
+  const { date: was, each, ...rest } = setup, now = setup.columns[name!], lengthsOf = (key: string) => lengthsFor(raw, key, setup.dayFirst?.includes(key));
+  if (name === was) return setup;
+  const columns = Object.fromEntries(Object.entries(setup.columns).map(([key, c]): [string, ColumnSpec] => [key, c.type !== "date" ? c : key === name ? { type: "date", label: c.label } : { ...c, each: c.each ?? each ?? lengthsOf(key).other }]));
+  // A length stays only when someone chose it.
+  const own = now?.type === "date" ? now.each : undefined, next = name === undefined ? undefined : own && own !== lengthsOf(name).other ? own : lengthsOf(name).main;
+  return { ...rest, columns, ...(name !== undefined && { date: name }), ...(next && next !== "day" && { each: next }), ...(setup.filters && { filters: setup.filters.filter(key => key !== name) }) };
+}
+/** The same setup with a column as something else, or without it. */
+export function withType(setup: Setup, name: string, type: ColumnSpec["type"] | "", label: string, raw: Row[]): Setup {
+  const { date, each: was, ...rest } = setup, { [name]: _, ...others } = setup.columns, next: Setup = { ...rest, columns: others }, { main, other } = lengthsFor(raw, name, setup.dayFirst?.includes(name)), isSecondDate = type === "date" && !!date && date !== name;
+  // One that's there keeps its place.
+  if (type) next.columns = { ...setup.columns, [name]: type === "number" ? { type, label, format: ",.0f", ...SUMS.sum } : isSecondDate ? { type, label, each: other } : { type, label } };
   // What a log of steps makes isn't in the file.
-  const isSplit = (key: string) => setup.steps && TAKEN.includes(key) || ["category", "groups"].includes(next.columns[key]?.type ?? "");
-  const dated = type === "date" ? name : date === name ? undefined : date;
+  const isSplit = (key: string) => setup.steps && TAKEN.includes(key) || ["category", "groups"].includes(next.columns[key]?.type ?? "") || isSecond(next.columns[key]);
+  const dated = type === "date" ? date ?? name : date === name ? undefined : date, each = date ? was : main;
   return { ...next, ...(dated && { date: dated, ...(each && { each }) }), ...(setup.filters && { filters: setup.filters.filter(isSplit) }) };
 }
 
@@ -61,7 +66,7 @@ export function codeFor(setup: Setup, file: string): string {
   const { kinds, shapes } = usedIn(setup.views), log = setup.steps && logOf(setup), named = (name: string) => { const stand = {}; placeNames.set(stand, name); return stand; }, { columns: all, ...rest } = tableOf(setup), { columns } = log ?? { columns: all }, read = readOf(setup);
   const views = withShapes(setup.views, named) as unknown[], line = (name: string, value: unknown) => value === undefined ? "" : `  ${name}: ${write(value, "  ", name.length + 2)},\n`;
   return safe([
-    START, note(`It needs version ${log ? "2.19.0" : "2.18.0"} or later.`), "\n",
+    START, note(`It needs version ${Object.values(columns).some(isSecond) ? "2.20.0" : log ? "2.19.0" : "2.18.0"} or later.`), "\n",
     `import { dashboard${log ? "" : ", table"} } from "${FROM}";\n`, `import { readRows } from "${FROM}/read";\n`, ...(log ? [`import { phasesFrom } from "${FROM}/process";\n`] : []), ...kinds.filter(kind => !log || kind !== "process").map(kind => `import "${FROM}/${kind}";\n`), ...shapes.filter(isOurs).map(importOf),
     ...shapes.filter(name => !isOurs(name)).map(name => note(`${name} is your own set of shapes. Put the code that makes it here.`)),
     "\n", note("What each column in the file is."), `const columns = ${write(columns)};\n\n`,

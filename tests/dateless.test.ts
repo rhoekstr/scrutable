@@ -32,7 +32,7 @@ test("it's the same with a list of rows, with codes, and with an overTime that s
 
 test("a date column needs to be named, and a name needs a date column", () => {
   const month = { type: "date", label: "Month" } as const;
-  assert.throws(() => table({ source: "Test", asOf: "2026-12-31", columns: { month, ...columns } }, {}), /"month" is a date column\. Add date: "month" to the table\./);
+  assert.throws(() => table({ source: "Test", asOf: "2026-12-31", columns: { month, ...columns } }, {}), /"month" is a date column\. Add date: "month" to the table, or each: "month"/);
   assert.throws(() => made({ date: "month" }), /date: "month" must name a column with type "date"\. If the data has no dates, leave date out\./);
   assert.throws(() => table({ source: "Test", asOf: "2026-12-31", date: "day", columns: { month, ...columns } }, {}), /must name a column with type "date"\.$/);
   assert.throws(() => table({ source: "Test", columns } as never, {}), /Add asOf/);
@@ -41,4 +41,20 @@ test("a date column needs to be named, and a name needs a date column", () => {
 
 test("with dates, a number still has to say how they combine", () => {
   assert.throws(() => table({ source: "Test", asOf: "2026-12-31", date: "month", columns: { month: { type: "date", label: "Month" }, people: columns["people"]! } }, { month: ["2026-12"], people: [1] }), /Say how "people" adds up/);
+});
+
+test("a wrong length for a second date is named, and a rate can count by one", () => {
+  const columns = { opened: { type: "date", label: "Opened" }, closed: { type: "date", label: "Closed", each: "month" }, cost: { type: "number", label: "Cost", format: ",.0f", overTime: "sum" }, cases: { type: "number", label: "Cases", format: ",.0f", overTime: "sum" } } as const;
+  const rows = [{ opened: "2026-10", closed: "2026-11-02", cost: 10, cases: 1 }, { opened: "2026-10", closed: "2026-11-09", cost: 20, cases: 1 }, { opened: "2026-10", closed: "2026-12-01", cost: 30, cases: 1 }];
+  assert.throws(() => table({ source: "Test", asOf: "2026-12", columns: { closed: { type: "date", label: "Closed", each: "months" as "month" }, cases: { type: "number", label: "Cases", format: ",.0f" } } }, rows), /"closed" has each: "months"\. Use .*month/);
+  const made = table({ source: "Test", asOf: "2026-12", date: "opened", columns, rates: { each: { label: "Cost for each month", format: ",.0f", divide: ["cost", "cases"], once: ["closed"] } } }, rows);
+  assert.equal(new Answers(made, [{ value: "each" }]).all()[0]!.values[0], 30, "60 over two months");
+});
+
+test("a second date keeps its order around a chosen month, and in a survey", () => {
+  const months = Array.from({ length: 40 }, (_, i) => `${2023 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, "0")}`), rows = months.flatMap((closed, i) => ["Yes", "No"].map(answer => ({ opened: "2026-10", closed, answer, n: i % 7 + 1 })));
+  const made = table({ source: "Test", asOf: "2026-12", date: "opened", columns: { opened: { type: "date", label: "Opened" }, closed: { type: "date", label: "Closed", each: "month" }, answer: { type: "category", label: "Answer" }, n: { type: "number", label: "N", format: ",.0f", overTime: "sum" } } }, rows), all = made.coded.closed!.names;
+  const answers = new Answers(made, [{ value: "n", by: "closed", most: 11, around: 10, isCompared: true }, { value: "n", by: "closed", answers: { column: "answer", order: ["No", "Yes"] } }], ["closed"]), places = (at: number) => answers.all()[at]!.items.flatMap(item => "name" in item && all.includes(item.name) ? [all.indexOf(item.name)] : []);
+  const inOrder = (list: number[]) => { assert.ok(list.length > 5); assert.deepEqual(list, list.toSorted((a, b) => a - b)); };
+  inOrder(places(0)); inOrder(places(1)); answers.filter({ kind: "keep", column: "closed", names: ["Mar 2024", "Apr 2024"] }); const near = places(0); inOrder(near); assert.ok(near.includes(14) && near.includes(15)); assert.equal(answers.all()[0]!.before, near[0], "how many are over them");
 });

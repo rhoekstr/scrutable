@@ -1,6 +1,7 @@
 // The table an app hands over: plain columns, plus what each one means.
-import { fail, list, onlyThese } from "./error.ts";
-import { format } from "./format.ts";
+import { brief, fail, list, onlyThese } from "./error.ts";
+import { format, readDate } from "./format.ts";
+import { INCREMENTS, periodOf, type Increment } from "./periods.ts";
 
 /** An amount that adds up, such as sales. Send `null` for one that's missing, because `Number("")` is 0. Send a percent or an average as two amounts, and divide them in `rates`. */
 export type NumberSpec = {
@@ -20,9 +21,13 @@ export type NumberSpec = {
 };
 export type ColumnSpec =
   /** Text without a time: `2026-10` or `2026-10-31`, the same kind throughout. For years, send `2026-12`. */
-  | { type: "date"; label: string }
+  | { type: "date"; label: string;
+      /** For a date that isn't the table's `date`, such as when a case closed: what it's grouped by. Charts can then split and filter by it, like a category, with its dates in order. It can be empty. */
+      each?: Increment }
   /** Text to split and filter by. It can't be empty or a number, so send an ID as text, such as "01001". */
-  | { type: "category"; label: string }
+  | { type: "category"; label: string;
+      /** It was a second date, and its names are in order by time. @internal */
+      each?: Increment }
   /** Words to show with a number, such as why a month looks odd. It can be empty, and nothing can be split or filtered by it. */
   | { type: "text"; label: string }
   /** Overlapping categories. Each row is one intersection, such as ["Safety", "Training"]. */
@@ -125,11 +130,17 @@ function byColumn(rows: Rows, { columns }: TableSpec): Input {
   }));
 }
 
+/** Whether it's a date that splits and filters, and not the one charts go over. Inside a table, that's a category with the same `each`. */
+export const isSecond = (column: ColumnSpec | undefined) => !!column && "each" in column && !!column.each;
+/** A second date as the charts use it. */
+export const asCategory = ({ label, each }: ColumnSpec & { each?: Increment }): ColumnSpec => ({ type: "category", label, each: each! });
+
 /** Describes the data, for `dashboard()`. `data` is a list for each column, or an object for each row. */
 export function table(given: TableSpec, data: Input | Rows): Table {
   given = withSums(given);
   checkSpec(given);
   const sent = Array.isArray(data) ? byColumn(data, given) : data as Input;
+  given = { ...given, columns: Object.fromEntries(Object.entries(given.columns).map(([name, c]) => [name, isSecond(c) ? asCategory(c) : c])) };
   const { spec, input } = countAnswers(given, sent), out: Table = { spec, rows: -1, coded: {}, numbers: {} };
   for (const [name, column] of Object.entries(spec.columns)) {
     if (!Object.hasOwn(input, name)) fail(`Column "${name}" is described, but no data came with it. Data came for: ${list(Object.keys(sent))}.`);
@@ -137,7 +148,8 @@ export function table(given: TableSpec, data: Input | Rows): Table {
     if (!isList(values) || coded && !Array.isArray(data.names)) fail(`Column "${name}" must be a list of values, or { codes, names }.`);
     if (out.rows === -1) out.rows = values.length;
     if (values.length !== out.rows) fail(`Column "${name.replace(/^\0\w+ /, "")}" has ${values.length} rows, and the columns before it have ${out.rows}. They must match.`);
-    if (column.type !== "number") out.coded[name] = readNames(name, column.type as Kind, data);
+    if (column.type === "category" && column.each) out.coded[name] = readPeriods(name, data, column.each);
+    else if (column.type !== "number") out.coded[name] = readNames(name, column.type as Kind, data);
     else if (coded) fail(`"${name}" is a number, so send plain numbers instead of codes.`);
     else out.numbers[name] = readNumbers(name, data);
   }
@@ -211,8 +223,8 @@ export function checkSpec(spec: TableSpec) {
   if (!isDate(spec.asOf)) fail(`Say what date the data describes. Add asOf: "2026-10-31".`);
   if (typeof spec.columns !== "object" || !spec.columns) fail(`Describe the table's columns. Add columns: { ... }.`);
   const { columns, rates = {} } = spec, column = (name: string) => Object.hasOwn(columns, name) ? columns[name] : undefined;
-  const dates = Object.keys(columns).find(name => columns[name]?.type === "date");
-  if (spec.date === undefined) { if (dates !== undefined) fail(`"${dates}" is a date column. Add date: "${dates}" to the table.`); }
+  const dates = Object.entries(columns).find(([, c]) => c?.type === "date" && c.each === undefined)?.[0];
+  if (spec.date === undefined) { if (dates !== undefined) fail(`"${dates}" is a date column. Add date: "${dates}" to the table, or each: "month" to the column to group by it like a category.`); }
   else if (column(spec.date)?.type !== "date") fail(`date: "${spec.date}" must name a column with type "date".${dates === undefined ? " If the data has no dates, leave date out." : ""}`);
 
   const label = (where: string, value: string) => { if (typeof value !== "string" || !value.trim()) fail(`${where} needs a label that people will read.`); };
@@ -225,14 +237,16 @@ export function checkSpec(spec: TableSpec) {
   for (const [name, c] of Object.entries(columns)) {
     const where = `Column "${name}"`;
     if (!["date", "category", "groups", "text", "yesno", "number"].includes(c?.type)) fail(`${where} has type "${c?.type}". Use date, category, groups, text, yesno or number.`);
-    onlyThese(c, c.type === "number" ? ["type", "label", "format", "across", "overTime"] : c.type === "yesno" ? ["type", "label", "yes", "no", "overTime"] : ["type", "label"], where);
+    onlyThese(c, c.type === "number" ? ["type", "label", "format", "across", "overTime"] : c.type === "yesno" ? ["type", "label", "yes", "no", "overTime"] : c.type === "date" ? ["type", "label", "each"] : ["type", "label"], where);
     label(where, c.label);
     if (c.type === "yesno") {
       const { yes = "Yes", no = "No", overTime = "last" } = c;
       if ([yes, no].some(word => typeof word !== "string" || !word.trim()) || yes.trim() === no.trim()) fail(`${where} needs two different words, such as yes: "Pass" and no: "Fail".`);
       if (!["sum", "last"].includes(overTime)) fail(`Say which dates count for "${name}": overTime: "last" for the latest one, or "sum" for all of them.`);
     }
-    if (c.type === "date" && name !== spec.date) fail(`Only one date column is supported, and "${name}" is a second one.`);
+    if (c.type === "date" && name === spec.date && c.each !== undefined) fail(`${where} is the table's date, so each goes in the dashboard instead: dashboard(element, { each: "${c.each}", ... }).`);
+    if (c.type === "date" && c.each !== undefined && !INCREMENTS.includes(c.each)) fail(`${where} has each: ${JSON.stringify(c.each)}. Use ${list(INCREMENTS)}.`);
+    if (c.type === "date" && name !== spec.date && !c.each) fail(`${spec.date === undefined ? `The table has no date for charts to go over, and "${name}" is one` : `The table's date is "${spec.date}", and "${name}" is another one`}. Say what to group it by, such as each: "month". It can be ${list(INCREMENTS)}.`);
     if (c.type !== "number") continue;
     number(where, c.format);
     if (c.across === "none" && !["all", "last"].includes(c.overTime!)) fail(`"${name}" isn't added up, so say which dates count: overTime: "all" for things that happen, or "last" for things you count at a moment.`);
@@ -250,7 +264,7 @@ export function checkSpec(spec: TableSpec) {
       else if ((column(part) as NumberSpec).across === "none") fail(`${where} uses "${part}", which can't be added up. A rate divides one total by another.`);
     const { once } = rate;
     if (once === undefined) continue;
-    if (!Array.isArray(once) || !once.length || new Set(once).size < once.length || once.some(name => column(name)?.type !== "category")) fail(`${where} has once: ${JSON.stringify(once)}. Use a list of different category columns, such as once: ["item", "phase"].`);
+    if (!Array.isArray(once) || !once.length || new Set(once).size < once.length || once.some(name => column(name)?.type !== "category" && !isSecond(column(name)))) fail(`${where} has once: ${JSON.stringify(once)}. Use a list of different category columns, such as once: ["item", "phase"].`);
     if ((column(rate.divide[1]) as NumberSpec).overTime !== "sum") fail(`${where} has once, so "${rate.divide[1]}" needs overTime: "sum".`);
   }
   checkHide(spec);
@@ -267,7 +281,7 @@ function checkHide({ hide, columns }: TableSpec) {
 const LARGEST = 1e290;
 /** Whether a number in the settings can be used in math. */
 export const isUsable = (value: unknown): value is number => Number.isFinite(value) && Math.abs(value as number) <= LARGEST;
-const show = (value: unknown) => typeof value === "bigint" ? `${value}n` : JSON.stringify(value) ?? String(value);
+const show = (value: unknown) => typeof value === "bigint" ? `${value}n` : brief(JSON.stringify(value) ?? String(value));
 
 function readNumbers(name: string, data: ArrayLike<unknown>) {
   if (data instanceof Float64Array || data instanceof Float32Array) {
@@ -306,6 +320,16 @@ function readNames(name: string, type: Kind, data: ArrayLike<unknown> | Coded<un
   members.forEach((set, i) => { ordered[move[i]!] = set; });
   return { codes: final, names: sorted, members: ordered };
 }
+
+/** A second date, as the weeks, months or years it's in. They keep their order, and the rows without one go last. */
+export function readPeriods(name: string, data: ArrayLike<unknown> | Coded<unknown>, each: Increment): CodedColumn {
+  const { raw, codes } = isCoded(data) ? checkCodes(name, data) : findCodes(data), days = raw.map(value => value === null || value === undefined || value === "" ? "" : readName(name, "date", value));
+  if (days.some(day => day.length === 7) && INCREMENTS.indexOf(each) < 2) fail(`"${name}" has months, so each can be "month", "quarter" or "year". It has "${each}".`);
+  const sorted = inOrder(days.map(day => day ? periodOf(day, each) : "~"), codes);
+  return { codes: sorted.codes, names: sorted.names.map(period => period === "~" ? NO_DATE : readDate(period)) };
+}
+/** What a second date says when a row has none, such as a case that's still open. */
+const NO_DATE = "No date";
 
 /** Gives every different value a number. */
 function findCodes(data: ArrayLike<unknown>) {

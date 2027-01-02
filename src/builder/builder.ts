@@ -3,22 +3,24 @@ import { dashboard, type Dashboard } from "../draw/dashboard.ts";
 import { button, html, svg, write } from "../draw/dom.ts";
 import { download } from "../draw/export.ts";
 import { lower, upper } from "../draw/words.ts";
-import { fail, onlyThese } from "../data/error.ts";
+import { fail, isAny, onlyThese } from "../data/error.ts";
+import { readDate } from "../data/format.ts";
 import { NEXT } from "../data/own.ts";
 import { INCREMENTS } from "../data/periods.ts";
 import { isDate, type ColumnSpec, type Table } from "../data/table.ts";
 import { BUILDER, HANDLES } from "../look/builder.ts";
 import { PALETTES } from "../look/palettes.ts";
 import { STYLE } from "../look/style.ts";
-import { makeTheme } from "../look/theme.ts";
+import { makeTheme, type Look } from "../look/theme.ts";
 import { allUnlike, chartOf, CHARTS, choicesFor, everyOne, hasKind, know, labelOf, retitled, titleFor, unlike, type Chart, type Known } from "./charts.ts";
 import { box, check, menu, together, type Choice, type Control } from "./controls.ts";
 import { draggable, placeIn } from "./drag.ts";
-import { changed, fieldsFor, fieldsOf, fitIn, isPercent, kindName } from "./fields.ts";
-import { at, put, uses } from "./inside.ts";
-import { labelFor, rawFrom, textOf, type Row } from "./read.ts";
+import { changed, fieldsFor, fieldsOf, fitIn, isPercent, kindName, shapeName } from "./fields.ts";
+import { put, uses } from "./inside.ts";
+import { levelsIn, type Levels } from "./levels.ts";
+import { cleaned, endsOf, labelFor, rawFrom, textOf, type Row } from "./read.ts";
 import { chartsIn, readSetup, readyFrom, rowsFor, specFor, tableFor, TAKEN, type Draft, type Setup, type Shapes } from "./saved.ts";
-import { codeFor, isCodeName, setupFor, sumOf, SUMS, withType } from "./setup.ts";
+import { codeFor, isCodeName, setupFor, sumOf, SUMS, today, withDate, withType } from "./setup.ts";
 import { isCalled, likely, withData, stepsFrom, stepsIn, waitingIn, withSteps } from "./steps.ts";
 
 export type BuilderSpec = {
@@ -52,10 +54,12 @@ export type Builder = {
 const insideOf = (card: HTMLElement) => [...card.querySelectorAll<HTMLElement>(".opened > .views > *")];
 /** A file that people added. */
 type Data = { raw: Row[]; file: string; /** Something to know about a column. */ notes: Record<string, string> };
-/** What the panel shows: a part of the builder, or the settings of the chart with this number. */
-type Panel = "data" | "add" | "board" | "save" | number;
+/** What the panel shows: a tab, or the settings of the chart with this number, which are in the second one. */
+type Panel = "setup" | "build" | "preview" | number;
 
-const PANELS: [Panel, string][] = [["data", "Data"], ["add", "Add charts"], ["board", "Dashboard"], ["save", "Save"]];
+const TABS: [Panel, string][] = [["setup", "Setup"], ["build", "Build"], ["preview", "Preview"]];
+/** How someone sees the builder and its dashboard, whatever their device says. It isn't part of the dashboard. */
+type Seen = Pick<Look, "mode" | "contrast" | "textures" | "motion"> & { width?: string };
 const TYPES: Choice[] = [["category", "Category"], ["number", "Number"], ["date", "Date"], ["yesno", "Yes or no"], ["groups", "Several in one cell"], ["text", "Words to show"], ["", "Leave it out"]];
 const ADDS: Choice[] = [["sum", "It adds up, such as visits"], ["last", "It's counted at a moment, such as employees"], ["none", "It doesn't add up, such as an age"]];
 const FORMATS: Choice[] = [[",.0f", "1,234"], [",.1f", "1,234.5"], [",.2f", "1,234.56"], ["$,.0f", "$1,234"], ["$,.2f", "$1,234.56"], [".0%", "12%"], [".1%", "12.3%"]];
@@ -98,9 +102,16 @@ const putBack = (setup: Setup, card: Draft | undefined, views: Draft[]): Setup =
 /** The same dashboard with a change to the charts that one is among. Without that one, nothing changes. */
 const around = (setup: Setup, id: number, make: (spot: Spot) => Draft[]) => { const spot = spotOf(setup, id); return spot ? putBack(setup, spot.card, make(spot)) : setup; };
 /** The last date in the data, if it can be read. */
-const lastOf = (setup: Setup, raw: Row[]) => { try { return setup.date && rowsFor(setup, raw).reduce((last, row) => { const day = String(row[setup.date!]).slice(0, 10); return day > last ? day : last; }, ""); } catch { return; } };
-/** Every name from the data that's in a dashboard, because something puts it in order. */
-const orderedIn = ({ steps, views }: Setup) => [...new Set([steps?.done, ...everyOne(views).flatMap(({ order, answers }) => [order, at({ answers }, "answers.order"), at({ answers }, "answers.none")])].flatMap(names => Array.isArray(names) ? names.map(String) : []))];
+const lastOf = (setup: Setup, raw: Row[]) => { try { return setup.date && endsOf(rowsFor(setup, raw), setup.date)?.[1].slice(0, 10); } catch { return; } };
+/** The names from the data that are in a setup, and so in its code: every list in a chart that isn't of columns, the steps that end it, and the names with a color of their own. */
+function namedIn({ steps, views, look }: Setup) {
+  const found = new Set<string>(steps?.done);
+  const walk = (value: unknown, key = "") => { if (!isAny(value) || key === "values" || key === "stages") return; if (Array.isArray(value) && !value.some(isAny)) for (const name of value) found.add(String(name)); else for (const [key, inner] of Object.entries(value)) walk(inner, key); };
+  walk(views); for (const names of Object.values(look?.colors ?? {})) if (isAny(names)) for (const name of Object.keys(names)) found.add(name);
+  return [...found];
+}
+/** A setting's list with one more name, or without it. An empty one is gone. */
+const listed = (names: string[] = [], name: string, on: boolean) => { const others = names.filter(other => other !== name); return on ? [...others, name] : others.length ? others : undefined; };
 /** How many of those the builder says. */
 const MOST_SAID = 30;
 /** The builder in each place. A new one takes the place of the last, as a dashboard does. */
@@ -128,15 +139,19 @@ class Studio {
   private saved: Setup | undefined;
   /** Why the last data couldn't be used, when nobody was there to choose it. */
   private problem: string | undefined;
-  private made: { key: string; data: Data; table: Table; known: Known; /** With a log of steps, the one with its columns. */ used: number; /** Every step in the log, in order, with the ones that end it. */ allSteps: string[] } | undefined;
+  private made: { key: string; data: Data; rows: Row[]; table: Table; known: Known; /** With a log of steps, the one with its columns. */ used: number; /** Every step in the log, in order, with the ones that end it. */ allSteps: string[]; levels: Levels; /** What's in each column of dates. */ days: Record<string, { isMonths: boolean; first: string; last: string; none: number }> } | undefined;
   private board: Dashboard | undefined;
-  private panel: Panel = "data";
+  private panel: Panel = "setup";
+  private seen: Seen = {};
+  /** The controls for that, which are there in every tab. */
+  private readonly seeing: Control[] = [];
   /** The Expanding Card that the next chart goes in. */
   private into: number | undefined;
   /** The names of the rows that are open in the dashboard, so they're open again after it's drawn. */
   private opened = new Map<number, string>();
   private isStarting = true;
-  private isTrying = false;
+  /** Nothing can be changed there, and the dashboard is as people will see it. */
+  private get isPreview() { return this.panel === "preview"; }
   private removed = false;
   /** What has focus in the dashboard. Drawing it again makes everything in it new, so the same thing gets it back. */
   private held: string | undefined;
@@ -155,12 +170,13 @@ class Studio {
   private readonly side = html("div", { class: "ed-side", role: "region", "aria-labelledby": "ed-part", tabindex: -1 });
   private readonly stage = html("div", {});
   private readonly empty = html("div", { class: "ed-start" });
+  private readonly room = html("div", { class: "ed-stage" }, this.stage, this.empty);
   private readonly top = html("div", { class: "ed-top" });
+  private readonly view = html("div", { class: "ed-view", role: "group", "aria-label": "How you see it" });
   private readonly frame: HTMLElement;
   private readonly undoing = button(() => this.step(-1), {}, "Undo");
   private readonly redoing = button(() => this.step(1), {}, "Redo");
-  private readonly trying = button(() => this.tryIt(), { "aria-pressed": "false" }, "Try it");
-  private readonly tabs = PANELS.map(([panel, name]) => ({ panel, button: button(() => this.goTo(panel), {}, name) }));
+  private readonly tabs = TABS.map(([panel, name]) => ({ panel, button: button(() => this.goTo(panel), {}, name) }));
   private readonly dark = matchMedia("(prefers-color-scheme: dark)");
   private readonly strong = matchMedia("(prefers-contrast: more)");
   private readonly done = new AbortController();
@@ -169,9 +185,17 @@ class Studio {
 
   constructor(element: HTMLElement, spec: BuilderSpec, saved: Setup | undefined) {
     this.spec = spec; this.shapes = spec.places ?? {}; this.saved = saved;
-    this.top.append(html("div", { role: "group", "aria-label": "Parts of the builder" }, ...this.tabs.map(t => t.button)), html("div", {}, this.undoing, this.redoing, this.trying));
-    const body = html("div", { class: "ed-body" }, this.side, html("div", { class: "ed-stage" }, this.stage, this.empty));
-    this.frame = html("div", { class: "ed", lang: "en", dir: "ltr", tabindex: -1 }, this.top, body, this.status);
+    this.top.append(html("nav", { "aria-label": "Parts of the builder" }, ...this.tabs.map(t => t.button)), html("div", {}, this.undoing, this.redoing));
+    const see = (key: keyof Seen, value: unknown) => { this.seen = put(this.seen, key, value || undefined); this.reseen(); };
+    const on = (key: "contrast" | "textures" | "motion", label: string, value: unknown) => check({ key: `see ${key}`, label }, () => !!this.seen[key], on => see(key, on && value));
+    this.seeing.push(
+      menu({ key: "see mode", label: "Light or dark" }, () => [["", "As on this device"], ["light", "Light"], ["dark", "Dark"]], () => this.seen.mode ?? "", value => see("mode", value)),
+      on("contrast", "High contrast", "high"), on("textures", "Patterns", true), on("motion", "No movement", "reduced"),
+      menu({ key: "see width", label: "Width" }, () => [["", "As wide as it goes"], ["tablet", "Tablet"], ["phone", "Phone"]], () => this.seen.width ?? "", value => see("width", value)),
+    );
+    this.view.append(html("span", {}, "Only for you:"), ...this.seeing.map(c => c.element));
+    const body = html("div", { class: "ed-body" }, this.side, this.room);
+    this.frame = html("div", { class: "ed", lang: "en", dir: "ltr", tabindex: -1 }, this.top, this.view, body, this.status);
     this.root = element.shadowRoot ?? element.attachShadow({ mode: "open" });
     const style = new CSSStyleSheet(); style.replaceSync(STYLE + BUILDER);
     this.root.adoptedStyleSheets = [style]; this.root.replaceChildren(this.frame);
@@ -237,8 +261,8 @@ class Studio {
       if (isNew && this.made?.data === data) { const { known } = this.made; setup.views = mapped(setup.views, view => retitled(view, known, view, made.known)); }
       const hasCharts = setup.views.some(({ kind }) => kind !== "title");
       if (hasCharts) {
-        // While someone is editing, nothing grows or slides after each change.
-        const spec = specFor(this.isTrying ? setup : { ...setup, look: { ...look, motion: "reduced" }, views: setup.views.map(view => view.opens === "popup" ? { ...view, opens: "down" } : view) }, made.table, this.shapes);
+        const own = this.lookNow(look);
+        const spec = specFor(this.isPreview ? { ...setup, look: own } : { ...setup, look: own, views: setup.views.map(view => view.opens === "popup" ? { ...view, opens: "down" } : view) }, made.table, this.shapes);
         this.stage.hidden = false; // Charts need to know how wide they are.
         this.board = await dashboard(this.stage, { ...spec, ...(this.spec.worker && { worker: this.spec.worker }) });
         if (this.removed) return void this.board.remove();
@@ -248,13 +272,23 @@ class Studio {
     } catch (error) {
       this.stage.hidden = this.isStarting || !this.board;
       const using = column === undefined ? [] : isRead ? setup.views.filter(view => uses(view, column)).map(({ title }) => title) : Object.values(setup.rates ?? {}).filter(({ divide }) => divide.includes(column)).map(({ label }) => label);
-      return using.length ? `${using.map(name => `"${name}"`).join(", ")} ${using.length > 1 ? "use" : "uses"} this column. Change or remove ${using.length > 1 ? "them" : "it"} first.` : (error as Error).message;
+      return using.length ? `${using.map(name => `"${name}"`).join(", ")} ${using.length > 1 ? "use" : "uses"} this column. Change or remove ${using.length > 1 ? "them" : "it"} first.` : !setup.date && this.past[this.now]?.setup.date && data === this.data ? "Some charts here go over time, so they need a date. Change or remove them first." : (error as Error).message;
     }
   }
   /** Reads the data as a setup has it. */
   private read(setup: Setup, data: Data, key: string): NonNullable<typeof this.made> {
-    const { setup: ready, data: made, used } = readyFrom(setup, data.raw), { steps } = setup, allSteps = steps ? stepsIn(used, setup).order : [];
-    return { key, data, used: used.length, allSteps, table: tableFor(ready, made), known: know(ready.columns, ready.rates ?? {}, made, this.shapes, ready.count, steps && waitingIn(allSteps, steps)) };
+    const { setup: ready, data: made, used } = readyFrom(setup, data.raw), { steps } = setup, allSteps = steps ? stepsIn(used, setup).order : [], was = !steps && this.made?.rows === used ? this.made : undefined;
+    const known = know(ready.columns, ready.rates ?? {}, made, this.shapes, ready.count, steps && waitingIn(allSteps, steps), was?.known), days: NonNullable<typeof this.made>["days"] = {};
+    for (const [name, column] of Object.entries(setup.columns)) if (column.type === "date") {
+      if (was?.days[name]) { days[name] = was.days[name]; continue; }
+      // A log of steps has only its own columns.
+      const rows = Object.hasOwn(used[0] ?? {}, name) ? used : cleaned(data.raw, { [name]: column }, { ...(setup.dayFirst?.includes(name) && { dayFirst: [name] }) });
+      const ends = endsOf(rows, name);
+      if (ends) days[name] = { isMonths: ends[1].length === 7, first: readDate(ends[0].slice(0, 10)), last: readDate(ends[1].slice(0, 10)), none: rows.filter(row => typeof row[name] !== "string").length };
+    }
+    // A column's name can say that it has places.
+    const isSame = was && Object.entries(known.columns).every(([name, { type, label }]) => was.known.columns[name]?.type === type && was.known.columns[name].label === label) && Object.keys(known.names).every(name => known.names[name] === was.known.names[name]);
+    return { key, data, rows: used, used: used.length, allSteps, table: tableFor(ready, made), known, levels: isSame ? was.levels : levelsIn(known, made), days };
   }
   /** Makes a change, unless it can't be drawn. Then it says why, beside what was changed. */
   private change(make: (now: Setup) => Setup, say: string | (() => string) = "", from?: Control, then?: () => void, column?: string) {
@@ -278,7 +312,7 @@ class Studio {
   private keep(setup: Setup, data: Data) { this.past = [...this.past.slice(0, this.now + 1), { setup, data }]; this.now = this.past.length - 1; }
   /** Brings everything up to date after a change. */
   private settle(say: string, then?: () => void) {
-    if (typeof this.panel === "number" && !spotOf(this.setup, this.panel)) this.panel = "add";
+    if (typeof this.panel === "number" && !spotOf(this.setup, this.panel)) this.panel = "build";
     if (this.into && !spotOf(this.setup, this.into)) this.into = undefined;
     this.color(); then?.(); this.render(); this.say(say);
     // What goes wrong in the app is the app's to see, and the builder goes on.
@@ -296,13 +330,24 @@ class Studio {
       this.settle(by < 0 ? "Undone." : "Done again.");
     });
   }
-  private tryIt() {
+  /** How the charts look to the person here. It isn't saved. While someone is editing, nothing grows or slides after each change. */
+  private lookNow(look: Setup["look"]): Look {
+    const { width: _, ...seen } = this.seen, { mode = "auto", contrast = "auto", textures = false, motion = "auto" } = look as Look ?? {};
+    return { ...look, mode, contrast, textures, motion, ...seen, ...(!this.isPreview && { motion: "reduced" as const }) };
+  }
+  /** Changes only how it's seen, so the filters that someone chose stay. */
+  private reseen() {
+    this.color(); this.render();
+    this.work = this.work.then(() => { if (!this.removed && this.past.length) this.board?.look(this.lookNow(this.setup.look)); });
+  }
+  /** Draws the same dashboard, after going to Preview or back. */
+  private again() {
+    this.color(); this.render();
     this.work = this.work.then(async () => {
       if (!this.past.length || this.removed) return;
-      this.isTrying = !this.isTrying;
       const wrong = await this.draw(this.setup, this.data);
       if (this.removed) return;
-      this.render(); this.say(wrong ?? (this.isTrying ? "This is the dashboard as people will see it. Press Try it again to go back to editing." : "Editing."));
+      this.render(); if (wrong) this.say(wrong);
     });
   }
 
@@ -324,7 +369,7 @@ class Studio {
         // The same names can have other things in them.
         if (wrong && keeps && !saved) { keeps = false; wrong = await this.draw(setup = first, data); }
         if (wrong || this.removed) return;
-        this.keep(setup, data); this.saved = undefined; this.isStarting = false; this.panel = setup.views.length ? "add" : "data"; this.builtFor = "";
+        const was = this.isPreview; this.keep(setup, data); this.saved = undefined; this.isStarting = false; this.panel = "setup"; this.builtFor = ""; if (was) this.again();
         this.settle(`${this.counted()}${old && !keeps ? " The columns aren't the same, so this is a new dashboard. Undo brings back the last one." : ""}`); this.side.focus();
       } catch (error) { wrong = (error as Error).message; }
     }));
@@ -345,33 +390,37 @@ class Studio {
   private restart() { this.isStarting = true; this.builtFor = ""; this.render(); this.frame.focus(); }
 
   private color() {
-    const look = this.past[this.now]?.setup.look ?? {}, mode = look.mode === "light" || look.mode === "dark" ? look.mode : this.dark.matches ? "dark" : "light";
+    const look = this.lookNow(this.past[this.now]?.setup.look), mode = look.mode === "light" || look.mode === "dark" ? look.mode : this.dark.matches ? "dark" : "light";
     const { colors, font } = makeTheme(look, mode, look.contrast === "high" || this.strong.matches || document.documentElement.dataset.contrast === "high");
     for (const [name, value] of Object.entries(colors)) this.frame.style.setProperty(`--${name}`, value);
     this.frame.style.setProperty("--font", font); this.frame.style.colorScheme = mode;
   }
   /** Shows a part of the builder, and puts people at the start of it. */
   private goTo(panel: Panel, into?: number) {
+    const was = this.isPreview;
     this.panel = panel; this.into = into; this.isStarting = false; this.builtFor = ""; this.wrong = undefined; this.say("");
-    if (this.isTrying) this.tryIt();
     this.render(); this.side.focus(); this.side.scrollTop = 0;
+    if (was !== this.isPreview) this.again();
   }
   private render() {
     const hasData = this.past.length > 0, isStart = !hasData || this.isStarting;
-    this.frame.toggleAttribute("data-empty", isStart); this.frame.toggleAttribute("data-trying", this.isTrying);
+    this.frame.toggleAttribute("data-empty", isStart); this.frame.dataset.tab = typeof this.panel === "number" ? "build" : this.panel; this.stage.dataset.width = this.isPreview && this.seen.width || "";
+    // Setup has no charts to see, and nobody should get to one with a key or a screen reader.
+    this.room.inert = !isStart && this.panel === "setup";
+    for (const control of this.seeing) control.sync();
+    this.seeing.at(-1)!.element.hidden = isStart || !this.isPreview;
     this.top.hidden = !hasData;
-    for (const { panel, button } of this.tabs) button.setAttribute("aria-pressed", String(!isStart && !this.isTrying && panel === this.panel));
+    for (const { panel, button } of this.tabs) if (!isStart && panel === this.frame.dataset.tab) button.setAttribute("aria-current", "page"); else button.removeAttribute("aria-current");
     for (const [button, by] of [[this.undoing, -1], [this.redoing, 1]] as const) button.setAttribute("aria-disabled", String(!this.past[this.now + by]));
-    this.trying.setAttribute("aria-pressed", String(this.isTrying));
     this.stage.hidden = isStart || !this.board;
-    this.empty.hidden = !isStart && !!this.board;
+    this.empty.hidden = !isStart && (!!this.board || this.panel === "setup");
     const spot = hasData ? spotOf(this.setup, this.panel) : undefined, view = spot?.view, { columns = {}, rates = {}, steps, views = [] }: Partial<Setup> = this.past[this.now]?.setup ?? {};
-    const shape = JSON.stringify([isStart, !!this.board, view ? [idOf(view), spot!.card && idOf(spot!.card), fieldsOf(view, this.known, this.shapes).map(({ key }) => key), isPercent(view, "value", this.known), view.kind === "expand" ? chartsIn(view).map(inside => [idOf(inside), inside.title]) : views.some(({ kind }) => kind === "expand")] : [this.panel, this.into], steps, Object.entries(columns).map(([name, { type }]) => [name, type]), Object.keys(rates), !!this.saved]);
+    const shape = JSON.stringify([isStart, !!this.board, view ? [idOf(view), spot!.card && idOf(spot!.card), fieldsOf(view, this.known, this.shapes).map(({ key }) => key), isPercent(view, "value", this.known), view.kind === "expand" ? chartsIn(view).map(inside => [idOf(inside), inside.title]) : views.some(({ kind }) => kind === "expand")] : [this.panel, this.into], steps, this.setupShape(), Object.entries(columns).map(([name, { type }]) => [name, type]), Object.keys(rates), !!this.saved]);
     if (shape !== this.builtFor) {
       this.builtFor = shape; this.controls = [];
       const on = this.root.activeElement as HTMLElement | null, key = on?.dataset.key, wasIn = this.side.contains(on) || this.empty.contains(on), open = new Set([...this.side.querySelectorAll<HTMLElement>("details[open]")].map(d => d.dataset.key));
       this.empty.replaceChildren(...isStart ? this.startParts() : this.board ? [] : this.firstParts());
-      this.side.replaceChildren(...isStart ? [] : view ? this.chartParts(view, spot!.card) : this.panel === "data" ? this.dataParts() : this.panel === "add" ? this.addParts() : this.panel === "board" ? this.boardParts() : this.saveParts());
+      this.side.replaceChildren(...isStart ? [] : view ? this.chartParts(view, spot!.card) : this.panel === "setup" ? this.setupParts() : this.panel === "build" ? this.addParts() : this.previewParts());
       for (const d of this.side.querySelectorAll<HTMLDetailsElement>("details")) if (d.dataset.key && open.has(d.dataset.key)) d.open = true;
       const heading = this.side.querySelector("h2"); if (heading) heading.id = "ed-part";
       if (key) this.root.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
@@ -380,6 +429,8 @@ class Studio {
     } else this.controls.forEach(control => control.sync());
     this.addHandles();
   }
+  /** What Setup has that isn't a setting, such as the levels that were found. */
+  private setupShape() { return this.panel === "setup" && this.made ? [this.setup.date, this.made.levels] : 0; }
   /** Keeps a control up to date from now on. */
   private with<C extends Control>(control: C): HTMLElement { this.controls.push(control); return control.element; }
   /** Something that isn't a control, and has words that change. */
@@ -405,7 +456,7 @@ class Studio {
       fold("paste", "Paste rows from a spreadsheet", pasted, button(() => void take(pasted.value, "data.csv"), {}, "Use these rows")),
       ...(samples.length ? [html("div", {}, html("p", {}, "Or try some made-up data:"), row(...samples.map(([name, text]) => button(() => void take(text, name), {}, labelFor(name.replace(/\.\w+$/, "")))))) ] : []),
       fold("open", "Open a dashboard you saved", this.opener(say)),
-      ...(this.past.length ? [button(() => { this.saved = undefined; this.goTo("data"); }, {}, "Keep the data I have")] : this.saved ? [button(() => { this.saved = undefined; this.builtFor = ""; this.render(); }, {}, "Start over")] : []),
+      ...(this.past.length ? [button(() => { this.saved = undefined; this.goTo("setup"); }, {}, "Keep the data I have")] : this.saved ? [button(() => { this.saved = undefined; this.builtFor = ""; this.render(); }, {}, "Start over")] : []),
     ];
   }
   private opener(say: (text: string | undefined) => void) {
@@ -416,8 +467,8 @@ class Studio {
   /** What shows in place of a dashboard with no charts. */
   private firstParts(): HTMLElement[] {
     return [
-      html("h2", {}, "Add the first chart"), html("p", {}, "Check that each column under Data is what it should be. Then add a chart, or drag one here."),
-      row(button(() => this.addFirst(), { class: "ed-main" }, "Start with a few charts"), button(() => this.goTo("add"), {}, "Choose a chart")),
+      html("h2", {}, "Add the first chart"), html("p", {}, "Check what each column is under Setup first. Then add a chart, or drag one here."),
+      row(button(() => this.addFirst(), { class: "ed-main" }, "Start with a few charts"), button(() => this.goTo("build"), {}, "Choose a chart")),
     ];
   }
   private startOf(chart: Chart): Draft | string { const made = hasKind(chart.kind) ? chart.start(this.known) : "its import"; return typeof made === "string" ? made : { ...made, title: titleFor(made, this.known) } as Draft; }
@@ -426,54 +477,73 @@ class Studio {
     const ids = (this.known.waiting ? FIRST_STEPS : FIRST).map(ids => ids.filter(id => id !== "heat" || this.setup.date)), found = ids.flatMap(ids => ids.map(id => this.startOf(CHARTS.find(chart => chart.id === id)!)).find(made => typeof made !== "string") ?? []).slice(0, CARDS) as Draft[];
     // One with nothing beside it gets the whole row.
     for (let i = 0; i < found.length; i++) if (!found[i]!.width) { if (found[i + 1] && !found[i + 1]!.width) i++; else found[i]!.width = "full"; }
-    this.change(setup => ({ ...setup, views: found.reduce((views, made) => [...views, unlike(made, views)], setup.views) }), `${many(found.length, "chart is", "charts are")} in. Change any of them with its Edit button.`, undefined, () => { this.panel = "add"; });
+    this.change(setup => ({ ...setup, views: found.reduce((views, made) => [...views, unlike(made, views)], setup.views) }), `${many(found.length, "chart is", "charts are")} in. Change any of them with its Edit button.`, undefined, () => { const was = this.isPreview; this.panel = "build"; if (was) this.again(); });
   }
 
-  // ---- Data
+  // ---- Setup: the data, and what's true for the whole dashboard
 
-  private dataParts(): HTMLElement[] {
-    const { columns, count } = this.setup, names = [...Object.keys(this.data.raw[0]!), ...(count ? [count] : [])];
-    const rates = Object.keys(this.setup.rates ?? {});
+  private setupParts(): HTMLElement[] {
+    const { columns, count } = this.setup, names = [...Object.keys(this.data.raw[0]!), ...(count ? [count] : [])], typeOf = (name: string) => Object.hasOwn(columns, name) ? columns[name]!.type : undefined;
+    const dates = names.filter(name => typeOf(name) === "date"), group = (title: string, about: string, found: string[], ...first: HTMLElement[]) => found.length ? [html("h3", {}, title), soft(about), ...first, ...found.map(name => this.fieldParts(name, Object.hasOwn(columns, name) ? columns[name] : undefined))] : [];
+    const rates = Object.keys(this.setup.rates ?? {}), of = (...types: (string | undefined)[]) => names.filter(name => types.includes(typeOf(name)));
     return [
-      html("h2", {}, "Data"), this.live(soft(""), () => `${this.data.file}: ${this.counted()}`),
-      row(button(() => this.goTo("add"), { class: "ed-main" }, "Next: add charts"), button(() => this.restart(), {}, "Use other data")),
-      html("h3", {}, "What each column is"),
-      html("div", { class: "ed-columns" }, ...names.map(name => this.columnParts(name, Object.hasOwn(columns, name) ? columns[name] : undefined))),
-      ...this.stepParts(),
+      html("h2", {}, "Setup"), this.live(soft(""), () => `${this.data.file}: ${this.counted()} Check what each column is, and change what isn't right.`),
+      row(button(() => this.goTo("build"), { class: "ed-main" }, "Next: build"), button(() => this.restart(), {}, "Use other data")),
+      ...group("Dates", "When things happened.", dates, html("div", { class: "ed-across" }, this.with(menu({ key: "timeline", label: "Charts go over time by" }, () => [...dates.map((name): Choice => [name, this.setup.columns[name]?.label ?? labelFor(name)]), ["", "None of them"]], () => this.setup.date ?? "", (name, from) => this.change(setup => this.dated(setup, withDate(setup, name || undefined, this.data.raw)), "", from, undefined, name || undefined))))),
+      ...group("Measures", "The numbers that charts show.", of("number")),
+      ...group("Dimensions", "What charts split and filter by.", of("category", "yesno", "groups")),
+      ...group("Words", "They show beside a number, and nothing is split by them.", of("text")),
+      ...group("Left out", "Charts don't use these.", of(undefined)),
+      ...this.levelParts(), ...this.stepParts(),
       html("h3", {}, "Percents and averages"), soft("One column divided by another, so it's right for every filter. A row that's missing one of the two is left out."),
       ...rates.map(name => row(this.live(html("span", {}), () => { const rate = this.setup.rates?.[name]; return rate ? `${rate.label}: ${labelOf(rate.divide[0], this.known)} divided by ${lower(labelOf(rate.divide[1], this.known))}` : ""; }), button(() => this.change(({ rates: { [name]: _, ...others } = {}, ...setup }) => ({ ...setup, ...(Object.keys(others).length && { rates: others }) }), "Removed."), { "aria-label": `Remove: ${this.setup.rates![name]!.label}` }, "Remove"))),
       this.rateForm(),
-      html("h3", {}, "About the data"),
-      this.with(box({ key: "source", label: "Where it came from", help: "It shows under the dashboard." }, () => this.setup.source, this.needed("some words", (text, from) => this.set("source", text, from)))),
-      this.with(box({ key: "asOf", label: "The date it describes", type: "date" }, () => this.setup.asOf.length === 7 ? `${this.setup.asOf}-01` : this.setup.asOf, (text, from) => { if (isDate(text)) this.set("asOf", text, from); else this.refuse(from, "It needs a date."); })),
-      this.with(box({ key: "hide", label: "Hide numbers from fewer rows than", help: "For presentation. It doesn't protect the data.", mode: "decimal" }, () => this.setup.hide ? String(this.setup.hide.below) : "", (text, from) => {
-        const below = Number(text); if (text && !(below > 1)) return this.refuse(from, "Type a whole number over 1, or leave it empty.");
-        this.set("hide", text ? { below } : undefined, from);
-      })),
+      ...this.wholeParts(),
     ];
   }
-  private columnParts(name: string, column: ColumnSpec | undefined): HTMLElement {
-    const now = () => Object.hasOwn(this.setup.columns, name) ? this.setup.columns[name] : undefined, key = (part: string) => `column ${name} ${part}`, type = () => TYPES.find(([value]) => value === (now()?.type ?? ""))![1];
+  /** One column: what it is, how it's read, and some of what's in it. */
+  private fieldParts(name: string, column: ColumnSpec | undefined): HTMLElement {
+    const now = () => Object.hasOwn(this.setup.columns, name) ? this.setup.columns[name] : undefined, key = (part: string) => `column ${name} ${part}`;
     const set = (change: object, from: Control) => this.change(setup => ({ ...setup, columns: { ...setup.columns, [name]: { ...setup.columns[name], ...change } as ColumnSpec } }), "", from, undefined, name);
-    const isCount = name === this.setup.count, seen = isCount ? [] : [...new Set(this.data.raw.slice(0, 200).map(row => textOf(row[name]).trim()).filter(Boolean))].slice(0, 3);
-    const label = () => now()?.label ?? labelFor(name);
-    return html("details", { "data-key": key("all") },
-      html("summary", {}, html("b", {}, this.live(html("bdi", {}), label)), " ", this.live(html("span", {}), type)),
-      ...(isCount ? [soft("How many rows there are. The builder adds it, so things can be counted.")] : seen.length ? [soft(`Such as ${seen.map(text => text.length > 40 ? `${text.slice(0, 40)}…` : text).join(", ")}`)] : []),
-      ...(Object.hasOwn(this.data.notes, name) ? [soft(this.data.notes[name]!)] : []),
-      ...(isCount ? [] : [this.with(menu({ key: key("type"), label: "It's a" }, () => TYPES, () => now()?.type ?? "", (value, from) => this.change(setup => this.dated(setup, withType(setup, name, value as ColumnSpec["type"] | "", label())), "", from, undefined, name)))]),
+    const isCount = name === this.setup.count, examples = isCount ? [] : [...new Set(this.data.raw.slice(0, 200).map(row => textOf(row[name]).trim()).filter(Boolean))].slice(0, 3);
+    const label = () => now()?.label ?? labelFor(name), isMain = () => name === this.setup.date;
+    /** What the builder found in it. */
+    const about = () => {
+      const all = this.known.names[name], days = this.made!.days[name], places = this.known.placesIn[name];
+      return [
+        isCount ? "How many rows there are. The builder adds it, so things can be counted." : examples.length ? `Such as ${examples.map(text => `"${text.length > 40 ? `${text.slice(0, 40)}…` : text}"`).join(", ")}.` : "",
+        days ? `${days.isMonths ? "Months" : "Days"} from ${days.first} to ${days.last}.${days.none ? ` ${many(days.none, "row has", "rows have")} "No date".` : ""}` : all && column?.type !== "date" ? `${many(all.length, "name", "names")}${places ? `, and they're ${lower(shapeName(places, this.shapes))}` : ""}.` : "",
+        Object.hasOwn(this.data.notes, name) ? this.data.notes[name]! : "",
+      ].filter(Boolean).join(" ");
+    };
+    const lengths = (): Choice[] => INCREMENTS.slice(this.made!.days[name]?.isMonths ? 2 : 0).map(each => [each, upper(each)]);
+    return html("fieldset", { class: "ed-one" }, html("legend", {}, this.live(html("bdi", {}), label)), this.live(soft(""), about), html("div", { class: "ed-across" },
       ...(column ? [this.with(box({ key: key("label"), label: "What to call it" }, label, this.needed("a name", (text, from) => set({ label: text }, from))))] : []),
+      ...(isCount ? [] : [this.with(menu({ key: key("type"), label: "It's a" }, () => TYPES, () => now()?.type ?? "", (value, from) => this.change(setup => this.dated(setup, withType(setup, name, value as ColumnSpec["type"] | "", label(), this.data.raw)), "", from, undefined, name)))]),
       ...(column?.type === "number" && !isCount ? [
         this.with(menu({ key: key("adds"), label: "How it adds up" }, () => ADDS, () => sumOf(now() as never), (value, from) => set(SUMS[value as keyof typeof SUMS], from))),
         this.with(menu({ key: key("format"), label: "How it reads" }, () => FORMATS, () => (now() as { format?: string }).format ?? "", (format, from) => set({ format }, from))),
       ] : []),
       ...(column?.type === "yesno" ? (["yes", "no"] as const).map(word => this.with(box({ key: key(word), label: `What ${word} is called` }, () => (now() as { yes?: string; no?: string })[word] ?? upper(word), (text, from) => set({ [word]: text || undefined }, from)))) : []),
-      ...(column?.type === "date" ? [this.with(check({ key: key("first"), label: "The day comes before the month, such as 31/1/2026" }, () => !!this.setup.dayFirst?.includes(name), (on, from) => this.change(setup => this.dated(setup, put(setup, "dayFirst", on ? [name] : undefined)), "", from)))] : []),
-    );
+      ...(column?.type === "date" ? [
+        this.with(menu({ key: key("each"), label: "Show it by" }, () => isMain() ? [["", "As it is in the data"], ...lengths()] : lengths(), () => (isMain() ? this.setup.each : (now() as { each?: string }).each) ?? "", (each, from) => isMain() ? this.set("each", each || undefined, from) : set({ each }, from))),
+        this.with(check({ key: key("first"), label: "The day comes before the month, such as 31/1/2026" }, () => !!this.setup.dayFirst?.includes(name), (on, from) => this.change(setup => this.dated(setup, put(setup, "dayFirst", listed(setup.dayFirst, name, on))), "", from))),
+      ] : []),
+    ));
+  }
+  /** Which columns are inside others, so people know what a map or a card can open. */
+  private levelParts(): HTMLElement[] {
+    const { chains, same } = this.made!.levels, name = (key: string) => labelOf(key, this.known); if (!chains.length && !same.length) return [];
+    const say = (chain: string[]) => { const [outer, inner] = chain.slice(-2).map(key => lower(name(key))) as [string, string], isMap = chain.every(key => this.known.placesIn[key]); return `Each ${inner} is in one ${outer}. ${isMap ? "A Map Stack can go from one to the next." : "An Expanding Card can open one to show the next."}`; };
+    return [
+      html("h3", {}, "Levels"), soft("Columns that are inside others, worked out from the rows."),
+      html("ul", { class: "ed-levels" }, ...chains.map(chain => html("li", {}, html("b", {}, chain.map(name).join(" › ")), " ", html("span", {}, say(chain)))), ...same.map(([a, b]) => html("li", {}, html("b", {}, `${name(a)} and ${lower(name(b))}`), " ", html("span", {}, "They always go together, so charts need only one of them.")))),
+    ];
   }
   /** When the data was described by its last date, it still is after the dates are read another way. */
   private dated(was: Setup, next: Setup): Setup {
-    const { raw } = this.data, now = lastOf(next, raw); return now && was.asOf === lastOf(was, raw) ? { ...next, asOf: now } : next;
+    const { raw } = this.data, had = lastOf(was, raw); if (had && was.asOf !== had) return next;
+    const now = lastOf(next, raw); return now && (had || was.asOf < now || was.asOf === today()) ? { ...next, asOf: now } : next;
   }
   /** For a log of steps: what moves, the step it got to, and where it ends. */
   private stepParts(): HTMLElement[] {
@@ -492,7 +562,7 @@ class Studio {
       this.with(check({ key: "steps", label: "Each row is something arriving in a step", help: "Such as an application that got to review on March 3. It makes a Process Map, with how long each step takes." }, () => !!now(), (on, from) => use(setup => { if (!on) return; const { item, phase } = likely(setup, rowsFor(setup, raw)); return stepsFrom(setup, raw, item!, phase!); }, from))),
       ...(steps ? [
         pick("item", "What moves"), pick("phase", "The step it got to"),
-        this.with(together("Steps that end it", ...this.made!.allSteps.map(name => check({ key: `steps end ${name}`, label: name }, () => !!now()?.done?.includes(name), (on, from) => use(({ steps }) => { const others = (steps!.done ?? []).filter(other => other !== name), done = on ? [...others, name] : others; return put(steps!, "done", done.length ? done : undefined); }, from))))),
+        this.with(together("Steps that end it", ...this.made!.allSteps.map(name => check({ key: `steps end ${name}`, label: name }, () => !!now()?.done?.includes(name), (on, from) => use(({ steps }) => put(steps!, "done", listed(steps!.done, name, on)), from))))),
         this.with(menu({ key: "steps unit", label: "Time is in" }, () => [["", "Days"], ["hours", "Hours"]], () => now()?.unit ?? "", (unit, from) => use(({ steps }) => put(steps!, "unit", unit || undefined), from))),
         soft("Charts now show how many were in each step, and for how long. The file's other categories can still split and filter them, using what each one's first row says. Its numbers aren't used."),
         ...(left.length ? [soft(`${left.join(" and ")} can't, because charts already use ${left.length > 1 ? "those names" : "that name"}. Rename ${left.length > 1 ? "them" : "it"} in the file.`)] : []),
@@ -518,7 +588,7 @@ class Studio {
     const card = spotOf(this.setup, this.into)?.view;
     const all = CHARTS.filter(chart => hasKind(chart.kind) && !(card && ["title", "expand"].includes(chart.kind))).map(chart => ({ chart, made: this.startOf(chart) })), can = all.filter(({ made }) => typeof made !== "string"), cannot = all.filter(({ made }) => typeof made === "string");
     return [
-      ...(card ? [html("h2", {}, `Add a chart to "${card.title}"`), row(button(() => this.goTo(idOf(card)), { class: "ed-main" }, "Back to the card"))] : [html("h2", {}, "Add charts"), soft("Press one to add it at the end, or drag it to its place.")]),
+      ...(card ? [html("h2", {}, `Add a chart to "${card.title}"`), row(button(() => this.goTo(idOf(card)), { class: "ed-main" }, "Back to the card"))] : [html("h2", {}, "Build"), ...this.filterParts(), html("h3", {}, "Add a chart"), soft("Press one to add it at the end, or drag it to its place.")]),
       html("div", { class: "ed-list" }, ...can.map(({ chart }) => {
         const made = button(() => this.add(chart, undefined, card), { "data-key": `add ${chart.id}` }, html("b", {}, chart.name), html("span", {}, chart.asks));
         if (!card) this.drags(made, () => chart.name, at => this.add(chart, at), false);
@@ -563,13 +633,13 @@ class Studio {
       chartsIn(made).forEach((view, i) => still(chartsIn(next)[i]!, view));
       return putBack(setup, card, views.with(at, still(was, made)));
     }, () => lost ? `${many(lost, "chart", "charts")} in the card compared the same names, so ${lost === 1 ? "it's" : "they're"} gone. Undo brings ${lost === 1 ? "it" : "them"} back.` : "", from); };
-    const { first, more } = fieldsFor({ view: now, known: () => this.known, shapes: this.shapes, set, refuse: (from, why) => this.refuse(from, why) }), isTitle = view.kind === "title", isCard = view.kind === "expand", cards = () => this.setup.views.filter(({ kind }) => kind === "expand");
+    const { first, more } = fieldsFor({ view: now, known: () => this.known, shapes: this.shapes, set, refuse: (from, why) => this.refuse(from, why) }), isTitle = view.kind === "title", isCard = view.kind === "expand", cards = () => cardsOf(this.setup);
     const size = (key: "width" | "height", label: string, choices: Choice[]) => menu({ key, label }, () => choices, () => String(now()[key] ?? ""), (value, from) => set(key, value || undefined, from));
     return [
       html("h2", {}, `Edit: ${name()}`),
-      row(button(() => this.goTo(card ? idOf(card) : "add"), { class: "ed-main" }, card ? "Back to the card" : "Done"), button(() => this.move(id, -1), { "data-key": "earlier" }, "Earlier"), button(() => this.move(id, 1), { "data-key": "later" }, "Later"), button(() => this.copy(id), { "data-key": "copy" }, "Copy"), button(() => this.drop(id), {}, "Remove")),
+      row(button(() => this.goTo(card ? idOf(card) : "build"), { class: "ed-main" }, card ? "Back to the card" : "Done"), button(() => this.move(id, -1), { "data-key": "earlier" }, "Earlier"), button(() => this.move(id, 1), { "data-key": "later" }, "Later"), button(() => this.copy(id), { "data-key": "copy" }, "Copy"), button(() => this.drop(id), {}, "Remove")),
       this.with(box({ key: "title", label: isTitle ? "Heading" : "Title" }, () => now().title, (text, from) => set("title", text || titleFor(now(), this.known), from))),
-      ...(isCard ? [html("h3", {}, "Charts it opens"), html("div", { class: "ed-list" }, ...chartsIn(view).map(inside => button(() => this.edit(idOf(inside)), {}, html("b", {}, inside.title), " ", html("span", {}, chartOf(inside).name)))), button(() => this.goTo("add", id), { "data-key": "add inside" }, "Add a chart to it"), html("h3", {}, "The row itself")] : []),
+      ...(isCard ? [html("h3", {}, "Charts it opens"), html("div", { class: "ed-list" }, ...chartsIn(view).map(inside => button(() => this.edit(idOf(inside)), {}, html("b", {}, inside.title), " ", html("span", {}, chartOf(inside).name)))), button(() => this.goTo("build", id), { "data-key": "add inside" }, "Add a chart to it"), html("h3", {}, "The row itself")] : []),
       ...first.map(c => this.with(c)),
       ...(isTitle || isCard || !cards().length ? [] : [this.with(menu({ key: "where", label: "Where it is" }, () => [["", "On the dashboard"], ...cards().map((card): Choice => [String(idOf(card)), `In "${card.title}"`])], () => { const card = spotOf(this.setup, id)?.card; return card ? String(idOf(card)) : ""; }, (to, from) => this.moveInto(id, Number(to), from)))]),
       ...(isTitle || isCard ? [] : [this.with(together("Size", size("width", "Width", WIDTHS), size("height", "Height", HEIGHTS)))]),
@@ -606,34 +676,43 @@ class Studio {
   private drop(id: number) {
     const spot = spotOf(this.setup, id); if (!spot) return;
     if (spot.card && spot.views.length < 2) return this.say("A card needs a chart. Add another one to it first, or remove the whole card.");
-    this.change(setup => around(setup, id, ({ views, at }) => views.toSpliced(at, 1)), `"${spot.view.title}" is gone. Undo brings it back.`, undefined, () => this.goTo(spot.card ? idOf(spot.card) : "add"));
+    this.change(setup => around(setup, id, ({ views, at }) => views.toSpliced(at, 1)), `"${spot.view.title}" is gone. Undo brings it back.`, undefined, () => this.goTo(spot.card ? idOf(spot.card) : "build"));
   }
 
-  // ---- The whole dashboard
+  // ---- Filters, the whole dashboard, and the code
 
-  private boardParts(): HTMLElement[] {
-    const names = Object.entries(this.known.columns).filter(([name, { type }]) => (type === "category" || type === "groups") && this.known.names[name]!.length <= MOST_NAMES && !(this.known.waiting && name === NEXT)).map(([name]) => name);
+  /** The columns that a menu over the charts can have. */
+  private filterNames() { return choicesFor("split", this.known).filter(name => this.known.names[name]!.length <= MOST_NAMES && !(this.known.waiting && name === NEXT)); }
+  private filterParts(): HTMLElement[] {
+    const names = this.filterNames(); if (!names.length) return [];
+    const said = this.live(html("summary", {}), () => { const on = (this.setup.filters ?? []).map(name => labelOf(name, this.known)); return `Filters: ${on.length ? on.join(", ") : "none yet"}`; });
+    return [html("details", { "data-key": "filters" }, said, this.with(together("Menus over the charts", ...names.map(name => check({ key: `filter ${name}`, label: labelOf(name, this.known) }, () => !!this.setup.filters?.includes(name), (on, from) => this.change(setup => put(setup, "filters", listed(setup.filters, name, on)), "", from))))))];
+  }
+  private wholeParts(): HTMLElement[] {
+    const [name] = this.filterNames();
     return [
-      html("h2", {}, "Dashboard"),
-      this.with(box({ key: "title", label: "Title", help: names[0] && `Put a column's name in braces to follow its filter, such as {${names[0]}}.` }, () => this.setup.title, this.needed("a title", (title, from) => this.set("title", title, from)))),
-      ...(names.length ? [this.with(together("Menus to filter by", ...names.map(name => check({ key: `filter ${name}`, label: labelOf(name, this.known) }, () => !!this.setup.filters?.includes(name), (on, from) => this.change(setup => { const others = (setup.filters ?? []).filter(other => other !== name), next = on ? [...others, name] : others; return put(setup, "filters", next.length ? next : undefined); }, "", from)))))] : []),
-      ...(this.setup.date ? [this.with(menu({ key: "each", label: "Each date is" }, () => [["", "As it is in the data"], ...INCREMENTS.map((each): Choice => [each, `A ${each}`])], () => this.setup.each ?? "", (each, from) => this.set("each", each || undefined, from)))] : []),
-      this.with(menu({ key: "palette", label: "Colors" }, () => [["", "Violet"], ...Object.keys(PALETTES).slice(1).map((name): Choice => [name, upper(name.replace("-", " and "))])], () => String(this.setup.look?.palette ?? ""), (value, from) => this.set("look.palette", value || undefined, from))),
-      this.with(menu({ key: "mode", label: "Light or dark" }, () => [["", "Whichever each person uses"], ["light", "Light"], ["dark", "Dark"]], () => this.setup.look?.mode ?? "", (value, from) => this.set("look.mode", value || undefined, from))),
-      this.with(check({ key: "textures", label: "Patterns as well as colors" }, () => !!this.setup.look?.textures, (on, from) => this.set("look.textures", on || undefined, from))),
+      html("h3", {}, "The whole dashboard"), html("div", { class: "ed-across" }, ...[
+        box({ key: "title", label: "Title", help: name && `Put a column's name in braces to follow its filter, such as {${name}}.` }, () => this.setup.title, this.needed("a title", (title, from) => this.set("title", title, from))),
+        box({ key: "source", label: "Where the data came from", help: "It shows under the dashboard." }, () => this.setup.source, this.needed("some words", (text, from) => this.set("source", text, from))),
+        box({ key: "asOf", label: "The date it describes", type: "date" }, () => this.setup.asOf.length === 7 ? `${this.setup.asOf}-01` : this.setup.asOf, (text, from) => { if (isDate(text)) this.set("asOf", text, from); else this.refuse(from, "It needs a date."); }),
+        box({ key: "hide", label: "Hide numbers from fewer rows than", help: "For presentation. It doesn't protect the data.", mode: "decimal" }, () => this.setup.hide ? String(this.setup.hide.below) : "", (text, from) => {
+          const below = Number(text); if (text && !(below > 1)) return this.refuse(from, "Type a whole number over 1, or leave it empty.");
+          this.set("hide", text ? { below } : undefined, from);
+        }),
+        menu({ key: "palette", label: "Colors" }, () => [["", "Violet"], ...Object.keys(PALETTES).slice(1).map((name): Choice => [name, upper(name.replace("-", " and "))])], () => String(this.setup.look?.palette ?? ""), (value, from) => this.set("look.palette", value || undefined, from)),
+        menu({ key: "mode", label: "Light or dark, for everyone" }, () => [["", "Whichever each person uses"], ["light", "Light"], ["dark", "Dark"]], () => this.setup.look?.mode ?? "", (value, from) => this.set("look.mode", value || undefined, from)),
+        check({ key: "textures", label: "Patterns as well as colors, for everyone" }, () => !!this.setup.look?.textures, (on, from) => this.set("look.textures", on || undefined, from)),
+      ].map(c => this.with(c))),
     ];
   }
-  private saveParts(): HTMLElement[] {
-    const { wrong, say } = alarm(), named = orderedIn(this.setup), code = () => codeFor(this.setup, this.data.file);
+  private previewParts(): HTMLElement[] {
+    const { wrong, say } = alarm(), code = () => codeFor(this.setup, this.data.file);
     const copy = async () => { try { await navigator.clipboard.writeText(code()); this.say("Code copied."); } catch { this.say("The browser doesn't allow copying here. Select the code to copy it."); } };
     const text = (kind: string, words: string, ending: string) => { download(new Blob([words], { type: kind }), this.setup.title, this.setup.asOf, ending); this.say("The file is ready."); };
     return [
-      html("h2", {}, "Save"), soft(`Your rows aren't in any of these files.${named.length ? ` These names from your data are, because a chart puts them in order: ${named.slice(0, MOST_SAID).join(", ")}${named.length > MOST_SAID ? `, and ${many(named.length - MOST_SAID, "more", "more")}` : ""}.` : ""}`),
-      html("h3", {}, "For a website"), soft(`The code for this dashboard. It reads your data from ${this.data.file}, and anyone who can open your page can read that whole file.`),
-      row(button(() => void copy(), { class: "ed-main" }, "Copy the code"), button(() => text("text/javascript", code(), "js"), {}, "Download the code")),
+      html("h2", {}, "Preview"), soft("This is the dashboard as people will see it. When it's right, take the code or a file."), row(button(() => void copy(), { class: "ed-main" }, "Copy the code"), button(() => text("text/javascript", code(), "js"), {}, "Download the code"), button(() => text("application/json", JSON.stringify(this.setup, null, 2), "json"), {}, "Download the dashboard")),
+      soft(`The code reads your data from ${this.data.file}, and anyone who can open your page can read that whole file. The dashboard is a file that opens here again, and it asks for your data.`), this.live(soft(""), () => { const named = namedIn(this.setup); return `Your rows aren't in any of these files.${named.length ? ` These names from your data are: ${named.slice(0, MOST_SAID).join(", ")}${named.length > MOST_SAID ? `, and ${many(named.length - MOST_SAID, "more", "more")}` : ""}.` : ""}`; }),
       fold("code", "See the code", html("pre", { role: "group", "aria-label": "Code", tabindex: 0, dir: "ltr" }, this.live(html("code", {}), code))),
-      html("h3", {}, "For later"), soft("A file that opens here again. It asks for your data."),
-      row(button(() => text("application/json", JSON.stringify(this.setup, null, 2), "json"), {}, "Download the dashboard")),
       fold("open", "Open one you saved", this.opener(say)), wrong,
     ];
   }
@@ -646,7 +725,7 @@ class Studio {
   private addHandles() {
     const inside = this.stage.shadowRoot!, cards = this.board ? this.cards() : [], { held } = this;
     inside.querySelectorAll(".ed-bar").forEach(bar => bar.remove());
-    if (this.isTrying || !cards.length) return;
+    if (this.isPreview || !cards.length) return;
     if (inside.adoptedStyleSheets.length < 2) { const style = new CSSStyleSheet(); style.replaceSync(HANDLES); inside.adoptedStyleSheets.push(style); }
     cards.forEach((card, i) => {
       const view = this.setup.views[i]!, id = idOf(view), handle = html("span", { class: "ed-grip", title: "Drag to move" }, grip());
@@ -674,7 +753,7 @@ class Studio {
   }
   /** The charts in an open row get an Edit button too. A row can open and close at any time. */
   private addInside() {
-    if (this.isTrying || !this.board) return;
+    if (this.isPreview || !this.board) return;
     this.cards().forEach((card, i) => insideOf(card).forEach((element, at) => {
       const card = this.setup.views[i], view = card && chartsIn(card)[at];
       element.querySelector(":scope > .ed-bar")?.remove();
