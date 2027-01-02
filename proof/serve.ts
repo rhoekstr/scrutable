@@ -8,6 +8,8 @@ const FILES: Record<string, [file: string, type: string]> = {
   "/": ["proof/charts.html", "text/html"], "/speed": ["proof/speed.html", "text/html"], "/try": ["proof/try.html", "text/html"], "/page.css": ["proof/page.css", "text/css"],
   "/playground/": ["dist/playground/index.html", "text/html"], "/playground/page.css": ["dist/playground/page.css", "text/css"],
   "/playground/icon.svg": ["dist/playground/icon.svg", "image/svg+xml"], "/playground/share.png": ["dist/playground/share.png", "image/png"],
+  "/playground/robots.txt": ["dist/playground/robots.txt", "text/plain"], "/playground/sitemap.xml": ["dist/playground/sitemap.xml", "application/xml"],
+  "/playground/builder/": ["dist/playground/builder/index.html", "text/html"], "/playground/builder/builder.js": ["dist/playground/builder/builder.js", "text/javascript"],
   ...Object.fromEntries(["playground", "scrutable", "scrutable-worker", "us-counties"].map(n => [`/playground/${n}.js`, [`dist/playground/${n}.js`, "text/javascript"]])),
   ...Object.fromEntries(["scrutable-worker", "charts", "speed", "try", "us-counties", "us-metro-areas", "us-congress"].map(n => [`/${n}.js`, [`dist/${n}.js`, "text/javascript"]])),
 };
@@ -22,8 +24,8 @@ export function serve(port = 0, rules = RULES): Promise<{ server: Server; addres
       const piece = /^\/modules\/(?:shared\/)?[\w-]+\.js$/.test(path);
       if (!piece && !Object.hasOwn(FILES, path)) return response.writeHead(404).end();
       const [file, type] = piece ? [`dist${path}`, "text/javascript"] : FILES[path]!, body = await readFile(new URL(`../${file}`, import.meta.url));
-      // Only the playground has pictures. The charts must work without being allowed any.
-      const own = path === "/playground/" ? rules.replace("default-src 'none'", "default-src 'none'; img-src 'self'") : rules;
+      // Only the playground's pages have pictures. The charts must work without being allowed any.
+      const own = path.startsWith("/playground/") ? rules.replace("default-src 'none'", "default-src 'none'; img-src 'self'") : rules;
       // A browser tells a page how much memory it uses only when it's kept apart from every other page. The speed page asks.
       const alone = path.startsWith("/speed") || path === "/scrutable-worker.js" ? { "cross-origin-opener-policy": "same-origin", "cross-origin-embedder-policy": "require-corp" } : {};
       response.writeHead(200, { ...alone, "content-type": `${type}; charset=utf-8`, "content-security-policy": own, "x-content-type-options": "nosniff", "cache-control": "no-store" }).end(body);

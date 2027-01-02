@@ -43,6 +43,7 @@ In plain JavaScript, take out the types: what comes after a colon in `element: H
 | Your colors, your font and your own buttons | [brand-colors-and-own-buttons.ts](brand-colors-and-own-buttons.ts) | A palette, a color for one name, and buttons outside the dashboard |
 | A dashboard written as JSON | [dashboard-from-json.ts](dashboard-from-json.ts) with [dashboard.json](dashboard.json) | Charts from settings that a server or an AI model can write |
 | React, Vue or Svelte | [dashboard-in-react-vue-or-svelte.ts](dashboard-in-react-vue-or-svelte.ts) | How to add a dashboard to a page, and remove it again |
+| A dashboard that people build themselves | [dashboard-builder.ts](dashboard-builder.ts) | The builder in your own page, and a page that shows what it saved |
 | A page without a build step | [without-a-build-step.html](without-a-build-step.html) | A line chart and bars, from one file with every chart |
 | A county map without a build step | [county-map-without-a-build-step.html](county-map-without-a-build-step.html) | A county map, from only the files it uses |
 

@@ -52,7 +52,7 @@ npm run test:page
 
 That uses Chromium. To test in Firefox and WebKit too, run `npx playwright install firefox webkit` once, then `BROWSER=firefox npm run test:page` and `BROWSER=webkit npm run test:page`.
 
-`npm run proof` serves a sample dashboard and the playground on your own computer. [How Scrutable's code works](docs/code.md) explains the code, and lists every command.
+`npm run proof` serves a sample dashboard, the playground and the builder on your own computer. [How Scrutable's code works](docs/code.md) explains the code, and lists every command.
 
 ## If you use a coding agent
 

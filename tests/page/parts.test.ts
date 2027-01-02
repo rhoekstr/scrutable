@@ -49,7 +49,7 @@ async function draw(page: Awaited<ReturnType<typeof browser.open>>["page"], impo
 }
 
 test("every chart that isn't always there says which line to add, and works once it's added", async () => {
-  assert.deepEqual(Object.keys(ONE).sort(), PARTS.filter(name => !["all", "inter", "setup"].includes(name)).sort(), "each has an example here");
+  assert.deepEqual(Object.keys(ONE).sort(), PARTS.filter(name => !["all", "inter", "setup", "read", "builder"].includes(name)).sort(), "each has an example here");
   await Promise.all(Object.entries(ONE).map(async ([kind, view]) => {
     const { page, complaints } = await browser.open("/try");
     const name = KINDS[view.kind as keyof typeof KINDS].name;
@@ -99,8 +99,8 @@ test("the main import loads no file that it doesn't use", async () => {
 
 test("each import gives an app only what the guide says it does", async () => {
   const { page } = await browser.open("/try"), given = await page.evaluate(async names => Object.fromEntries(await Promise.all(names.map(async name => [name, Object.keys(await import(`/modules/${name}.js`))] as const))), ["index", ...PARTS]);
-  const main = ["PALETTES", "SpecError", "dashboard", "table"], maps = ["placesFrom", "readShapefile"], phases = ["phasesFrom"];
-  assert.deepEqual(given, { ...Object.fromEntries(PARTS.map(name => [name, []])), index: main, map: maps, process: phases, all: [...main, ...maps, ...phases].sort() });
+  const main = ["PALETTES", "SpecError", "dashboard", "table"], maps = ["placesFrom", "readShapefile"], phases = ["phasesFrom"], files = ["fromSaved", "readRows"];
+  assert.deepEqual(given, { ...Object.fromEntries(PARTS.map(name => [name, []])), index: main, map: maps, process: phases, read: files, builder: ["builder"], all: [...main, ...maps, ...phases].sort() });
   await page.close();
 });
 

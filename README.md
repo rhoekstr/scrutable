@@ -20,7 +20,7 @@ It has no dependencies, and its types are included.
 - **For a page without one,** copy `scrutable.js`, which has every chart and the Inter font, from `node_modules/@awrylabs/scrutable` into your site, with `inter-license.txt` and `LICENSE`. Import from `"./scrutable.js"`. For a map, copy the shapes it uses too, such as `us-states.js`. [Other ways to do this](npm/README.md#without-a-build-tool).
 - **To build it from this repository,** you need Node 22.18 or later. Run `npm install`, then `npm run package`. The package is then in `dist/npm`, and `npm install path/to/scrutable/dist/npm` adds it to an app.
 
-Or [see how it works in the playground](https://scrutable.awrylabs.com), a guide with charts to try and made-up data. There's more [about Scrutable](https://awrylabs.com/scrutable.html) on Awry Labs' site.
+Or [see how it works in the playground](https://scrutable.awrylabs.com), a guide with charts to try and made-up data. Or [build a dashboard from your own CSV](https://scrutable.awrylabs.com/builder/) in your browser, and copy its code. There's more [about Scrutable](https://awrylabs.com/scrutable.html) on Awry Labs' site.
 
 ## Your first dashboard
 
@@ -162,6 +162,7 @@ Each one is complete and uses made-up data. Copy the closest one, and change the
 | Your colors, your font and your own buttons | [brand-colors-and-own-buttons.ts](examples/brand-colors-and-own-buttons.ts) |
 | A dashboard written as JSON | [dashboard-from-json.ts](examples/dashboard-from-json.ts) with [dashboard.json](examples/dashboard.json) |
 | React, Vue or Svelte | [dashboard-in-react-vue-or-svelte.ts](examples/dashboard-in-react-vue-or-svelte.ts) |
+| A dashboard that people build themselves | [dashboard-builder.ts](examples/dashboard-builder.ts) |
 | A page without a build step | [without-a-build-step.html](examples/without-a-build-step.html) |
 | A county map without a build step | [county-map-without-a-build-step.html](examples/county-map-without-a-build-step.html) |
 
@@ -193,11 +194,12 @@ Each row needs the name of a state. With a latitude and a longitude for each row
 | Change the colors, the font or the movement | [Looks](docs/looks.md) |
 | Save a chart as a picture or a file, or show its code | [Buttons](docs/buttons.md) |
 | Check charts against Section 508 and WCAG | [Accessibility](docs/accessibility.md) |
+| Make a dashboard without code, or read a CSV file | [The dashboard builder](docs/builder.md) |
 | Look up a setting | [Every setting](docs/options.md) |
 
 ## Load only the charts you use
 
-The npm package comes in pieces. The main import is 110 KB zipped, and has bars, line charts, single numbers, pills, filters, tables, exports and the 508 check. Each other chart is one more line, such as `import "@awrylabs/scrutable/map"`, and most add 3 to 10 KB. Everything together is 269 KB. [Every import and its size](docs/options.md#add-the-charts-you-need).
+The npm package comes in pieces. The main import is 110 KB zipped, and has bars, line charts, single numbers, pills, filters, tables, exports and the 508 check. Each other chart is one more line, such as `import "@awrylabs/scrutable/map"`, and most add 3 to 10 KB. Every chart together, with the font, is 270 KB. [Every import and its size](docs/options.md#add-the-charts-you-need).
 
 ## Run the sample page and the playground
 
@@ -205,11 +207,11 @@ The npm package comes in pieces. The main import is 110 KB zipped, and has bars,
 npm run proof
 ```
 
-Then open http://127.0.0.1:8010 for a sample dashboard, or http://127.0.0.1:8010/playground/ for the playground. To work on Scrutable itself, see [CONTRIBUTING.md](CONTRIBUTING.md).
+Then open http://127.0.0.1:8010 for a sample dashboard, http://127.0.0.1:8010/playground/ for the playground, or http://127.0.0.1:8010/playground/builder/ for the builder. To work on Scrutable itself, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Version and testing
 
-**Version 2.17.0.** [What changed in each version](CHANGELOG.md). [Vision and plan](docs/VISION.md). The charts are tested in Chromium (the browser behind Chrome and Edge), Firefox and WebKit (the engine behind Safari), and version 2.1.0 was checked in Safari on a simulated iPhone. Testing with people, including those who use a screen reader every day, is still to come.
+**Version 2.18.0.** [What changed in each version](CHANGELOG.md). [Vision and plan](docs/VISION.md). The charts are tested in Chromium (the browser behind Chrome and Edge), Firefox and WebKit (the engine behind Safari), and version 2.1.0 was checked in Safari on a simulated iPhone. Testing with people, including those who use a screen reader every day, is still to come.
 
 ## License
 

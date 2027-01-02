@@ -1,7 +1,8 @@
 // A dashboard with a dual-axis line chart, bars, a heat table and a table of sparklines, from a CSV file.
 import "@awrylabs/scrutable/heat";
 import "@awrylabs/scrutable/table";
-import { dashboard, table } from "@awrylabs/scrutable";
+import { dashboard, table, type TableSpec } from "@awrylabs/scrutable";
+import { readRows } from "@awrylabs/scrutable/read";
 
 const file = `month,building,electricity_kwh,gas_therms,cost
 2026-01,Library,18400,920,3105.20
@@ -14,30 +15,24 @@ const file = `month,building,electricity_kwh,gas_therms,cost
 2026-03,Pool,29800,1870,5702.90
 2026-03,City Hall,20100,790,3390.60`;
 
-// This is enough for a file with no quotes in it. Use a CSV library for any other.
-// If the file writes dates like 12/31/2026, turn each one into 2026-12-31 here.
-// Spreadsheets can add a hidden mark at the start (\ufeff), end lines with \r\n, and leave an empty line at the end.
-const [header = [], ...lines] = file.replace(/^\ufeff/, "").split(/\r?\n/).filter(Boolean).map(line => line.split(","));
-const rows = lines.map(line => Object.fromEntries(header.map((name, i) => {
-  const text = line[i]!;
-  if (name === "month" || name === "building") return [name, text];
-  return [name, text === "" ? null : Number(text)]; // Number("") is 0, which would say that nothing was used.
-})));
+// What each column is. readRows() reads the file with these, so a number is a number and an empty cell is missing, not zero.
+// It knows quotes, other separators, amounts such as $1,234, and dates such as 12/31/2026.
+const columns: TableSpec["columns"] = {
+  month: { type: "date", label: "Month" },
+  building: { type: "category", label: "Building" },
+  electricity_kwh: { type: "number", label: "Electricity (kWh)", format: ",.0f", overTime: "sum" },
+  gas_therms: { type: "number", label: "Gas (therms)", format: ",.0f", overTime: "sum" },
+  cost: { type: "number", label: "Cost", format: "$,.0f", overTime: "sum" },
+};
 
 export const show = (element: HTMLElement) => dashboard(element, {
   title: "Energy in city buildings",
   table: table({
     source: "Utility bills", asOf: "2026-03-31", date: "month",
-    columns: {
-      month: { type: "date", label: "Month" },
-      building: { type: "category", label: "Building" },
-      electricity_kwh: { type: "number", label: "Electricity (kWh)", format: ",.0f", overTime: "sum" },
-      gas_therms: { type: "number", label: "Gas (therms)", format: ",.0f", overTime: "sum" },
-      cost: { type: "number", label: "Cost", format: "$,.0f", overTime: "sum" },
-    },
+    columns,
     // An average is one total divided by another, so it's right for any building and any month.
     rates: { price: { label: "Cost for each kWh", format: "$,.2f", divide: ["cost", "electricity_kwh"] } },
-  }, rows),
+  }, readRows(file, columns)),
   views: [
     { kind: "dual", title: "Electricity and cost over time", values: ["electricity_kwh", "cost"] },
     { kind: "bars", title: "Cost by building", value: "cost", by: "building" },

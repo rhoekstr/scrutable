@@ -2,7 +2,7 @@
 import { readFile } from "node:fs/promises";
 
 /** In the order to read them. docs/code.md is about working on Scrutable itself, so it stays out. */
-export const PAGES = ["use-cases", "your-data", "charts", "maps", "filters-and-dates", "targets-and-scales", "titles-and-words", "looks", "buttons", "accessibility", "options"];
+export const PAGES = ["use-cases", "your-data", "charts", "maps", "filters-and-dates", "targets-and-scales", "titles-and-words", "looks", "buttons", "accessibility", "builder", "options"];
 /** What GitHub makes of a heading, for links to it. */
 export const anchor = (heading: string) => heading.toLowerCase().replace(/[^\p{L}\p{N}\-_ ]/gu, "").replaceAll(" ", "-");
 

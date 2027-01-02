@@ -15,6 +15,7 @@ This page used to hold all of Scrutable's documentation. Each part has a page of
 | Change the colors, the font or the movement | [looks.md](looks.md) |
 | Make charts accessible, and check them | [accessibility.md](accessibility.md) |
 | Save a chart as a picture or a file, or leave choices out of its Menu | [buttons.md](buttons.md) |
+| Make a dashboard without code, or read a CSV file | [builder.md](builder.md) |
 | Look up a setting, an import or what `dashboard()` gives back | [options.md](options.md) |
 | Work on Scrutable itself | [code.md](code.md) |
 

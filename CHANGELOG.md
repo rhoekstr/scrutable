@@ -2,6 +2,17 @@
 
 A change that breaks code already using Scrutable raises the first number, something new raises the middle one, and a fix raises the last.
 
+## 2.18.0, January 1, 2027
+
+**The dashboard builder makes a dashboard from a CSV or JSON file, without writing code.** [Try it](https://scrutable.awrylabs.com/builder/), or [read how it works](docs/builder.md).
+
+- **It starts with the data,** and offers only the charts that the data can show. The rest are in their own list, with what each one needs.
+- **Charts can be dragged into place, or added and moved with buttons.** Each has its settings beside it, and the dashboard is a real one the whole time.
+- **It gives you the code for all of it.** The data stays in the browser, and its rows aren't in the code or in a saved dashboard.
+- **It's an optional import, `@awrylabs/scrutable/builder`,** so an app can have it too. No other import loads it.
+
+**`@awrylabs/scrutable/read` is new too.** `readRows()` reads a CSV or JSON file into rows, with quotes, `$1,234` and dates such as 10/31/2026. `fromSaved()` shows a dashboard from the builder on a page that doesn't have the builder.
+
 ## 2.17.0, January 1, 2027
 
 **Bars beside a map go where the map goes.**

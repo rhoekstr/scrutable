@@ -50,6 +50,8 @@ table(spec, { month: ["2026-12", "2026-12"], region: ["North", "South"], sales: 
 
 With lists, every column needs the same number of rows.
 
+**From a CSV file,** [`readRows()`](builder.md#read-a-csv-file-in-code) makes the rows from the same `columns`. To do it without code, use [the dashboard builder](builder.md).
+
 **A whole dashboard can be JSON.** In place of what `table()` makes, a dashboard's `table` can have the same settings with `data` beside them: `{ source, asOf, date, columns, rates, data }`. `table()` saves work when two dashboards share one table. JSON can't hold the shapes of a map, so add `places` in code.
 
 | Column type | Values |
@@ -91,7 +93,7 @@ table({
 
 **For a number such as "per 1,000 people",** send the people in thousands, because a rate only divides.
 
-**Missing is never zero.** It shows as "No data", and a line breaks there. Send a missing number as `null`, and don't leave its row out, because a total can't tell that a row was left out. In JavaScript, `Number("")` is 0, so look for empty cells first when you read a CSV. [csv-to-dashboard.ts](../examples/csv-to-dashboard.ts) does that, and takes out the hidden characters that spreadsheets add.
+**Missing is never zero.** It shows as "No data", and a line breaks there. Send a missing number as `null`, and don't leave its row out, because a total can't tell that a row was left out. In JavaScript, `Number("")` is 0, so look for empty cells first when you read a file. [`readRows()`](builder.md#read-a-csv-file-in-code) does that for a CSV or JSON file.
 
 **When only some of the numbers behind a value are missing,** the chart and the table say so. A line goes through what the others add up to, and the table marks that date "(some missing)". A rate with missing parts is only approximate, because its two halves may be missing different rows.
 

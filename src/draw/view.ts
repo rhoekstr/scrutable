@@ -368,7 +368,7 @@ export type MapZoom = {
 /** A view, and the names it's split by. `isEach` is for the words of small charts, with one for each name. */
 export type Made = AnyView & { groups: string[]; names: string[]; isEach: boolean };
 /** The charts that are always here. The others are in `parts.ts`. */
-const CORE: { [K in ViewSpec["kind"]]?: (spec: Made) => Chart } = { trend, lines: trend, dual: trend, bars, number, pill };
+export const CORE: { [K in ViewSpec["kind"]]?: (spec: Made) => Chart } = { trend, lines: trend, dual: trend, bars, number, pill };
 /** Adds what a view can leave out. */
 const fill = (view: AnyView): AnyView => partOf(view?.kind)?.fill?.(view) ?? view;
 

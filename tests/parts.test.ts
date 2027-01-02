@@ -10,7 +10,7 @@ import { smallOf } from "../src/draw/small.ts";
 type Kind = keyof typeof KINDS;
 /** The ones that the main import has. */
 const CORE: Kind[] = ["trend", "lines", "dual", "bars", "number", "pill"];
-const OWN = PARTS.filter(name => !["all", "inter", "setup"].includes(name)) as Kind[];
+const OWN = PARTS.filter(name => !["all", "inter", "setup", "read", "builder"].includes(name)) as Kind[];
 
 test("every kind of chart is always there or has an import, and the import with everything has them all", async () => {
   assert.deepEqual([...CORE, ...OWN].sort(), Object.keys(KINDS).sort());

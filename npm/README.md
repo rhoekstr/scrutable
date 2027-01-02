@@ -6,7 +6,7 @@ An app hands over one plain table. Scrutable draws the charts and links their fi
 
 ![Two linked charts about made-up city jobs: bars for the largest departments, starting with Fire at 25,159 employees, and a line chart of the same departments over time, in the same colors.](https://scrutable.awrylabs.com/share.png)
 
-**[See how it works in the playground](https://scrutable.awrylabs.com)**, a guide with charts to try and made-up data. There's more about [what it does, with pictures](https://awrylabs.com/scrutable.html).
+**[See how it works in the playground](https://scrutable.awrylabs.com)**, a guide with charts to try and made-up data. Or [build a dashboard from your own CSV](https://scrutable.awrylabs.com/builder/) in your browser, and copy its code. There's more about [what it does, with pictures](https://awrylabs.com/scrutable.html).
 
 ## Install it
 
@@ -154,6 +154,7 @@ Each one is complete and uses made-up data. Copy the closest one, and change the
 | Your colors, your font and your own buttons | `examples/brand-colors-and-own-buttons.ts` |
 | A dashboard written as JSON | `examples/dashboard-from-json.ts` with `examples/dashboard.json` |
 | React, Vue or Svelte | `examples/dashboard-in-react-vue-or-svelte.ts` |
+| A dashboard that people build themselves | `examples/dashboard-builder.ts` |
 | A page without a build step | `examples/without-a-build-step.html` |
 | A county map without a build step | `examples/county-map-without-a-build-step.html` |
 
@@ -185,6 +186,7 @@ Each row needs the name of a state. With a latitude and a longitude for each row
 | Change the colors, the font or the movement | [Looks](https://github.com/rhoekstr/scrutable/blob/main/docs/looks.md) |
 | Save a chart as a picture or a file, or show its code | [Buttons](https://github.com/rhoekstr/scrutable/blob/main/docs/buttons.md) |
 | Check charts against Section 508 and WCAG | [Accessibility](https://github.com/rhoekstr/scrutable/blob/main/docs/accessibility.md) |
+| Make a dashboard without code, or read a CSV file | [The dashboard builder](https://github.com/rhoekstr/scrutable/blob/main/docs/builder.md) |
 | Look up a setting | [Every setting](https://github.com/rhoekstr/scrutable/blob/main/docs/options.md) |
 
 All of these are also in one file, `GUIDE.md`, which comes with the package.
@@ -221,13 +223,15 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 | `/density` | Density | 10 KB |
 | `/curve` | Curve | 6 KB |
 | `/map` | Every type of map, and map stacks, with `placesFrom()` and `readShapefile()` | 36 KB |
-| `/setup` | Setup code in every chart's Menu | 5 KB |
+| `/setup` | Setup code in every chart's Menu | 4 KB |
+| `/read` | `readRows()` for CSV and JSON files, and `fromSaved()` for a dashboard from the builder | 4 KB |
+| `/builder` | The dashboard builder | 27 KB |
 | `/inter` | The Inter font | 50 KB |
 | `/us-states` | The shapes of US states | 20 KB |
 | `/us-congress` | Congressional districts | 46 KB |
 | `/us-metro-areas` | Metro areas | 75 KB |
 | `/us-counties` | Counties | 291 KB |
-| `/all` | Every chart, the font and Setup code, without the shapes | 269 KB in all |
+| `/all` | Every chart, the font and Setup code, without the shapes, `/read` or `/builder` | 270 KB in all |
 
 Two charts can share some code, and an app loads that once, so together they add less than this.
 
@@ -245,7 +249,7 @@ await dashboard(place, { title: "Visits", table: visits, views, menu: { setup: t
 
 Copy files from `node_modules/@awrylabs/scrutable` to your site, and load them in a module script:
 
-- **Everything in one file:** `scrutable.js` has every chart and the font. Import from `"./scrutable.js"`. For a map, copy its shapes too, such as `us-states.js`.
+- **Every chart in one file:** `scrutable.js` has them all, and the font. Import from `"./scrutable.js"`. For a map, copy its shapes too, such as `us-states.js`.
 - **Only what you use:** copy `index.js`, each chart's file, such as `map.js`, and the whole `shared` folder beside them. Import `dashboard` from `"./index.js"`. `examples/county-map-without-a-build-step.html` does this.
 
 ### Large tables

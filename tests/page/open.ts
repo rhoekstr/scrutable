@@ -42,7 +42,7 @@ export async function start(rules?: string) {
       page.on("pageerror", e => complaints.push(e.message));
       await page.goto(address + path);
       if (path.startsWith("/try")) await page.waitForFunction(() => "scrutable" in window);
-      else if (!path.startsWith("/speed")) await page.waitForFunction(() => "board" in window);
+      else if (!path.startsWith("/speed") && !path.endsWith("/builder/")) await page.waitForFunction(() => "board" in window);
       return { page, complaints };
     },
     /** An empty page, without the first one's security rules. WebKit keeps those when a page goes on to an empty one. */

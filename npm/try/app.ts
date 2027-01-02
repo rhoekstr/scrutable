@@ -3,10 +3,12 @@ import "@awrylabs/scrutable/gauge";
 import "@awrylabs/scrutable/inter";
 import "@awrylabs/scrutable/multiples";
 import "@awrylabs/scrutable/table";
+import { builder, type Builder, type SavedDashboard } from "@awrylabs/scrutable/builder";
 import { dashboard, PALETTES, SpecError, table, type Dashboard, type Look, type Result, type SmallSpec, type Table, type ViewSpec } from "@awrylabs/scrutable";
 import * as all from "@awrylabs/scrutable/all";
 import { placesFrom, readShapefile } from "@awrylabs/scrutable/map";
 import { phasesFrom } from "@awrylabs/scrutable/process";
+import { fromSaved, readRows, type ReadSpec, type Row } from "@awrylabs/scrutable/read";
 import { usCongress } from "@awrylabs/scrutable/us-congress";
 import { usCounties } from "@awrylabs/scrutable/us-counties";
 import { usMetroAreas } from "@awrylabs/scrutable/us-metro-areas";
@@ -33,6 +35,13 @@ try {
   await board.filter("department", ["Parks"]);
   console.log(results);
 } catch (error) { if (error instanceof SpecError) console.error(error.message); }
+
+/** A dashboard that someone built, in a page that builds them and in one that only shows them. */
+export const built = async (text: string, dayFirst: ReadSpec): Promise<Row[]> => {
+  const made: Builder = await builder(document.body, { data: text, places: { usStates }, onChange: (saved: SavedDashboard) => console.log(saved.views.length) });
+  if (made.setup && await made.open(made.setup)) await dashboard(document.body, fromSaved(made.setup, text, { usStates }));
+  return readRows(text, { month: { type: "date", label: "Month" } }, dayFirst);
+};
 
 /** The one with everything has the same things as the others. */
 export const same: [typeof dashboard, typeof placesFrom, typeof phasesFrom] = [all.dashboard, all.placesFrom, all.phasesFrom];

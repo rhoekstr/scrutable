@@ -11,10 +11,10 @@ const TIMES = { ms: each("Milliseconds for each filter", ",.1f"), wait: added("M
 const ROWS: Record<number, string> = { 1e5: "100,000 rows", 1e6: "1 million rows", 5e6: "5 million rows" };
 const CHARTS: Record<string, string> = { linked: "Bars and Trend", shapes: "Distribution and Density", flows: "Sankey", heats: "Heat Table", maps: "Maps" };
 /** What people see for each import, and which group it's in. */
-const NAMES: Record<string, string> = { index: "The main import", inter: "The Inter font", setup: "Setup code", density: "Density", curve: "Curve", sankey: "Sankey", stacked: "Stacked Bar", overlap: "Overlap", table: "Chart Table, Small Multiples", survey: "Survey", change: "Before/After", expand: "Expanding Card", heat: "Heat Table", process: "Process Map", distribution: "Distribution", gauge: "Gauge", level: "Level", map: "Maps and map stacks", "us-states": "US states", "us-counties": "US counties", "us-metro-areas": "US metro areas", "us-congress": "Congressional districts" };
+const NAMES: Record<string, string> = { index: "The main import", inter: "The Inter font", setup: "Setup code", builder: "Dashboard builder", read: "File reader", density: "Density", curve: "Curve", sankey: "Sankey", stacked: "Stacked Bar", overlap: "Overlap", table: "Chart Table, Small Multiples", survey: "Survey", change: "Before/After", expand: "Expanding Card", heat: "Heat Table", process: "Process Map", distribution: "Distribution", gauge: "Gauge", level: "Level", map: "Maps and map stacks", "us-states": "US states", "us-counties": "US counties", "us-metro-areas": "US metro areas", "us-congress": "Congressional districts" };
 const nameOf = (id: string) => NAMES[id] ?? id;
 /** The main import, the font and the shapes. Everything else is a chart. */
-const isChart = (id: string) => id !== "index" && id !== "inter" && id !== "setup" && !id.startsWith("us-");
+const isChart = (id: string) => !["index", "inter", "setup", "builder", "read"].includes(id) && !id.startsWith("us-");
 
 /** What each chart adds, or what everything else does. Tables and small multiples share their code, so they count once, and `all` is the rest of them together. */
 function sizeTable(isCharts: boolean): Table {
@@ -36,7 +36,7 @@ function speedTable(): Table {
 /** Draws the tab's charts. */
 export async function showFacts(boards: Map<string, Dashboard>, jobs: Table, look: () => Look) {
   for (const [id, title, bars] of [
-    ["sizes", "How large it is", "Main import, font, Setup code and shapes, in KB"],
+    ["sizes", "How large it is", "Everything but the charts, in KB"],
     ["added", "What each chart adds", "Each chart's import, in KB"],
   ] as const) boards.set(id, await dashboard(at(id), {
     title, table: sizeTable(id === "added"), look: look(),

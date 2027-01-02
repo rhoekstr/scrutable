@@ -55,21 +55,23 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 | `/density` | Density | 10 KB |
 | `/curve` | Curve | 6 KB |
 | `/map` | Every type of map, and map stacks, with `placesFrom()` and `readShapefile()` | 36 KB |
-| `/setup` | Setup code in every chart's Menu | 5 KB |
+| `/setup` | Setup code in every chart's Menu | 4 KB |
+| `/read` | `readRows()` for CSV and JSON files, and `fromSaved()` for a dashboard from the builder. See [The dashboard builder](builder.md) | 4 KB |
+| `/builder` | [The dashboard builder](builder.md) | 27 KB |
 | `/inter` | The Inter font | 50 KB |
 | `/us-states` | The shapes of US states | 20 KB |
 | `/us-congress` | Congressional districts | 46 KB |
 | `/us-metro-areas` | Metro areas | 75 KB |
 | `/us-counties` | Counties | 291 KB |
-| `/all` | Every chart, the font and Setup code, without the shapes | 269 KB in all |
+| `/all` | Every chart, the font and Setup code, without the shapes, `/read` or `/builder` | 270 KB in all |
 
 Two charts can share some code, and an app loads that once, so together they add less than this. The order of the lines makes no difference. A dashboard can use what was loaded before it was made.
 
-**What comes from where:** `dashboard`, `table`, `SpecError` and `PALETTES` are in `@awrylabs/scrutable`, `placesFrom` and `readShapefile` are in `/map`, and `phasesFrom` is in `/process`.
+**What comes from where:** `dashboard`, `table`, `SpecError` and `PALETTES` are in `@awrylabs/scrutable`, `placesFrom` and `readShapefile` are in `/map`, `phasesFrom` is in `/process`, `readRows` and `fromSaved` are in `/read`, and `builder` is in `/builder`.
 
 **Without a build step,** copy files from the package to your site, and load them from a module script:
 
-- **One file with everything** is `scrutable.js`. Everything above comes from `"./scrutable.js"`, apart from the shapes of places, such as `"./us-states.js"`.
+- **One file with every chart** is `scrutable.js`. Everything in `/all` comes from `"./scrutable.js"`. The shapes of places have files of their own, such as `"./us-states.js"`, and so does the file reader, `"./read.js"`, which needs the `shared` folder beside it. For the builder, use the pieces, because it can't see the charts in `scrutable.js`.
 - **Or only the pieces you use.** With `index.js`, `map.js`, `us-counties.js` and the `shared` folder beside them, a page can draw a county map, and it downloads only what it uses. [county-map-without-a-build-step.html](../examples/county-map-without-a-build-step.html) is a whole page.
 
 ## What `dashboard()` gives back

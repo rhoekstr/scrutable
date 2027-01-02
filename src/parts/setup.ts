@@ -1,31 +1,25 @@
 // The Setup code choice in every Menu: what an app would write to get that chart, with its own columns. It's made from the chart's settings, and never from the app's code.
+import { isAny, type Any } from "../data/error.ts";
 import { ARRIVED, AVERAGE, HERE, LEFT, NEXT } from "../data/own.ts";
 import type { ColumnSpec, Table, TableSpec } from "../data/table.ts";
 import { isDated } from "../data/table.ts";
-import { button, html, linesOf } from "../draw/dom.ts";
+import { button, html } from "../draw/dom.ts";
 import { KINDS } from "../draw/kinds.ts";
 import { addSetup, partOf } from "../draw/parts.ts";
 import { fillTitle, TAG, tagsFor } from "../draw/titles.ts";
 import type { AnyView, ViewSpec } from "../draw/view.ts";
+import { FROM, importOf, note, placeNames, PLACES, safe, START, write } from "./code.ts";
 
 const STYLE = `
 .panel > button + p { margin-top: 1rem; }
 .code { margin: .375rem 0 0; max-height: 22rem; padding: .5rem .625rem; background: var(--background); border-radius: .375rem; white-space: pre-wrap; overflow: auto; font-size: .8125rem; line-height: 1.5; }
 `;
-/** As many letters as fit in a card that's half as wide as the dashboard. */
-const WIDE = 56, FROM = "@awrylabs/scrutable";
-/** The shapes that come with Scrutable, by what one of them is called. */
-const PLACES: Record<string, string> = { "state": "usStates", "county": "usCounties", "metro area": "usMetroAreas", "congressional district": "usCongress" };
 const PLACES_FROM = "US Census Bureau, 2025";
 /** What an app calls its own shapes here. */
 const OWN = "myPlaces";
-/** Shapes are large, so only their name is written. */
-const placeNames = new WeakMap<object, string>();
 /** The settings that say which column or rate to use. */
 const COLUMN_KEYS = new Set(["value", "values", "by", "along", "across", "count", "per", "stages", "column", "description", "min", "max", "compare", "low", "high", "latitude", "longitude", "to", "shade", "wide", "moves", "arrivals", "bars"]);
 
-type Any = Record<string, unknown>;
-const isAny = (value: unknown): value is Any => typeof value === "object" && value !== null;
 /** Any column, once what only `table()` needs is gone. What's undefined isn't written. */
 type Column = { type: ColumnSpec["type"]; label: string; [setting: string]: unknown };
 type Rate = { divide: string[]; once?: string[] | undefined; [setting: string]: unknown };
@@ -39,24 +33,6 @@ type Data = {
   next: string | undefined;
   each: string | undefined;
 };
-
-/** As JavaScript, on one line when it fits. */
-function write(value: unknown, indent = "", before = 0): string {
-  if (!isAny(value)) return JSON.stringify(value);
-  if (placeNames.has(value)) return placeNames.get(value)!;
-  const isList = Array.isArray(value), [open, close, space] = isList ? ["[", "]", ""] : ["{", "}", " "], all = Object.entries(value).filter(([, v]) => v !== undefined);
-  if (!all.length) return open + close;
-  const parts = (inner: string) => all.map(([k, v]) => {
-    const name = isList ? "" : `${/^[A-Za-z_$][\w$]*$/.test(k) ? k : JSON.stringify(k)}: `;
-    return name + write(v, inner, name.length);
-  });
-  const short = `${open}${space}${parts("").join(", ")}${space}${close}`;
-  if (!short.includes("\n") && indent.length + before + short.length <= WIDE) return short;
-  const deeper = `${indent}  `;
-  return `${open}\n${parts(deeper).map(part => `${deeper}${part},\n`).join("")}${indent}${close}`;
-}
-/** A comment, over as many lines as it needs. */
-const note = (text: string, indent = "") => linesOf(text, WIDE - indent.length - 3, line => line.length).map(line => `${indent}// ${line}\n`).join("");
 
 const isShapes = (value: unknown, key: string): value is Any => (key === "places" || key === "levels") && isAny(value) && !Array.isArray(value);
 /** Goes through everything in some settings, except shapes. What's in a list has the list's name. */
@@ -115,9 +91,6 @@ function withoutTags<T extends ViewSpec | AnyView>(view: T, known: (tag: string)
   const fill = (text: string) => text.replace(TAG, tag => { const name = tag.slice(1, -1).split(":")[0]!; return known(name) ? tag : fillTitle(tag, tagsFor(name === "level" ? [] : [[name, name]]), new Map(), "", level); });
   return { ...view, title: fill(view.title), ...("text" in view && view.text && { text: fill(view.text) }) };
 }
-/** In a page, the first would end the script that the code is in. The second are letters no one can see, which can make a line look like something else. */
-const safe = (code: string) => code.replace(/<(?=\/?script|!--)/gi, "\\x3c").replace(/[\u2028-\u202e\u2066-\u2069]/g, letter => `\\u${letter.charCodeAt(0).toString(16)}`);
-
 /** `card` is the Expanding Card that the chart is in, and `small` the chart in a cell that someone opened. */
 function codeFor(own: AnyView, card: ViewSpec | undefined, { spec: { columns, rates, ...table }, names, dates, next, each }: Data, small: string | undefined) {
   const { date, hide } = table, layers = new Set<unknown>();
@@ -172,11 +145,11 @@ function codeFor(own: AnyView, card: ViewSpec | undefined, { spec: { columns, ra
   const isMine = (name: string) => name.startsWith(OWN);
   const imports = [
     ...[...kinds].filter(kind => partOf(kind as ViewSpec["kind"])).map(kind => `import "${FROM}/${kind}";\n`),
-    ...[...shapes].filter(name => !isMine(name)).map(name => `import { ${name} } from "${FROM}/${name.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}";\n`),
+    ...[...shapes].filter(name => !isMine(name)).map(importOf),
   ].join("");
   const ownShapes = [...shapes].filter(isMine).map(name => note(`${name} is this chart's own set of shapes. To make one, see "Your own places" in GUIDE.md, in the package.`)).join("");
   const all = [
-    note('This needs a build tool such as Vite, an empty <div id="charts"></div> on the page, and the package:'), note(`npm install ${FROM}`), "\n",
+    START, "\n",
     `import { dashboard, table } from "${FROM}";\n`, imports, ownShapes && `\n${ownShapes}`,
     "\n", note("Made-up names and numbers, to show what the data looks like. Put your own rows here."),
     moves ? note("phasesFrom() makes these columns from a list of what moved where, and when.") : "",
