@@ -211,7 +211,7 @@ Then open http://127.0.0.1:8010 for a sample dashboard, http://127.0.0.1:8010/pl
 
 ## Version and testing
 
-**Version 2.18.0.** [What changed in each version](CHANGELOG.md). [Vision and plan](docs/VISION.md). The charts are tested in Chromium (the browser behind Chrome and Edge), Firefox and WebKit (the engine behind Safari), and version 2.1.0 was checked in Safari on a simulated iPhone. Testing with people, including those who use a screen reader every day, is still to come.
+**Version 2.18.1.** [What changed in each version](CHANGELOG.md). [Vision and plan](docs/VISION.md). The charts are tested in Chromium (the browser behind Chrome and Edge), Firefox and WebKit (the engine behind Safari), and version 2.1.0 was checked in Safari on a simulated iPhone. Testing with people, including those who use a screen reader every day, is still to come.
 
 ## License
 

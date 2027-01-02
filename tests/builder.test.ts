@@ -84,6 +84,7 @@ test("what's missing is said in plain words", () => {
 test("the code for a dashboard has everything except the rows, and a saved one opens again", () => {
   const { setup, views } = load("homes_by_county.csv"), whole = { ...setup, title: 'Homes </script> "online"', filters: ["State"], rates: { share: { label: "Share offline", divide: ["Offline", "Homes"] as [string, string], format: ".1%" } }, views: views.filter(({ id }) => ["bars", "stack", "heat"].includes(id)).map(({ view }) => view) };
   const code = codeFor(whole, "homes.csv");
+  const notes = code.replace(/\n\/\/ /g, " "); assert.match(notes, /It needs version 2\.18\.0 or later\./); assert.match(notes, /Anyone who can open the page can read all of it\./);
   for (const part of ['import { readRows } from "@awrylabs/scrutable/read";', 'import "@awrylabs/scrutable/map";', 'import { usCounties } from "@awrylabs/scrutable/us-counties";', "places: usStates", 'fetch("homes.csv")', 'filters: ["State"]', 'divide: ["Offline", "Homes"]']) assert.ok(code.includes(part), `${part} isn't in:\n${code}`);
   assert.doesNotMatch(code, /<\/script|Wake County|scrutable\/bars/);
   assert.deepEqual(readSetup(JSON.stringify(whole)), whole);

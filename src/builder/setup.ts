@@ -55,11 +55,11 @@ export function codeFor(setup: Setup, file: string): string {
   const { kinds, shapes } = usedIn(setup.views), named = (name: string) => { const stand = {}; placeNames.set(stand, name); return stand; }, { columns, ...rest } = tableOf(setup), read = readOf(setup);
   const views = withShapes(setup.views, named) as unknown[], line = (name: string, value: unknown) => value === undefined ? "" : `  ${name}: ${write(value, "  ", name.length + 2)},\n`;
   return safe([
-    START, "\n",
+    START, note("It needs version 2.18.0 or later."), "\n",
     `import { dashboard, table } from "${FROM}";\n`, `import { readRows } from "${FROM}/read";\n`, ...kinds.map(kind => `import "${FROM}/${kind}";\n`), ...shapes.filter(isOurs).map(importOf),
     ...shapes.filter(name => !isOurs(name)).map(name => note(`${name} is your own set of shapes. Put the code that makes it here.`)),
     "\n", note("What each column in the file is."), `const columns = ${write(columns)};\n\n`,
-    note("Put the file beside the page. With Vite, that's the public folder. An address that gives the same columns works too."),
+    note("Put the file beside the page. With Vite, that's the public folder. An address that gives the same columns works too. Anyone who can open the page can read all of it."),
     `const file = await fetch(${write(addressOf(file))}), rows = readRows(await file.text(), columns${Object.keys(read).length ? `, ${write(read)}` : ""});\n\n`,
     `await dashboard(document.querySelector("#charts"), {\n`, line("title", setup.title),
     `  table: table({\n${Object.entries(rest).map(([name, value]) => `    ${name}: ${write(value, "    ", name.length + 2)},\n`).join("")}    columns,\n  }, rows),\n`,

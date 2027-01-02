@@ -527,7 +527,7 @@ class Studio {
     const text = (kind: string, words: string, ending: string) => { download(new Blob([words], { type: kind }), this.setup.title, this.setup.asOf, ending); this.say("The file is ready."); };
     return [
       html("h2", {}, "Save"), soft("Your rows aren't in any of these files. Names that a chart puts in order, such as the answers to a survey, are."),
-      html("h3", {}, "For a website"), soft(`The code for this dashboard. It reads your data from ${this.data.file}.`),
+      html("h3", {}, "For a website"), soft(`The code for this dashboard. It reads your data from ${this.data.file}, and anyone who can open your page can read that whole file.`),
       row(button(() => void copy(), { class: "ed-main" }, "Copy the code"), button(() => text("text/javascript", code(), "js"), {}, "Download the code")),
       fold("code", "See the code", html("pre", { role: "group", "aria-label": "Code", tabindex: 0, dir: "ltr" }, this.live(html("code", {}), code))),
       html("h3", {}, "For later"), soft("A file that opens here again. It asks for your data."),

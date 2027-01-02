@@ -2,6 +2,11 @@
 
 A change that breaks code already using Scrutable raises the first number, something new raises the middle one, and a fix raises the last.
 
+## 2.18.1, January 1, 2027
+
+- **The dashboard builder says who can read your file.** Anyone who can open your page can read all of it, and that's now beside the Copy button and in the code.
+- **The code it writes says which version it needs,** 2.18.0 or later.
+
 ## 2.18.0, January 1, 2027
 
 **The dashboard builder makes a dashboard from a CSV or JSON file, without writing code.** [Try it](https://scrutable.awrylabs.com/builder/), or [read how it works](docs/builder.md).

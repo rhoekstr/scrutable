@@ -24,7 +24,7 @@ The data needs one of these:
 
 ### Put the code on your site
 
-The code needs a build tool, such as Vite, and the package. It reads your file each time someone opens the page:
+The code needs a build tool, such as Vite, and version 2.18.0 or later of the package. It reads your file each time someone opens the page:
 
 - **Put the file where the page can get it.** In a Vite app, that's the `public` folder. Keep its name, or change it in `fetch("visits.csv")`. If you pasted your rows, save them as `data.csv`.
 - **Anyone who can open the page can read the whole file,** so leave out what they shouldn't see.
