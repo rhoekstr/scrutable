@@ -162,9 +162,11 @@ test("a refused chart, or another sample, doesn't lose its turn while the counti
   await page.close();
   }
   const { page: other, complaints } = await browser.open("/playground/");
-  await other.route("**/us-counties.js", async route => { await new Promise(done => setTimeout(done, 300)); await route.continue(); });
-  await pick(other, "Community gardens"); await pick(other, "Tree planting");
-  await other.waitForResponse(/us-counties/); await other.waitForTimeout(300);
+  // The counties come only after both picks, however long those take.
+  let letGo!: () => void; const both = new Promise<void>(done => { letGo = done; }), counties = other.waitForResponse(/us-counties/);
+  await other.route("**/us-counties.js", async route => { await both; await route.continue(); });
+  await pick(other, "Community gardens"); await pick(other, "Tree planting"); letGo();
+  await counties; await other.waitForTimeout(300);
   assert.match((await other.locator("#code").textContent())!, /title: "Trees planted by state"/); assert.equal(await other.locator("#charts h2").first().textContent(), "Trees planted by state");
   assert.deepEqual(complaints, []);
   await other.close();
