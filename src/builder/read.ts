@@ -8,6 +8,8 @@ export type ReadSpec = {
   dayFirst?: string[];
   /** Adds a number column with this name that has a 1 in every row, for counting them. */
   count?: string;
+  /** The date columns that keep the time of day, as it's written, for `phasesFrom()`. A month is its first day. */
+  times?: string[];
 };
 
 const MISSING = new Set(["", "-", "--", "—", "–", ".", "na", "n/a", "nan", "null", "none", "#n/a"]);
@@ -71,6 +73,8 @@ function namesOf(head: string[]) {
 export function rawRows(text: string): Row[] {
   text = text.replace(/^\ufeff/, "");
   const first = text.trimStart()[0];
+  // Many servers send a page of their own in place of a file that isn't there.
+  if (/^\s*<(!doctype|html)/i.test(text)) fail("This is a web page and not a CSV or JSON file, so the file may not be where the page looks for it. Check its name and its place.");
   if (first === "[" || first === "{") {
     let read: unknown;
     try { read = JSON.parse(text); } catch (error) { fail(`This isn't JSON that can be read. ${(error as Error).message}.`); }
@@ -130,6 +134,11 @@ function dateIn(value: unknown, isDayFirst = false): string | null | undefined {
   if (found = /^([a-z]{3,9})\.?,?[- ](\d{4}|\d{2})$/i.exec(text)) return made(found[2]!, month(found[1]!));
   return undefined;
 }
+/** The time at the end of a cell, such as "T14:05", or nothing. */
+function timeIn(value: unknown) {
+  const [, hour, minute, second, half] = /(\d{1,2}):(\d\d)(?::(\d\d)(?:\.\d+)?)?(?:\s*([ap])\.?(?:m\.?)?)?(?:\s*(?:Z|UTC|GMT|[-+]\d\d(?::?\d\d)?))?$/i.exec(textOf(value).trim()) ?? [], at = half ? Number(hour) % 12 + (/p/i.test(half) ? 12 : 0) : Number(hour);
+  return at < 24 && Number(minute) < 60 && Number(second ?? 0) < 60 ? `T${two(at)}:${minute}${second ? `:${second}` : ""}` : "";
+}
 /** The words that mean yes, each with the one that means no. */
 const ANSWERS = [["yes", "no"], ["true", "false"], ["y", "n"], ["t", "f"], ["pass", "fail"], ["passed", "failed"], ["met", "not met"], ["complete", "incomplete"], ["completed", "not completed"], ["on time", "late"], ["approved", "denied"]] as const;
 const answerIn = (value: unknown, yes: string, no: string): boolean | null | undefined => {
@@ -147,7 +156,7 @@ const once = <T>(read: (value: unknown) => T) => { const seen = new Map<unknown,
 /** Whether the numbers in a column can only be a day, then a month. */
 const isDayFirst = (values: unknown[]) => values.some(value => Number(NUMBERS.exec(textOf(value).trim())?.[1]) > 12);
 /** A reader for each column. What can't be read is null, or "Not given" for a category. */
-function readerFor(column: ColumnSpec, values: () => unknown[], dayFirst: boolean | undefined): (value: unknown) => unknown {
+function readerFor(column: ColumnSpec, values: () => unknown[], dayFirst: boolean | undefined, hasTime?: boolean): (value: unknown) => unknown {
   switch (column.type) {
     case "number": { const isComma = hasCommas(values()); return value => numberIn(value, isComma) ?? null; }
     case "yesno": return once(value => answerIn(value, column.yes ?? "yes", column.no ?? "no") ?? null);
@@ -156,6 +165,7 @@ function readerFor(column: ColumnSpec, values: () => unknown[], dayFirst: boolea
     case "category": return once(value => isMissing(value) ? NOT_GIVEN : textOf(value).trim());
     default: {
       const all = [...new Set(values())], first = dayFirst ?? isDayFirst(all), read = once(value => dateIn(value, first));
+      if (hasTime) return once(value => { const date = read(value); return date ? date.length === 7 ? `${date}-01` : date + timeIn(value) : null; });
       // Dates in one column are all days or all months.
       const isMonths = all.some(value => read(value)?.length === 7);
       return once(value => { const date = read(value); return date && isMonths ? date.slice(0, 7) : date ?? null; });
@@ -163,10 +173,10 @@ function readerFor(column: ColumnSpec, values: () => unknown[], dayFirst: boolea
   }
 }
 /** The columns as `table()` takes them. A row without a date is left out, because every row needs one. */
-export function cleaned(raw: Row[], columns: Record<string, ColumnSpec>, { dayFirst, count }: ReadSpec = {}): Row[] {
+export function cleaned(raw: Row[], columns: Record<string, ColumnSpec>, { dayFirst, count, times }: ReadSpec = {}): Row[] {
   const names = Object.keys(columns).filter(name => name !== count);
   for (const name of names) if (!raw.some(row => Object.hasOwn(row, name))) fail(`The file has no column called "${name}". It has: ${Object.keys(raw[0] ?? {}).join(", ")}.`);
-  const readers = names.map(name => [name, readerFor(columns[name]!, () => raw.map(row => row[name]), dayFirst?.includes(name) || undefined)] as const), dates = names.filter(name => columns[name]!.type === "date");
+  const readers = names.map(name => [name, readerFor(columns[name]!, () => raw.map(row => row[name]), dayFirst?.includes(name) || undefined, times?.includes(name))] as const), dates = names.filter(name => columns[name]!.type === "date");
   const rows = raw.map(row => { const made: Row = {}; for (const [name, read] of readers) made[name] = read(row[name]); if (count) made[count] = 1; return made; });
   if (!dates.length) return rows;
   const dated = rows.filter(row => dates.every(name => row[name] !== null)), none = dates.find(name => rows.every(row => row[name] === null));
@@ -176,9 +186,9 @@ export function cleaned(raw: Row[], columns: Record<string, ColumnSpec>, { dayFi
 }
 /** Reads the text of a CSV or JSON file into rows for `table()`. `columns` are the same ones that `table()` gets, and a column that isn't in them is left out. */
 export function readRows(text: string, columns: Record<string, ColumnSpec>, spec: ReadSpec = {}): Row[] {
-  onlyThese(spec, ["dayFirst", "count"], "readRows()");
-  const { dayFirst } = spec, dates = Object.keys(columns).filter(name => columns[name]!.type === "date");
-  if (dayFirst !== undefined && !(Array.isArray(dayFirst) && dayFirst.every(name => dates.includes(name)))) fail(`dayFirst is a list of date columns, such as ["${dates[0] ?? "month"}"]. The dates here are: ${list(dates)}.`);
+  onlyThese(spec, ["dayFirst", "count", "times"], "readRows()");
+  const dates = Object.keys(columns).filter(name => columns[name]!.type === "date");
+  for (const key of ["dayFirst", "times"] as const) if (spec[key] !== undefined && !(Array.isArray(spec[key]) && spec[key].every(name => dates.includes(name)))) fail(`${key} is a list of date columns, such as ["${dates[0] ?? "month"}"]. The dates here are: ${list(dates)}.`);
   return cleaned(rawRows(text), columns, spec);
 }
 

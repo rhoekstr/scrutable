@@ -58,5 +58,5 @@ await dashboard(place, { title: "Visits", table: visits, views, menu: { setup: t
 - **The chart's own settings come first,** with a list of the settings it doesn't use. Then there's all of the code, with a few made-up rows. It works once the package is installed and the page has an empty `<div id="charts"></div>`. Each part has a button that copies it.
 - **It's made from the chart's settings,** and never from your app's code.
 - **The names and numbers in its rows are made up,** such as "Department 1". What you wrote in the settings shows as it is: column names, labels, your source, targets, and any names in a list such as `order`. It uses your latest dates, and only the columns that chart needs.
-- **It's for one chart,** so your colors, your font and the filters over the charts aren't in it. [The dashboard builder](builder.md) writes the code for a whole dashboard.
+- **It's for one chart,** so your colors, your font and the filters over the charts aren't in it. [The dashboard builder](builder.md), an early beta, writes the code for a whole dashboard.
 - **Your own map shapes aren't written out.** The code calls them `myPlaces`, and it needs yours before it works. For a map, the rows have the names of two places on it.

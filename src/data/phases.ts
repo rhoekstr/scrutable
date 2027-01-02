@@ -34,6 +34,9 @@ export type Phases = { date: "started" | "day"; columns: Record<string, ColumnSp
 /** The names of its own columns, which nothing in `also` can have. */
 const OWN = { started: ["started"], moved: ["day", NEXT, ARRIVED] }, BOTH = ["item", "phase", "time", HERE, "finished", LEFT, AVERAGE], LONG = { days: 864e5, hours: 36e5 };
 
+/** Every name of its own, with either kind of dates. */
+export const takenBy = (dates: keyof typeof OWN) => [...OWN[dates], ...BOTH];
+
 /** An item leaves a phase when it arrives in the next one. Times in the same phase are added up. With `moved`, each visit has a row of its own, and the average adds them up. While it's still in a phase, how long it takes there isn't known yet. */
 export function phasesFrom(actions: Actions, spec: PhaseSpec): Phases;
 /** The same, for a log with an object for each action: `phasesFrom(log, { item: "request", phase: "step", time: "at", asOf: "2026-03-31" })`. */
@@ -49,7 +52,7 @@ export function phasesFrom(actions: Actions | readonly object[], asked: PhaseSpe
   // One word on its own would be read a letter at a time, and end nothing.
   if (!Array.isArray(done)) fail(`The phases have done: ${JSON.stringify(done)}. Use a list, such as done: ["Closed"].`);
   for (const [name, column] of Object.entries(also)) onlyThese(column, ["label", "names"], `"${name}" in also`);
-  const many = item?.length ?? 0, others = Object.entries(also), wrong = Object.keys(also).filter(name => [...OWN[dates], ...BOTH].includes(name));
+  const many = item?.length ?? 0, others = Object.entries(also), wrong = Object.keys(also).filter(name => takenBy(dates).includes(name));
   if (wrong.length) fail(`These names are taken, so call the columns something else: ${list(wrong)}.`);
   for (const [name, column] of [["phase", phase], ["time", time], ...others.map(([name, { names }]) => [name, names] as const)] as const) if ((column?.length ?? 0) !== many) fail(`The actions have ${many} items and ${column?.length ?? 0} of "${name}". They must match.`);
   if (!many) fail("There are no actions.");

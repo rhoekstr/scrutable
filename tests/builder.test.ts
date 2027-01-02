@@ -22,27 +22,31 @@ import type { Table } from "../src/data/table.ts";
 import { checkColumns } from "../src/data/answer.ts";
 import { partOf } from "../src/draw/parts.ts";
 import { CORE, questionsFor, readView, type ViewSpec } from "../src/draw/view.ts";
-import { chartOf, CHARTS, FIELDS, KINDS_LEFT, know, LEFT_TO_CODE, titleFor } from "../src/builder/charts.ts";
+import { chartOf, CHARTS, choicesFor, FIELDS, hasKind, know, LEFT_TO_CODE, titleFor } from "../src/builder/charts.ts";
 import { rawFrom, rawRows } from "../src/builder/read.ts";
 import { importOf, PLACES } from "../src/parts/code.ts";
 import { PARTS, PLACES as FILES_WITH_PLACES } from "../npm/parts.ts";
-import { fromSaved, readSetup, rowsFor, type Draft, type Setup, specFor, tableFor } from "../src/builder/saved.ts";
+import { fromSaved, readSetup, readyFrom, rowsFor, type Draft, type Setup, specFor, tableFor } from "../src/builder/saved.ts";
 import { changed, fieldsOf } from "../src/builder/fields.ts";
-import { codeFor, hasKind, setupFor, withType } from "../src/builder/setup.ts";
+import { likely, stepsFrom, stepsIn, waitingIn, withData, withSteps } from "../src/builder/steps.ts";
+import { codeFor, setupFor, withType } from "../src/builder/setup.ts";
 import { usCounties } from "../src/places/us-counties.ts";
 import { usStates } from "../src/places/us-states.ts";
 import { FILES } from "./files.ts";
 
 const SHAPES = { usStates, usCounties };
+/** An object for each row, from those or a list for each column. */
+const rowsIn = (data: ReturnType<typeof readyFrom>["data"]): Record<string, unknown>[] => Array.isArray(data) ? data : Array.from({ length: (Object.values(data)[0] as unknown[]).length }, (_, i) => Object.fromEntries(Object.entries(data).map(([name, all]) => [name, (all as unknown[])[i]])));
 /** Everything the builder knows about a file, and the charts it can start. */
 function load(file: string) {
-  const raw = rawRows(FILES[file]!), { setup, notes } = setupFor(raw, file), rows = rowsFor(setup, raw), known = know(setup.columns, {}, rows, SHAPES, setup.count);
+  const raw = rawRows(FILES[file]!), { setup, notes } = setupFor(raw, file), { setup: ready, data, used } = readyFrom(setup, raw), rows = rowsIn(data), { steps } = setup;
+  const known = know(ready.columns, ready.rates ?? {}, data, SHAPES, ready.count, steps && waitingIn(stepsIn(used, setup).order, steps));
   const views = CHARTS.flatMap((chart): { id: string; view: Draft }[] => { const start = chart.start(known); return typeof start === "string" ? [] : [{ id: chart.id, view: { ...start, title: titleFor(start, known) } as Draft }]; });
-  return { rows, setup, notes, known, views, ids: views.map(({ id }) => id) };
+  return { raw, rows, setup, ready, notes, known, views, ids: views.map(({ id }) => id) };
 }
 
 test("the builder asks for every setting of every chart, or says why not", () => {
-  assert.deepEqual([...Object.keys(FIELDS), ...Object.keys(KINDS_LEFT)].sort(), Object.keys(KINDS).concat("title").sort());
+  assert.deepEqual(Object.keys(FIELDS).sort(), Object.keys(KINDS).concat("title").sort());
   assert.deepEqual([...new Set(CHARTS.map(({ kind }) => kind))].sort(), Object.keys(FIELDS).sort(), "the list has every kind that there are settings for");
   const own = ["width", "height", "by", "value"], roots = (kind: string) => new Set(FIELDS[kind]!.map(({ key }) => key.split(".")[0]!));
   for (const kind of Object.keys(FIELDS)) if (kind !== "title") {
@@ -52,10 +56,10 @@ test("the builder asks for every setting of every chart, or says why not", () =>
   }
 });
 
-test("each of ten files gets a first dashboard, with every chart that the builder offers", () => {
+test("each of eleven files gets a first dashboard, with every chart that the builder offers", () => {
   const offered: Record<string, string[]> = {};
   for (const file of Object.keys(FILES)) {
-    const { rows, setup, views, ids } = load(file), table = tableFor(setup, rows);
+    const { rows, ready: setup, views, ids } = load(file), table = tableFor(setup, rows);
     assert.ok(table.rows > 0, file); assert.ok(ids.length >= 5, `${file} only has ${ids.join()}`);
     for (const { id, view } of views) {
       assert.equal(chartOf(view).id, id); assert.ok(view.title.trim() && !/undefined|\[object/.test(view.title), `${id}: ${view.title}`);
@@ -72,6 +76,8 @@ test("each of ten files gets a first dashboard, with every chart that the builde
   has("inspections.csv", ["trend", "pill", "distribution"], ["filled", "density"]);
   has("budget.txt", ["bars", "change", "level"], ["trend", "sankey"]);
   has("moves.csv", ["flows", "sankey", "filled"], ["trend", "points"]);
+  has("permit_log.csv", ["process", "distribution", "trend", "sankey", "expand"], ["density", "filled", "curve"]);
+  has("budget.txt", ["process", "expand"], []); has("survey.csv", ["expand"], ["process"]);
   has("trees.json", ["density", "distribution", "curve"], ["trend", "filled"]);
   has("graduation.csv", ["trend", "distribution", "bars"], ["filled", "pill"]);
 });
@@ -156,13 +162,14 @@ function checkChart(setup: Setup, view: Draft, table: Table) {
   if (read.layers) { const made = partOf("map")!.map!.withLayers([read], at); read = made.views[0]!; at = made.table; }
   const made = partOf(read.kind)?.derive?.(read, at); if (made) ({ view: read, table: at } = made);
   checkColumns(at, questionsFor(read, at));
+  if (view.kind === "expand") for (const inside of view.views as Draft[]) checkChart(setup, inside, table);
 }
 test("every setting that the builder offers works, on every chart that it starts", () => {
   const refused: string[] = [];
   for (const file of Object.keys(FILES)) {
-    const { rows, setup, known, views } = load(file), table = tableFor(setup, rows);
+    const { rows, ready: setup, known, views } = load(file), table = tableFor(setup, rows);
     for (const { id, view } of views) for (const field of fieldsOf(view, known, SHAPES)) {
-      const values = field.ask === "check" ? [true] : field.ask === "maybe" ? [true, false] : field.ask === "number" ? [/to$|max$/.test(field.key) ? 1e6 : 1] : field.ask === "choice" ? field.choices.map(([value]) => value || undefined) : field.ask === "words" ? [/(\{.*?\})/.exec(field.help!)![1]] : [];
+      const values = field.ask === "check" ? [true] : field.ask === "maybe" ? [true, false] : field.ask === "number" ? [/to$|max$/.test(field.key) ? 1e6 : 1] : field.ask === "choice" ? field.choices.map(([value]) => value || undefined) : field.ask === "words" ? [/(\{.*?\})/.exec(field.help ?? "{value}")![1]] : field.ask === "column" && ["process", "expand"].includes(view.kind) ? [...choicesFor(field.takes, known), ...(field.none ? [undefined] : [])] : [];
       for (const value of values) try { checkChart(setup, changed(view, field.key, value, known), table); } catch (error) { refused.push(`${id} ${field.key}: ${(error as Error).message}`); }
     }
   }
@@ -176,4 +183,85 @@ test("choosing what the other setting has swaps them, and a level has a target o
   const { known } = load("trees.json"), { views, known: budget } = load("budget.txt"), of = (id: string) => views.find(view => view.id === id)!.view, field = { kind: "density", title: "A", value: "x", along: "y" };
   const swapped = changed(field, "value", "y", known); assert.equal(swapped.value, "y"); assert.equal(swapped.along, "x");
   const level = of("level"), aimed = changed(level, "target.min", 5, budget); assert.ok(level.compare); assert.deepEqual([aimed.target, aimed.compare], [{ min: 5 }, undefined]); assert.equal(changed(aimed, "compare", level.compare, budget).target, undefined);
+});
+test("a log of steps is found, with the steps that end it, and other lists aren't taken for one", () => {
+  const { setup, known, ready } = load("permit_log.csv");
+  assert.deepEqual(setup.steps, { item: "permit", phase: "step", done: ["Issued", "Denied"] }); assert.deepEqual(known.waiting, ["Intake", "Review"]);
+  assert.deepEqual(Object.keys(ready.columns), ["here", "arrived", "left", "time", "finished", "phase", "next", "item", "day", "office"]);
+  for (const file of Object.keys(FILES)) if (file !== "permit_log.csv") assert.equal(load(file).setup.steps, undefined, file);
+  const found = (head: string, rows: string[]) => setupFor(rawRows([head, ...rows].join("\n")), "a.csv").setup.steps;
+  assert.equal(found("month,person,status", ["2026-01", "2026-02", "2026-03", "2026-04"].flatMap(month => ["Ana", "Bo"].map(who => `${month},${who},${month === "2026-04" && who === "Bo" ? "Away" : "Active"}`))), undefined, "the same status each month");
+  assert.equal(found("date,case,step,cost", ["2026-01-01,A,In,5", "2026-01-02,A,Out,7", "2026-01-03,B,In,5", "2026-01-04,B,Out,2"]), undefined, "it has a number of its own");
+  assert.deepEqual(found("date,case,step", ["2026-01-01,A,In", "2026-01-02,A,Out", "2026-01-03,B,In", "2026-01-04,C,In"]), undefined, "most have been in one step");
+  // One thing that just got to Check doesn't make that the end, and Out is as far as anything goes.
+  assert.deepEqual(found("date,case,step", ["2026-01-01,A,In", "2026-01-02,A,Check", "2026-01-03,B,In", "2026-01-04,B,Check", "2026-01-05,B,Out", "2026-01-06,C,In", "2026-01-07,C,Hold"]), { item: "case", phase: "step", done: ["Out"] });
+});
+test("what charts get from a log is what the file says", () => {
+  const { raw, setup, rows } = load("permit_log.csv"), at = new Map<string, { when: number; step: string }[]>();
+  // Worked out again in another way: each permit's latest step, by the real time.
+  for (const { permit, step, arrived } of raw as Record<string, string>[]) { const list = at.get(permit!) ?? []; list.push({ when: Date.parse(`${arrived} UTC`), step: step! }); at.set(permit!, list); }
+  const waiting = (step: string) => [...at.values()].filter(list => list.sort((a, b) => a.when - b.when).at(-1)!.step === step).length, here = (step: string) => rows.filter(row => row.phase === step).reduce((sum, row) => sum + Number(row.here), 0);
+  assert.ok(waiting("Review") > 3); for (const step of ["Intake", "Review"]) assert.equal(here(step), waiting(step), step);
+  const days = [...at.values()].flatMap(list => list.flatMap(({ when, step }, i) => step === "Intake" && list[i + 1] ? (list[i + 1]!.when - when) / 864e5 : [])), made = rows.filter(row => row.phase === "Intake" && row.left === 1).map(row => Number(row.time));
+  assert.ok(Math.abs(made.reduce((a, b) => a + b) - days.reduce((a, b) => a + b)) < 1e-6, "with the time of day");
+  const view = { kind: "process", title: "Steps", by: "phase", order: ["Intake", "Review"] }, spec = fromSaved(JSON.stringify({ ...setup, views: [view] }), FILES["permit_log.csv"]!);
+  assert.equal((spec.table as Table).rows, rows.length); assert.deepEqual(spec.views, [view]);
+});
+test("turning a log on or off keeps what still fits, and says how many charts are gone", () => {
+  const { raw, setup, views } = load("permit_log.csv"), of = (id: string) => views.find(view => view.id === id)!.view, whole: Setup = { ...setup, filters: ["office", "phase"], rates: { share: { label: "Share", divide: ["left", "arrived"], format: ".0%" } }, views: [of("process"), of("trend"), { kind: "title", title: "A" }] };
+  const off = withSteps(whole, raw, undefined); assert.equal(off.gone, 2); assert.deepEqual(off.setup.filters, ["office"]); assert.equal(off.setup.rates, undefined); assert.equal(off.setup.steps, undefined);
+  const on = withSteps({ ...off.setup, views: [{ kind: "number", title: "Rows", value: "rows" }, { kind: "bars", title: "B", value: "rows", by: "office" }] }, raw, setup.steps); assert.equal(on.gone, 2);
+  // A step that ends it has no box, and the order that someone gave stays.
+  const other = withSteps({ ...whole, views: [{ ...of("process"), order: ["Review", "Intake"] }] }, raw, { item: "permit", phase: "step", done: ["Issued"] }); assert.equal(other.gone, 0); assert.deepEqual(other.setup.views[0]!.order, ["Review", "Denied", "Intake"], "a new one goes after the step before it");
+  assert.throws(() => withSteps(whole, raw, { item: "step", phase: "step" }), /two different columns/); assert.throws(() => readyFrom({ ...setup, steps: stepsFrom(setup, raw, "step", "permit") }, raw), /40 different steps, and there can be up to 30/);
+});
+test("steps are in order by their time of day, and rows that don't say what moved are left out", () => {
+  const day = (who: string, at: string) => ["15:00,Closed", "12:00,Review", "10:00,Intake"].map(row => `${who},${row.split(",")[1]},${at} ${row.split(",")[0]}`), head = "case,step,at";
+  // The newest rows are first, as many systems send them.
+  const file = [head, ...["C", "B", "A"].flatMap(who => day(who, "2026-03-04")), ",Closed,2026-03-04 09:00", ",Intake,2026-03-04 11:00"].join("\n"), raw = rawRows(file), { setup } = setupFor(raw, "a.csv"), { used, data } = readyFrom(setup, raw), rows = rowsIn(data);
+  assert.deepEqual(setup.steps, { item: "case", phase: "step", done: ["Closed"] }); assert.deepEqual(stepsIn(used, setup).order, ["Intake", "Review", "Closed"]); assert.equal(used.length, 9); assert.ok(rows.every(row => row.item !== "Not given"));
+  assert.match(codeFor({ ...setup, views: [] }, "a.csv"), /phasesFrom\(rows\.filter\(row => row\["case"\] !== "Not given"\), \{/);
+});
+test("new data can have other steps, and charts in cards keep up too", () => {
+  const rows = (steps: string[]) => ["A", "B", "C"].flatMap(who => steps.map((step, i) => `${who},${step},2026-03-0${i + 1}`)), file = (...steps: string[]) => ["case,step,at", ...rows(steps)].join("\n");
+  const old = { ...setupFor(rawRows(file("Intake", "Review", "Closed")), "a.csv").setup, asOf: "2026-03-31" }, map: Draft = { kind: "process", title: "Steps", by: "phase", order: ["Intake", "Review"] }, whole: Setup = { ...old, views: [map, { kind: "expand", title: "More", columns: [{ kind: "number", value: "here" }], views: [{ ...map, title: "Inside" }] }] };
+  const orders = (setup: { views: unknown }) => { const [first, card] = setup.views as Draft[]; return [first!.order, card!.views![0]!.order]; }, twice = (order: string[]) => [order, order];
+  assert.deepEqual(orders(withData(whole, rawRows(file("Intake", "Legal", "Review", "Closed")))), twice(["Intake", "Legal", "Review"])); assert.deepEqual(orders(withData(whole, rawRows(file("Intake", "Closed")))), twice(["Intake"]));
+  assert.deepEqual(withData(whole, rawRows(file("Intake", "Review", "Done"))).steps!.done, ["Done"]); assert.deepEqual(orders(fromSaved(whole, file("Intake", "Legal", "Closed"))), twice(["Intake", "Legal"]));
+  assert.deepEqual(orders(withSteps(whole, rawRows(file("Intake", "Review", "Closed")), { ...whole.steps!, done: ["Closed", "Review"] }).setup), twice(["Intake"]));
+});
+test("the column with the steps is the one that things move through", () => {
+  const found = (text: string) => { const raw = rawRows(text), setup = setupFor(raw, "a.csv").setup; return likely(setup, rowsFor({ ...setup, steps: undefined } as never, raw)); };
+  const both = found(["case,status,step,at", "A,Active,In,2026-01-01", "A,Active,Check,2026-01-02", "B,Paused,In,2026-01-03", "B,Paused,Out,2026-01-04", "C,Active,In,2026-01-05"].join("\n")); assert.deepEqual([both.item, both.phase], ["case", "step"]);
+  const one = found(["ticket,stage,day", "A,In,2026-01-01", "B,In,2026-01-02", "C,In,2026-01-03"].join("\n")); assert.deepEqual([one.item, one.phase], ["ticket", "stage"]);
+});
+test("a column in the file with a name that a log uses isn't taken for the log's", () => {
+  const raw = rawRows(["ticket,stage,day,time,team", "A,In,2026-01-01,5,X", "A,Out,2026-01-02,7,X", "B,In,2026-01-03,9,Y"].join("\n")), { setup } = setupFor(raw, "a.csv"), chart = { kind: "bars", title: "Time by team", value: "time", by: "team" };
+  assert.equal(setup.steps, undefined); const on = withSteps({ ...setup, title: "All {stage}", views: [chart] }, raw, { item: "ticket", phase: "stage" }); assert.equal(on.gone, 1); assert.equal(on.setup.title, "All Stage");
+  assert.equal(withSteps({ ...on.setup, views: [chart] }, raw, undefined).gone, 1);
+});
+test("a saved dashboard can't put code of its own in what people copy, or hide what's wrong with it", () => {
+  const { setup, raw } = load("permit_log.csv"), card = (more: object) => ({ ...setup, views: [{ kind: "expand", title: "A", views: [{ kind: "trend", title: "B", value: "here" }], ...more }] });
+  for (const opens of [{ places: "(globalThis.OWNED = 1)" }, [[[]]], "sideways"]) assert.throws(() => readSetup(card({ opens })), /isn't a saved dashboard/);
+  assert.throws(() => codeFor(card({ places: "(globalThis.OWNED = 1)" }) as never, "a.csv"), /can't be the name of a set of shapes/);
+  const wrong = { ...setup, columns: { ...setup.columns, permit: { type: "evil", label: "Permit" } } } as never; assert.throws(() => readyFrom(wrong, raw), /has to be a category|has type "evil"/);
+  const other = { ...setup, columns: { ...setup.columns, office: { type: "category", label: "Office", more: 1 } } } as never; assert.throws(() => readyFrom(other, raw), /"more", which isn't a setting/);
+  // Two rows for one visit would count as two, so it counts arrivals.
+  const hidden = { ...setup, hide: { below: 10 } }; assert.deepEqual(readyFrom(hidden, raw).setup.hide, { below: 10, count: "arrived" }); assert.match(codeFor({ ...hidden, views: [] }, "a.csv"), /hide: \{ below: 10, count: "arrived" \}/);
+  for (const [change, says] of [[{ asOf: "2025-01-01" }, /The data goes up to/], [{ steps: { ...setup.steps!, done: ["Intake", "Review", "Issued", "Denied"] } }, /Leave at least one unchecked/]] as [Partial<Setup>, RegExp][]) assert.throws(() => readyFrom({ ...setup, ...change }, raw), says);
+});
+test("the code for a log says how its steps become numbers, and has only the columns it uses", () => {
+  const { setup, views } = load("permit_log.csv"), code = codeFor({ ...setup, rates: { share: { label: "Share", divide: ["left", "arrived"], format: ".0%" } }, views: [views.find(({ id }) => id === "process")!.view] }, "log.csv");
+  for (const part of ['import { dashboard } from "@awrylabs/scrutable";', 'import { phasesFrom } from "@awrylabs/scrutable/process";', 'times: ["arrived"]', "phasesFrom(rows.filter(row => row[", 'done: ["Issued", "Denied"]', "...phases,", "rates: { ...phases.rates,\n      share: {"]) assert.ok(code.includes(part), `${part} isn't in:\n${code}`);
+  assert.match(code, /version 2\.19\.0 or later/); assert.doesNotMatch(code, /P-100|rows: \{|import "@awrylabs\/scrutable\/process"/);
+  for (const steps of [[], "step", { item: "permit" }, { item: "permit", phase: "step", done: "Issued" }, { item: "permit", phase: "step", unit: "weeks" }]) assert.throws(() => readSetup({ ...setup, steps }), /isn't a saved dashboard/);
+  assert.throws(() => readSetup({ ...setup, steps: { item: "permit", phase: "step", ends: [] } }), /"ends", which isn't a setting/);
+});
+test("an Expanding Card with a row for each name has nothing that compares those names", () => {
+  const { known, views } = load("inspections.csv"), card = views.find(({ id }) => id === "expand")!.view, rows = changed(card, "by", "Inspector", known), inside = (view: Draft) => (view.views as Draft[]).map(({ kind, by }) => [kind, by]);
+  assert.deepEqual(inside(card), [["trend", undefined], ["bars", "Inspector"]]); assert.deepEqual(inside(rows), [["trend", undefined]], "there's no other category"); assert.equal(rows.title, "Each inspector");
+  const { known: moves } = load("moves.csv"), other = changed({ kind: "expand", title: "A", views: [{ kind: "bars", title: "People by from state", value: "people", by: "from_state" }] }, "by", "from_state", moves);
+  assert.deepEqual(inside(other), [["bars", "to_state"]]); assert.deepEqual(other.columns, [{ kind: "number", value: "people" }]); assert.equal((other.views as Draft[])[0]!.title, "People by to state");
+  const one = changed({ ...other, scales: "shared", columns: [{ kind: "bars", value: "people", by: "to_state" }] }, "by", undefined, moves); assert.equal(one.columns, undefined); assert.equal(one.scales, undefined);
+  for (const inner of [undefined, [{ kind: "title", title: "A" }], [{ kind: "expand", title: "A", views: [] }]]) assert.throws(() => readSetup({ ...load("moves.csv").setup, views: [{ kind: "expand", title: "A", views: inner }] }), /isn't a saved dashboard/);
 });

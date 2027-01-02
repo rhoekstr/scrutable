@@ -2,13 +2,12 @@
 
 Every chart on a dashboard comes from one table, so they can filter each other and always agree.
 
-**Five things change a number, or leave one out, without an error,** so check these first:
+**Four things change a number, or leave one out, without an error,** so check these first:
 
 1. **A percent or an average goes in as two totals,** in `rates`. A column of averages would be added up.
-2. **When half of a rate is missing, send `null` for both halves.** Otherwise the other half still counts.
-3. **A missing number is `null`.** In JavaScript, `Number("")` is 0.
-4. **`overTime` says what several dates come to:** `"sum"` for what happens, such as sales, and `"last"` for what you count at a moment, such as employees.
-5. **For "per 1,000 people",** send the people in thousands.
+2. **A missing number is `null`.** In JavaScript, `Number("")` is 0.
+3. **`overTime` says what several dates come to:** `"sum"` for what happens, such as sales, and `"last"` for what you count at a moment, such as employees.
+4. **For "per 1,000 people",** send the people in thousands.
 
 ## The table
 
@@ -50,7 +49,7 @@ table(spec, { month: ["2026-12", "2026-12"], region: ["North", "South"], sales: 
 
 With lists, every column needs the same number of rows.
 
-**From a CSV file,** [`readRows()`](builder.md#read-a-csv-file-in-code) makes the rows from the same `columns`. To do it without code, use [the dashboard builder](builder.md).
+**From a CSV file,** [`readRows()`](builder.md#read-a-csv-file-in-code) makes the rows from the same `columns`. To do it without code, try [the dashboard builder](builder.md), an early beta.
 
 **A whole dashboard can be JSON.** In place of what `table()` makes, a dashboard's `table` can have the same settings with `data` beside them: `{ source, asOf, date, columns, rates, data }`. `table()` saves work when two dashboards share one table. JSON can't hold the shapes of a map, so add `places` in code.
 
@@ -95,17 +94,19 @@ table({
 
 **Missing is never zero.** It shows as "No data", and a line breaks there. Send a missing number as `null`, and don't leave its row out, because a total can't tell that a row was left out. In JavaScript, `Number("")` is 0, so look for empty cells first when you read a file. [`readRows()`](builder.md#read-a-csv-file-in-code) does that for a CSV or JSON file.
 
-**When only some of the numbers behind a value are missing,** the chart and the table say so. A line goes through what the others add up to, and the table marks that date "(some missing)". A rate with missing parts is only approximate, because its two halves may be missing different rows.
+**When only some of the numbers behind a value are missing,** the chart and the table say so. A line goes through what the others add up to, and the table marks that date "(some missing)". 
+
+**A percent or an average leaves out a row when either of its two numbers is missing.** Otherwise, a room's seats would count against nobody. Under the chart, it says how many rows that is in all of the data, such as "This leaves out 7 of the 600 rows in the data, because a number is missing." Each column's own total still has every number. There are two exceptions, where every number counts: when no row has both, and when the two have a different `overTime`, such as a year's visits and the people at its end.
 
 **A chart with nothing to show says why:** the filters match nothing, the numbers are missing or hidden, everything counts as zero, or it would divide by zero. A rate of zero out of zero says "No data", such as an average time when nothing has finished yet.
 
 ## Hide small counts
 
-This is often called small-number suppression. **It's for presentation, and it doesn't protect the data.** The numbers are still in the page, and comparing charts, a state's bar with its counties, the layers of a map, dates or filters can show what some of them are. If the data has to be protected, do that before you send it.
+This is often called small-number suppression. **It's for presentation, and it doesn't protect the data.** The numbers are still in the page, and comparing charts, a state's bar with its counties, the layers of a map, an average with the totals it's made of, dates or filters can show what some of them are. If the data has to be protected, do that before you send it.
 
 **What a chart shows is the choice of whoever provides the data.** A bar with a count of 1 may be a person, and Scrutable can't know that. So the table asks:
 
-- `hide: { below: 5, count: "employees" }` hides every number that comes from fewer than 5 employees, including 0. That covers averages, targets and plans too, and it follows the filters. `below` is 2 or more. `count` is a number column. Without it, each row you send counts as one, so set it if your rows are already totals.
+- `hide: { below: 5, count: "employees" }` hides every number that comes from fewer than 5 employees, including 0. Rows where the number is missing don't count. That covers averages, targets and plans too, and it follows the filters. `below` is 2 or more. `count` is a number column. Without it, each row you send counts as one, so set it if your rows are already totals.
 - **Counts add up over dates too.** On a number that adds up every date, one person with a row for each month counts as 12 in a year. To count people, use a column with `overTime: "last"`.
 - **The hidden numbers on a date have to reach the floor together.** If they don't, the next smallest is hidden too, and so on. Otherwise, anyone could subtract the others from the total. The names someone has chosen are treated the same way. A survey, a Sankey chart, a heat table with `across` and a categorical map don't do that for every pair of names.
 - Charts split by the same column hide the same names on the same date, except while the play button shows one date. A heat table, a categorical map or a pill can hide more than the others do. When another view adds up the dates a trend shows, even as a target or a comparison, a name with a hidden date usually has a second one hidden. "Others" is hidden when it would give away the names in it.

@@ -111,3 +111,10 @@ test("a day that comes first is remembered, and a date that most rows don't have
   assert.equal(columnsOf("Visit date,Follow-up date,n\n25/12/2026,2027-01-02,1\n26/12/2026,,2\n27/12/2026,2027-01-04,3").date, "Visit date");
   const closed = columnsOf("Case,Closed\nA,\nB,\nC,\nD,2026-10-01\nE,2026-10-03"); assert.equal(closed.date, undefined); assert.match(closed.notes.Closed!, /^Most rows don't have one/);
 });
+test("a date column can keep the time of day, as it's written", () => {
+  const columns = { at: { type: "date", label: "At" } } as const, read = (cell: string) => readRows(`at,x\n"${cell}",1`, columns, { times: ["at"] })[0]!.at;
+  for (const [cell, made] of [["2026-03-14T09:30", "2026-03-14T09:30"], ["2026-03-14 9:30:05", "2026-03-14T09:30:05"], ["2026-03-31T23:30:00-05:00", "2026-03-31T23:30:00"], ["2026-03-14 09:30:00+00", "2026-03-14T09:30:00"], ["3/14/2026 12:05 AM", "2026-03-14T00:05"], ["3/14/2026, 2:05 p.m.", "2026-03-14T14:05"], ["3/14/2026", "2026-03-14"], ["2026-03-14 25:10", "2026-03-14"], ["2026-03", "2026-03-01"]]) assert.equal(read(cell!), made, cell);
+  assert.equal(readRows("at,x\n2026-03-14T09:30,1", columns)[0]!.at, "2026-03-14"); assert.throws(() => readRows("at,x\n2026-03-14,1", columns, { times: ["x"] }), /times is a list of date columns/);
+  // One long cell used to take seconds, and more for each space.
+  assert.equal(read(`2026-07-01 1:00${" ".repeat(1e6)}x`), "2026-07-01");
+});

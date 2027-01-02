@@ -63,8 +63,10 @@ test("every number matches DuckDB after each of 100 random filters, including Ot
       const key = !q.by ? "''" : `case when ${q.by} in (${shown.map(n => `'${n}'`).concat("''")}) then ${q.by} else 'others' end`;
       // Something counted at a moment uses only the last date.
       const parts = partsOf(spec, q.value)!, only = (part: string) => !q.eachDate && (spec.columns[part] as NumberSpec).overTime === "last" ? ` filter (where month = '${to}')` : "";
+      // A rate leaves out the rows with only one of its numbers, unless the two use different dates.
+      const isPaired = parts.length > 1 && new Set(parts.map(part => (spec.columns[part] as NumberSpec).overTime)).size === 1, own = (p: string) => isPaired ? `(case when ${parts.find(other => other !== p)} is null then null else ${p} end)` : p;
       const sql = `select ${q.eachDate ? "month" : `'${to}'`} as d, ${key} as k, ${parts.map((p, n) =>
-        `sum(${p})${only(p)} as v${n}, (count(*)${only(p)} - count(${p})${only(p)}) as g${n}, count(*)${only(p)} as r${n}`)} from t where ${where.join(" and ")} group by 1, 2`;
+        `sum(${own(p)})${only(p)} as v${n}, (count(*)${only(p)} - count(${own(p)})${only(p)}) as g${n}, count(*)${only(p)} as r${n}`)} from t where ${where.join(" and ")} group by 1, 2`;
       const expected = new Map((await (await db.run(sql)).getRowObjects()).map(r => [`${r.d}|${r.k}`, r]));
 
       answer.dates.forEach((date, d) => answer.items.forEach((item, k) => {

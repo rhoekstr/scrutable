@@ -1,9 +1,17 @@
 // The charts people can add: the question each one answers, what it needs, how it starts, and what it asks for.
 import type { Places } from "../data/places.ts";
-import type { ColumnSpec, RateSpec } from "../data/table.ts";
+import type { ColumnSpec, Input, RateSpec } from "../data/table.ts";
+import { AVERAGE, HERE, LEFT, NEXT } from "../data/own.ts";
+import { partOf } from "../draw/parts.ts";
+import { CORE, type ViewSpec } from "../draw/view.ts";
 import { lower } from "../draw/words.ts";
 import type { Row } from "./read.ts";
-import type { Draft } from "./saved.ts";
+import { chartsIn, type Draft } from "./saved.ts";
+
+/** Whether a page has imported a kind of chart. */
+export const hasKind = (kind: string) => kind === "title" || Object.hasOwn(CORE, kind) || !!partOf(kind as ViewSpec["kind"]);
+/** What a Process Map shows for a log of steps when nothing else is chosen: how many are there, and for how long on average. */
+export const USUAL = { value: HERE, wide: AVERAGE };
 
 /** What's known about the data. */
 export type Known = {
@@ -19,35 +27,42 @@ export type Known = {
   /** The shapes that a column's names are in. */
   placesIn: Record<string, string>;
   at: { latitude: string; longitude: string } | undefined;
+  /** The names in each category that has few, in the order that the file has them. */
+  listed: Record<string, string[]>;
+  /** In a log of steps, the ones that things wait in, in order. */
+  waiting?: string[] | undefined;
 };
 
-/** As many tiles as a map has room for. */
-const MOST_TILES = 300;
+/** As many tiles as a map has room for, and as many boxes as a Process Map has. */
+const MOST_TILES = 300, MOST_BOXES = 12;
 const letters = (name: string) => name.trim().normalize().toLowerCase();
-export function know(columns: Record<string, ColumnSpec>, rates: Record<string, RateSpec>, rows: Row[], shapes: Record<string, Places>, count: string | undefined): Known {
-  const names: Known["names"] = Object.create(null), placesIn: Known["placesIn"] = Object.create(null), all = Object.entries(columns), date = all.find(([, { type }]) => type === "date")?.[0];
+export function know(columns: Record<string, ColumnSpec>, rates: Record<string, RateSpec>, data: Row[] | Input, shapes: Record<string, Places>, count: string | undefined, waiting?: string[]): Known {
+  const values = (name: string) => Array.isArray(data) ? data.map(row => row[name]) : Array.from(data[name] as ArrayLike<unknown>);
+  const names: Known["names"] = Object.create(null), listed: Known["listed"] = Object.create(null), placesIn: Known["placesIn"] = Object.create(null), all = Object.entries(columns), date = all.find(([, { type }]) => type === "date")?.[0];
   // A short name that several places have, such as Dallas, doesn't say which one it is.
   const known = Object.entries(shapes).map(([name, { places }]) => { const codes = new Map<string | undefined, number>(); for (const { code } of places) codes.set(code, (codes.get(code) ?? 0) + 1); return [name, new Set(places.flatMap(p => [p.name, ...(p.code && codes.get(p.code) === 1 ? [p.code] : []), ...p.also ?? []].map(letters)))] as const; });
   for (const [name, { type }] of all) if (type === "category" || type === "groups") {
-    names[name] = [...new Set(rows.flatMap(row => row[name] as string | string[]))].sort();
+    const all = [...new Set(values(name).flat() as string[])];
+    if (type === "category" && all.length <= MOST_BOXES) listed[name] = [...all];
+    names[name] = all.sort();
     const found = type === "category" && known.find(([, places]) => names[name]!.length && names[name]!.filter(n => places.has(letters(n))).length >= 0.8 * names[name]!.length);
     if (found) placesIn[name] = found[0];
   }
   let first = "9", last = "";
-  if (date) for (const row of rows) { const at = String(row[date]); if (at < first) first = at; if (at > last) last = at; }
+  if (date) for (const day of values(date)) { const at = String(day); if (at < first) first = at; if (at > last) last = at; }
   const months = (at: string) => Number(at.slice(0, 4)) * 12 + Number(at.slice(5, 7));
   // "Long" can also be how long something took.
-  const degrees = (pattern: RegExp, most: number) => all.find(([name, { type, label }]) => type === "number" && (pattern.test(name.replace(/_/g, " ")) || pattern.test(label)) && rows.every(row => Math.abs(Number(row[name])) <= most))?.[0], latitude = degrees(/\b(lat|latitude)\b/i, 90), longitude = degrees(/\b(lon|lng|long|longitude)\b/i, 180);
-  return { columns, rates, date, count, names, hasYear: !!last && months(last) - months(first) >= 12, shapes: Object.keys(shapes), fewShapes: Object.keys(shapes).filter(name => shapes[name]!.places.length <= MOST_TILES), placesIn, at: latitude && longitude ? { latitude, longitude } : undefined };
+  const degrees = (pattern: RegExp, most: number) => all.find(([name, { type, label }]) => type === "number" && (pattern.test(name.replace(/_/g, " ")) || pattern.test(label)) && values(name).every(value => Math.abs(Number(value)) <= most))?.[0], latitude = degrees(/\b(lat|latitude)\b/i, 90), longitude = degrees(/\b(lon|lng|long|longitude)\b/i, 180);
+  return { columns, rates, date, count, names, listed, waiting, hasYear: !!last && months(last) - months(first) >= 12, shapes: Object.keys(shapes), fewShapes: Object.keys(shapes).filter(name => shapes[name]!.places.length <= MOST_TILES), placesIn, at: latitude && longitude ? { latitude, longitude } : undefined };
 }
 
 /** Which columns a setting can take. */
-export type Takes = "total" | "sum" | "number" | "split" | "category" | "groups" | "yesno" | "words";
+export type Takes = "total" | "sum" | "number" | "split" | "category" | "groups" | "yesno" | "words" | "boxes";
 /** The columns and rates for a setting, best first: the row count is last, and a column with a few names comes before one with one or hundreds. */
-export function choicesFor(takes: Takes, { columns, rates, names, count, at }: Known): string[] {
+export function choicesFor(takes: Takes, { columns, rates, names, count, at, listed, waiting }: Known): string[] {
   const all = Object.entries(columns), numbers = all.filter(([name, c]) => c.type === "number" && name !== at?.latitude && name !== at?.longitude && name !== count), of = (...types: string[]) => all.filter(([, { type }]) => types.includes(type)).map(([name]) => name);
   const last = count && columns[count] ? [count] : [], sums = [...numbers.filter(([, c]) => c.type === "number" && c.across !== "none").map(([name]) => name), ...last];
-  const few = (found: string[]) => { const rank = (name: string) => { const many = names[name]?.length ?? 0; return many < 2 ? 2 : many <= 12 ? 0 : 1; }; return found.toSorted((a, b) => rank(a) - rank(b)); };
+  const few = (found: string[]) => { const rank = (name: string) => { const many = names[name]?.length ?? 0; return waiting && name === NEXT ? 3 : many < 2 ? 2 : many <= 12 ? 0 : 1; }; return found.toSorted((a, b) => rank(a) - rank(b)); };
   switch (takes) {
     case "total": return [...sums.slice(0, sums.length - last.length), ...Object.keys(rates), ...of("yesno"), ...last];
     case "sum": return sums;
@@ -57,6 +72,7 @@ export function choicesFor(takes: Takes, { columns, rates, names, count, at }: K
     case "groups": return of("groups");
     case "yesno": return of("yesno");
     case "words": return of("text", "category");
+    case "boxes": return few(of("category").filter(name => listed[name]));
   }
 }
 export const labelOf = (name: unknown, { columns, rates }: Pick<Known, "columns" | "rates">) => columns[String(name)]?.label ?? rates[String(name)]?.label ?? String(name);
@@ -104,6 +120,8 @@ export const FIELDS: Record<string, Field[]> = {
   survey: [value("sum", "How many people each row is"), by("A row for each", "category"), { key: "answers.column", label: "Answers", ask: "column", takes: "category" }, { key: "answers.order", label: "Answers in order", help: "From one end to the other, one on each line.", ask: "names", from: "answers.column" }, { key: "answers.none", label: "Answers that aren't on the scale", help: "Such as Not applicable, one on each line.", ask: "names", from: "", more: true }, { key: "sides", label: "Bars on both sides of a line", ask: "check" }, order("questions", "Questions in order", "by"), TIP],
   heat: [value("total"), by("A row for each"), { key: "across", label: "A column for each", ask: "column", takes: "split", none: "Date" }, order("order", "Columns in order", "across"), { key: "each", label: "Each date is", ask: "choice", choices: [["", "Whatever fits"], ["day", "A day"], ["week", "A week"], ["month", "A month"], ["quarter", "A quarter"], ["year", "A year"]], more: true }, ...scale("scale", "The shades"), TIP],
   map: [value("total"), by("Places", "category"), { key: "places", label: "Shapes", ask: "shapes" }, TILES, { key: "across", label: "Color each place by its largest", ask: "column", takes: "category", none: "Don't" }, { key: "layers", label: "Maps in the stack", help: "From the largest places to the smallest.", ask: "layers" }, { key: "to", label: "Where each one goes", ask: "column", takes: "category", none: "Nowhere", more: true }, { key: "shade", label: "Shade each dot by", ask: "column", takes: "total", none: "Nothing", more: true }, { key: "regions", label: "Pull the regions apart", ask: "check", more: true }, ...scale("scale", "The shades"), TIP],
+  process: [by("A box for each", "boxes"), { key: "value", label: "Height", ask: "column", takes: "total", none: "How many are there" }, { key: "valueAs", label: "When that is", ask: "choice", choices: [["", "Now"], ["most", "The most at once"], ["change", "How much it went up or down"]] }, { key: "wide", label: "Number under each box", ask: "column", takes: "total", none: "The average time" }, { key: "order", label: "Steps in order", help: "One on each line, from first to last.", ask: "names", from: "by" }, ABOUT, TIP],
+  expand: [{ key: "text", label: "Words in the row", ask: "words" }, by("A row for each", "category", "One row for everything"), { key: "columns", label: "Small charts in the row", ask: "small", most: 6 }, { key: "opens", label: "Its charts open", help: "While you edit, they always open under the row.", ask: "choice", choices: [["", "Under the row"], ["popup", "Over the page"]] }, SCALES],
   table: [by("A row for each", "category"), { key: "columns", label: "Columns", ask: "small", most: 6 }, SCALES],
   multiples: [by("A chart for each", "category"), { key: "chart", label: "The chart", ask: "small", most: 1 }, SCALES],
 };
@@ -111,9 +129,9 @@ export const FIELDS: Record<string, Field[]> = {
 export const LEFT_TO_CODE: Record<string, Record<string, string>> = {
   trend: { projection: "It needs columns made for it." }, change: { earlier: "It's what it does without a column for Before." },
   map: { at: "A Point Map and a Map Stack find the latitude and longitude by themselves.", toAt: "It's for a flow map without shapes.", levels: "It's a shorter way to write layers.", apart: "The shapes already say which places go in a box of their own." },
+  process: { wideAs: "The width is only written in a log of steps.", to: "A log of steps has it.", moves: "A log of steps has it.", arrivals: "A log of steps has it." },
+  expand: { views: "They're charts of their own, with a list of them in the panel." },
 };
-/** Kinds that the builder can't make yet. */
-export const KINDS_LEFT: Record<string, string> = { process: "Process Map", expand: "Expanding Card" };
 
 /** Scales that people answer on, from one end to the other. */
 const ANSWERS = [
@@ -152,15 +170,18 @@ const needs = <T extends Record<string, Need<unknown>>>(all: T, make: (found: { 
 };
 const total = (k: Known): Need => [choicesFor("total", k)[0], A_NUMBER], sum = (k: Known): Need => [choicesFor("sum", k)[0], "a number that adds up"], split = (k: Known): Need => [choicesFor("split", k)[0], A_CATEGORY], category = (k: Known): Need => [choicesFor("category", k)[0], A_CATEGORY], dated = (k: Known): Need => [k.date, "a date"];
 /** The number columns, without the rates and the row count. */
-const measured = (k: Known) => choicesFor("number", k).filter(name => k.columns[name] && name !== k.count);
+const measured = (k: Known) => k.waiting ? ["time"] : choicesFor("number", k).filter(name => k.columns[name] && name !== k.count);
 /** How a number reads. Two that read the same way can be compared. */
 const formatOf = (k: Known, name: string) => { const c = k.columns[name]; return c?.type === "number" ? c.format : k.rates[name]?.format ?? ".0%"; };
 const sameUnit = (k: Known) => { const all = choicesFor("total", k), same = all.find(a => all.some(b => a !== b && formatOf(k, a) === formatOf(k, b))); return same && all.filter(name => formatOf(k, name) === formatOf(k, same)).slice(0, 5); };
 /** Whether a number has an earlier one while every date shows. One that adds up over all of them doesn't. */
 const hasEarlier = (k: Known, value: string) => { const c = k.columns[value]; return k.hasYear && c?.type === "number" && c.overTime === "last"; };
+/** Whether a number is how many there are at a moment. One that adds up over dates can't be set against it. */
+const isMoment = (k: Known, name: string) => { const c = k.columns[name]; return c?.type === "number" && (c.overTime === "last" || c.overTime === "running"); };
 /** Something to set a number against: last year, or another number. */
-const against = (k: Known, value: string) => hasEarlier(k, value) ? { earlier: true } : (other => other ? { compare: other } : undefined)(choicesFor("total", k).find(name => name !== value && name !== k.count && formatOf(k, name) === formatOf(k, value)));
+const against = (k: Known, value: string) => hasEarlier(k, value) ? { earlier: true } : (other => other ? { compare: other } : undefined)(choicesFor("total", k).find(name => name !== value && name !== k.count && formatOf(k, name) === formatOf(k, value) && isMoment(k, name) === isMoment(k, value)));
 const second = (k: Known): Need<ReturnType<typeof against>> => [against(k, choicesFor("total", k)[0] ?? ""), "a second number in the same unit, or one that's counted at a moment, with dates more than a year apart"];
+const boxes = (k: Known) => choicesFor("boxes", k).find(name => k.names[name]!.length > 1), two = (k: Known) => choicesFor("total", k).filter(name => name !== k.count && k.columns[name]?.type !== "yesno");
 const places = (k: Known, few = false): Need<[by: string, places: string]> => [placed(k, few), "a column of places, such as states"];
 
 export const CHARTS: Chart[] = [
@@ -177,10 +198,10 @@ export const CHARTS: Chart[] = [
   { id: "lines", kind: "lines", name: "Multi-Line", asks: "How did these numbers change together?", start: k => needs({ date: dated(k), values: [sameUnit(k), "two numbers in the same unit"] }, ({ values }) => ({ kind: "lines", values })) },
   { id: "dual", kind: "dual", name: "Dual Axis", asks: "Did two different numbers move together?", start: k => needs({ date: dated(k), values: [choicesFor("total", k).length > 1 && choicesFor("total", k).slice(0, 2), "two numbers"] }, ({ values }) => ({ kind: "dual", values })) },
   { id: "change", kind: "change", name: "Before/After", asks: "Who went up, and who went down?", start: k => needs({ value: total(k), by: split(k), other: second(k) }, ({ value, by, other }) => ({ kind: "change", value, by, ...("compare" in other && other) })) },
-  { id: "distribution", kind: "distribution", name: "Distribution", asks: "Where are most of them?", start: k => needs({ value: [measured(k)[0], A_NUMBER] }, ({ value }) => ({ kind: "distribution", value })) },
+  { id: "distribution", kind: "distribution", name: "Distribution", asks: "Where are most of them?", start: k => needs({ value: [measured(k)[0], A_NUMBER] }, ({ value }) => ({ kind: "distribution", value, ...(k.waiting && { per: "item", count: LEFT }) })) },
   { id: "density", kind: "density", name: "Density", asks: "Do two numbers go together?", start: k => { const all = measured(k); return needs({ two: [all[1], "two numbers in each row"] }, () => ({ kind: "density", value: all[0], along: all[1] })); } },
   { id: "curve", kind: "curve", name: "Curve", asks: "What is it at each step along a number?", start: k => needs({ along: [choicesFor("number", k).find(name => { const c = k.columns[name]; return c?.type === "number" && c.across === "none"; }), "a number that doesn't add up, such as a distance"], value: [choicesFor("sum", k).find(name => name !== k.count), "another number"] }, found => ({ kind: "curve", ...found })) },
-  { id: "sankey", kind: "sankey", name: "Sankey", asks: "Where does it go?", start: k => needs({ value: sum(k), stages: [choicesFor("split", k).length > 1 && choicesFor("split", k).slice(0, 2), "two categories"] }, found => ({ kind: "sankey", ...found })) },
+  { id: "sankey", kind: "sankey", name: "Sankey", asks: "Where does it go?", start: k => k.waiting ? { kind: "sankey", value: LEFT, stages: ["phase", NEXT] } : needs({ value: sum(k), stages: [choicesFor("split", k).length > 1 && choicesFor("split", k).slice(0, 2), "two categories"] }, found => ({ kind: "sankey", ...found })) },
   { id: "heat", kind: "heat", name: "Heat Table", asks: "What's the number for each pair?", start: k => needs({ value: total(k), by: split(k), other: [k.date ?? choicesFor("split", k)[1], "a date, or a second category"] }, ({ value, by, other }) => ({ kind: "heat", value, by, ...(other !== k.date && { across: other }), width: "full" })) },
   { id: "survey", kind: "survey", name: "Survey", asks: "What did people answer?", start: k => { const answers = answersIn(k); return needs({ value: sum(k), answers: [answers, "answers on a scale, such as Agree and Disagree"], by: [choicesFor("category", k).filter(name => name !== answers?.column).toSorted((a, b) => Number(ASKED.test(b)) - Number(ASKED.test(a)))[0], "a category for its rows, such as each question"] }, ({ value, by, answers }) => ({ kind: "survey", value: k.count ?? value, by, answers, sides: true, width: "full" })); } },
   { id: "filled", kind: "map", name: "Filled Map", asks: "Where is it high, and where is it low?", start: k => needs({ value: total(k), places: places(k) }, ({ value, places: [by, places] }) => ({ kind: "map", value, by, places })) },
@@ -188,17 +209,29 @@ export const CHARTS: Chart[] = [
   { id: "points", kind: "map", name: "Point Map", asks: "Where is each one?", start: k => needs({ value: sum(k), at: [k.at, "a latitude and a longitude"], by: [smallest(k), "a name for each place"], places: [k.shapes[0], "shapes to put them on"] }, ({ value, by, at, places }) => ({ kind: "map", value, by, at, places })) },
   { id: "stack", kind: "map", name: "Map Stack", asks: "Where is it, from the whole map down to one place?", start: k => { const [by, shape] = placed(k) ?? [], from = k.shapes.indexOf(shape ?? ""); return needs({ value: sum(k), layers: [k.at && smallest(k) ? [...k.shapes.map(places => ({ places })), { dots: true }] : from > 0 && k.shapes.slice(0, from + 1).map(places => ({ places })), "a latitude and a longitude, or a column of small places such as counties"] }, ({ value, layers }) => ({ kind: "map", value, by: k.at ? smallest(k) : by, ...(k.at && { at: k.at }), layers })); } },
   { id: "flows", kind: "map", name: "Flow Map", asks: "Who moves from place to place?", start: k => needs({ value: sum(k), pair: [pair(k), "two columns of places, for where each one starts and ends"] }, ({ value, pair: [by, to, places] }) => ({ kind: "map", value, by, to, places })) },
+  { id: "process", kind: "process", name: "Process Map", asks: "Where does it wait?", start: k => k.waiting ? k.waiting.length <= MOST_BOXES ? { kind: "process", by: "phase", order: k.waiting, width: "full" } : `${MOST_BOXES} steps or fewer` : needs({ by: [boxes(k), "up to 12 steps"], two: [two(k)[1], "a row for each time something reached a step, or two numbers for each step"] }, ({ by, two: wide }) => ({ kind: "process", by, value: two(k)[0], wide, order: k.listed[by]!, width: "full" })) },
+  { id: "expand", kind: "expand", name: "Expanding Card", asks: "What's behind this number?", start: k => {
+    const views = ["trend", "bars", ...(hasKind("distribution") ? ["distribution"] : [])].flatMap(id => { const made = CHARTS.find(chart => chart.id === id)!.start(k); return typeof made === "string" ? [] : [{ ...made, title: titleFor(made, k) }]; }).slice(0, 2);
+    return needs({ value: total(k), views: [views.length && views, A_CATEGORY] }, ({ value, views }) => ({ kind: "expand", columns: [{ kind: "number", value }, ...(k.date ? [{ kind: "trend", value, title: `${labelOf(value, k)} over time` }] : [])], views }));
+  } },
   { id: "table", kind: "table", name: "Chart Table", asks: "How is each one doing, on several things?", start: k => needs({ value: total(k), by: category(k) }, ({ value, by }) => ({ kind: "table", by, columns: [k.date ? { kind: "trend", value, title: `${labelOf(value, k)} over time` } : { kind: "bars", value }, ...choicesFor("total", k).filter(name => name !== k.count && (k.date || name !== value)).slice(0, 2).map(value => ({ kind: "number", value }))], width: "full" })) },
   { id: "multiples", kind: "multiples", name: "Small Multiples", asks: "Does each one look the same?", start: k => needs({ value: total(k), by: category(k), date: dated(k) }, ({ value, by }) => ({ kind: "multiples", by, chart: { kind: "trend", value }, width: "full" })) },
 ];
 /** The chart in the list that some settings are. */
 export const chartOf = (view: Omit<Draft, "title">) => CHARTS.find(({ id, kind }) => kind === view.kind && (kind !== "map" && kind !== "bars" || id === (kind === "bars" ? view.upright ? "upright" : "bars" : view.layers ? "stack" : view.to ? "flows" : view.at ? "points" : view.tiles ? "tiles" : "filled")))!;
 
+/** Every chart, with the ones inside Expanding Cards. */
+export const everyOne = (views: Draft[]): Draft[] => views.flatMap(view => [view, ...chartsIn(view)]);
 /** A chart with a title that no other one here has, because people find charts by them. */
 export function unlike(view: Draft, views: Draft[]): Draft { let { title } = view; for (let n = 2; views.some(other => other.title === title); n++) title = `${view.title} (${n})`; return { ...view, title }; }
+/** The same for a new chart, with any that are inside it. */
+export function allUnlike(view: Draft, views: Draft[]): Draft {
+  const all = [...views, unlike(view, views)], made = all.at(-1)!;
+  return made.kind === "expand" ? { ...made, views: chartsIn(made).map(inside => { const other = unlike(inside, all); all.push(other); return other; }) } : made;
+}
 /** A title from a chart's columns, until someone writes their own. */
 export function titleFor(view: Omit<Draft, "title">, k: Known): string {
-  const label = (name: unknown) => labelOf(name, k), low = (name: unknown) => lower(label(name)), { kind, value, by } = view, list = (names: unknown, between: string) => (names as string[]).map((name, i) => i ? low(name) : label(name)).join(between);
+  const label = (name: unknown) => k.waiting && name === HERE ? "How many are waiting" : labelOf(name, k), low = (name: unknown) => lower(label(name)), { kind, value, by } = view, list = (names: unknown, between: string) => (names as string[]).map((name, i) => i ? low(name) : label(name)).join(between);
   switch (kind) {
     case "title": return "A heading";
     case "number": case "pill": return label(value);
@@ -207,7 +240,9 @@ export function titleFor(view: Omit<Draft, "title">, k: Known): string {
     case "trend": return `${label(value)} over time${by ? `, by ${low(by)}` : ""}`;
     case "lines": case "dual": return `${list(view.values, " and ")} over time`;
     case "change": return view.compare ? `${label(view.compare)} and ${low(value)}` : `${label(value)}, before and after`;
-    case "distribution": return `${label(value)}, from low to high`;
+    case "distribution": return view.per ? `${label(value)} for each ${low(view.per)}` : `${label(value)}, from low to high`;
+    case "process": return value && value !== HERE ? `${label(value)} in each ${low(by)}` : `How many are in each ${low(by)}`;
+    case "expand": return by ? `Each ${low(by)}` : `More about ${low((view.columns as Draft[] | undefined)?.[0]?.value ?? chartsIn(view as Draft)[0]!.value)}`;
     case "density": case "curve": return `${label(value)} and ${low(view.along)}`;
     case "sankey": return list(view.stages, " to ");
     case "survey": return `Answers, by ${low(by)}`;

@@ -12,11 +12,20 @@ const COUNTIES: [county: string, state: string, homes: number, share: number][] 
   ["Knox County", "Tennessee", 196000, 0.07], ["Hancock County", "Tennessee", 2700, 0.41], ["Shelby County", "Tennessee", 354000, 0.14],
   ["Harris County", "Texas", 1690000, 0.1], ["Presidio County", "Texas", 2600, 0.36], ["Travis County", "Texas", 548000, 0.05],
 ];
+/** Each time a permit got to a step: most go straight through, some go back, and some are still waiting. */
+const LOG = Array.from({ length: 160 }, (_, i) => {
+  let day = Math.floor(i * 1.05); const rows: string[][] = [], go = (step: string, wait: number) => { if (day < 181) rows.push([`P-${1001 + i}`, ["Building", "Electrical", "Sign"][Math.floor(some(i, 11) * 3)]!, step, new Date(Date.UTC(2026, 6, 1 + day)).toISOString().slice(0, 10)]); day += 1 + Math.round(wait * (0.5 + some(i, rows.length, 12))); };
+  go("Intake", 2); go("Plan review", 16 + i / 12);
+  if (some(i, 13) < 0.3) { go("Changes needed", 9); go("Plan review", 7); }
+  go("Inspection", 8); go(some(i, 14) < 0.9 ? "Issued" : "Denied", 0);
+  return rows;
+}).flat();
 const ANSWERS = ["Strongly disagree", "Disagree", "Neutral", "Agree", "Strongly agree"], QUESTIONS: [text: string, middle: number][] = [["My work matters", 3.3], ["I have the tools I need", 2.5], ["My manager listens", 2.9], ["I can grow here", 1.9]];
 
 export const SAMPLES: Record<string, string> = {
   "library_visits.csv": file("month,branch,reason,visits,cost", MONTHS.flatMap((month, m) => BRANCHES.flatMap(([branch, visits, grows], b) => KINDS.map((kind, k) => { const many = Math.round((visits + grows * m) * PARTS[k]! * (0.9 + some(m, b, k) / 5) * (k === 2 && m % 12 > 4 && m % 12 < 8 ? 1.6 : 1)); return [month, branch, kind, many, `$${(many * (2.1 + k * 0.7)).toFixed(2)}`]; })))),
   "home_internet.csv": file("county,state,homes,homes_without_internet", COUNTIES.map(([county, state, homes, share]) => [`"${county}, ${state}"`, state, homes, Math.round(homes * share)])),
   "staff_survey.csv": file("team,question,answer", ["Parks", "Library", "Water"].flatMap((team, t) => QUESTIONS.flatMap(([question, middle], q) => Array.from({ length: 40 }, (_, i) => [team, question, ANSWERS[Math.max(0, Math.min(4, Math.round(middle - t * 0.4 + (some(t, q, i) + some(i, q, t, 7) - 1) * 3)))]!])))),
+  "permit_steps.csv": file("permit,type,step,date", LOG),
   "inspections.csv": file("date,district,type,minutes,passed", Array.from({ length: 360 }, (_, i) => [`2026-${String(i % 12 + 1).padStart(2, "0")}-${String(1 + Math.floor(some(i, 1) * 28)).padStart(2, "0")}`, ["North", "South", "East"][Math.floor(some(i, 2) * 3)]!, ["Food", "Building", "Pool", "Elevator"][Math.floor(some(i, 3) ** 1.5 * 4)]!, Math.round(20 + some(i, 4) * 40 + some(i, 5) ** 6 * 140), some(i, 6) < 0.83 ? "yes" : "no"])),
 };

@@ -36,7 +36,7 @@ Being accurate doesn't make up for a chart that takes five minutes to work out. 
 
 ## What's here now
 
-Bars, a stacked bar for shares, lines over time or along a number, single numbers, gauges, distributions, density, overlaps, surveys, heat tables, flows, maps, process maps and cards that open to more charts, with linked filters, exports, a play button, a choice that shows each chart's setup code, a builder that turns a file into a dashboard, and a built-in 508 check. [Every chart type](charts.md) has all of them, and [the changelog](../CHANGELOG.md) says when each one came.
+Bars, a stacked bar for shares, lines over time or along a number, single numbers, gauges, distributions, density, overlaps, surveys, heat tables, flows, maps, process maps and cards that open to more charts, with linked filters, exports, a play button, a choice that shows each chart's setup code, and a built-in 508 check. A builder that turns a file into a dashboard is an early beta. [Every chart type](charts.md) has all of them, and [the changelog](../CHANGELOG.md) says when each one came.
 
 ## What's next
 

@@ -1,6 +1,19 @@
 # What changed in each version
 
-A change that breaks code already using Scrutable raises the first number, something new raises the middle one, and a fix raises the last.
+A change that breaks code already using Scrutable raises the first number, something new raises the middle one, and a fix raises the last. The dashboard builder is an early beta, so it can change in any version.
+
+## 2.19.0, January 1, 2027
+
+**The dashboard builder makes Process Maps and Expanding Cards,** so it now has every kind of chart. It's still an early beta, and now says so. **Percents and averages can change** if your data has blanks.
+
+- **A file with a row for each step that something reached becomes a process.** The builder finds most of them by itself, puts the steps in order, and works out how many are in each one and how long that takes. [What the file needs](docs/builder.md#for-a-process).
+- **The charts inside an Expanding Card have settings of their own.** Add them there, or move one in from the dashboard. [How it works](docs/builder.md#for-an-expanding-card).
+- **`readRows()` can keep the time of day,** with `{ times: ["arrived"] }`, for `phasesFrom()`.
+- **A percent or an average now leaves out a row that's missing one of its two numbers.** Before, the other number still counted, so some percents came out too low or too high. The chart says how many rows are left out, and each column's own total still has every number. [How missing numbers work](docs/your-data.md#large-tables-and-missing-numbers).
+- **`readRows()` says so when it gets a web page,** which many servers send in place of a file that isn't there.
+- **Hiding small counts no longer counts a row where the number is missing.** Before, a total or an average could show when only one person in a group had a number, as long as the group had enough rows. Some charts will hide more than they did.
+- **The box for a percent target says how to type one.**
+- **The builder's first title for a Distribution** that adds up each name's rows says so, such as "Days for each permit".
 
 ## 2.18.1, January 1, 2027
 

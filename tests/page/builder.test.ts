@@ -31,7 +31,9 @@ const until = async (page: Page, test: (setup: Saved) => boolean, what: string) 
 const type = async (box: Locator, text: string) => { await box.fill(text); await box.press("Enter"); };
 /** Lets the builder make the first charts. */
 const few = async (page: Page, least = 4) => { await press(page, "Start with a few charts"); await until(page, ({ views }) => views.length >= least, "a few charts"); };
-const titles = (page: Page) => ed(page).locator(".views :is(.view .name, .heading)").allInnerTexts(), said = (page: Page) => ed(page).locator(".ed > [role=status]").innerText();
+/** Every title on the dashboard, without the ones inside an Expanding Card. */
+const TITLES = `[document.querySelector("#charts").shadowRoot].flatMap(root => [root, root.querySelector(".ed-stage > div")?.shadowRoot]).flatMap(root => [...root?.querySelectorAll(".views :is(.view .name, .heading)") ?? []]).filter(name => !name.closest(".opened")).map(name => name.textContent)`;
+const titles = (page: Page): Promise<string[]> => page.evaluate(TITLES), said = (page: Page) => ed(page).locator(".ed > [role=status]").innerText();
 const focused = (page: Page) => page.evaluate(() => { const active = document.querySelector("#charts")!.shadowRoot!.activeElement as HTMLElement | null; const inner = active?.shadowRoot?.activeElement; if (inner) return inner.getAttribute("aria-label") ?? inner.textContent ?? ""; if (active?.className === "ed-side") return `the start of ${active.querySelector("h2")!.textContent}`; return active?.dataset.key ?? active?.getAttribute("aria-label") ?? active?.textContent ?? ""; });
 
 for (const [name, text] of Object.entries(FILES)) test(`${name} gets every chart that it can have, and its code runs`, async () => {
@@ -51,8 +53,8 @@ for (const [name, text] of Object.entries(FILES)) test(`${name} gets every chart
   for (const line of code.match(/^import .*$/gm)!) { const path = /"@awrylabs\/scrutable(?:\/([\w-]+))?"/.exec(line)?.[1]; assert.ok(!path || (await readFile("npm/parts.ts", "utf8")).includes(`"${path}"`), line); }
   const { page: other, complaints: more } = await browser.open("/try");
   await other.route(`**/${name}`, route => route.fulfill({ body: text, contentType: "text/plain" }));
-  await other.evaluate(`(async () => { const { dashboard, table, readRows, usStates } = window.scrutable, { usCounties } = await import("/us-counties.js"); ${code.replace(/^import .*$/gm, "")} })()`);
-  assert.deepEqual(await other.locator("#charts .views :is(.view .name, .heading)").allInnerTexts(), await titles(page));
+  await other.evaluate(`(async () => { const { dashboard, table, readRows, phasesFrom, usStates } = window.scrutable, { usCounties } = await import("/us-counties.js"); ${code.replace(/^import .*$/gm, "")} })()`);
+  assert.deepEqual(await other.evaluate(TITLES), await titles(page));
   assert.deepEqual([...complaints, ...more], []);
   await page.close(); await other.close();
 });
@@ -205,8 +207,68 @@ test("every part of it passes the checks, on every screen", async () => {
     for (const part of ["Dashboard", "Save"]) { await press(page, part); for (const summary of await side(page).locator("summary").all()) await summary.click(); assert.deepEqual(await axe(page), [], part); assert.ok(await wide() <= 0, `${part} fits`); }
     for (const button of await ed(page).getByRole("button", { name: /^Edit: / }).all()) { await button.click(); for (const summary of await side(page).locator("summary").all()) await summary.click(); assert.deepEqual(await axe(page), []); assert.ok(await wide() <= 0, "the settings fit"); }
     await page.evaluate(() => { window.board = window.ed.dashboard!; }); assert.deepEqual(await failed(page), [], "the dashboard's own check"); assert.deepEqual(complaints, []);
+    // The steps of a process, and a card with charts in it.
+    await press(page, "Data"); await press(page, "Use other data"); await press(page, "Permit log"); await ed(page).getByText("Steps in a process").waitFor(); assert.deepEqual(await axe(page), [], "a log"); assert.ok(await wide() <= 0, "the log fits");
+    await few(page, 3); await side(page).locator('[data-key="add expand"]').click(); await ed(page).locator(".opened .view .ed-bar").nth(1).waitFor(); assert.deepEqual(await axe(page), [], "a card"); assert.ok(await wide() <= 0, "the card fits");
+    await side(page).locator(".ed-list button").first().click(); assert.deepEqual(await axe(page), [], "a chart in it"); assert.ok(await wide() <= 0);
+    await page.evaluate(() => { window.board = window.ed.dashboard!; }); assert.deepEqual(await failed(page), [], "the check with both"); assert.deepEqual(complaints, []);
     await page.close();
   }
+});
+
+test("a log of steps becomes a process, and turning that off takes its charts along", async () => {
+  const { page, complaints } = await sample("permit_log.csv"), panel = side(page), box = panel.getByLabel("Each row is something arriving in a step"), ends = (name: string) => panel.getByRole("group", { name: "Steps that end it" }).getByLabel(name, { exact: true });
+  await box.waitFor(); assert.ok(await box.isChecked(), "it's found by itself"); assert.ok(await ends("Issued").isChecked()); assert.equal(await ends("Review").isChecked(), false);
+  await few(page, 3); assert.deepEqual(await titles(page), ["How many are in each step", "Days for each permit", "How many are waiting over time"]);
+  const steps = () => ed(page).locator(".process .phase .label").allInnerTexts(); assert.deepEqual(await steps(), ["Intake", "Review"]);
+  await press(page, "Edit: How many are in each step"); await panel.getByLabel("When that is").selectOption({ label: "The most at once" }); await until(page, ({ views }) => views[0]!.valueAs === "most", "the most");
+  // The average time is what's under the box, so choosing it for the height swaps them.
+  await panel.getByLabel("Height", { exact: true }).first().selectOption({ label: "Average days" }); await until(page, ({ views }) => views[0]!.value === "average" && views[0]!.wide === "here" && !views[0]!.valueAs, "the average");
+  await press(page, "Data"); await ends("Denied").uncheck(); await until(page, ({ steps, views }) => JSON.stringify(steps).includes('["Issued"]') && String(views[0]!.order) === "Intake,Review,Denied", "one more step"); assert.deepEqual(await steps(), ["Intake", "Review", "Denied"]);
+  await panel.getByLabel("Time is in").selectOption("hours"); await until(page, ({ views }) => views[1]!.title === "Hours for each permit", "hours");
+  await box.uncheck(); await until(page, ({ steps, views }) => !steps && !views.length, "no charts"); assert.match(await said(page), /^3 charts used columns that aren't there now, and are gone\. Undo brings them back\.$/);
+  await press(page, "Undo"); await until(page, ({ steps, views }) => !!steps && views.length === 3, "all of them again"); assert.ok(await box.isChecked());
+  // Choosing what the other one has swaps them, and there are too many permits for that.
+  await panel.getByLabel("What moves").selectOption({ label: "Step" }); await panel.getByText("40 different steps, and there can be up to 30").waitFor(); assert.equal((await setup(page)).steps && JSON.stringify((await setup(page)).steps).includes('"item":"permit"'), true);
+  assert.deepEqual(complaints, []); await page.close();
+});
+
+test("the charts inside an Expanding Card have settings of their own, and can go in and out of it", async () => {
+  const { page, complaints } = await sample("employees_by_month.csv"), panel = side(page), inner = async () => (await setup(page)).views.find(({ kind }) => kind === "expand")?.views as { kind: string; title: string; by?: string; value?: string }[] | undefined, rows = ed(page).locator(".opens");
+  const card = (test: (views: NonNullable<Awaited<ReturnType<typeof inner>>>) => boolean, what: string) => until(page, ({ views }) => test((views.find(({ kind }) => kind === "expand")?.views ?? []) as never), what);
+  await press(page, "Choose a chart"); await panel.locator('[data-key="add bars"]').click(); await until(page, ({ views }) => views.length === 1, "bars"); await press(page, "Done");
+  await panel.locator('[data-key="add expand"]').click(); await until(page, ({ views }) => views.length === 2, "a card"); await ed(page).locator(".opened .view").nth(1).waitFor(); assert.equal(await rows.first().getAttribute("aria-expanded"), "true", "it's open while it's edited");
+  assert.deepEqual((await inner())!.map(({ title }) => title), ["Employees over time", "Employees by department (2)"]);
+  // From its own Edit button, and back.
+  await press(page, "Edit: Employees over time"); await panel.getByLabel("A line for each").selectOption({ label: "Department" }); await card(([first]) => first!.by === "department", "a line for each"); await ed(page).locator(".opened .ed-bar [aria-pressed=true]").waitFor();
+  assert.equal((await inner())![0]!.title, "Employees over time, by department"); await press(page, "Later"); await card(views => views[1]!.by === "department" && views[1]!.kind === "trend", "second"); await press(page, "Back to the card"); assert.equal(await focused(page), "the start of Edit: Expanding Card");
+  // A new one goes inside, and headings and other cards can't.
+  await press(page, "Add a chart to it"); assert.equal(await panel.locator('[data-key="add expand"], [data-key="add title"]').count(), 0); await panel.locator('[data-key="add heat"]').click(); await card(views => views.length === 3, "one more"); assert.equal((await setup(page)).views.length, 2);
+  await panel.getByLabel("Where it is").selectOption({ label: "On the dashboard" }); await until(page, ({ views }) => views.length === 3 && views[2]!.kind === "heat", "out of the card");
+  await press(page, "Edit: Employees by department"); await panel.getByLabel("Where it is").selectOption({ index: 1 }); await until(page, ({ views }) => views.length === 2, "in the card"); await card(views => views.length === 3, "the bars too");
+  // The last one can't leave.
+  for (const many of [2, 1]) { await press(page, "Remove"); await card(views => views.length === many, `${many} left`); await panel.locator(".ed-list button").first().click(); }
+  await press(page, "Remove"); await until(page, () => true, ""); assert.match(await said(page), /^A card needs a chart/); assert.equal((await inner())!.length, 1);
+  // A row for each name. What's open stays open after a change.
+  await press(page, "Back to the card"); await panel.getByLabel("A row for each").selectOption({ label: "Department" }); await until(page, ({ views }) => views.some(({ by }) => by === "department"), "rows"); await rows.nth(3).waitFor(); assert.match(await said(page), /^$|compared the same names/);
+  await rows.nth(2).click(); await ed(page).locator(".opens").nth(2).and(ed(page).locator("[aria-expanded=true]")).waitFor(); const name = await rows.nth(2).getAttribute("aria-label");
+  await panel.getByLabel("Title", { exact: true }).fill("Everyone"); await panel.getByLabel("Title", { exact: true }).press("Enter"); await until(page, ({ views }) => views.some(({ title }) => title === "Everyone"), "a title"); await ed(page).locator(".opens[aria-expanded=true]").waitFor(); assert.equal(await ed(page).locator(".opens[aria-expanded=true]").getAttribute("aria-label"), name);
+  // Over the page only when people try it.
+  await panel.getByLabel("Its charts open").selectOption("popup"); await until(page, ({ views }) => views.some(({ opens }) => opens === "popup"), "a pop-up"); await ed(page).locator(".opens[aria-expanded=true]").waitFor();
+  await press(page, "Try it"); await ed(page).locator(".ed-bar").first().waitFor({ state: "detached" }); await rows.first().click(); await ed(page).getByRole("button", { name: /^Close: / }).waitFor(); assert.equal(await ed(page).locator(".opened .ed-bar").count(), 0); await page.keyboard.press("Escape");
+  await press(page, "Try it"); await ed(page).locator(".opened .ed-bar").first().waitFor();
+  assert.deepEqual(complaints, []); await page.close();
+});
+
+test("each card keeps its own row open, and Save says which names are in the files", async () => {
+  const { page, complaints } = await sample("employees_by_month.csv"), panel = side(page), cards = ed(page).locator(".view").filter({ has: page.locator(".opens") }), openIn = (at: number) => cards.nth(at).locator(".opens[aria-expanded=true]").getAttribute("aria-label");
+  await press(page, "Choose a chart"); await panel.locator('[data-key="add expand"]').click(); await until(page, ({ views }) => views.length === 1, "a card");
+  await panel.getByLabel("A row for each").selectOption({ label: "Department" }); await until(page, ({ views }) => views[0]!.by === "department", "rows"); await press(page, "Copy"); await until(page, ({ views }) => views.length === 2, "a copy"); await press(page, "Done");
+  for (const [at, name] of [[0, "Parks"], [1, "Library"]] as const) { const row = cards.nth(at).getByRole("button", { name: `Charts: ${name}` }); if (await row.getAttribute("aria-expanded") !== "true") await row.click(); }
+  await press(page, "Dashboard"); await panel.getByLabel("Patterns as well as colors").check(); await until(page, setup => !!(setup.look as { textures?: boolean } | undefined)?.textures, "patterns"); await ed(page).locator(".opens[aria-expanded=true]").nth(1).waitFor();
+  assert.deepEqual([await openIn(0), await openIn(1)], ["Charts: Parks", "Charts: Library"]);
+  await press(page, "Save"); await panel.getByText("Your rows aren't in any of these files.", { exact: true }).waitFor(); assert.deepEqual(complaints, []); await page.close();
+  const log = await sample("permit_log.csv"); await few(log.page, 3); await press(log.page, "Save"); await side(log.page).getByText("These names from your data are, because a chart puts them in order: Issued, Denied, Intake, Review.").waitFor(); await log.page.close();
 });
 
 test("an app gets a clear message for a mistake, and can take the builder away", async () => {
@@ -302,8 +364,8 @@ test("the builder's own page works under its own rules, with each example file",
   assert.match(await (await page.request.get(new URL("../robots.txt", page.url()).href)).text(), /^Allow: \/$[^]*^Sitemap: https:\/\/scrutable\.awrylabs\.com\/sitemap\.xml$/m);
   const names = await ed.locator(".ed-start .ed-row button").allInnerTexts(); assert.ok(names.length > 3);
   for (const name of names) {
-    await ed.getByRole("button", { name, exact: true }).click(); await ed.getByRole("button", { name: "Start with a few charts" }).click(); await ed.locator(".ed-bar").nth(3).waitFor();
-    assert.equal(await ed.locator(".ed-bar").count(), 4, `${name} has enough for four charts`); assert.deepEqual(await axe(page, "body"), [], name);
+    await ed.getByRole("button", { name, exact: true }).click(); await ed.getByRole("button", { name: "Start with a few charts" }).click(); await ed.locator(".ed-bar").nth(2).waitFor();
+    assert.equal(await ed.locator(".ed-bar").count(), /steps/.test(name) ? 3 : 4, `${name} has enough for a first dashboard`); assert.deepEqual(await axe(page, "body"), [], name);
     await ed.getByRole("button", { name: "Data", exact: true }).click(); await ed.getByRole("button", { name: "Use other data" }).click();
   }
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.deepEqual(complaints, []);

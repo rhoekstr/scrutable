@@ -20,7 +20,7 @@ It has no dependencies, and its types are included.
 - **For a page without one,** copy `scrutable.js`, which has every chart and the Inter font, from `node_modules/@awrylabs/scrutable` into your site, with `inter-license.txt` and `LICENSE`. Import from `"./scrutable.js"`. For a map, copy the shapes it uses too, such as `us-states.js`. [Other ways to do this](npm/README.md#without-a-build-tool).
 - **To build it from this repository,** you need Node 22.18 or later. Run `npm install`, then `npm run package`. The package is then in `dist/npm`, and `npm install path/to/scrutable/dist/npm` adds it to an app.
 
-Or [see how it works in the playground](https://scrutable.awrylabs.com), a guide with charts to try and made-up data. Or [build a dashboard from your own CSV](https://scrutable.awrylabs.com/builder/) in your browser, and copy its code. There's more [about Scrutable](https://awrylabs.com/scrutable.html) on Awry Labs' site.
+Or [see how it works in the playground](https://scrutable.awrylabs.com), a guide with charts to try and made-up data. Or try the dashboard builder, an early beta, to [build a dashboard from your own CSV](https://scrutable.awrylabs.com/builder/) in your browser, and copy its code. There's more [about Scrutable](https://awrylabs.com/scrutable.html) on Awry Labs' site.
 
 ## Your first dashboard
 
@@ -63,10 +63,9 @@ Choose Parks in the bars, and the line chart shows only Parks. Water says "No da
 
 ### What to get right
 
-The first five change a number, or leave one out, without an error:
+The first four change a number, or leave one out, without an error:
 
 - **A percent or an average goes in as two totals,** in `rates`: `divide: ["answered", "calls"]`. A column of averages would be added up. For a Curve with one row for each point, a score can stay as it is, with `across: "none"`.
-- **When half of a rate is missing, send `null` for both halves.** Otherwise the other half still counts.
 - **A missing number is `null`.** In JavaScript, `Number("")` is 0.
 - **`overTime: "sum"` is for what happens,** such as sales. **`"last"` is for what you count at a moment,** such as employees. It uses only the latest date, so a name with no row there isn't shown.
 - **For "per 1,000 people",** send the people in thousands.
@@ -162,7 +161,7 @@ Each one is complete and uses made-up data. Copy the closest one, and change the
 | Your colors, your font and your own buttons | [brand-colors-and-own-buttons.ts](examples/brand-colors-and-own-buttons.ts) |
 | A dashboard written as JSON | [dashboard-from-json.ts](examples/dashboard-from-json.ts) with [dashboard.json](examples/dashboard.json) |
 | React, Vue or Svelte | [dashboard-in-react-vue-or-svelte.ts](examples/dashboard-in-react-vue-or-svelte.ts) |
-| A dashboard that people build themselves | [dashboard-builder.ts](examples/dashboard-builder.ts) |
+| A dashboard that people build themselves (early beta) | [dashboard-builder.ts](examples/dashboard-builder.ts) |
 | A page without a build step | [without-a-build-step.html](examples/without-a-build-step.html) |
 | A county map without a build step | [county-map-without-a-build-step.html](examples/county-map-without-a-build-step.html) |
 
@@ -194,7 +193,7 @@ Each row needs the name of a state. With a latitude and a longitude for each row
 | Change the colors, the font or the movement | [Looks](docs/looks.md) |
 | Save a chart as a picture or a file, or show its code | [Buttons](docs/buttons.md) |
 | Check charts against Section 508 and WCAG | [Accessibility](docs/accessibility.md) |
-| Make a dashboard without code, or read a CSV file | [The dashboard builder](docs/builder.md) |
+| Make a dashboard without code, or read a CSV file | [The dashboard builder](docs/builder.md), an early beta |
 | Look up a setting | [Every setting](docs/options.md) |
 
 ## Load only the charts you use
@@ -211,7 +210,7 @@ Then open http://127.0.0.1:8010 for a sample dashboard, http://127.0.0.1:8010/pl
 
 ## Version and testing
 
-**Version 2.18.1.** [What changed in each version](CHANGELOG.md). [Vision and plan](docs/VISION.md). The charts are tested in Chromium (the browser behind Chrome and Edge), Firefox and WebKit (the engine behind Safari), and version 2.1.0 was checked in Safari on a simulated iPhone. Testing with people, including those who use a screen reader every day, is still to come.
+**Version 2.19.0.** [What changed in each version](CHANGELOG.md). [Vision and plan](docs/VISION.md). The charts are tested in Chromium (the browser behind Chrome and Edge), Firefox and WebKit (the engine behind Safari), and version 2.1.0 was checked in Safari on a simulated iPhone. Testing with people, including those who use a screen reader every day, is still to come.
 
 ## License
 

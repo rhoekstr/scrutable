@@ -56,8 +56,8 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 | `/curve` | Curve | 6 KB |
 | `/map` | Every type of map, and map stacks, with `placesFrom()` and `readShapefile()` | 36 KB |
 | `/setup` | Setup code in every chart's Menu | 4 KB |
-| `/read` | `readRows()` for CSV and JSON files, and `fromSaved()` for a dashboard from the builder. See [The dashboard builder](builder.md) | 4 KB |
-| `/builder` | [The dashboard builder](builder.md) | 27 KB |
+| `/read` | `readRows()` for CSV and JSON files, and `fromSaved()` for a dashboard from the builder. See [The dashboard builder](builder.md) | 7 KB |
+| `/builder` | [The dashboard builder](builder.md), an early beta | 36 KB |
 | `/inter` | The Inter font | 50 KB |
 | `/us-states` | The shapes of US states | 20 KB |
 | `/us-congress` | Congressional districts | 46 KB |

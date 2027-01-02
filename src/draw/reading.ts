@@ -1,6 +1,7 @@
 // What a chart's numbers say: in its tooltip, its table, its sentences, its Info panel and its files.
 import { isAtMoment, isOthers, MOST, overTimeOf, partsOf, specOf, STATUS, type Answer, type Numbers } from "../data/answer.ts";
 import { fitted, format, LONGEST, readDate, type Format } from "../data/format.ts";
+import { ARRIVED } from "../data/own.ts";
 import { lengthOf } from "../data/periods.ts";
 import { fill, fillAll } from "./sentence.ts";
 import type { Notes } from "../data/notes.ts";
@@ -78,7 +79,7 @@ export class Reading {
     this.empty = spec.kind === "pill" && answer.also.some(a => a.values.some(n => n > 0)) ? "" : whyEmpty(answer, words.length > 0);
     const { sentence } = spec, own = sentence && !this.empty ? fillAll(sentence, eachDate, { shown: this.shown, labelOf: this.labelOf, about: this.about }) : "";
     this.points = this.empty ? "" : own || join(this.chart.summary?.(this.shown), ...this.sayExtras());
-    this.notes = (this.empty ? [this.empty, someHidden(answer) && sayHidden(source, this.spec.per)] : [answer.caveat, this.chart.caveat?.(this.shown, this.drawn), ...this.sayCaveats(), this.hasMissing && "Some numbers are missing.", this.hasBreaks && "Some dates have no data.", someHidden(answer) && sayHidden(source, this.spec.per)]).filter(note => !!note) as string[];
+    this.notes = (this.empty ? [this.empty, someHidden(answer) && sayHidden(source, this.spec.per)] : [answer.caveat, this.chart.caveat?.(this.shown, this.drawn), ...this.sayCaveats(), this.hasMissing && this.sayMissing(), this.hasBreaks && "Some dates have no data.", someHidden(answer) && sayHidden(source, this.spec.per)]).filter(note => !!note) as string[];
     this.caveats = this.notes.join(" ");
   }
 
@@ -212,6 +213,14 @@ export class Reading {
 
   /** Whether any number is missing, or part of one. A dot's shade counts too. */
   private get hasMissing() { const { answer, shade } = this.shown; return this.spec.kind !== "pill" && someMissing(answer) || !!shade && someMissing(answer.also[0]!); }
+  /** A rate says how many rows it leaves out. That's in all of the data, and not only in what's showing. For a log of steps there's no count, because its rows were made from the ones that were sent. */
+  private sayMissing() {
+    const { spec, source: { rates = {}, hide, columns } } = this, all = [...new Set([...spec.values ?? [spec.value], spec.shade, spec.wide].filter(name => name !== undefined))], left = all.filter(name => rates[name]?.leftOut);
+    return [...(left.length < all.length ? ["Some numbers are missing."] : []), ...left.map(name => {
+      const { rows, of } = rates[name]!.leftOut!;
+      return `${all.length > 1 ? this.labelOf(name) : "This"} leaves out ${hide || Object.hasOwn(columns, ARRIVED) ? "rows" : `${rows.toLocaleString("en")} of the ${of.toLocaleString("en")} rows`} in the data, because a number is missing.`;
+    })].join(" ");
+  }
   private get hasBreaks() { return this.kind.eachDate && someEmpty(this.shown.answer); }
 
   /** One name's numbers in a sentence, for a small chart. `d` is the place of the date it's on. An app can have its own sentence, which is about the latest date. */
@@ -247,7 +256,7 @@ export class Reading {
       ["Filters in use", `${this.filters.join("; ") || "None"}.${isShare ? " The shares are still of everything, so a choice doesn't make its own share 100%." : isCompared ? ` The other ${spec.kind === "bars" ? "bars" : "phases"} stay, to compare with.` : ""}`],
       ["Not shown", names.all > names.shown && `${names.before ? `The ${names.shown} around your choice are shown` : isCompared ? `Your choices and the next largest are shown, ${names.shown} in all` : `The ${names.shown} largest are shown`}. The other ${names.all - names.shown} are added up as "Others".`],
       ["Small counts", source.hide && `${sayHidden(source, spec.per)} When only one is small, the next smallest is hidden too. This is for presentation, and it doesn't protect the data.`],
-      ["Missing numbers", [(this.hasMissing || (this.shown.answer.spread ?? this.shown.answer.field)?.hasMissing) && "Some are missing. They're left out, and never counted as zero.", this.hasBreaks && "Some dates have no rows in the data, so the line breaks there."].filter(Boolean).join(" ") || "None."],
+      ["Missing numbers", [(this.hasMissing || (this.shown.answer.spread ?? this.shown.answer.field)?.hasMissing) && "Some are missing. They're left out, and never counted as zero. A percent or an average leaves out a row when either of its two numbers is missing.", this.hasBreaks && "Some dates have no rows in the data, so the line breaks there."].filter(Boolean).join(" ") || "None."],
     ] as [string, string | false | undefined][]).filter((row): row is [string, string] => !!row[1]);
   }
 

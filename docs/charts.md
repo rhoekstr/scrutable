@@ -387,6 +387,18 @@ const log = [{ request: "R-201", step: "Reported", at: "2026-11-02" }, { request
 const phases = phasesFrom(log, { item: "request", phase: "step", time: "at", asOf: "2026-11-30", done: ["Repaired"] });
 ```
 
+From a CSV file, [`readRows()`](builder.md#read-a-csv-file-in-code) gives rows like these. `times` keeps the time of day:
+
+```js
+import { readRows } from "@awrylabs/scrutable/read";
+
+const log = readRows(text, {
+  request: { type: "category", label: "Request" },
+  step: { type: "category", label: "Step" },
+  at: { type: "date", label: "Arrived" },
+}, { times: ["at"] });
+```
+
 If your data has a row for each item and a column for each step's date, turn it into a log first. [process-bottleneck.ts](../examples/process-bottleneck.ts) has the line that does it.
 
 - **`phasesFrom()` gives back `date`, `columns`, `rates` and `data`,** for a dashboard's `table`.

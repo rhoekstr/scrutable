@@ -74,13 +74,13 @@ function plain(made: Table["spec"]): Data["spec"] {
     const { across, overTime, ...rest } = column;
     columns[name] = { ...rest, across: across === "none" ? across : undefined, overTime: date && overTime };
   }
-  for (const [name, { answer, divide: [top, bottom], ...rate }] of Object.entries(made.rates ?? {})) {
+  for (const [name, { answer, leftOut: _, divide: [top, bottom], ...rate }] of Object.entries(made.rates ?? {})) {
     if (answer) {
       const { yes, no } = answer, { overTime } = made.columns[top] as { overTime?: string };
       columns[name] = { type: "yesno", label: rate.label, yes: yes === "Yes" ? undefined : yes, no: no === "No" ? undefined : no, overTime: overTime === "last" ? undefined : overTime };
     } else {
       const { once, of = bottom } = made.columns[bottom] as { once?: string[]; of?: string };
-      rates[name] = { ...rate, divide: [top, of], once };
+      rates[name] = { ...rate, divide: [(made.columns[top] as { of?: string }).of ?? top, of], once };
     }
   }
   return { source, asOf, date, hide, columns, rates };

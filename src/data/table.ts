@@ -15,7 +15,7 @@ export type NumberSpec = {
   overTime?: "sum" | "last" | "all" | "running";
   /** For the bottom of a rate with `once`: the columns whose names are counted once. @internal */
   once?: string[];
-  /** And the column it counts. @internal */
+  /** For a column that a rate made from another: that other one. @internal */
   of?: string;
 };
 export type ColumnSpec =
@@ -41,12 +41,14 @@ export type YesNoSpec = {
 
 /** A percent or an average: always one total divided by another. For "per 1,000 people", send the people in thousands. */
 export type RateSpec = { label: string; format: string;
-      /** Two number columns: the top, then the bottom. When a row has only one of them, send `null` for both. */
+      /** Two number columns: the top, then the bottom. A row that's missing one of them isn't in the rate, and charts say how many rows that is. */
       divide: [string, string];
       /** Category columns, such as ["item", "phase"]. The bottom number then counts each item once in each phase, however many of its rows have one. */
       once?: string[];
       /** For a yes or no column: its words, and the column that counts the ones nobody knows. @internal */
-      answer?: { yes: string; no: string; unknown: string } };
+      answer?: { yes: string; no: string; unknown: string };
+      /** How many rows it leaves out because a number is missing, and how many there are. Rows after `asOf` aren't counted. @internal */
+      leftOut?: { rows: number; of: number } };
 
 export type TableSpec = {
   /** Where the data comes from, such as "HR system". Every chart says it. */
@@ -141,6 +143,7 @@ export function table(given: TableSpec, data: Input | Rows): Table {
   }
   if (out.rows < 1) fail("The table has no rows.");
   if (!isDated(spec)) { spec.columns[NO_DATES] = { type: "date", label: "Date" }; out.coded[NO_DATES] = { codes: new Uint8Array(out.rows), names: [spec.asOf] }; }
+  leaveOut(out);
   countOnce(out);
   return out;
 }
@@ -166,11 +169,35 @@ function countAnswers(spec: TableSpec, input: Input) {
   return { spec: { ...spec, date: spec.date ?? NO_DATES, columns, ...(Object.keys(rates).length > 0 && { rates }) }, input: more };
 }
 
+/** Takes the rows with only one of a rate's two numbers out of it, because the other one would count against nothing. The columns themselves keep every number. */
+function leaveOut({ spec: { asOf, date, columns, rates = {} }, rows, numbers, coded }: Table) {
+  const { codes, names } = coded[date!]!, isReal = names.map(day => day <= asOf.slice(0, day.length)), overTime = (name: string) => (columns[name] as NumberSpec).overTime;
+  for (const [name, rate] of Object.entries(rates)) {
+    const [top, bottom] = rate.divide, a = numbers[top]!, b = numbers[bottom]!;
+    // Two numbers that count different dates, such as a year's visits and the people at its end, can be in different rows.
+    if (rate.answer || date !== NO_DATES && (overTime(top) !== overTime(bottom) || overTime(top) === "running")) continue;
+    let both = 0, one = 0, missing = 0, all = 0;
+    for (let r = 0; r < rows; r++) {
+      const gaps = Number(Number.isNaN(a[r])) + Number(Number.isNaN(b[r]));
+      if (!gaps) both++; else if (gaps === 1) one++;
+      if (isReal[codes[r]!]) { all++; if (gaps) missing++; }
+    }
+    if (!both) continue; // Each number has rows of its own.
+    const divide = !one ? rate.divide : rate.divide.map((part, i) => {
+      const key = `\0both ${JSON.stringify([part, rate.divide[1 - i]])}`, [own, other] = i ? [b, a] : [a, b];
+      // When only the other one is missing anywhere, this one is the same without a copy.
+      if (!numbers[key]) { let r = 0; while (r < rows && (Number.isNaN(own[r]) || !Number.isNaN(other[r]))) r++; if (r === rows) return part; const copy = numbers[key] = own.slice(); for (; r < rows; r++) if (Number.isNaN(other[r])) copy[r] = NaN; columns[key] = { ...columns[part] as NumberSpec, of: part }; }
+      return key;
+    }) as [string, string];
+    rates[name] = { ...rate, divide, ...(missing && { leftOut: { rows: missing, of: all } }) };
+  }
+}
+
 /** Gives each rate with `once` a bottom of its own. It has the same numbers in it, and only how they're counted is different. */
 function countOnce({ spec: { columns, rates = {} }, numbers }: Table) {
   for (const [name, { once, ...rate }] of Object.entries(rates)) if (once) {
     const [top, bottom] = rate.divide, key = `\0once ${JSON.stringify([bottom, ...once])}`, [first, ...rest] = once.map(name => columns[name]!.label.toLowerCase());
-    columns[key] = { ...columns[bottom] as NumberSpec, label: `${columns[bottom]!.label}, counting each ${first} once${rest.length ? ` in each ${rest.join(" and ")}` : ""}`, once, of: bottom };
+    columns[key] = { ...columns[bottom] as NumberSpec, label: `${columns[bottom]!.label}, counting each ${first} once${rest.length ? ` in each ${rest.join(" and ")}` : ""}`, once, of: (columns[bottom] as NumberSpec).of ?? bottom };
     numbers[key] = numbers[bottom]!; rates[name] = { ...rate, divide: [top, key] };
   }
 }
@@ -178,7 +205,7 @@ function countOnce({ spec: { columns, rates = {} }, numbers }: Table) {
 const isList = (data: unknown): data is ArrayLike<unknown> => Array.isArray(data) || ArrayBuffer.isView(data) && !(data instanceof DataView);
 const isCoded = (data: unknown): data is Coded<unknown> => typeof data === "object" && data !== null && Object.hasOwn(data, "codes");
 
-function checkSpec(spec: TableSpec) {
+export function checkSpec(spec: TableSpec) {
   onlyThese(spec, ["source", "asOf", "date", "columns", "rates", "hide"], "The table");
   if (!spec.source) fail(`Say where the data comes from. Add source: "...".`);
   if (!isDate(spec.asOf)) fail(`Say what date the data describes. Add asOf: "2026-10-31".`);

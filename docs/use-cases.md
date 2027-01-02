@@ -1,6 +1,6 @@
 # Which charts to put together: surveys, processes, targets and more
 
-One chart answers one question. A good dashboard answers the next one too, so each of these starts with the question and adds the charts people will want right after it. The code here shows what's different about each one: what to import, and the charts. Each has a complete example to copy, with its table. To try charts on your own file first, use [the dashboard builder](builder.md).
+One chart answers one question. A good dashboard answers the next one too, so each of these starts with the question and adds the charts people will want right after it. The code here shows what's different about each one: what to import, and the charts. Each has a complete example to copy, with its table. To try charts on your own file first, try [the dashboard builder](builder.md), an early beta.
 
 | You have | Start with |
 | --- | --- |

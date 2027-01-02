@@ -34,7 +34,7 @@ To add a kind of chart:
 2. Draw it in a file of its own in `src/draw`. Ask how wide it is with `widthOf()`, so the page is laid out once for all the charts. When a list beside the picture changes how wide it is, write the list in `names()`.
 3. Add it in `src/parts/<kind>.ts` with `addPart()`, along with its styles, its checks and its small version. `Part` in `src/draw/parts.ts` says what each piece is for.
 4. List it in `src/parts/all.ts` and `npm/parts.ts`, in the table of imports in [options.md](options.md#add-the-charts-you-need) and in `npm/README.md`, and with an example in `tests/page/parts.test.ts`. Put it in a file in `examples` too, and in the tables of charts in both READMEs. The tests say if one is missing from the imports, the sizes or the examples.
-5. Add it to the builder, in `FIELDS` and `CHARTS` in `src/builder/charts.ts`, or to `KINDS_LEFT` if the builder can't make it yet. A new setting for any chart goes in `FIELDS`, or in `LEFT_TO_CODE` with the reason. A test says if one is missing.
+5. Add it to the builder, in `FIELDS` and `CHARTS` in `src/builder/charts.ts`. A new setting for any chart goes in `FIELDS`, or in `LEFT_TO_CODE` with the reason. A test says if one is missing.
 
 The page, speed and notebook commands need a browser. Get it once with `npx playwright install chromium`. To test in the others too, add `firefox webkit`.
 

@@ -2,6 +2,8 @@
 
 The builder turns a CSV or JSON file into a dashboard. People choose a file, add the charts it can show, and copy the code. [Try it](https://scrutable.awrylabs.com/builder/). The data stays in the browser, and nothing is sent anywhere.
 
+**The builder is an early beta.** The charts it makes are the same ones you'd write in code, and those are ready to use. The builder's own screens, settings and saved files can change in any version, so check the numbers and the code before you publish them, and keep a copy of the code. To write a dashboard yourself, start with [your data](your-data.md).
+
 ## Make a dashboard
 
 1. **Choose a file, or paste rows from a spreadsheet.** The first line needs the names of the columns. Save an Excel sheet as CSV first. The builder works out which columns are dates, numbers, categories, and yes or no answers.
@@ -13,7 +15,7 @@ The builder turns a CSV or JSON file into a dashboard. People choose a file, add
 
 Everything works from the keyboard, and the dashboard in the builder is a real one, so its filters, tables and 508 check work too.
 
-**Some things are only in code,** such as Process Maps, Expanding Cards, projections, running totals, your own font, and a color for each name. [Every setting](options.md) has the rest.
+**Some things are only in code,** such as projections, running totals, your own font, and a color for each name. [Every setting](options.md) has the rest.
 
 ### For a map
 
@@ -22,13 +24,40 @@ The data needs one of these:
 - **The names of places.** The builder on our site has US states and counties. A county needs its state in the same cell, such as "Wake County, North Carolina" or "Wake County, NC". [Maps](maps.md) has every way to write a place.
 - **A latitude and a longitude,** each in its own column, with a name for each place.
 
+### For a process
+
+A Process Map needs to know when each thing got to each step. Use a file with a row for each time something arrived in one:
+
+| permit | step | date |
+| --- | --- | --- |
+| P-1001 | Intake | 2026-07-01 |
+| P-1001 | Plan review | 2026-07-03 |
+| P-1001 | Issued | 2026-07-20 |
+
+- **The builder finds a file like this by itself** when the column is called something like step, stage or status, and the file has no numbers of its own. If it doesn't, turn on "Each row is something arriving in a step" under Data, and choose the two columns. IDs such as 1001 can be read as numbers, so change "It's a" to Category for those first.
+- **Look at "Steps that end it",** such as Issued. Nothing waits in those, so they have no box.
+- **A Process Map has up to 12 boxes.** They go in the order that things usually reach them. To change it, use "Steps in order" in the chart's settings.
+- **The charts then get new numbers:** how many are in each step now, how many arrived and left, and how long each step took. The file's other categories can still split and filter them, using what each thing's first row says. The file's own numbers aren't used.
+- **A date can have a time,** such as `2026-07-01 14:30`. It's read as it's written, without its time zone. For steps that take less than a day, choose Hours for "Time is in".
+- **A row that doesn't say what arrived is left out,** and the builder says how many there are.
+
+A Process Map made this way has a play button. A file that already has a row for each step, with two numbers such as how many are waiting and the days they took, can have a Process Map too, without one.
+
+### For an Expanding Card
+
+Add the card, and its settings list the charts it opens. Each one there has its own settings, and "Add a chart to it" adds another. To move a chart that's already on the dashboard into the card, open its settings and use "Where it is". The same setting moves it back out. Earlier and Later change the order inside the card, and a card always keeps at least one chart.
+
+While you edit, the card opens under its row. "Over the page" shows when you press Try it.
+
+With "A row for each", every chart in the card is about one name, so none of them can be split by that column too. The builder splits those by another column. When there isn't one, it takes them out and says so.
+
 ### Put the code on your site
 
-The code needs a build tool, such as Vite, and version 2.18.0 or later of the package. It reads your file each time someone opens the page:
+The code needs a build tool, such as Vite, and version 2.18.0 or later of the package, or 2.19.0 for a process. It reads your file each time someone opens the page:
 
 - **Put the file where the page can get it.** In a Vite app, that's the `public` folder. Keep its name, or change it in `fetch("visits.csv")`. If you pasted your rows, save them as `data.csv`.
 - **Anyone who can open the page can read the whole file,** so leave out what they shouldn't see.
-- **Your rows aren't in the code or in the saved dashboard.** The names of the columns are, and so are any names that a chart puts in order, such as the answers to a survey.
+- **Your rows aren't in the code or in the saved dashboard.** The names of the columns are, and so are any names that go in order, such as the answers to a survey or the steps in a process. Save lists those names.
 
 ### When the data changes
 
@@ -65,7 +94,7 @@ The page needs an empty `<div id="builder"></div>`. `onChange` also runs when th
 | `places` | The shapes for maps, by name, from the largest places to the smallest: `{ usStates, usCounties }`. Use these names for the ones that come with Scrutable, because the code people copy imports them by name. [Your own shapes](maps.md#your-own-places-geojson-or-a-shapefile) work too |
 | `samples` | Example files people can start with: `{ "visits.csv": "month,visits\n2026-11,120" }` |
 | `worker` | The address of `scrutable-worker.js`, as for [`dashboard()`](options.md) |
-| `onChange` | Gets the dashboard when the data comes in and after each change, as an object that can be saved as JSON. The rows aren't in it, but names that a chart puts in order are, such as the answers to a survey |
+| `onChange` | Gets the dashboard when the data comes in and after each change, as an object that can be saved as JSON. The rows aren't in it, but names that go in order are, such as the answers to a survey or the steps in a process |
 
 | In what it gives back | What it does |
 | --- | --- |
@@ -95,7 +124,7 @@ const file = await (await fetch("visits.csv")).text();
 await dashboard(place, fromSaved(saved, file, { usStates }));
 ```
 
-`saved` can also be the JSON itself. `file` is the text of a file, or a list with an object for each row. The shapes need the same names here as in the builder. For newer data, send its date too: `fromSaved({ ...saved, asOf: "2027-01-31" }, file, { usStates })`. The page imports each chart that the dashboard has. If one is missing, the error gives you the line to add. [dashboard-builder.ts](../examples/dashboard-builder.ts) is a complete example, with both pages.
+`saved` can also be the JSON itself. `file` is the text of a file, or a list with an object for each row. The shapes need the same names here as in the builder. For newer data, send its date too: `fromSaved({ ...saved, asOf: "2027-01-31" }, file, { usStates })`. A process needs version 2.19.0 or later. The page imports each chart that the dashboard has. If one is missing, the error gives you the line to add. [dashboard-builder.ts](../examples/dashboard-builder.ts) is a complete example, with both pages.
 
 ## Read a CSV file in code
 
@@ -128,5 +157,6 @@ await dashboard(document.getElementById("charts"), {
 - **Several names in one cell,** for a `groups` column, are separated by `;` or `|`, and not by commas.
 - **A row whose date is missing or can't be read is left out,** such as a "Total" row at the end, and an empty category is "Not given".
 - **`{ count: "rows" }`** adds a number with a 1 in each row, so rows can be counted. Describe it in `columns` too, as a number called `rows`.
+- **`{ times: ["arrived"] }`** keeps the time of day in a date column, for [`phasesFrom()`](charts.md#process-map-how-many-are-in-each-phase-and-how-long-it-takes). It's the time as it's written, without its zone, and a month becomes its first day. `table()` takes only dates, so use this only for `phasesFrom()`.
 
 [csv-to-dashboard.ts](../examples/csv-to-dashboard.ts) is a complete example.

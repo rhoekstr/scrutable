@@ -6,7 +6,7 @@ An app hands over one plain table. Scrutable draws the charts and links their fi
 
 ![Two linked charts about made-up city jobs: bars for the largest departments, starting with Fire at 25,159 employees, and a line chart of the same departments over time, in the same colors.](https://scrutable.awrylabs.com/share.png)
 
-**[See how it works in the playground](https://scrutable.awrylabs.com)**, a guide with charts to try and made-up data. Or [build a dashboard from your own CSV](https://scrutable.awrylabs.com/builder/) in your browser, and copy its code. There's more about [what it does, with pictures](https://awrylabs.com/scrutable.html).
+**[See how it works in the playground](https://scrutable.awrylabs.com)**, a guide with charts to try and made-up data. Or try the dashboard builder, an early beta, to [build a dashboard from your own CSV](https://scrutable.awrylabs.com/builder/) in your browser, and copy its code. There's more about [what it does, with pictures](https://awrylabs.com/scrutable.html).
 
 ## Install it
 
@@ -57,10 +57,9 @@ Choose Parks in the bars, and the line chart shows only Parks. Water says "No da
 
 ### What to get right
 
-The first five change a number, or leave one out, without an error:
+The first four change a number, or leave one out, without an error:
 
 - **A percent or an average goes in as two totals,** in `rates`: `divide: ["answered", "calls"]`. A column of averages would be added up. For a Curve with one row for each point, a score can stay as it is, with `across: "none"`.
-- **When half of a rate is missing, send `null` for both halves.** Otherwise the other half still counts.
 - **A missing number is `null`.** In JavaScript, `Number("")` is 0.
 - **`overTime: "sum"` is for what happens,** such as sales. **`"last"` is for what you count at a moment,** such as employees. It uses only the latest date, so a name with no row there isn't shown.
 - **For "per 1,000 people",** send the people in thousands.
@@ -154,7 +153,7 @@ Each one is complete and uses made-up data. Copy the closest one, and change the
 | Your colors, your font and your own buttons | `examples/brand-colors-and-own-buttons.ts` |
 | A dashboard written as JSON | `examples/dashboard-from-json.ts` with `examples/dashboard.json` |
 | React, Vue or Svelte | `examples/dashboard-in-react-vue-or-svelte.ts` |
-| A dashboard that people build themselves | `examples/dashboard-builder.ts` |
+| A dashboard that people build themselves (early beta) | `examples/dashboard-builder.ts` |
 | A page without a build step | `examples/without-a-build-step.html` |
 | A county map without a build step | `examples/county-map-without-a-build-step.html` |
 
@@ -186,7 +185,7 @@ Each row needs the name of a state. With a latitude and a longitude for each row
 | Change the colors, the font or the movement | [Looks](https://github.com/rhoekstr/scrutable/blob/main/docs/looks.md) |
 | Save a chart as a picture or a file, or show its code | [Buttons](https://github.com/rhoekstr/scrutable/blob/main/docs/buttons.md) |
 | Check charts against Section 508 and WCAG | [Accessibility](https://github.com/rhoekstr/scrutable/blob/main/docs/accessibility.md) |
-| Make a dashboard without code, or read a CSV file | [The dashboard builder](https://github.com/rhoekstr/scrutable/blob/main/docs/builder.md) |
+| Make a dashboard without code, or read a CSV file | [The dashboard builder](https://github.com/rhoekstr/scrutable/blob/main/docs/builder.md), an early beta |
 | Look up a setting | [Every setting](https://github.com/rhoekstr/scrutable/blob/main/docs/options.md) |
 
 All of these are also in one file, `GUIDE.md`, which comes with the package.
@@ -224,8 +223,8 @@ If one is missing, the error gives you the line to add. A gauge inside a table o
 | `/curve` | Curve | 6 KB |
 | `/map` | Every type of map, and map stacks, with `placesFrom()` and `readShapefile()` | 36 KB |
 | `/setup` | Setup code in every chart's Menu | 4 KB |
-| `/read` | `readRows()` for CSV and JSON files, and `fromSaved()` for a dashboard from the builder | 4 KB |
-| `/builder` | The dashboard builder | 27 KB |
+| `/read` | `readRows()` for CSV and JSON files, and `fromSaved()` for a dashboard from the builder | 7 KB |
+| `/builder` | The dashboard builder, an early beta | 36 KB |
 | `/inter` | The Inter font | 50 KB |
 | `/us-states` | The shapes of US states | 20 KB |
 | `/us-congress` | Congressional districts | 46 KB |
